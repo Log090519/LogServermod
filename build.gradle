@@ -73,3 +73,14 @@ jar {
         rename { "${it}_${project.base.archivesName.get()}" }
     }
 }
+
+// 버전을 올릴 때마다 build/libs 에 예전 jar 가 쌓여서 어느 걸 올려야 할지 헷갈린다.
+// clean 을 쓰면 Loom 이 마인크래프트 준비부터 다시 하므로, 이전 jar 만 지운다.
+tasks.register('cleanOldJars', Delete) {
+    delete fileTree(layout.buildDirectory.dir('libs')) {
+        include '*.jar'
+    }
+}
+
+tasks.named('jar') { dependsOn 'cleanOldJars' }
+tasks.named('sourcesJar') { dependsOn 'cleanOldJars' }
