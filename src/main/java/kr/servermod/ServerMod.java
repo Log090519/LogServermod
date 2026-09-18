@@ -3,6 +3,9 @@ package kr.servermod;
 import kr.servermod.coin.CoinCommand;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.database.Database;
+import kr.servermod.shop.ShopCommand;
+import kr.servermod.shop.ShopConfig;
+import kr.servermod.shop.ShopManager;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -18,9 +21,13 @@ public class ServerMod implements ModInitializer {
     private final Database database = new Database();
     private final CoinManager coinManager = new CoinManager(database);
 
+    private ShopManager shopManager;
+
     @Override
     public void onInitialize() {
         LOGGER.info("ServerMod 초기화 시작");
+
+        shopManager = new ShopManager(coinManager, ShopConfig.load());
 
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             if (!database.connect()) {
@@ -36,9 +43,10 @@ public class ServerMod implements ModInitializer {
             coinManager.createPlayer(nameAndId.id(), nameAndId.name());
         });
 
-        CommandRegistrationCallback.EVENT.register(
-                (dispatcher, registryAccess, environment) -> CoinCommand.register(dispatcher, coinManager)
-        );
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+            CoinCommand.register(dispatcher, coinManager);
+            ShopCommand.register(dispatcher, shopManager);
+        });
 
         LOGGER.info("ServerMod 초기화 완료");
     }
