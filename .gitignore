@@ -1,0 +1,17 @@
+# Gradle
+.gradle/
+build/
+out/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Fabric Loom
+run/
+remappedSrc/
+
+# 서버 설정 — management-server-secret 같은 비밀값이 들어있으므로 절대 커밋하지 말 것
+server.properties

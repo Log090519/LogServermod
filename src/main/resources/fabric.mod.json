@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "servermod",
+  "version": "${version}",
+  "name": "ServerMod",
+  "description": "커스텀 서버 콘텐츠 모드 — 코인/상점/퀘스트/부지/경매/강화. Farmer's Delight 연계.",
+  "authors": [],
+  "license": "ARR",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "kr.servermod.ServerMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "farmersdelight": "*"
+  }
+}

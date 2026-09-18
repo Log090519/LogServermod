@@ -1,0 +1,75 @@
+plugins {
+    // 구형 'fabric-loom' ID 를 쓰면 26.x 에서 존재하지도 않는 mappings 를 요구하며 실패함
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    // Farmer's Delight Refabricated 는 Modrinth 에만 올라와 있어서 Modrinth maven 이 필요함
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter {
+            includeGroup 'maven.modrinth'
+        }
+    }
+}
+
+dependencies {
+    // 26.1 부터 마인크래프트가 난독화되지 않아 yarn 도 Mojang 매핑 파일도 없음
+    // (1.21.11 이 마지막 yarn 릴리스). 그래서 mappings 선언 자체가 없고,
+    // 리매핑이 불필요해져 modImplementation 대신 implementation 을 씀 — 공식 26.2 템플릿과 동일.
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+    // 리매핑이 없어져서 Loom 이 modImplementation 을 더는 제공하지 않음 — 다른 모드도 전부 implementation
+    implementation "maven.modrinth:farmers-delight-refabricated:${project.farmers_delight_version}"
+
+    // SQLite 드라이버. include 로 jar-in-jar 해야 서버에 따로 넣지 않아도 됨
+    implementation "org.xerial:sqlite-jdbc:${project.sqlite_version}"
+    include "org.xerial:sqlite-jdbc:${project.sqlite_version}"
+}
+
+processResources {
+    inputs.property 'version', project.version
+
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 25
+    // 한글 주석/문자열이 들어가므로 인코딩을 명시 (레거시 프로젝트와 동일)
+    it.options.encoding = 'UTF-8'
+}
+
+java {
+    withSourcesJar()
+
+    // 툴체인으로 JDK 25 를 명시하면 Gradle 이 알아서 찾아 쓰므로
+    // JAVA_HOME 이나 IDE 의 Gradle JVM 설정에 영향을 받지 않는다.
+    // (공식 Fabric 템플릿은 sourceCompatibility 만 쓰지만, 레거시 프로젝트가
+    //  쓰던 방식이 IntelliJ 에서 더 안정적이라 그쪽을 따름)
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+jar {
+    from('LICENSE') {
+        rename { "${it}_${project.base.archivesName.get()}" }
+    }
+}

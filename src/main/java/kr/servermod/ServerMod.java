@@ -1,0 +1,45 @@
+package kr.servermod;
+
+import kr.servermod.coin.CoinCommand;
+import kr.servermod.coin.CoinManager;
+import kr.servermod.database.Database;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class ServerMod implements ModInitializer {
+
+    public static final String MOD_ID = "servermod";
+    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+    private final Database database = new Database();
+    private final CoinManager coinManager = new CoinManager(database);
+
+    @Override
+    public void onInitialize() {
+        LOGGER.info("ServerMod 초기화 시작");
+
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+            if (!database.connect()) {
+                LOGGER.error("데이터베이스를 열 수 없어 코인 관련 기능이 동작하지 않습니다.");
+            }
+        });
+
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> database.disconnect());
+
+        // 접속 시 플레이어 레코드 확보 + 이름 갱신 (레거시 PlayerListener 와 동일한 역할)
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            var nameAndId = handler.getPlayer().nameAndId();
+            coinManager.createPlayer(nameAndId.id(), nameAndId.name());
+        });
+
+        CommandRegistrationCallback.EVENT.register(
+                (dispatcher, registryAccess, environment) -> CoinCommand.register(dispatcher, coinManager)
+        );
+
+        LOGGER.info("ServerMod 초기화 완료");
+    }
+}
