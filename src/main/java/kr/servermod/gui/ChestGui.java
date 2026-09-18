@@ -53,10 +53,46 @@ public abstract class ChestGui {
         ));
     }
 
+    /**
+     * 화면을 다시 열지 않고 내용만 새로 그린다.
+     *
+     * 같은 화면을 {@link #open}으로 다시 열면 클라이언트가 화면을 새로 만들면서
+     * 마우스 커서가 화면 중앙으로 튄다. 1개 판매 후 보유량만 갱신하는 것처럼
+     * 화면이 바뀌지 않는 경우에는 이 쪽을 쓴다.
+     */
+    public void refresh(ServerPlayer player) {
+        container.clearContent();
+        build(player);
+    }
+
     protected void set(int slot, ItemStack stack) {
         if (slot >= 0 && slot < SIZE) {
             container.setItem(slot, stack);
         }
+    }
+
+    /**
+     * 품목을 한 칸씩 띄워 가운데 정렬한 진열 칸을 만든다.
+     *
+     * 레거시는 칸 번호를 {9,11,13,15,17} 로 박아놔서 품목이 4종이면 마지막 칸이 비어
+     * 왼쪽으로 쏠려 보였다. 개수에 맞춰 계산하면 몇 종이든 가운데 정렬된다.
+     *
+     * @param count 품목 수 (한 줄에 최대 5종)
+     * @param row   0부터 세는 줄 번호
+     */
+    public static int[] centeredSlots(int count, int row) {
+
+        int items = Math.min(count, 5);
+        int span = items * 2 - 1;
+        int start = row * 9 + (9 - span) / 2;
+
+        int[] slots = new int[items];
+
+        for (int i = 0; i < items; i++) {
+            slots[i] = start + i * 2;
+        }
+
+        return slots;
     }
 
     // =========================

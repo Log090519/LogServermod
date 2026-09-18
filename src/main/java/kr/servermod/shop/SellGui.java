@@ -15,8 +15,8 @@ public final class SellGui {
 
     private static final int SLOT_BACK = 22;
 
-    /** 품목 목록 진열 칸 (레거시와 동일, 최대 5종) */
-    private static final int[] ITEM_SLOTS = {9, 11, 13, 15, 17};
+    /** 품목은 가운데 줄(1번 줄)에 가운데 정렬로 깐다. */
+    private static final int ITEM_ROW = 1;
 
     private SellGui() {
     }
@@ -116,11 +116,13 @@ public final class SellGui {
         @Override
         protected void build(ServerPlayer player) {
 
-            for (int i = 0; i < category.items.size() && i < ITEM_SLOTS.length; i++) {
+            int[] slots = ChestGui.centeredSlots(category.items.size(), ITEM_ROW);
+
+            for (int i = 0; i < slots.length; i++) {
 
                 Item item = category.items.get(i);
 
-                set(ITEM_SLOTS[i], GuiItems.of(item,
+                set(slots[i], GuiItems.of(item,
                         Component.literal(ShopCatalog.name(item)).withStyle(ChatFormatting.WHITE),
                         List.of(
                                 GuiItems.gray("보유량: ")
@@ -161,8 +163,9 @@ public final class SellGui {
                 return;
             }
 
+            // 화면을 다시 열면 마우스가 중앙으로 튀므로 내용만 갱신한다
             if (sell(player, shop, item, 1)) {
-                new ItemList(shop, category).open(player);
+                refresh(player);
             }
         }
     }
@@ -257,8 +260,10 @@ public final class SellGui {
 
     private static Item itemAt(List<Item> items, int slot) {
 
-        for (int i = 0; i < ITEM_SLOTS.length && i < items.size(); i++) {
-            if (ITEM_SLOTS[i] == slot) {
+        int[] slots = ChestGui.centeredSlots(items.size(), ITEM_ROW);
+
+        for (int i = 0; i < slots.length; i++) {
+            if (slots[i] == slot) {
                 return items.get(i);
             }
         }
