@@ -1,0 +1,15 @@
+# 기본적으로 텍스트 파일은 저장소 안에서 LF 로 통일
+* text=auto eol=lf
+
+# gradlew 는 리눅스/맥에서 실행되는 셸 스크립트라 반드시 LF 여야 함
+# (CRLF 로 바뀌면 서버에서 "bad interpreter" 로 실행 불가)
+gradlew text eol=lf
+
+# 윈도우 배치 파일은 CRLF 유지
+*.bat text eol=crlf
+
+# 바이너리 — 줄바꿈 변환 금지
+*.jar binary
+*.png binary
+*.zip binary
+*.db binary
