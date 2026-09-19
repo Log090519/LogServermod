@@ -3,7 +3,6 @@ package kr.servermod.plot;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.LongArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.plot.PlotAuctionManager.AuctionState;
@@ -22,7 +21,7 @@ import java.util.Map;
  * <pre>
  * /plot status                                             32구획 소유 현황 (전체 공개)
  * /plot auction viewpending                                승인 대기 목록      (관리자)
- * /plot auction accept &lt;부지번호&gt; &lt;시작가&gt; [at=kst&lt;0~23&gt;]  승인             (관리자)
+ * /plot auction accept &lt;부지번호&gt; &lt;시작가&gt; [at &lt;0~23&gt;]      승인             (관리자)
  * /plot auction deny &lt;부지번호&gt;                             거절             (관리자)
  * </pre>
  *
@@ -56,9 +55,11 @@ public final class PlotCommand {
                                                 .then(Commands.argument("price", LongArgumentType.longArg(
                                                         PlotAuctionManager.MIN_STARTING_PRICE))
                                                         .executes(ctx -> accept(ctx, auctions, null))
-                                                        .then(Commands.argument("at", StringArgumentType.word())
-                                                                .executes(ctx -> accept(ctx, auctions,
-                                                                        StringArgumentType.getString(ctx, "at")))))))
+                                                        .then(Commands.literal("at")
+                                                                .then(Commands.argument("hour",
+                                                                        IntegerArgumentType.integer(0, 23))
+                                                                        .executes(ctx -> accept(ctx, auctions,
+                                                                                IntegerArgumentType.getInteger(ctx, "hour"))))))))
                                 .then(Commands.literal("deny")
                                         .then(Commands.argument("plot", IntegerArgumentType.integer(1, 32))
                                                 .executes(ctx -> deny(ctx, auctions)))))
@@ -150,30 +151,20 @@ public final class PlotCommand {
     }
 
     private static int accept(CommandContext<CommandSourceStack> ctx,
-                              PlotAuctionManager auctions, String at) {
+                              PlotAuctionManager auctions, Integer kstHour) {
 
         int plotId = IntegerArgumentType.getInteger(ctx, "plot");
         long price = LongArgumentType.getLong(ctx, "price");
 
-        Long scheduled = null;
-
-        if (at != null) {
-            scheduled = parseKstHour(at);
-
-            if (scheduled == null) {
-                ctx.getSource().sendFailure(GuiItems.text(
-                        "시작 시각 형식이 잘못됐습니다. 예: at=kst20", ChatFormatting.RED));
-                return 0;
-            }
-        }
-
-        Long scheduledFinal = scheduled;
+        Long scheduledFinal = kstHour == null ? null : nextKst(kstHour);
 
         switch (auctions.approveAuction(plotId, price, scheduledFinal)) {
 
             case SUCCESS -> ctx.getSource().sendSuccess(() -> Component
                     .literal(plotId + "번 부지 경매를 " + price + " 코인으로 승인했습니다."
-                            + (scheduledFinal == null ? " (즉시 시작)" : " (예약 시작)"))
+                            + (scheduledFinal == null
+                                    ? " (즉시 시작)"
+                                    : " (KST " + kstHour + "시 시작 예약)"))
                     .withStyle(ChatFormatting.GREEN), true);
 
             case NOT_PENDING -> ctx.getSource().sendFailure(GuiItems.text(
@@ -205,28 +196,13 @@ public final class PlotCommand {
     }
 
     /**
-     * "at=kst20" → 다음에 돌아오는 KST 20시의 epoch millis.
-     * 이미 지난 시각이면 다음 날로 넘긴다.
+     * 다음에 돌아오는 KST 정시의 epoch millis. 이미 지난 시각이면 다음 날로 넘긴다.
+     *
+     * <p>레거시는 {@code at=kst20} 이라는 한 덩어리를 직접 뜯었는데, Brigadier 는
+     * 따옴표 없는 인자에 {@code =} 를 허용하지 않아 그대로는 파싱조차 되지 않았다.
+     * {@code at} 리터럴 + 정수 인자로 나누면 탭 완성과 범위 검사까지 따라온다.
      */
-    private static Long parseKstHour(String raw) {
-
-        String value = raw.toLowerCase();
-
-        if (!value.startsWith("at=kst")) {
-            return null;
-        }
-
-        int hour;
-
-        try {
-            hour = Integer.parseInt(value.substring("at=kst".length()));
-        } catch (NumberFormatException e) {
-            return null;
-        }
-
-        if (hour < 0 || hour > 23) {
-            return null;
-        }
+    private static long nextKst(int hour) {
 
         ZonedDateTime now = ZonedDateTime.now(KST);
         ZonedDateTime target = now.withHour(hour).withMinute(0).withSecond(0).withNano(0);
