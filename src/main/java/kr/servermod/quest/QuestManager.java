@@ -555,6 +555,10 @@ public class QuestManager {
 
         int progress = data.progress(difficulty);
 
+        // 목표를 채운 뒤에도 보상을 받기 전까진 활성 상태라 막대가 그대로 떠 있다.
+        // 그 상태를 진행 중과 구분해서 보여준다.
+        boolean done = data.state(difficulty) == QuestState.COMPLETABLE;
+
         ServerBossEvent bar = bossBars.computeIfAbsent(player.getUUID(), uuid -> {
 
             ServerBossEvent created = new ServerBossEvent(
@@ -568,14 +572,19 @@ public class QuestManager {
             return created;
         });
 
-        bar.setColor(difficulty.barColor());
+        bar.setColor(done ? BossEvent.BossBarColor.GREEN : difficulty.barColor());
 
-        bar.setName(Component.literal(quest.title() + " ")
-                .withStyle(ChatFormatting.WHITE)
-                .append(Component.literal(progress + " / " + quest.amount())
-                        .withStyle(ChatFormatting.YELLOW)));
+        bar.setName(done
+                ? Component.literal("✔ ").withStyle(ChatFormatting.GREEN)
+                        .append(Component.literal(quest.title() + " 완료! ")
+                                .withStyle(ChatFormatting.WHITE))
+                        .append(Component.literal("/quest 에서 " + quest.reward() + " 코인 수령")
+                                .withStyle(ChatFormatting.YELLOW))
+                : Component.literal(quest.title() + " ").withStyle(ChatFormatting.WHITE)
+                        .append(Component.literal(progress + " / " + quest.amount())
+                                .withStyle(ChatFormatting.YELLOW)));
 
-        bar.setProgress(Math.min(1.0F, (float) progress / quest.amount()));
+        bar.setProgress(done ? 1.0F : Math.min(1.0F, (float) progress / quest.amount()));
         bar.setVisible(true);
     }
 
