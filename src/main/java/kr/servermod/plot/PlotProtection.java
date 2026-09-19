@@ -5,12 +5,14 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 
 import java.util.UUID;
@@ -57,11 +59,19 @@ public final class PlotProtection {
                 return InteractionResult.PASS;
             }
 
-            boolean ok = allowed(player, placePosition(level, hit),
+            BlockPos placePos = placePosition(level, hit);
+
+            boolean ok = allowed(player, placePos,
                     "이 부지에서는 블록을 설치할 수 없습니다.",
                     "부지의 경계에는 블록을 설치할 수 없습니다.");
 
-            return ok ? InteractionResult.PASS : InteractionResult.FAIL;
+            if (ok) {
+                return InteractionResult.PASS;
+            }
+
+            resync(player, level, hit.getBlockPos(), placePos);
+
+            return InteractionResult.FAIL;
         });
     }
 
@@ -72,7 +82,7 @@ public final class PlotProtection {
      * 두 자리를 모두 검사하면 안 된다 — 내 부지에서 경계 돌의 옆면을 클릭해 내 땅에 블록을
      * 놓는 정상적인 경우까지 막힌다.
      */
-    private static BlockPos placePosition(net.minecraft.world.level.Level level, BlockHitResult hit) {
+    private static BlockPos placePosition(Level level, BlockHitResult hit) {
 
         BlockPos clicked = hit.getBlockPos();
 
@@ -130,5 +140,29 @@ public final class PlotProtection {
 
     private static void deny(ServerPlayer player, String message) {
         player.sendSystemMessage(GuiItems.text(message, ChatFormatting.RED));
+    }
+
+    /**
+     * 설치를 막은 뒤 클라이언트 상태를 되돌린다.
+     *
+     * 클라이언트는 우클릭하는 순간 "놓였다"고 미리 가정해서 손의 개수를 줄이고 블록을 그려버린다.
+     * 서버가 취소만 하고 되돌려주지 않으면 그 예측이 화면에 남아, 블록이 사라진 것처럼 보이다가
+     * 다음에 다른 곳을 클릭할 때 되살아나는 것처럼 보인다(실제로 아이템이 없어지진 않는다).
+     */
+    private static void resync(Player player, Level level, BlockPos clicked, BlockPos placePos) {
+
+        if (!(player instanceof ServerPlayer serverPlayer)) {
+            return;
+        }
+
+        // 손에 든 아이템 개수 되돌리기
+        serverPlayer.containerMenu.sendAllDataToRemote();
+
+        // 클라이언트가 미리 그려둔 유령 블록 지우기
+        serverPlayer.connection.send(new ClientboundBlockUpdatePacket(level, clicked));
+
+        if (!placePos.equals(clicked)) {
+            serverPlayer.connection.send(new ClientboundBlockUpdatePacket(level, placePos));
+        }
     }
 }
