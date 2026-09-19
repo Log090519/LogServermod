@@ -1,0 +1,65 @@
+package kr.servermod.client;
+
+import kr.servermod.enchant.SpecialEnchant;
+import kr.servermod.enchant.SpecialEnchants;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+
+import java.util.List;
+
+/**
+ * 클라이언트에서만 도는 것들.
+ *
+ * <p>지금은 툴팁 하나뿐이다. 특별 인챈트를 진짜 인챈트로 등록하면서 바닐라가 이름만
+ * 그리게 됐는데(바닐라는 인챈트 설명이라는 개념이 없다), 무슨 효과인지 알 방법이
+ * 부여 화면의 목록밖에 없어서 툴팁에 설명 줄을 끼워 넣는다.
+ */
+public class ServerModClient implements ClientModInitializer {
+
+    @Override
+    public void onInitializeClient() {
+
+        ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
+
+            for (SpecialEnchant enchant : SpecialEnchant.values()) {
+
+                if (SpecialEnchants.levelOnStack(stack, enchant) <= 0) {
+                    continue;
+                }
+
+                Component description = Component.literal("  " + enchant.description())
+                        .withStyle(ChatFormatting.DARK_GRAY);
+
+                int at = lineAfterEnchantName(lines, enchant.displayName());
+
+                if (at < 0) {
+                    lines.add(description);
+                } else {
+                    lines.add(at, description);
+                }
+
+                // 특별 인챈트는 한 번에 하나만 붙는다
+                return;
+            }
+        });
+    }
+
+    /**
+     * 인챈트 이름 줄 바로 다음 자리를 찾는다. 못 찾으면 -1.
+     *
+     * 툴팁은 이름 → 인챈트 목록 → 설명 순으로 쌓이는데 목록의 정확한 위치를 알 방법이
+     * 없어서, 우리 인챈트 이름(앞에 ✦ 가 붙는다)이 들어간 줄을 직접 찾는다.
+     */
+    private static int lineAfterEnchantName(List<Component> lines, String displayName) {
+
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).getString().contains(displayName)) {
+                return i + 1;
+            }
+        }
+
+        return -1;
+    }
+}

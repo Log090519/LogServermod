@@ -10,6 +10,9 @@
   "entrypoints": {
     "main": [
       "kr.servermod.ServerMod"
+    ],
+    "client": [
+      "kr.servermod.client.ServerModClient"
     ]
   },
   "mixins": [
