@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerBossEvent;
@@ -24,9 +25,11 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -70,6 +73,9 @@ public class QuestManager {
 
     /** 플레이어별 진행도 표시줄. 접속 중인 사람만 들어 있다. */
     private final Map<UUID, ServerBossEvent> bossBars = new HashMap<>();
+
+    /** {@code /quest debug pickup} 으로 켠 사람. 획득할 때마다 채팅으로 알려준다. */
+    private final Set<UUID> pickupDebug = new HashSet<>();
 
     private MinecraftServer server;
 
@@ -359,7 +365,38 @@ public class QuestManager {
 
     /** 아이템 획득. Fabric API 에 이벤트가 없어 믹스인이 호출한다. */
     public void onItemPickup(ServerPlayer player, Item item, int amount) {
+
+        // 상태 검사보다 먼저 찍는다 — 훅이 아예 안 도는 경우와 구분하기 위해서
+        if (pickupDebug.contains(player.getUUID())) {
+
+            player.sendSystemMessage(Component
+                    .literal("[획득] ").withStyle(ChatFormatting.DARK_GRAY)
+                    .append(Component.literal(BuiltInRegistries.ITEM.getKey(item) + " x" + amount)
+                            .withStyle(ChatFormatting.GRAY)));
+        }
+
         addProgress(player, Quest.Type.COLLECT, item, null, amount);
+    }
+
+    /** 켜면 무엇을 몇 개 주웠는지 채팅으로 보여준다. 켜진 뒤 상태를 반환. */
+    public boolean togglePickupDebug(UUID uuid) {
+
+        if (pickupDebug.remove(uuid)) {
+            return false;
+        }
+
+        pickupDebug.add(uuid);
+        return true;
+    }
+
+    /** 진단용 - 등록된 퀘스트 전체. */
+    public java.util.Collection<Quest> allQuests() {
+        return quests.values();
+    }
+
+    /** 진단용 - 서버가 보는 오늘 날짜(KST). */
+    public static String todayKst() {
+        return today();
     }
 
     private void addProgress(ServerPlayer player, Quest.Type type,
@@ -460,6 +497,7 @@ public class QuestManager {
             }
 
             cache.remove(uuid);
+            pickupDebug.remove(uuid);
         });
 
         // 레거시 BlockBreakEvent. 부순 블록의 아이템 형태로 비교한다(돌 → minecraft:stone).

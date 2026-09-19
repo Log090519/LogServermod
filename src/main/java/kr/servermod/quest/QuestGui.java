@@ -153,26 +153,43 @@ public final class QuestGui {
 
         private net.minecraft.world.item.ItemStack questIcon(QuestData data, Quest quest) {
 
+            List<Component> lore = new ArrayList<>();
+
+            lore.add(GuiItems.blank());
+            lore.add(GuiItems.gray("난이도: ").copy().append(GuiItems.text(
+                    difficulty.displayName(), difficulty.color())));
+            lore.add(GuiItems.blank());
+            lore.add(GuiItems.gray("진행도: ").copy().append(Component
+                    .literal(data.progress(difficulty) + " / " + quest.amount())
+                    .withStyle(ChatFormatting.WHITE)));
+            lore.add(GuiItems.blank());
+            lore.add(GuiItems.gray("목표: ").copy().append(Component
+                    .literal(quest.target()).withStyle(ChatFormatting.WHITE)));
+            lore.add(countingRule(quest.type()));
+            lore.add(GuiItems.blank());
+            lore.add(GuiItems.gray("보상: ").copy().append(Component
+                    .literal(quest.reward() + " 코인").withStyle(ChatFormatting.YELLOW)));
+            lore.add(GuiItems.blank());
+            lore.add(stateLine(data.state(difficulty)));
+
             return GuiItems.of(quest.icon(),
                     Component.literal(quest.title()).withStyle(ChatFormatting.WHITE),
-                    List.of(
-                            GuiItems.blank(),
-                            GuiItems.gray("난이도: ").copy().append(GuiItems.text(
-                                    difficulty.displayName(), difficulty.color())),
-                            GuiItems.blank(),
-                            GuiItems.gray("진행도: ").copy().append(Component
-                                    .literal(data.progress(difficulty) + " / " + quest.amount())
-                                    .withStyle(ChatFormatting.WHITE)),
-                            GuiItems.blank(),
-                            GuiItems.gray("목표: ").copy().append(Component
-                                    .literal(quest.target()).withStyle(ChatFormatting.WHITE)),
-                            GuiItems.blank(),
-                            GuiItems.gray("보상: ").copy().append(Component
-                                    .literal(quest.reward() + " 코인")
-                                    .withStyle(ChatFormatting.YELLOW)),
-                            GuiItems.blank(),
-                            stateLine(data.state(difficulty))
-                    ));
+                    lore);
+        }
+
+        /**
+         * 무엇을 해야 진행도가 오르는지 못박아둔다.
+         *
+         * "수집"이 상자에서 꺼내거나 크리에이티브로 집는 것도 되는 줄 알기 쉬운데,
+         * 땅에 떨어진 것을 주울 때만 잡힌다 (레거시도 마찬가지였다).
+         */
+        private static Component countingRule(Quest.Type type) {
+
+            return switch (type) {
+                case COLLECT -> GuiItems.gray("(땅에 떨어진 것을 주워야 인정됩니다)");
+                case BREAK -> GuiItems.gray("(직접 부숴야 인정됩니다)");
+                case KILL -> GuiItems.gray("(직접 처치해야 인정됩니다)");
+            };
         }
 
         @Override
