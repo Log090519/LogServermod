@@ -115,9 +115,17 @@ public abstract class ChestGui {
                 return;
             }
 
+            // 평범한 좌/우클릭만 받는다.
+            // Q(THROW), 쉬프트클릭(QUICK_MOVE), 숫자키(SWAP), 더블클릭(PICKUP_ALL) 등도
+            // 전부 이 메서드로 들어오는데, 걸러내지 않으면 Q 한 번에 구매/판매가 실행된다.
+            if (input != ContainerInput.PICKUP) {
+                sendAllDataToRemote();
+                return;
+            }
+
             // 진열칸을 눌렀을 때만 반응. 나머지(플레이어 인벤토리, 화면 밖)는 그냥 무시한다.
             if (slotId >= 0 && slotId < SIZE) {
-                // button 0 = 좌클릭, 1 = 우클릭 (PICKUP 기준)
+                // button 0 = 좌클릭, 1 = 우클릭
                 gui.onClick(serverPlayer, slotId, button == 1);
             }
 
