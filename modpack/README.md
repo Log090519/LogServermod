@@ -66,7 +66,14 @@ curl -sL -o /tmp/x.jar "<새 url>" && sha512sum /tmp/x.jar
    https://<계정>.github.io/<저장소>/pack.toml
    ```
    브라우저로 열어서 TOML 내용이 그대로 보이면 성공이다.
-5. 그 주소를 `prism/instance.cfg` 의 `PACK_URL` 자리에 넣는다.
+5. 그 주소를 `prism/instance.cfg` 에 넣는다. → **완료됨 (2026-09-20)**
+
+실제 주소:
+```
+저장소  https://github.com/Log090519/Log-servermodpack
+팩      https://log090519.github.io/Log-servermodpack/pack.toml
+```
+Pages 주소는 계정명이 소문자로 바뀐다(`Log090519` → `log090519`). 저장소 이름은 그대로.
 
 ### 그 뒤로는
 
