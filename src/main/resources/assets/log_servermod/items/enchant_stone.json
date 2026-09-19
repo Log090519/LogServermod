@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "servermod:item/enchant_stone"
+    "model": "log_servermod:item/enchant_stone"
   }
 }

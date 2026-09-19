@@ -8,10 +8,10 @@
   ],
   "key": {
     "A": "minecraft:amethyst_cluster",
-    "F": "servermod:enchant_stone_fragment"
+    "F": "log_servermod:enchant_stone_fragment"
   },
   "result": {
-    "id": "servermod:enchant_stone",
+    "id": "log_servermod:enchant_stone",
     "count": 1
   }
 }

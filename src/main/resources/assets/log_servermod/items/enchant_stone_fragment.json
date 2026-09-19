@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "log_servermod:item/enchant_stone_fragment"
+  }
+}

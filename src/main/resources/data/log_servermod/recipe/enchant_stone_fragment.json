@@ -13,7 +13,7 @@
     "minecraft:netherite_scrap"
   ],
   "result": {
-    "id": "servermod:enchant_stone_fragment",
+    "id": "log_servermod:enchant_stone_fragment",
     "count": 1
   }
 }

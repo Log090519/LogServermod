@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "id": "servermod",
+  "id": "log_servermod",
   "version": "${version}",
-  "name": "ServerMod",
+  "name": "Log ServerMod",
   "description": "커스텀 서버 콘텐츠 모드 — 코인/상점/퀘스트/부지/경매/강화. Farmer's Delight 연계.",
   "authors": [],
   "license": "ARR",
@@ -13,7 +13,7 @@
     ]
   },
   "mixins": [
-    "servermod.mixins.json"
+    "log_servermod.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.19.5",

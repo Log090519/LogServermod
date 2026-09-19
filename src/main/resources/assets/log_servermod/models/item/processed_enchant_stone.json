@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "servermod:item/enchant_stone"
+    "layer0": "log_servermod:item/processed_enchant_stone"
   }
 }

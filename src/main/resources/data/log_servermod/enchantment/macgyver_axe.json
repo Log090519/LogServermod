@@ -3,15 +3,15 @@
     "text": "",
     "extra": [
       {
-        "text": "✦ 수선",
+        "text": "✦ 맥가이버 도끼",
         "color": "light_purple",
         "bold": true
       }
     ]
   },
-  "supported_items": "#minecraft:enchantable/durability",
+  "supported_items": "#minecraft:axes",
   "weight": 1,
-  "max_level": 1,
+  "max_level": 3,
   "min_cost": {
     "base": 10,
     "per_level_above_first": 10
@@ -22,7 +22,7 @@
   },
   "anvil_cost": 2,
   "slots": [
-    "any"
+    "mainhand"
   ],
-  "exclusive_set": "#servermod:special"
+  "exclusive_set": "#log_servermod:special"
 }

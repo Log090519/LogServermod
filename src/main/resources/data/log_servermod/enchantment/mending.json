@@ -3,15 +3,15 @@
     "text": "",
     "extra": [
       {
-        "text": "✦ 채광의 광기",
+        "text": "✦ 수선",
         "color": "light_purple",
         "bold": true
       }
     ]
   },
-  "supported_items": "#minecraft:pickaxes",
+  "supported_items": "#minecraft:enchantable/durability",
   "weight": 1,
-  "max_level": 3,
+  "max_level": 1,
   "min_cost": {
     "base": 10,
     "per_level_above_first": 10
@@ -22,7 +22,7 @@
   },
   "anvil_cost": 2,
   "slots": [
-    "mainhand"
+    "any"
   ],
-  "exclusive_set": "#servermod:special"
+  "exclusive_set": "#log_servermod:special"
 }

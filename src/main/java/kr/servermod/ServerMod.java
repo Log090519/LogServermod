@@ -26,7 +26,7 @@ import org.slf4j.LoggerFactory;
 
 public class ServerMod implements ModInitializer {
 
-    public static final String MOD_ID = "servermod";
+    public static final String MOD_ID = "log_servermod";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     private final Database database = new Database();
