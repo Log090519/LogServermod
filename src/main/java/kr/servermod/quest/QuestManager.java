@@ -711,6 +711,12 @@ public class QuestManager {
             return;
         }
 
+        // 경매 알림 같은 것이 위아래로 끼면 어느 줄이 무슨 소리인지 알기 어렵다.
+        // 머리글 한 줄로 묶어준다.
+        player.sendSystemMessage(Component
+                .literal("아직 끝내지 못한 퀘스트가 존재합니다.")
+                .withStyle(ChatFormatting.GOLD));
+
         player.sendSystemMessage(Component
                 .literal(quest.title() + " ")
                 .withStyle(difficulty.color())
