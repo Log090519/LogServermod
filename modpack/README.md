@@ -45,19 +45,42 @@ curl -sL -o /tmp/x.jar "<새 url>" && sha512sum /tmp/x.jar
 
 ---
 
-## 호스팅
+## 호스팅 — GitHub Pages (2026-09-19 결정)
 
-`pack/` 안의 파일을 **그대로** 서빙하기만 하면 된다. 정적이면 뭐든 된다.
+배포용 저장소는 `../ServerModPack` 에 따로 있다. 모드 소스와 섞지 않는다 —
+우리 jar 이 14MB 라 판올림마다 히스토리에 쌓이기 때문이다.
 
-- **GitHub Pages** — 저장소 하나 파서 `pack/` 내용을 넣고 Pages 를 켜면
-  `https://<계정>.github.io/<저장소>/pack.toml` 이 팩 주소가 된다. 무료.
-- 이미 쓰는 웹서버가 있으면 그냥 정적 경로에 복사해도 된다.
+### 처음 한 번
 
-> ⚠️ 우리 jar 이 14MB 쯤 된다(SQLite JDBC 포함). 판올림마다 저장소에 쌓이므로
-> **모드 소스 저장소와는 분리**하는 편이 낫다. `modpack/.gitignore` 가 소스 쪽에서는
-> jar 을 빼두고 있다.
+1. GitHub 에서 **public** 저장소를 하나 만든다 (예: `log-servermod-pack`).
+   Pages 는 무료 계정에서 public 저장소만 지원한다.
+2. 로컬 저장소에 연결하고 올린다:
+   ```bash
+   git -C ../ServerModPack remote add origin https://github.com/<계정>/<저장소>.git
+   git -C ../ServerModPack push -u origin main
+   ```
+3. 저장소 **Settings → Pages** 에서 Source 를 `Deploy from a branch`,
+   브랜치를 `main` / `/ (root)` 로 둔다.
+4. 1~2분 뒤 팩 주소가 열린다:
+   ```
+   https://<계정>.github.io/<저장소>/pack.toml
+   ```
+   브라우저로 열어서 TOML 내용이 그대로 보이면 성공이다.
+5. 그 주소를 `prism/instance.cfg` 의 `PACK_URL` 자리에 넣는다.
 
----
+### 그 뒤로는
+
+```bash
+./gradlew build
+python modpack/tools/release.py
+python modpack/tools/publish.py --push
+```
+
+`publish.py` 가 `pack/` 을 배포 저장소로 복사하고(빠진 파일은 지운다) 커밋·푸시한다.
+`--push` 를 빼면 커밋만 하고 멈춘다.
+
+> ⚠️ 저장소가 public 이라 jar 이 누구나 받을 수 있다. 어차피 유저 전원에게 배포하는
+> 파일이라 문제는 없지만, 비공개로 두고 싶으면 Pages 대신 다른 정적 호스팅을 써야 한다.
 
 ## 유저 설치 (1회)
 
