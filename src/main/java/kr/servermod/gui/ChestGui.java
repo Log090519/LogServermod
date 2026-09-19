@@ -1,6 +1,6 @@
 package kr.servermod.gui;
 
-import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
@@ -12,63 +12,91 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * 서버 측에서만 도는 상자 모양 GUI.
+ * 서버 측에서만 도는 상자 모양 창. Bukkit 의 {@code createInventory} +
+ * {@code InventoryClickEvent} 조합을 Fabric 에서 대체하는 최소 구현이다.
+ * 클라이언트는 평범한 상자 화면을 그리므로 클라이언트 측 코드가 필요 없다.
  *
- * Bukkit 의 {@code Bukkit.createInventory} + {@code InventoryClickEvent} 조합을
- * Fabric 에서 대체하는 최소 구현. 클라이언트는 평범한 상자 화면을 그리므로
- * 클라이언트 측 코드가 전혀 필요 없다 (모드를 안 깐 사람도 보임).
+ * <p>설계에서 두 가지가 중요하다.
  *
- * 핵심은 {@link Menu#clicked}에서 바닐라 동작을 아예 실행하지 않는 것 —
- * 그래서 진열된 아이템을 꺼내갈 수 없다. Bukkit 의 event.setCancelled(true) 에 해당한다.
+ * <p>1. {@link Menu#clicked}에서 바닐라 동작을 아예 실행하지 않는다 —
+ * 그래서 진열된 아이템을 꺼내갈 수 없다. Bukkit 의 {@code setCancelled(true)} 에 해당한다.
+ *
+ * <p>2. 화면을 옮길 때 창을 다시 열지 않는다. {@code openMenu} 는 기존 창을 닫고 새로 여는데,
+ * 그 과정에서 클라이언트가 마우스를 붙잡았다 놓으면서 커서가 화면 중앙으로 튄다.
+ * 대신 창 하나를 유지한 채 {@link #setPage}로 내용과 제목만 바꾼다.
  */
-public abstract class ChestGui {
+public final class ChestGui {
 
     /** 세 줄짜리 상자 = 27칸. 레거시가 전부 27칸을 썼다. */
     public static final int ROWS = 3;
     public static final int SIZE = ROWS * 9;
 
-    protected final SimpleContainer container = new SimpleContainer(SIZE);
+    private final SimpleContainer container = new SimpleContainer(SIZE);
+    private final ServerPlayer player;
 
-    /** 화면 제목 */
-    protected abstract Component title();
+    private GuiPage page;
+    private Menu menu;
 
-    /** 열릴 때마다 호출 — 이 안에서 {@link #set}으로 칸을 채운다. */
-    protected abstract void build(ServerPlayer player);
+    private ChestGui(ServerPlayer player) {
+        this.player = player;
+    }
 
-    /**
-     * 진열칸을 눌렀을 때.
-     *
-     * @param slot       0 ~ 26 (플레이어 인벤토리 클릭은 여기까지 오지 않는다)
-     * @param rightClick 우클릭이면 true (레거시의 isRightClick 대응)
-     */
-    protected abstract void onClick(ServerPlayer player, int slot, boolean rightClick);
+    /** 새 창을 연다. 이 시점엔 커서가 중앙으로 가는데, 상자를 여는 동작이라 자연스럽다. */
+    public static ChestGui open(ServerPlayer player, GuiPage page) {
 
-    public void open(ServerPlayer player) {
-        container.clearContent();
-        build(player);
+        ChestGui gui = new ChestGui(player);
+        gui.page = page;
+        gui.rebuild();
 
         player.openMenu(new SimpleMenuProvider(
-                (syncId, inventory, p) -> new Menu(syncId, inventory, this),
-                title()
+                (syncId, inventory, p) -> {
+                    gui.menu = new Menu(syncId, inventory, gui);
+                    return gui.menu;
+                },
+                page.title()
         ));
+
+        return gui;
     }
 
     /**
-     * 화면을 다시 열지 않고 내용만 새로 그린다.
+     * 창을 닫지 않고 페이지만 갈아끼운다 — 마우스 커서가 그대로 유지된다.
      *
-     * 같은 화면을 {@link #open}으로 다시 열면 클라이언트가 화면을 새로 만들면서
-     * 마우스 커서가 화면 중앙으로 튄다. 1개 판매 후 보유량만 갱신하는 것처럼
-     * 화면이 바뀌지 않는 경우에는 이 쪽을 쓴다.
+     * 제목은 이미 열려 있는 창에 open-screen 패킷을 다시 보내 바꾼다. 닫기 패킷이 가지 않으므로
+     * 클라이언트는 화면만 다시 그리고 마우스는 건드리지 않는다.
      */
-    public void refresh(ServerPlayer player) {
-        container.clearContent();
-        build(player);
+    public void setPage(GuiPage next) {
+
+        this.page = next;
+        rebuild();
+
+        // 어쩌다 창이 닫혀 있으면(F키 등) 새로 여는 수밖에 없다
+        if (menu == null || player.containerMenu != menu) {
+            open(player, next);
+            return;
+        }
+
+        player.connection.send(new ClientboundOpenScreenPacket(
+                menu.containerId, menu.getType(), next.title()
+        ));
+
+        menu.sendAllDataToRemote();
     }
 
-    protected void set(int slot, ItemStack stack) {
+    /** 페이지는 그대로 두고 내용만 다시 그린다 (보유량 갱신 등). */
+    public void refresh() {
+        rebuild();
+    }
+
+    public void set(int slot, ItemStack stack) {
         if (slot >= 0 && slot < SIZE) {
             container.setItem(slot, stack);
         }
+    }
+
+    private void rebuild() {
+        container.clearContent();
+        page.build(player, this);
     }
 
     /**
@@ -126,7 +154,7 @@ public abstract class ChestGui {
             // 진열칸을 눌렀을 때만 반응. 나머지(플레이어 인벤토리, 화면 밖)는 그냥 무시한다.
             if (slotId >= 0 && slotId < SIZE) {
                 // button 0 = 좌클릭, 1 = 우클릭
-                gui.onClick(serverPlayer, slotId, button == 1);
+                gui.page.onClick(serverPlayer, gui, slotId, button == 1);
             }
 
             // 바닐라 클릭 처리를 호출하지 않으므로 아이템은 움직이지 않는다.

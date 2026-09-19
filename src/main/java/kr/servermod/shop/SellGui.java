@@ -2,6 +2,7 @@ package kr.servermod.shop;
 
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
+import kr.servermod.gui.GuiPage;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,10 +20,6 @@ public final class SellGui {
     private static final int ITEM_ROW = 1;
 
     private SellGui() {
-    }
-
-    public static void openCategories(ServerPlayer player, ShopManager shop) {
-        new Categories(shop).open(player);
     }
 
     /** 판매 카테고리. 품목 목록과 화면 제목을 함께 들고 다닌다. */
@@ -53,7 +50,7 @@ public final class SellGui {
     // 1단계 — 카테고리
     // =========================
 
-    private static final class Categories extends ChestGui {
+    static final class Categories implements GuiPage {
 
         private static final int SLOT_ORES = 10;
         private static final int SLOT_CROPS = 13;
@@ -61,33 +58,33 @@ public final class SellGui {
 
         private final ShopManager shop;
 
-        private Categories(ShopManager shop) {
+        Categories(ShopManager shop) {
             this.shop = shop;
         }
 
         @Override
-        protected Component title() {
+        public Component title() {
             return Component.literal("판매");
         }
 
         @Override
-        protected void build(ServerPlayer player) {
+        public void build(ServerPlayer player, ChestGui gui) {
 
-            set(SLOT_ORES, GuiItems.of(Items.DIAMOND, GuiItems.text("광물", ChatFormatting.AQUA)));
-            set(SLOT_CROPS, GuiItems.of(Items.WHEAT, GuiItems.text("농작물", ChatFormatting.GREEN)));
-            set(SLOT_FISH, GuiItems.of(Items.COD, GuiItems.text("어류", ChatFormatting.BLUE)));
+            gui.set(SLOT_ORES, GuiItems.of(Items.DIAMOND, GuiItems.text("광물", ChatFormatting.AQUA)));
+            gui.set(SLOT_CROPS, GuiItems.of(Items.WHEAT, GuiItems.text("농작물", ChatFormatting.GREEN)));
+            gui.set(SLOT_FISH, GuiItems.of(Items.COD, GuiItems.text("어류", ChatFormatting.BLUE)));
 
-            set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
+            gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
         }
 
         @Override
-        protected void onClick(ServerPlayer player, int slot, boolean rightClick) {
+        public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
 
             switch (slot) {
-                case SLOT_ORES -> new ItemList(shop, Category.ORES).open(player);
-                case SLOT_CROPS -> new ItemList(shop, Category.CROPS).open(player);
-                case SLOT_FISH -> new ItemList(shop, Category.FISH).open(player);
-                case SLOT_BACK -> ShopGui.open(player, shop);
+                case SLOT_ORES -> gui.setPage(new ItemList(shop, Category.ORES));
+                case SLOT_CROPS -> gui.setPage(new ItemList(shop, Category.CROPS));
+                case SLOT_FISH -> gui.setPage(new ItemList(shop, Category.FISH));
+                case SLOT_BACK -> gui.setPage(new ShopGui(shop));
                 default -> {
                 }
             }
@@ -98,7 +95,7 @@ public final class SellGui {
     // 2단계 — 품목 목록
     // =========================
 
-    private static final class ItemList extends ChestGui {
+    private static final class ItemList implements GuiPage {
 
         private final ShopManager shop;
         private final Category category;
@@ -109,12 +106,12 @@ public final class SellGui {
         }
 
         @Override
-        protected Component title() {
+        public Component title() {
             return Component.literal(category.title);
         }
 
         @Override
-        protected void build(ServerPlayer player) {
+        public void build(ServerPlayer player, ChestGui gui) {
 
             int[] slots = ChestGui.centeredSlots(category.items.size(), ITEM_ROW);
 
@@ -122,7 +119,7 @@ public final class SellGui {
 
                 Item item = category.items.get(i);
 
-                set(slots[i], GuiItems.of(item,
+                gui.set(slots[i], GuiItems.of(item,
                         Component.literal(ShopCatalog.name(item)).withStyle(ChatFormatting.WHITE),
                         List.of(
                                 GuiItems.gray("보유량: ")
@@ -141,14 +138,14 @@ public final class SellGui {
                         )));
             }
 
-            set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
+            gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
         }
 
         @Override
-        protected void onClick(ServerPlayer player, int slot, boolean rightClick) {
+        public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
 
             if (slot == SLOT_BACK) {
-                new Categories(shop).open(player);
+                gui.setPage(new Categories(shop));
                 return;
             }
 
@@ -159,14 +156,13 @@ public final class SellGui {
             }
 
             if (rightClick) {
-                new Quantity(shop, item).open(player);
+                gui.setPage(new Quantity(shop, item));
                 return;
             }
 
-            // 화면을 다시 열면 마우스가 중앙으로 튀므로 내용만 갱신한다
-            if (sell(player, shop, item, 1)) {
-                refresh(player);
-            }
+            // 화면을 다시 열지 않고 내용만 갱신한다
+            sell(player, shop, item, 1);
+            gui.refresh();
         }
     }
 
@@ -174,7 +170,7 @@ public final class SellGui {
     // 3단계 — 수량 선택
     // =========================
 
-    private static final class Quantity extends ChestGui {
+    private static final class Quantity implements GuiPage {
 
         private static final int SLOT_INFO = 4;
         private static final int SLOT_16 = 10;
@@ -191,14 +187,14 @@ public final class SellGui {
         }
 
         @Override
-        protected Component title() {
+        public Component title() {
             return Component.literal("판매 수량 - " + ShopCatalog.name(item));
         }
 
         @Override
-        protected void build(ServerPlayer player) {
+        public void build(ServerPlayer player, ChestGui gui) {
 
-            set(SLOT_INFO, GuiItems.of(item,
+            gui.set(SLOT_INFO, GuiItems.of(item,
                     Component.literal(ShopCatalog.name(item)).withStyle(ChatFormatting.WHITE),
                     List.of(
                             GuiItems.gray("보유량: ")
@@ -211,23 +207,19 @@ public final class SellGui {
                                             .withStyle(ChatFormatting.YELLOW))
                     )));
 
-            set(SLOT_16, GuiItems.of(Items.IRON_BLOCK,
-                    GuiItems.text("16개 판매", ChatFormatting.YELLOW)));
-            set(SLOT_32, GuiItems.of(Items.GOLD_BLOCK,
-                    GuiItems.text("32개 판매", ChatFormatting.YELLOW)));
-            set(SLOT_64, GuiItems.of(Items.DIAMOND_BLOCK,
-                    GuiItems.text("64개 판매", ChatFormatting.YELLOW)));
-            set(SLOT_ALL, GuiItems.of(Items.CHEST,
-                    GuiItems.text("전부 판매", ChatFormatting.YELLOW)));
+            gui.set(SLOT_16, GuiItems.of(Items.IRON_BLOCK, GuiItems.text("16개 판매", ChatFormatting.YELLOW)));
+            gui.set(SLOT_32, GuiItems.of(Items.GOLD_BLOCK, GuiItems.text("32개 판매", ChatFormatting.YELLOW)));
+            gui.set(SLOT_64, GuiItems.of(Items.DIAMOND_BLOCK, GuiItems.text("64개 판매", ChatFormatting.YELLOW)));
+            gui.set(SLOT_ALL, GuiItems.of(Items.CHEST, GuiItems.text("전부 판매", ChatFormatting.YELLOW)));
 
-            set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
+            gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
         }
 
         @Override
-        protected void onClick(ServerPlayer player, int slot, boolean rightClick) {
+        public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
 
             if (slot == SLOT_BACK) {
-                new ItemList(shop, Category.of(item)).open(player);
+                gui.setPage(new ItemList(shop, Category.of(item)));
                 return;
             }
 
@@ -249,8 +241,8 @@ public final class SellGui {
                 return;
             }
 
-            player.closeContainer();
             sell(player, shop, item, amount);
+            gui.setPage(new ItemList(shop, Category.of(item)));
         }
     }
 
