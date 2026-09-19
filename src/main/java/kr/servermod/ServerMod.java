@@ -5,6 +5,8 @@ import kr.servermod.coin.CoinManager;
 import kr.servermod.database.Database;
 import kr.servermod.enchant.EnchantManager;
 import kr.servermod.enchant.ModItems;
+import kr.servermod.npc.NpcCommand;
+import kr.servermod.npc.NpcManager;
 import kr.servermod.plot.PlotAuctionManager;
 import kr.servermod.plot.PlotCommand;
 import kr.servermod.plot.PlotManager;
@@ -36,6 +38,7 @@ public class ServerMod implements ModInitializer {
     private PlotManager plotManager;
     private PlotAuctionManager auctionManager;
     private QuestManager questManager;
+    private NpcManager npcManager;
     private final EnchantManager enchantManager = new EnchantManager();
 
     @Override
@@ -60,6 +63,7 @@ public class ServerMod implements ModInitializer {
         plotManager = new PlotManager(database, coinManager);
         auctionManager = new PlotAuctionManager(database, coinManager, plotManager);
         questManager = new QuestManager(database, coinManager);
+        npcManager = new NpcManager(shopManager, plotManager, auctionManager, questManager);
 
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             if (!database.connect()) {
@@ -74,6 +78,8 @@ public class ServerMod implements ModInitializer {
             questManager.onServerStarted(server);
             // 인챈트는 데이터팩 레지스트리라 서버가 뜬 뒤에야 조회할 수 있다
             enchantManager.onServerStarted(server);
+            // 안내 주민은 월드가 열린 뒤에 세운다
+            npcManager.onServerStarted(server);
         });
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> database.disconnect());
@@ -82,11 +88,13 @@ public class ServerMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             plotManager.tick();
             auctionManager.tick();
+            npcManager.tick();
         });
 
         new PlotProtection(plotManager).register();
         questManager.register();
         enchantManager.register();
+        npcManager.register();
 
         // 접속 시 플레이어 레코드 확보 + 이름 갱신 (레거시 PlayerListener 와 동일한 역할)
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -99,6 +107,7 @@ public class ServerMod implements ModInitializer {
             ShopCommand.register(dispatcher, shopManager);
             PlotCommand.register(dispatcher, plotManager, auctionManager);
             QuestCommand.register(dispatcher, questManager);
+            NpcCommand.register(dispatcher, npcManager);
         });
 
         LOGGER.info("ServerMod 초기화 완료");

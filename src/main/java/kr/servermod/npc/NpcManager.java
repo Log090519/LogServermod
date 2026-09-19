@@ -1,0 +1,297 @@
+package kr.servermod.npc;
+
+import kr.servermod.ServerMod;
+import kr.servermod.plot.PlotAuctionManager;
+import kr.servermod.plot.PlotGui;
+import kr.servermod.plot.PlotManager;
+import kr.servermod.quest.QuestGui;
+import kr.servermod.quest.QuestManager;
+import kr.servermod.shop.ShopGui;
+import kr.servermod.shop.ShopManager;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.level.entity.EntityTypeTest;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 상점·퀘스트·부지를 열어주는 안내 주민 세 명.
+ *
+ * <p>레거시와 달리 좌표가 설정 파일에 있고({@link NpcConfig}), 서버가 뜰 때와 5초마다
+ * "있어야 할 자리에 있는지"를 확인한다. 밀려났으면 제자리로 돌려놓고, 사라졌으면 다시
+ * 세운다. 주민 자체는 바닐라 주민이라 클라이언트가 따로 알 것이 없다.
+ */
+public class NpcManager {
+
+    /** 자리 점검 주기. 매 틱 돌 이유가 없다. */
+    private static final int CHECK_INTERVAL_TICKS = 100;
+
+    private final ShopManager shop;
+    private final PlotManager plots;
+    private final PlotAuctionManager auctions;
+    private final QuestManager quests;
+
+    private Map<NpcType, NpcPosition> positions;
+
+    private MinecraftServer server;
+    private int sinceLastCheck;
+
+    public NpcManager(ShopManager shop, PlotManager plots,
+                      PlotAuctionManager auctions, QuestManager quests) {
+
+        this.shop = shop;
+        this.plots = plots;
+        this.auctions = auctions;
+        this.quests = quests;
+    }
+
+    // =========================
+    // 수명주기
+    // =========================
+
+    public void onServerStarted(MinecraftServer server) {
+
+        this.server = server;
+        this.positions = NpcConfig.load();
+
+        for (NpcType type : NpcType.values()) {
+            // 서버가 막 떴을 땐 청크가 안 열려 있으므로 직접 연다 (레거시도 그랬다)
+            ensure(type, true);
+        }
+    }
+
+    public void tick() {
+
+        if (server == null || ++sinceLastCheck < CHECK_INTERVAL_TICKS) {
+            return;
+        }
+
+        sinceLastCheck = 0;
+
+        for (NpcType type : NpcType.values()) {
+            // 여기서는 청크를 억지로 열지 않는다 — 아무도 없는 곳을 계속 로드할 이유가 없다
+            ensure(type, false);
+        }
+    }
+
+    public void register() {
+
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+
+            if (level.isClientSide() || !(player instanceof ServerPlayer serverPlayer)) {
+                return InteractionResult.PASS;
+            }
+
+            if (!(entity instanceof Villager villager)) {
+                return InteractionResult.PASS;
+            }
+
+            NpcType type = typeOf(villager);
+
+            if (type == null) {
+                return InteractionResult.PASS;
+            }
+
+            // 양손 모두 들어오므로 한쪽만 처리한다. 그래도 둘 다 막아야
+            // 바닐라 거래 화면이나 이름표가 끼어들지 않는다.
+            if (hand == InteractionHand.MAIN_HAND) {
+                open(serverPlayer, type);
+            }
+
+            return InteractionResult.SUCCESS;
+        });
+    }
+
+    private void open(ServerPlayer player, NpcType type) {
+
+        switch (type) {
+            case SHOP -> ShopGui.open(player, shop);
+            case QUEST -> QuestGui.open(player, quests);
+            case PLOT -> PlotGui.open(player, plots, auctions);
+        }
+    }
+
+    private static NpcType typeOf(Villager villager) {
+
+        var tags = villager.entityTags();
+
+        if (tags.isEmpty()) {
+            return null;
+        }
+
+        for (NpcType type : NpcType.values()) {
+            if (tags.contains(type.tag())) {
+                return type;
+            }
+        }
+
+        return null;
+    }
+
+    // =========================
+    // 자리 맞추기
+    // =========================
+
+    /**
+     * NPC 하나를 있어야 할 상태로 만든다.
+     *
+     * @param loadChunk 청크가 닫혀 있으면 열어서라도 확인할지. 서버 기동 때만 true.
+     */
+    private void ensure(NpcType type, boolean loadChunk) {
+
+        ServerLevel level = server.overworld();
+        NpcPosition position = positions.get(type);
+
+        if (position == null) {
+            return;
+        }
+
+        BlockPos blockPos = position.blockPos();
+
+        if (loadChunk) {
+            level.getChunkAt(blockPos);
+        } else if (!level.isLoaded(blockPos)) {
+            return;
+        }
+
+        List<Villager> found = find(level, type);
+
+        if (found.isEmpty()) {
+            spawn(level, type, position);
+            ServerMod.LOGGER.info("{} NPC 를 {} 에 세웠습니다.",
+                    type.displayName(), position.describe());
+            return;
+        }
+
+        Villager npc = found.getFirst();
+
+        // 어쩌다 둘 이상 생겼으면 하나만 남긴다
+        for (int i = 1; i < found.size(); i++) {
+            found.get(i).discard();
+        }
+
+        if (position.isFarFrom(npc.getX(), npc.getY(), npc.getZ())) {
+            npc.snapTo(position.x(), position.y(), position.z(), position.yaw(), 0.0F);
+            npc.setYHeadRot(position.yaw());
+        }
+    }
+
+    /** 로드된 청크 안에서 해당 태그가 붙은 주민을 전부 찾는다. */
+    private static List<Villager> find(ServerLevel level, NpcType type) {
+
+        return new ArrayList<>(level.getEntities(
+                EntityTypeTest.forClass(Villager.class),
+                villager -> villager.entityTags().contains(type.tag())));
+    }
+
+    private static void spawn(ServerLevel level, NpcType type, NpcPosition position) {
+
+        Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+
+        if (villager == null) {
+            ServerMod.LOGGER.error("{} NPC 를 만들지 못했습니다.", type.displayName());
+            return;
+        }
+
+        villager.snapTo(position.x(), position.y(), position.z(), position.yaw(), 0.0F);
+        villager.setYHeadRot(position.yaw());
+
+        villager.setVillagerData(villager.getVillagerData()
+                .withProfession(level.registryAccess(), type.profession()));
+
+        // 직업을 확정해두지 않으면 일자리 블록을 찾아 스스로 바꾸려 든다
+        villager.setVillagerDataFinalized(true);
+
+        villager.setNoAi(true);
+        villager.setInvulnerable(true);
+        villager.setSilent(true);
+        villager.setPersistenceRequired();
+
+        villager.setCustomName(type.nameTag());
+        villager.setCustomNameVisible(true);
+
+        villager.addTag(type.tag());
+
+        level.addFreshEntity(villager);
+    }
+
+    // =========================
+    // 명령용
+    // =========================
+
+    /** 서 있는 자리에 다시 세운다. 기존 것은 치우고 좌표는 설정에 저장한다. */
+    public void placeAt(ServerPlayer player, NpcType type) {
+
+        ServerLevel level = player.level() instanceof ServerLevel serverLevel
+                ? serverLevel
+                : server.overworld();
+
+        NpcPosition position = new NpcPosition(
+                player.getX(), player.getY(), player.getZ(), player.getYRot());
+
+        remove(type);
+
+        positions.put(type, position);
+        NpcConfig.save(positions);
+
+        spawn(level, type, position);
+    }
+
+    /** 실제로 지운 수를 돌려준다. 좌표 설정은 그대로 둔다. */
+    public int remove(NpcType type) {
+
+        ServerLevel level = server.overworld();
+
+        NpcPosition position = positions.get(type);
+
+        if (position != null) {
+            level.getChunkAt(position.blockPos());
+        }
+
+        List<Villager> found = find(level, type);
+
+        for (Villager villager : found) {
+            villager.discard();
+        }
+
+        return found.size();
+    }
+
+    /** 설정에 적힌 자리. */
+    public NpcPosition positionOf(NpcType type) {
+        return positions.get(type);
+    }
+
+    /** 지금 월드에 실제로 서 있는지 (청크가 닫혀 있으면 열어서 확인한다). */
+    public boolean isPresent(NpcType type) {
+
+        ServerLevel level = server.overworld();
+        NpcPosition position = positions.get(type);
+
+        if (position != null) {
+            level.getChunkAt(position.blockPos());
+        }
+
+        return !find(level, type).isEmpty();
+    }
+
+    /** 설정 파일을 다시 읽고 세 명을 전부 맞춘다. */
+    public void reload() {
+
+        positions = NpcConfig.load();
+
+        for (NpcType type : NpcType.values()) {
+            ensure(type, true);
+        }
+    }
+}

@@ -8,7 +8,7 @@ import net.minecraft.commands.Commands;
 /**
  * /shop — 상점 화면을 연다.
  *
- * 레거시에서는 NPC 를 우클릭해야만 열렸는데, NPC 이식이 아직이라 우선 명령어로 연다.
+ * 레거시처럼 상점 NPC 를 우클릭해도 열리고, 명령어로도 열린다.
  * NPC 를 이식한 뒤에도 이 명령어는 남겨두면 테스트가 편하다.
  */
 public final class ShopCommand {

@@ -20,7 +20,7 @@ import net.minecraft.world.entity.EntityType;
  * /quest debug pickup   아이템 주울 때마다 채팅 표시     (관리자)
  * </pre>
  *
- * NPC 이식 전이라 명령으로 연다.
+ * 안내 주민(퀘스트 NPC)을 우클릭해도 같은 화면이 열린다.
  */
 public final class QuestCommand {
 
