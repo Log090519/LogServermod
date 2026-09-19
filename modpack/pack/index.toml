@@ -1,0 +1,15 @@
+hash-format = "sha256"
+
+[[files]]
+file = "mods/fabric-api.pw.toml"
+hash = "157e33ac75a48a7623ff36507fabb5a79553ca4dab0f09a8a9bb60def6975233"
+metafile = true
+
+[[files]]
+file = "mods/farmers-delight.pw.toml"
+hash = "9ba07f4c557bf90e2a5d7c6dc1b8b8a7d48051d40d2b7f27a65518223c64e9f4"
+metafile = true
+
+[[files]]
+file = "mods/Log_ServerMod-0.5.3.jar"
+hash = "108ef54c1f41dc7076326358deccdf619c97c8b1c5d913fa699020315cb75e1a"
