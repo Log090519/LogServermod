@@ -31,12 +31,12 @@ public final class QuestCommand {
 
         dispatcher.register(
                 Commands.literal("quest")
-                        // 화면은 퀘스트 NPC 우클릭으로만 연다
+                        // 화면은 퀘스트 NPC 우클릭으로 연다. 남은 건 관리용뿐이라
+                        // 뿌리에서 막아 일반 플레이어 탭완성에 안 뜨게 한다.
+                        .requires(QuestCommand::isAdmin)
                         .then(Commands.literal("reload")
-                                .requires(QuestCommand::isAdmin)
                                 .executes(ctx -> reload(ctx.getSource(), quests)))
                         .then(Commands.literal("debug")
-                                .requires(QuestCommand::isAdmin)
                                 .executes(ctx -> debug(ctx.getSource(), quests))
                                 .then(Commands.literal("pickup")
                                         .executes(ctx -> togglePickup(ctx.getSource(), quests))))
