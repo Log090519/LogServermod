@@ -574,14 +574,11 @@ public class QuestManager {
 
         bar.setColor(done ? BossEvent.BossBarColor.GREEN : difficulty.barColor());
 
-        bar.setName(done
-                ? Component.literal("✔ ").withStyle(ChatFormatting.GREEN)
-                        .append(Component.literal(quest.title() + " 완료! ")
-                                .withStyle(ChatFormatting.WHITE))
-                        .append(Component.literal("/quest 에서 " + quest.reward() + " 코인 수령")
-                                .withStyle(ChatFormatting.YELLOW))
-                : Component.literal(quest.title() + " ").withStyle(ChatFormatting.WHITE)
-                        .append(Component.literal(progress + " / " + quest.amount())
+        bar.setName(Component.literal(quest.title() + " ")
+                .withStyle(ChatFormatting.WHITE)
+                .append(done
+                        ? Component.literal("✔ 완료").withStyle(ChatFormatting.GREEN)
+                        : Component.literal(progress + " / " + quest.amount())
                                 .withStyle(ChatFormatting.YELLOW)));
 
         bar.setProgress(done ? 1.0F : Math.min(1.0F, (float) progress / quest.amount()));
