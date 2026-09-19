@@ -7,6 +7,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permissions;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -29,6 +30,8 @@ public class PlotAuctionManager {
     public static final long LISTING_FEE = 3_000L;
     public static final long MIN_STARTING_PRICE = 40_000L;
     public static final long MIN_BID_INCREMENT = 1_000L;
+    /** 우클릭 한 번에 올리는 폭. 좌클릭은 {@link #MIN_BID_INCREMENT} 만큼만 올린다. */
+    public static final long JUMP_BID_INCREMENT = 10_000L;
     public static final double SALE_FEE_RATE = 0.03;
     public static final double FAILED_LISTING_REFUND_RATE = 0.95;
 
@@ -304,6 +307,30 @@ public class PlotAuctionManager {
         SUCCESS, NOT_OWNER, ALREADY_LISTED, ON_COOLDOWN, NOT_ENOUGH_COINS
     }
 
+    /**
+     * 경매 절차가 걸려 있어 부지를 반납하거나 다른 방법으로 넘길 수 없는 상태인지.
+     * 유찰 후 쿨다운(COOLDOWN)은 경매가 이미 끝난 상태라 잠그지 않는다.
+     */
+    public boolean isInProgress(int plotId) {
+
+        PlotAuction auction = getAuction(plotId);
+
+        return auction != null && auction.state != AuctionState.COOLDOWN;
+    }
+
+    /**
+     * 부지가 주인 손을 떠날 때(반납 등) 남아 있는 쿨다운 기록을 지운다.
+     * 안 지우면 다음 주인이 자기와 무관한 4시간 재등록 대기에 걸린다.
+     */
+    public void onPlotReleased(int plotId) {
+
+        PlotAuction auction = getAuction(plotId);
+
+        if (auction != null && auction.state == AuctionState.COOLDOWN) {
+            deleteAuction(plotId);
+        }
+    }
+
     public ListingResult requestAuction(ServerPlayer seller, int plotId, boolean resetOnSale) {
 
         Plot plot = plotManager.getPlot(plotId);
@@ -340,6 +367,12 @@ public class PlotAuctionManager {
         auction.state = AuctionState.PENDING_APPROVAL;
 
         save(auction);
+
+        notifyAdmins(plotId + "번 부지 경매 신청이 들어왔습니다. (신청자 "
+                        + seller.nameAndId().name()
+                        + (resetOnSale ? ", 초기화 후 판매)" : ", 부지 유지)")
+                        + " - /plot auction viewpending 으로 확인",
+                ChatFormatting.LIGHT_PURPLE, seller.getUUID());
 
         return ListingResult.SUCCESS;
     }
@@ -467,13 +500,34 @@ public class PlotAuctionManager {
         return BidResult.SUCCESS;
     }
 
+    /** 현재가. 아직 입찰이 없으면 시작가. */
+    public long getCurrentPrice(PlotAuction auction) {
+
+        if (auction.currentBid != null) {
+            return auction.currentBid;
+        }
+
+        return auction.startingPrice != null ? auction.startingPrice : MIN_STARTING_PRICE;
+    }
+
+    /** 좌클릭(최소) 입찰액. 첫 입찰이면 시작가 그대로, 아니면 현재가 +1,000. */
     public long getMinimumNextBid(PlotAuction auction) {
 
         if (auction.currentBid != null) {
             return auction.currentBid + MIN_BID_INCREMENT;
         }
 
-        return auction.startingPrice != null ? auction.startingPrice : MIN_STARTING_PRICE;
+        return getCurrentPrice(auction);
+    }
+
+    /**
+     * 우클릭(큰 폭) 입찰액. <b>현재가</b> 기준으로 딱 10,000 을 올린다.
+     *
+     * 예전엔 "최소 입찰가 + 9,000" 으로 계산해서 첫 입찰일 때만 시작가 대비 9,000 이
+     * 오르는 어중간한 금액이 나왔다. 현재가 기준으로 바꿔 항상 떨어지는 수가 되게 했다.
+     */
+    public long getJumpBid(PlotAuction auction) {
+        return getCurrentPrice(auction) + JUMP_BID_INCREMENT;
     }
 
     // =========================
@@ -593,6 +647,32 @@ public class PlotAuctionManager {
 
         if (player != null) {
             player.sendSystemMessage(Component.literal(message).withStyle(color));
+        }
+    }
+
+    /**
+     * 접속 중인 관리자 전원에게 알린다. 승인 대기가 쌓인 줄 모르고 지나치지 않도록.
+     * 그때 접속해 있지 않았던 관리자를 위해 콘솔에도 남긴다.
+     */
+    private void notifyAdmins(String message, ChatFormatting color, UUID except) {
+
+        ServerMod.LOGGER.info(message);
+
+        if (server == null) {
+            return;
+        }
+
+        Component text = Component.literal(message).withStyle(color);
+
+        for (ServerPlayer admin : server.getPlayerList().getPlayers()) {
+
+            if (admin.getUUID().equals(except)) {
+                continue;
+            }
+
+            if (admin.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
+                admin.sendSystemMessage(text);
+            }
         }
     }
 

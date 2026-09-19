@@ -172,6 +172,14 @@ public final class PlotAuctionGui {
                     : GuiItems.gray("아직 입찰이 없습니다");
 
             long nextBid = auctions.getMinimumNextBid(auction);
+            long jumpBid = auctions.getJumpBid(auction);
+
+            Component priceLine = auction.currentBid != null
+                    ? GuiItems.gray("현재가: ").copy().append(Component
+                            .literal(auction.currentBid + " 코인").withStyle(ChatFormatting.YELLOW))
+                    : GuiItems.gray("현재가: ").copy().append(Component
+                            .literal(auction.startingPrice + " 코인 (시작가 그대로)")
+                            .withStyle(ChatFormatting.YELLOW));
 
             gui.set(SLOT_INFO, GuiItems.of(Items.PAPER,
                     Component.literal(plotId + "번 부지 경매").withStyle(ChatFormatting.WHITE),
@@ -180,6 +188,7 @@ public final class PlotAuctionGui {
                             GuiItems.gray("시작가: ").copy().append(Component
                                     .literal(auction.startingPrice + " 코인")
                                     .withStyle(ChatFormatting.WHITE)),
+                            priceLine,
                             bidderLine,
                             GuiItems.gray("마지막 입찰 후 3분간 추가 입찰이 없으면 낙찰됩니다"),
                             GuiItems.blank(),
@@ -188,14 +197,24 @@ public final class PlotAuctionGui {
                                             .withStyle(ChatFormatting.WHITE))
                     )));
 
+            // 첫 입찰은 시작가 그대로 넣는 것이 정상이라 좌클릭이 "안 오르는" 것처럼 보인다.
+            // 헷갈리지 않게 안내 문구를 붙였다.
+            Component leftLine = auction.currentBid != null
+                    ? GuiItems.gray("좌클릭: ").copy().append(Component
+                            .literal(nextBid + " 코인 (+" + PlotAuctionManager.MIN_BID_INCREMENT + ")")
+                            .withStyle(ChatFormatting.WHITE))
+                    : GuiItems.gray("좌클릭: ").copy().append(Component
+                            .literal(nextBid + " 코인 (시작가로 첫 입찰)")
+                            .withStyle(ChatFormatting.WHITE));
+
             gui.set(SLOT_BID, GuiItems.of(Items.WOOL.pick(DyeColor.LIME),
                     GuiItems.text("입찰하기", ChatFormatting.GREEN),
                     List.of(
                             GuiItems.blank(),
-                            GuiItems.gray("좌클릭: ").copy().append(Component
-                                    .literal(nextBid + " 코인").withStyle(ChatFormatting.WHITE)),
+                            leftLine,
                             GuiItems.gray("우클릭: ").copy().append(Component
-                                    .literal((nextBid + PlotAuctionManager.MIN_BID_INCREMENT * 9) + " 코인")
+                                    .literal(jumpBid + " 코인 (+"
+                                            + PlotAuctionManager.JUMP_BID_INCREMENT + ")")
                                     .withStyle(ChatFormatting.WHITE))
                     )));
 
@@ -221,13 +240,11 @@ public final class PlotAuctionGui {
                 return;
             }
 
-            long amount = auctions.getMinimumNextBid(auction);
-
             // 레거시는 쉬프트+클릭으로 크게 올렸는데, 쉬프트 클릭은 이제 GUI 에서 걸러지므로
-            // 우클릭을 같은 용도로 쓴다 (+1,000 / +10,000)
-            if (rightClick) {
-                amount += PlotAuctionManager.MIN_BID_INCREMENT * 9;
-            }
+            // 우클릭을 같은 용도로 쓴다. 표시된 금액과 어긋나지 않게 계산을 build() 와 공유한다.
+            long amount = rightClick
+                    ? auctions.getJumpBid(auction)
+                    : auctions.getMinimumNextBid(auction);
 
             switch (auctions.placeBid(player, plotId, amount)) {
                 case SUCCESS -> tell(player, plotId + "번 부지에 " + amount + " 코인으로 입찰했습니다.",

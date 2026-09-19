@@ -270,17 +270,32 @@ public final class PlotGui {
 
                 slotToPlot[slot] = plot.getId();
 
-                gui.set(slot, GuiItems.of(Items.WOOL.pick(DyeColor.BLUE),
-                        Component.literal(plot.getId() + "번 부지").withStyle(ChatFormatting.WHITE),
-                        List.of(
+                PlotAuctionManager.PlotAuction auction = auctions.getAuction(plot.getId());
+
+                boolean locked = auction != null
+                        && auction.state != PlotAuctionManager.AuctionState.COOLDOWN;
+
+                List<Component> lore = locked
+                        ? List.of(
+                                GuiItems.blank(),
+                                GuiItems.text(PlotAuctionManager.describeState(auction.state),
+                                        ChatFormatting.GOLD),
+                                GuiItems.blank(),
+                                GuiItems.text("경매가 끝날 때까지 반납할 수 없습니다",
+                                        ChatFormatting.RED))
+                        : List.of(
                                 GuiItems.blank(),
                                 GuiItems.text("내 소유 부지", ChatFormatting.AQUA),
                                 GuiItems.blank(),
                                 GuiItems.text("좌클릭 ", ChatFormatting.YELLOW)
                                         .copy().append(GuiItems.gray("- 반납")),
                                 GuiItems.text("우클릭 ", ChatFormatting.GOLD)
-                                        .copy().append(GuiItems.gray("- 경매 등록"))
-                        )));
+                                        .copy().append(GuiItems.gray("- 경매 등록")));
+
+                gui.set(slot, GuiItems.of(
+                        Items.WOOL.pick(locked ? DyeColor.ORANGE : DyeColor.BLUE),
+                        Component.literal(plot.getId() + "번 부지").withStyle(ChatFormatting.WHITE),
+                        lore));
 
                 slot++;
             }
@@ -306,14 +321,25 @@ public final class PlotGui {
                 return;
             }
 
+            int plotId = slotToPlot[slot];
+
             // 레거시는 쉬프트+클릭으로 경매 등록에 들어갔는데, 쉬프트 클릭은 이제 GUI 에서
             // 걸러지므로(Q·숫자키와 함께 차단) 우클릭을 같은 용도로 쓴다.
             if (rightClick) {
-                gui.setPage(new PlotAuctionGui.ListingChoice(plots, auctions, slotToPlot[slot]));
+                gui.setPage(new PlotAuctionGui.ListingChoice(plots, auctions, plotId));
                 return;
             }
 
-            gui.setPage(new Confirm(plots, auctions, slotToPlot[slot]));
+            // 경매에 올려둔 부지를 반납해버리면 낙찰자에게 넘길 부지가 사라진다
+            if (auctions.isInProgress(plotId)) {
+
+                player.sendSystemMessage(GuiItems.text(
+                        "경매가 진행 중인 부지는 반납할 수 없습니다.", ChatFormatting.RED));
+
+                return;
+            }
+
+            gui.setPage(new Confirm(plots, auctions, plotId));
         }
     }
 
@@ -379,11 +405,23 @@ public final class PlotGui {
                 return;
             }
 
+            if (auctions.isInProgress(plotId)) {
+
+                player.sendSystemMessage(GuiItems.text(
+                        "경매가 진행 중인 부지는 반납할 수 없습니다.", ChatFormatting.RED));
+
+                gui.setPage(new MyPlots(plots, auctions));
+                return;
+            }
+
             if (!plots.sellPlot(player.getUUID(), plotId)) {
                 player.sendSystemMessage(GuiItems.text("부지 반납에 실패했습니다.", ChatFormatting.RED));
                 player.closeContainer();
                 return;
             }
+
+            // 유찰 쿨다운 기록이 남아 있으면 다음 주인이 애먼 재등록 대기에 걸린다
+            auctions.onPlotReleased(plotId);
 
             player.sendSystemMessage(
                     Component.literal(plotId + "번 부지를 반납했습니다! ")
