@@ -57,19 +57,45 @@ public final class ModItems {
         ResourceKey<Item> key = ResourceKey.create(Registries.ITEM,
                 Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, path));
 
-        // 이름과 설명을 아이템 자체에 박아둔다. 언어 파일을 따로 두지 않으므로
-        // 클라이언트 언어 설정과 무관하게 항상 같은 이름으로 보인다.
-        Item item = new Item(new Item.Properties()
+        Item item = new NamedItem(new Item.Properties()
                 .setId(key)
-                .component(DataComponents.ITEM_NAME,
-                        Component.literal(name).withStyle(color))
                 .component(DataComponents.LORE, new ItemLore(lore.stream()
                         .map(line -> (Component) Component.literal(line)
                                 .withStyle(style -> style
                                         .withColor(ChatFormatting.GRAY)
                                         .withItalic(false)))
-                        .toList())));
+                        .toList())),
+                Component.literal(name).withStyle(color));
 
         return Registry.register(BuiltInRegistries.ITEM, key, item);
+    }
+
+    /**
+     * 이름을 직접 들고 있는 아이템.
+     *
+     * <p><b>26.2 에서 {@code Properties.component(ITEM_NAME, ...)} 은 아무 소용이 없다.</b>
+     * {@code Item} 생성자가 {@code finalizeInitializer} 로
+     * {@code 내가 넣은 것 .andThen(ITEM_NAME = translatable(descriptionId))} 를 만들어서,
+     * 바닐라 기본값이 <b>뒤에 붙어 내 값을 덮어쓴다</b>. 그래서 아이템 이름이
+     * {@code item.log_servermod.enchant_stone} 같은 번역 키로 그대로 나온다.
+     * (모델 경로가 저절로 맞았던 것도 같은 자리에서 ITEM_MODEL 을 넣어주기 때문이다.)
+     *
+     * <p>언어 파일로 해결할 수도 있지만 그러면 색을 못 넣는다. 레거시의 색 구분
+     * (강화석 하늘색 / 파편 노랑 / 가공 보라)을 살리려고 {@link #getName} 을 덮었다.
+     * 모루로 이름을 바꾸면 CUSTOM_NAME 이 먼저 걸리므로 그쪽은 그대로 동작한다.
+     */
+    private static final class NamedItem extends Item {
+
+        private final Component name;
+
+        private NamedItem(Properties properties, Component name) {
+            super(properties);
+            this.name = name;
+        }
+
+        @Override
+        public Component getName(ItemStack stack) {
+            return name;
+        }
     }
 }
