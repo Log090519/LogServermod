@@ -14,11 +14,13 @@ import kr.servermod.quest.QuestManager;
 import kr.servermod.shop.ShopCommand;
 import kr.servermod.shop.ShopConfig;
 import kr.servermod.shop.ShopManager;
+import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -40,8 +42,19 @@ public class ServerMod implements ModInitializer {
     public void onInitialize() {
         LOGGER.info("ServerMod 초기화 시작");
 
-        // 아이템은 레지스트리가 얼기 전(모드 초기화 시점)에 등록해야 한다
+        // 아이템·인챈트 등록은 클라이언트에서도 해야 한다.
+        // 서버와 레지스트리가 다르면 접속 자체가 거부된다(알 수 없는 레지스트리 항목).
         ModItems.init();
+
+        // 나머지는 전용 서버에서만 켠다.
+        //
+        // 클라이언트에도 같은 jar 을 넣어야 하는데, 여기서 멈추지 않으면 플레이어가
+        // 자기 싱글플레이 월드를 열 때 내장 서버가 뜨면서 부지 경계 블록을 깔아버린다
+        // (-80~-44, 118~190 / y=69). 남의 월드를 망가뜨리는 짓이라 반드시 막아야 한다.
+        if (FabricLoader.getInstance().getEnvironmentType() != EnvType.SERVER) {
+            LOGGER.info("클라이언트 환경 - 아이템·인챈트만 등록하고 서버 기능은 켜지 않습니다.");
+            return;
+        }
 
         shopManager = new ShopManager(coinManager, ShopConfig.load());
         plotManager = new PlotManager(database, coinManager);
