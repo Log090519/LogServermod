@@ -14,13 +14,12 @@ import net.minecraft.world.entity.EntityType;
 
 /**
  * <pre>
- * /quest                퀘스트 화면
  * /quest reload         설정 파일 다시 읽기            (관리자)
  * /quest debug          내 퀘스트 상태 전부 출력        (관리자)
  * /quest debug pickup   아이템 주울 때마다 채팅 표시     (관리자)
  * </pre>
  *
- * 안내 주민(퀘스트 NPC)을 우클릭해도 같은 화면이 열린다.
+ * 퀘스트 화면은 명령어가 아니라 퀘스트 NPC 우클릭으로 연다.
  */
 public final class QuestCommand {
 
@@ -32,7 +31,7 @@ public final class QuestCommand {
 
         dispatcher.register(
                 Commands.literal("quest")
-                        .executes(ctx -> open(ctx.getSource(), quests))
+                        // 화면은 퀘스트 NPC 우클릭으로만 연다
                         .then(Commands.literal("reload")
                                 .requires(QuestCommand::isAdmin)
                                 .executes(ctx -> reload(ctx.getSource(), quests)))
@@ -46,14 +45,6 @@ public final class QuestCommand {
 
     private static boolean isAdmin(CommandSourceStack source) {
         return source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
-    }
-
-    private static int open(CommandSourceStack source, QuestManager quests)
-            throws CommandSyntaxException {
-
-        QuestGui.open(source.getPlayerOrException(), quests);
-
-        return 1;
     }
 
     private static int reload(CommandSourceStack source, QuestManager quests) {

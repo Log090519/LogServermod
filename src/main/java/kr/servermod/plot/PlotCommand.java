@@ -5,7 +5,6 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.plot.PlotAuctionManager.AuctionState;
 import kr.servermod.plot.PlotAuctionManager.PlotAuction;
@@ -21,7 +20,6 @@ import java.util.Map;
 
 /**
  * <pre>
- * /plot                                                    부지 관리 화면
  * /plot status                                             32구획 소유 현황 (전체 공개)
  * /plot auction viewpending                                승인 대기 목록      (관리자)
  * /plot auction accept &lt;부지번호&gt; &lt;시작가&gt; [at=kst&lt;0~23&gt;]  승인             (관리자)
@@ -45,7 +43,7 @@ public final class PlotCommand {
     ) {
         dispatcher.register(
                 Commands.literal("plot")
-                        .executes(ctx -> open(ctx, plots, auctions))
+                        // 화면은 부지 NPC 우클릭으로만 연다
                         .then(Commands.literal("status")
                                 .executes(ctx -> status(ctx.getSource(), plots, auctions)))
                         .then(Commands.literal("auction")
@@ -65,14 +63,6 @@ public final class PlotCommand {
                                         .then(Commands.argument("plot", IntegerArgumentType.integer(1, 32))
                                                 .executes(ctx -> deny(ctx, auctions)))))
         );
-    }
-
-    private static int open(CommandContext<CommandSourceStack> ctx,
-                            PlotManager plots, PlotAuctionManager auctions)
-            throws CommandSyntaxException {
-
-        PlotGui.open(ctx.getSource().getPlayerOrException(), plots, auctions);
-        return 1;
     }
 
     // =========================

@@ -13,7 +13,6 @@ import kr.servermod.plot.PlotManager;
 import kr.servermod.plot.PlotProtection;
 import kr.servermod.quest.QuestCommand;
 import kr.servermod.quest.QuestManager;
-import kr.servermod.shop.ShopCommand;
 import kr.servermod.shop.ShopConfig;
 import kr.servermod.shop.ShopManager;
 import net.fabricmc.api.EnvType;
@@ -104,7 +103,6 @@ public class ServerMod implements ModInitializer {
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             CoinCommand.register(dispatcher, coinManager);
-            ShopCommand.register(dispatcher, shopManager);
             PlotCommand.register(dispatcher, plotManager, auctionManager);
             QuestCommand.register(dispatcher, questManager);
             NpcCommand.register(dispatcher, npcManager);
