@@ -71,6 +71,29 @@ public class CoinManager {
         }
     }
 
+    /**
+     * UUID 로 이름을 찾는다. 26.2 에는 서버에서 꺼낼 수 있는 프로필 캐시가 없어서
+     * 접속할 때 저장해둔 players.name 을 쓴다. 없으면 null.
+     */
+    public String getName(UUID uuid) {
+
+        String sql = "SELECT name FROM players WHERE uuid = ?";
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
+            statement.setString(1, uuid.toString());
+
+            try (ResultSet result = statement.executeQuery()) {
+                if (result.next()) {
+                    return result.getString("name");
+                }
+            }
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("이름 조회 실패: {}", uuid, e);
+        }
+
+        return null;
+    }
+
     /** DB 에 기록된 모든 플레이어를 코인 내림차순으로 반환 */
     public List<CoinEntry> getAllCoins() {
         String sql = "SELECT uuid, name, coins FROM players ORDER BY coins DESC, name ASC";

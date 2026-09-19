@@ -3,6 +3,7 @@ package kr.servermod;
 import kr.servermod.coin.CoinCommand;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.database.Database;
+import kr.servermod.plot.PlotAuctionManager;
 import kr.servermod.plot.PlotCommand;
 import kr.servermod.plot.PlotManager;
 import kr.servermod.plot.PlotProtection;
@@ -27,6 +28,7 @@ public class ServerMod implements ModInitializer {
 
     private ShopManager shopManager;
     private PlotManager plotManager;
+    private PlotAuctionManager auctionManager;
 
     @Override
     public void onInitialize() {
@@ -34,6 +36,7 @@ public class ServerMod implements ModInitializer {
 
         shopManager = new ShopManager(coinManager, ShopConfig.load());
         plotManager = new PlotManager(database, coinManager);
+        auctionManager = new PlotAuctionManager(database, coinManager, plotManager);
 
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             if (!database.connect()) {
@@ -42,12 +45,18 @@ public class ServerMod implements ModInitializer {
         });
 
         // 부지는 월드가 준비된 뒤에야 경계 블록을 놓을 수 있다
-        ServerLifecycleEvents.SERVER_STARTED.register(server -> plotManager.onServerStarted(server));
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            plotManager.onServerStarted(server);
+            auctionManager.onServerStarted(server);
+        });
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> database.disconnect());
 
-        // 부지 반납 시 영역 초기화를 틱마다 조금씩 처리한다
-        ServerTickEvents.END_SERVER_TICK.register(server -> plotManager.tick());
+        // 부지 반납 시 영역 초기화(틱당 조금씩) + 경매 상태 검사(1초 주기)
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            plotManager.tick();
+            auctionManager.tick();
+        });
 
         new PlotProtection(plotManager).register();
 
@@ -60,7 +69,7 @@ public class ServerMod implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             CoinCommand.register(dispatcher, coinManager);
             ShopCommand.register(dispatcher, shopManager);
-            PlotCommand.register(dispatcher, plotManager);
+            PlotCommand.register(dispatcher, plotManager, auctionManager);
         });
 
         LOGGER.info("ServerMod 초기화 완료");

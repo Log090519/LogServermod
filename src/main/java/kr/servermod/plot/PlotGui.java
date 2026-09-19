@@ -6,6 +6,7 @@ import kr.servermod.gui.GuiPage;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -26,8 +27,17 @@ public final class PlotGui {
     private PlotGui() {
     }
 
-    public static void open(ServerPlayer player, PlotManager plots) {
-        ChestGui.open(player, new Main(plots));
+    public static void open(ServerPlayer player, PlotManager plots, PlotAuctionManager auctions) {
+        ChestGui.open(player, new Main(plots, auctions));
+    }
+
+    /** 경매 화면에서 "뒤로가기"로 돌아올 때 쓴다. */
+    static GuiPage mainPage(PlotManager plots, PlotAuctionManager auctions) {
+        return new Main(plots, auctions);
+    }
+
+    static GuiPage myPlotsPage(PlotManager plots, PlotAuctionManager auctions) {
+        return new MyPlots(plots, auctions);
     }
 
     // =========================
@@ -39,12 +49,15 @@ public final class PlotGui {
         private static final int SLOT_LIST = 11;
         private static final int SLOT_MINE = 13;
         private static final int SLOT_AUCTION = 15;
+        private static final int SLOT_ADMIN = 17;
         private static final int SLOT_CLOSE = 31;
 
         private final PlotManager plots;
+        private final PlotAuctionManager auctions;
 
-        private Main(PlotManager plots) {
+        private Main(PlotManager plots, PlotAuctionManager auctions) {
             this.plots = plots;
+            this.auctions = auctions;
         }
 
         @Override
@@ -66,10 +79,14 @@ public final class PlotGui {
             gui.set(SLOT_MINE, GuiItems.of(Items.NAME_TAG,
                     GuiItems.text("내 부지", ChatFormatting.GREEN)));
 
-            // 경매는 아직 이식 전
             gui.set(SLOT_AUCTION, GuiItems.of(Items.CLOCK,
-                    GuiItems.text("부지 경매장", ChatFormatting.GOLD),
-                    List.of(GuiItems.blank(), GuiItems.gray("준비 중"))));
+                    GuiItems.text("부지 경매장", ChatFormatting.GOLD)));
+
+            if (player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
+                gui.set(SLOT_ADMIN, GuiItems.of(Items.WRITABLE_BOOK,
+                        GuiItems.text("경매 승인 관리", ChatFormatting.LIGHT_PURPLE),
+                        List.of(GuiItems.blank(), GuiItems.gray("관리자 전용"))));
+            }
 
             gui.set(SLOT_CLOSE, GuiItems.of(Items.BARRIER,
                     GuiItems.text("닫기", ChatFormatting.RED)));
@@ -79,10 +96,14 @@ public final class PlotGui {
         public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
 
             switch (slot) {
-                case SLOT_LIST -> gui.setPage(new PlotList(plots));
-                case SLOT_MINE -> gui.setPage(new MyPlots(plots));
-                case SLOT_AUCTION -> player.sendSystemMessage(
-                        GuiItems.text("부지 경매장은 아직 준비 중입니다.", ChatFormatting.RED));
+                case SLOT_LIST -> gui.setPage(new PlotList(plots, auctions));
+                case SLOT_MINE -> gui.setPage(new MyPlots(plots, auctions));
+                case SLOT_AUCTION -> gui.setPage(new PlotAuctionGui.Market(plots, auctions));
+                case SLOT_ADMIN -> {
+                    if (player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
+                        gui.setPage(new PlotAuctionGui.AdminPending(plots, auctions));
+                    }
+                }
                 case SLOT_CLOSE -> player.closeContainer();
                 default -> {
                 }
@@ -97,9 +118,11 @@ public final class PlotGui {
     private static final class PlotList implements GuiPage {
 
         private final PlotManager plots;
+        private final PlotAuctionManager auctions;
 
-        private PlotList(PlotManager plots) {
+        private PlotList(PlotManager plots, PlotAuctionManager auctions) {
             this.plots = plots;
+            this.auctions = auctions;
         }
 
         @Override
@@ -161,7 +184,7 @@ public final class PlotGui {
         public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
 
             if (slot == SLOT_BACK) {
-                gui.setPage(new Main(plots));
+                gui.setPage(new Main(plots, auctions));
                 return;
             }
 
@@ -212,12 +235,14 @@ public final class PlotGui {
     private static final class MyPlots implements GuiPage {
 
         private final PlotManager plots;
+        private final PlotAuctionManager auctions;
 
         /** 슬롯 → 부지 번호. 레거시는 아이템 이름을 파싱했는데 그건 깨지기 쉬워서 표로 들고 있는다. */
         private final int[] slotToPlot = new int[32];
 
-        private MyPlots(PlotManager plots) {
+        private MyPlots(PlotManager plots, PlotAuctionManager auctions) {
             this.plots = plots;
+            this.auctions = auctions;
         }
 
         @Override
@@ -251,7 +276,10 @@ public final class PlotGui {
                                 GuiItems.blank(),
                                 GuiItems.text("내 소유 부지", ChatFormatting.AQUA),
                                 GuiItems.blank(),
-                                GuiItems.text("클릭하여 반납", ChatFormatting.YELLOW)
+                                GuiItems.text("좌클릭 ", ChatFormatting.YELLOW)
+                                        .copy().append(GuiItems.gray("- 반납")),
+                                GuiItems.text("우클릭 ", ChatFormatting.GOLD)
+                                        .copy().append(GuiItems.gray("- 경매 등록"))
                         )));
 
                 slot++;
@@ -270,7 +298,7 @@ public final class PlotGui {
         public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
 
             if (slot == SLOT_BACK) {
-                gui.setPage(new Main(plots));
+                gui.setPage(new Main(plots, auctions));
                 return;
             }
 
@@ -278,7 +306,14 @@ public final class PlotGui {
                 return;
             }
 
-            gui.setPage(new Confirm(plots, slotToPlot[slot]));
+            // 레거시는 쉬프트+클릭으로 경매 등록에 들어갔는데, 쉬프트 클릭은 이제 GUI 에서
+            // 걸러지므로(Q·숫자키와 함께 차단) 우클릭을 같은 용도로 쓴다.
+            if (rightClick) {
+                gui.setPage(new PlotAuctionGui.ListingChoice(plots, auctions, slotToPlot[slot]));
+                return;
+            }
+
+            gui.setPage(new Confirm(plots, auctions, slotToPlot[slot]));
         }
     }
 
@@ -293,10 +328,12 @@ public final class PlotGui {
         private static final int SLOT_NO = 15;
 
         private final PlotManager plots;
+        private final PlotAuctionManager auctions;
         private final int plotId;
 
-        private Confirm(PlotManager plots, int plotId) {
+        private Confirm(PlotManager plots, PlotAuctionManager auctions, int plotId) {
             this.plots = plots;
+            this.auctions = auctions;
             this.plotId = plotId;
         }
 
@@ -334,7 +371,7 @@ public final class PlotGui {
         public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
 
             if (slot == SLOT_NO) {
-                gui.setPage(new MyPlots(plots));
+                gui.setPage(new MyPlots(plots, auctions));
                 return;
             }
 
@@ -354,7 +391,7 @@ public final class PlotGui {
                             .append(Component.literal("+" + PlotManager.SELL_REFUND + " 코인")
                                     .withStyle(ChatFormatting.YELLOW)));
 
-            gui.setPage(new MyPlots(plots));
+            gui.setPage(new MyPlots(plots, auctions));
         }
     }
 }
