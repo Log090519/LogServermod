@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "servermod:item/processed_enchant_stone"
+  }
+}

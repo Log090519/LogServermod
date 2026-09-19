@@ -3,6 +3,8 @@ package kr.servermod;
 import kr.servermod.coin.CoinCommand;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.database.Database;
+import kr.servermod.enchant.ModItems;
+import kr.servermod.enchant.SpecialEnchants;
 import kr.servermod.plot.PlotAuctionManager;
 import kr.servermod.plot.PlotCommand;
 import kr.servermod.plot.PlotManager;
@@ -32,10 +34,14 @@ public class ServerMod implements ModInitializer {
     private PlotManager plotManager;
     private PlotAuctionManager auctionManager;
     private QuestManager questManager;
+    private SpecialEnchants specialEnchants;
 
     @Override
     public void onInitialize() {
         LOGGER.info("ServerMod 초기화 시작");
+
+        // 아이템은 레지스트리가 얼기 전(모드 초기화 시점)에 등록해야 한다
+        ModItems.init();
 
         shopManager = new ShopManager(coinManager, ShopConfig.load());
         plotManager = new PlotManager(database, coinManager);
@@ -53,6 +59,8 @@ public class ServerMod implements ModInitializer {
             plotManager.onServerStarted(server);
             auctionManager.onServerStarted(server);
             questManager.onServerStarted(server);
+            // 인챈트는 데이터팩 레지스트리라 서버가 뜬 뒤에야 조회할 수 있다
+            specialEnchants = SpecialEnchants.load(server);
         });
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> database.disconnect());

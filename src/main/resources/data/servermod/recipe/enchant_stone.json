@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " A ",
+    "AFA",
+    " A "
+  ],
+  "key": {
+    "A": "minecraft:amethyst_cluster",
+    "F": "servermod:enchant_stone_fragment"
+  },
+  "result": {
+    "id": "servermod:enchant_stone",
+    "count": 1
+  }
+}

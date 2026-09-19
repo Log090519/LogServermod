@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:amethyst_shard",
+    "minecraft:redstone",
+    "minecraft:diamond",
+    "minecraft:iron_ingot",
+    "minecraft:gold_ingot",
+    "minecraft:copper_ingot",
+    "minecraft:lapis_lazuli",
+    "minecraft:emerald",
+    "minecraft:netherite_scrap"
+  ],
+  "result": {
+    "id": "servermod:enchant_stone_fragment",
+    "count": 1
+  }
+}

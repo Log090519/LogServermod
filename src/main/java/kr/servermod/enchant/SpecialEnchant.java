@@ -1,0 +1,152 @@
+package kr.servermod.enchant;
+
+import kr.servermod.ServerMod;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.enchantment.Enchantment;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 특별 마법부여 13종. 수치와 설명은 레거시 그대로다.
+ *
+ * <p>레거시는 Bukkit PDC 에 {@code special_<id>} 키로 레벨을 박고 lore 줄을 직접 그려서
+ * 인챈트를 흉내냈다. 모드에서는 <b>진짜 인챈트</b>(데이터팩 레지스트리)로 등록하므로
+ * 이 enum 은 정의 자체가 아니라 <b>코드에서 인챈트를 가리키는 손잡이</b>일 뿐이다.
+ * 실제 정의는 {@code data/servermod/enchantment/*.json} 에 있다.
+ */
+public enum SpecialEnchant {
+
+    // =========================
+    // 검
+    // =========================
+
+    FURY("fury", "광폭", ToolCategory.SWORD, 0,
+            "공격할수록 피해량이 누적되어 증가합니다."),
+
+    BLOODTHIRST("bloodthirst", "피의 갈증", ToolCategory.SWORD, 1,
+            "적에게 입힌 피해만큼 체력을 회복합니다."),
+
+    FIRST_STRIKE("first_strike", "선빵필승", ToolCategory.SWORD, 2,
+            "오랜만의 전투라면 첫 공격에 추가 피해를 줍니다."),
+
+    // =========================
+    // 곡괭이
+    // =========================
+
+    KNOWLEDGE_VEIN("knowledge_vein", "지식 광맥", ToolCategory.PICKAXE, 0,
+            "광물을 캘 때 더 많은 경험치를 얻습니다."),
+
+    VEIN_MINING("vein_mining", "연결 채굴", ToolCategory.PICKAXE, 1,
+            "연결된 같은 광물을 한 번에 채굴합니다."),
+
+    MINING_MADNESS("mining_madness", "채광의 광기", ToolCategory.PICKAXE, 2,
+            "광물을 캘 때 성급함을 얻습니다."),
+
+    // =========================
+    // 도끼
+    // =========================
+
+    CHAINSAW_MODE("chainsaw_mode", "체인소맨 모드", ToolCategory.AXE, 0,
+            "나무와 나뭇잎을 한 번에 베어냅니다."),
+
+    MACGYVER_AXE("macgyver_axe", "맥가이버 도끼", ToolCategory.AXE, 1,
+            "몬스터에게 추가 피해를 입히고, 거미줄과 돌을 빠르게 캡니다."),
+
+    CONCUSSION("concussion", "충격타", ToolCategory.AXE, 2,
+            "치명타를 적중시키면 상대를 둔화시킵니다."),
+
+    // =========================
+    // 괭이
+    // =========================
+
+    BUMPER_CROP("bumper_crop", "풍작", ToolCategory.HOE, 0,
+            "낮은 확률로 농작물을 추가로 얻습니다."),
+
+    OVERGROWN_LUCK("overgrown_luck", "도를 넘은 행운", ToolCategory.HOE, 1,
+            "가만히 있으면 주변 작물이 빠르게 자랍니다."),
+
+    AUTO_FARMER("auto_farmer", "농사기계", ToolCategory.HOE, 2,
+            "작물 수확 후 자동으로 다시 심어줍니다."),
+
+    // =========================
+    // 공용 (도구 종류와 무관, 낮은 확률로 등장)
+    // =========================
+
+    MENDING("mending", "수선", null, -1,
+            "경험치를 사용해 장비 내구도를 회복합니다.");
+
+    private final String id;
+    private final String displayName;
+    private final ToolCategory category;
+    private final int slotIndex;
+    private final String description;
+    private final ResourceKey<Enchantment> key;
+
+    SpecialEnchant(String id, String displayName, ToolCategory category,
+                   int slotIndex, String description) {
+
+        this.id = id;
+        this.displayName = displayName;
+        this.category = category;
+        this.slotIndex = slotIndex;
+        this.description = description;
+        this.key = ResourceKey.create(Registries.ENCHANTMENT,
+                Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, id));
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public String displayName() {
+        return displayName;
+    }
+
+    /** 공용 인챈트(수선)는 null. */
+    public ToolCategory category() {
+        return category;
+    }
+
+    public String description() {
+        return description;
+    }
+
+    /** {@code data/servermod/enchantment/<id>.json} 을 가리킨다. */
+    public ResourceKey<Enchantment> key() {
+        return key;
+    }
+
+    public int maxLevel() {
+        return this == MENDING ? 1 : 3;
+    }
+
+    /** 도구 종류별 3개를 슬롯 순서대로. */
+    public static List<SpecialEnchant> forCategory(ToolCategory category) {
+
+        List<SpecialEnchant> result = new ArrayList<>();
+
+        for (SpecialEnchant enchant : values()) {
+            if (enchant.category == category) {
+                result.add(enchant);
+            }
+        }
+
+        result.sort((a, b) -> Integer.compare(a.slotIndex, b.slotIndex));
+
+        return result;
+    }
+
+    public static SpecialEnchant byId(String id) {
+
+        for (SpecialEnchant enchant : values()) {
+            if (enchant.id.equals(id)) {
+                return enchant;
+            }
+        }
+
+        return null;
+    }
+}
