@@ -3,8 +3,8 @@ package kr.servermod;
 import kr.servermod.coin.CoinCommand;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.database.Database;
+import kr.servermod.enchant.EnchantManager;
 import kr.servermod.enchant.ModItems;
-import kr.servermod.enchant.SpecialEnchants;
 import kr.servermod.plot.PlotAuctionManager;
 import kr.servermod.plot.PlotCommand;
 import kr.servermod.plot.PlotManager;
@@ -34,7 +34,7 @@ public class ServerMod implements ModInitializer {
     private PlotManager plotManager;
     private PlotAuctionManager auctionManager;
     private QuestManager questManager;
-    private SpecialEnchants specialEnchants;
+    private final EnchantManager enchantManager = new EnchantManager();
 
     @Override
     public void onInitialize() {
@@ -60,7 +60,7 @@ public class ServerMod implements ModInitializer {
             auctionManager.onServerStarted(server);
             questManager.onServerStarted(server);
             // 인챈트는 데이터팩 레지스트리라 서버가 뜬 뒤에야 조회할 수 있다
-            specialEnchants = SpecialEnchants.load(server);
+            enchantManager.onServerStarted(server);
         });
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> database.disconnect());
@@ -73,6 +73,7 @@ public class ServerMod implements ModInitializer {
 
         new PlotProtection(plotManager).register();
         questManager.register();
+        enchantManager.register();
 
         // 접속 시 플레이어 레코드 확보 + 이름 갱신 (레거시 PlayerListener 와 동일한 역할)
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {

@@ -2,6 +2,7 @@ package kr.servermod.shop;
 
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
+import kr.servermod.enchant.ModItems;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
@@ -19,6 +20,13 @@ public class ShopManager {
     public ShopManager(CoinManager coinManager, ShopConfig config) {
         this.coinManager = coinManager;
         this.config = config;
+    }
+
+    /** 강화석 → 가공된 강화석 변환 비용. 레거시와 같은 값. */
+    public static final long PROCESS_COST = 25_000L;
+
+    public long coins(ServerPlayer player) {
+        return coinManager.getCoins(player.getUUID());
     }
 
     public long buyPrice(Item item) {
@@ -83,6 +91,36 @@ public class ShopManager {
     // =========================
     // 판매
     // =========================
+
+    // =========================
+    // 강화석 가공
+    // =========================
+
+    public enum ProcessResult {
+        SUCCESS, NO_STONE, NOT_ENOUGH_COINS, FAILED
+    }
+
+    /** 강화석 1개 + 코인을 받고 가공된 강화석 1개를 준다. */
+    public ProcessResult processEnchantStone(ServerPlayer player) {
+
+        if (countItems(player, ModItems.ENCHANT_STONE) < 1) {
+            return ProcessResult.NO_STONE;
+        }
+
+        if (!coinManager.removeCoins(player.getUUID(), PROCESS_COST)) {
+            return ProcessResult.NOT_ENOUGH_COINS;
+        }
+
+        if (removeItems(player, ModItems.ENCHANT_STONE, 1) < 1) {
+            // 코인은 이미 빠졌는데 돌을 못 거뒀다. 되돌려준다.
+            coinManager.addCoins(player.getUUID(), PROCESS_COST);
+            return ProcessResult.FAILED;
+        }
+
+        giveItems(player, ModItems.PROCESSED_ENCHANT_STONE, 1);
+
+        return ProcessResult.SUCCESS;
+    }
 
     public int countItems(ServerPlayer player, Item item) {
 

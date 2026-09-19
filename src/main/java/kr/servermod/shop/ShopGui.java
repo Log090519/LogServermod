@@ -2,10 +2,12 @@ package kr.servermod.shop;
 
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
+import kr.servermod.enchant.ModItems;
 import kr.servermod.gui.GuiPage;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Items;
 
 import java.util.List;
@@ -43,10 +45,10 @@ public final class ShopGui implements GuiPage {
         gui.set(SLOT_SELL, GuiItems.of(Items.GOLD_INGOT,
                 GuiItems.text("판매", ChatFormatting.YELLOW)));
 
-        // 강화석 가공은 강화석 시스템이 아직 이식 전이라 안내만 한다
-        gui.set(SLOT_PROCESS, GuiItems.of(Items.AMETHYST_SHARD,
+        gui.set(SLOT_PROCESS, GuiItems.of(ModItems.ENCHANT_STONE,
                 GuiItems.text("가공", ChatFormatting.LIGHT_PURPLE),
-                List.of(GuiItems.blank(), GuiItems.gray("준비 중"))));
+                List.of(GuiItems.blank(),
+                        GuiItems.gray("강화석을 가공된 강화석으로 바꿉니다"))));
 
         gui.set(SLOT_CLOSE, GuiItems.of(Items.BARRIER,
                 GuiItems.text("닫기", ChatFormatting.RED)));
@@ -58,11 +60,100 @@ public final class ShopGui implements GuiPage {
         switch (slot) {
             case SLOT_BUY -> gui.setPage(new BuyGui.Categories(shop));
             case SLOT_SELL -> gui.setPage(new SellGui.Categories(shop));
-            case SLOT_PROCESS -> player.sendSystemMessage(
-                    GuiItems.text("강화석 가공은 아직 준비 중입니다.", ChatFormatting.RED));
+            case SLOT_PROCESS -> gui.setPage(new Process(shop));
             case SLOT_CLOSE -> player.closeContainer();
             default -> {
             }
+        }
+    }
+
+    // =========================
+    // 강화석 가공 확인
+    // =========================
+
+    /** 레거시 배치 그대로 — 확정 11 / 안내 13 / 뒤로 15. */
+    private static final class Process implements GuiPage {
+
+        private static final int SLOT_CONFIRM = 11;
+        private static final int SLOT_INFO = 13;
+        private static final int SLOT_BACK = 15;
+
+        private final ShopManager shop;
+
+        private Process(ShopManager shop) {
+            this.shop = shop;
+        }
+
+        @Override
+        public Component title() {
+            return Component.literal("강화석 가공");
+        }
+
+        @Override
+        public void build(ServerPlayer player, ChestGui gui) {
+
+            int owned = shop.countItems(player, ModItems.ENCHANT_STONE);
+            long coins = shop.coins(player);
+
+            boolean hasStone = owned > 0;
+            boolean hasCoins = coins >= ShopManager.PROCESS_COST;
+
+            gui.set(SLOT_INFO, GuiItems.of(ModItems.PROCESSED_ENCHANT_STONE,
+                    GuiItems.text("강화석 가공", ChatFormatting.LIGHT_PURPLE),
+                    List.of(
+                            GuiItems.blank(),
+                            GuiItems.gray("보유 강화석: ").copy().append(Component
+                                    .literal(owned + "개").withStyle(hasStone
+                                            ? ChatFormatting.GREEN : ChatFormatting.RED)),
+                            GuiItems.gray("보유 코인: ").copy().append(Component
+                                    .literal(String.valueOf(coins)).withStyle(hasCoins
+                                            ? ChatFormatting.GREEN : ChatFormatting.RED)),
+                            GuiItems.blank(),
+                            GuiItems.gray("필요: 강화석 1개 + "
+                                    + ShopManager.PROCESS_COST + " 코인"),
+                            GuiItems.blank(),
+                            GuiItems.gray("가공된 강화석은 더 좋은 결과가 잘 나옵니다"))));
+
+            gui.set(SLOT_CONFIRM, GuiItems.of(
+                    Items.WOOL.pick(hasStone && hasCoins ? DyeColor.LIME : DyeColor.GRAY),
+                    GuiItems.text("가공하기", hasStone && hasCoins
+                            ? ChatFormatting.GREEN : ChatFormatting.GRAY)));
+
+            gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
+        }
+
+        @Override
+        public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
+
+            if (slot == SLOT_BACK) {
+                gui.setPage(new ShopGui(shop));
+                return;
+            }
+
+            if (slot != SLOT_CONFIRM) {
+                return;
+            }
+
+            switch (shop.processEnchantStone(player)) {
+
+                case SUCCESS -> player.sendSystemMessage(Component
+                        .literal("강화석을 가공했습니다. ").withStyle(ChatFormatting.LIGHT_PURPLE)
+                        .append(Component.literal("-" + ShopManager.PROCESS_COST + " 코인")
+                                .withStyle(ChatFormatting.YELLOW)));
+
+                case NO_STONE -> player.sendSystemMessage(
+                        GuiItems.text("강화석이 없습니다.", ChatFormatting.RED));
+
+                case NOT_ENOUGH_COINS -> player.sendSystemMessage(GuiItems.text(
+                        "코인이 부족합니다. (필요: " + ShopManager.PROCESS_COST + ")",
+                        ChatFormatting.RED));
+
+                case FAILED -> player.sendSystemMessage(
+                        GuiItems.text("가공에 실패했습니다. 코인은 돌려드렸습니다.",
+                                ChatFormatting.RED));
+            }
+
+            gui.refresh();
         }
     }
 }
