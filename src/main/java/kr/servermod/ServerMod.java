@@ -7,6 +7,8 @@ import kr.servermod.plot.PlotAuctionManager;
 import kr.servermod.plot.PlotCommand;
 import kr.servermod.plot.PlotManager;
 import kr.servermod.plot.PlotProtection;
+import kr.servermod.quest.QuestCommand;
+import kr.servermod.quest.QuestManager;
 import kr.servermod.shop.ShopCommand;
 import kr.servermod.shop.ShopConfig;
 import kr.servermod.shop.ShopManager;
@@ -29,6 +31,7 @@ public class ServerMod implements ModInitializer {
     private ShopManager shopManager;
     private PlotManager plotManager;
     private PlotAuctionManager auctionManager;
+    private QuestManager questManager;
 
     @Override
     public void onInitialize() {
@@ -37,6 +40,7 @@ public class ServerMod implements ModInitializer {
         shopManager = new ShopManager(coinManager, ShopConfig.load());
         plotManager = new PlotManager(database, coinManager);
         auctionManager = new PlotAuctionManager(database, coinManager, plotManager);
+        questManager = new QuestManager(database, coinManager);
 
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             if (!database.connect()) {
@@ -48,6 +52,7 @@ public class ServerMod implements ModInitializer {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             plotManager.onServerStarted(server);
             auctionManager.onServerStarted(server);
+            questManager.onServerStarted(server);
         });
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> database.disconnect());
@@ -59,6 +64,7 @@ public class ServerMod implements ModInitializer {
         });
 
         new PlotProtection(plotManager).register();
+        questManager.register();
 
         // 접속 시 플레이어 레코드 확보 + 이름 갱신 (레거시 PlayerListener 와 동일한 역할)
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -70,6 +76,7 @@ public class ServerMod implements ModInitializer {
             CoinCommand.register(dispatcher, coinManager);
             ShopCommand.register(dispatcher, shopManager);
             PlotCommand.register(dispatcher, plotManager, auctionManager);
+            QuestCommand.register(dispatcher, questManager);
         });
 
         LOGGER.info("ServerMod 초기화 완료");

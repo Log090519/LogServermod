@@ -1,0 +1,552 @@
+package kr.servermod.quest;
+
+import kr.servermod.ServerMod;
+import kr.servermod.coin.CoinManager;
+import kr.servermod.database.Database;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * 일일 퀘스트. 난이도별로 하루 한 개씩 무작위로 배정되고, 한 번에 하나만 진행할 수 있다.
+ *
+ * 레거시 QuestManager 를 옮긴 것이고 규칙(하루 3회, 동시 1개, KST 자정 초기화)은 그대로다.
+ * Fabric 으로 넘어오면서 바뀐 부분은 클래스 주석보다 각 메서드 주석에 적어뒀다.
+ */
+public class QuestManager {
+
+    /** 하루에 수락할 수 있는 횟수. 난이도가 셋이라 사실상 전부. */
+    private static final int DAILY_ACCEPT_LIMIT = 3;
+
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
+    /**
+     * 믹스인에서 꺼내 쓰기 위한 정적 참조.
+     *
+     * 아이템 획득은 Fabric API 에 이벤트가 없어 믹스인으로 잡는데, 믹스인 클래스는
+     * 모드 인스턴스를 들고 있을 수 없어서 여기를 거친다. 모드 초기화 때 한 번만 설정된다.
+     */
+    private static QuestManager instance;
+
+    public static QuestManager instance() {
+        return instance;
+    }
+
+    private final Database database;
+    private final CoinManager coinManager;
+
+    /** 퀘스트 ID → 정의. 설정에서 읽어 만든다. */
+    private final Map<String, Quest> quests = new LinkedHashMap<>();
+
+    /**
+     * 플레이어별 상태 캐시.
+     *
+     * 레거시는 블록을 부술 때마다 SELECT 를 두세 번씩 날렸다(진행도 조회 + 초기화 날짜 확인).
+     * 접속 중인 플레이어 데이터는 서버 스레드만 건드리므로 메모리에 들고 있어도 안전하다.
+     */
+    private final Map<UUID, QuestData> cache = new HashMap<>();
+
+    /** 플레이어별 진행도 표시줄. 접속 중인 사람만 들어 있다. */
+    private final Map<UUID, ServerBossEvent> bossBars = new HashMap<>();
+
+    private MinecraftServer server;
+
+    public QuestManager(Database database, CoinManager coinManager) {
+        this.database = database;
+        this.coinManager = coinManager;
+
+        instance = this;
+    }
+
+    public void onServerStarted(MinecraftServer server) {
+        this.server = server;
+
+        createTable();
+        reload();
+    }
+
+    /** 설정 파일을 다시 읽는다. 진행 중인 퀘스트의 ID 가 사라지면 그 슬롯은 비어 보인다. */
+    public void reload() {
+
+        quests.clear();
+
+        for (Quest quest : QuestConfig.load()) {
+            quests.put(quest.id(), quest);
+        }
+    }
+
+    // =========================
+    // 데이터베이스
+    // =========================
+
+    private void createTable() {
+
+        String sql = """
+                CREATE TABLE IF NOT EXISTS quests (
+                    uuid TEXT PRIMARY KEY,
+
+                    easy_id TEXT,
+                    easy_state INTEGER NOT NULL DEFAULT 0,
+                    easy_progress INTEGER NOT NULL DEFAULT 0,
+
+                    normal_id TEXT,
+                    normal_state INTEGER NOT NULL DEFAULT 0,
+                    normal_progress INTEGER NOT NULL DEFAULT 0,
+
+                    hard_id TEXT,
+                    hard_state INTEGER NOT NULL DEFAULT 0,
+                    hard_progress INTEGER NOT NULL DEFAULT 0,
+
+                    active_slot INTEGER NOT NULL DEFAULT -1,
+                    accepted_count INTEGER NOT NULL DEFAULT 0,
+                    reset_date TEXT NOT NULL DEFAULT ''
+                )
+                """;
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("퀘스트 테이블 생성에 실패했습니다.", e);
+        }
+    }
+
+    private static String today() {
+        return LocalDate.now(KST).toString();
+    }
+
+    /** 오늘 날짜 기준으로 유효한 데이터를 돌려준다. 날짜가 바뀌었으면 새로 뽑는다. */
+    public QuestData getData(UUID uuid) {
+
+        QuestData cached = cache.get(uuid);
+
+        if (cached != null) {
+            return today().equals(cached.resetDate()) ? cached : createDailyData(uuid);
+        }
+
+        QuestData loaded = loadData(uuid);
+
+        if (loaded == null || !today().equals(loaded.resetDate())) {
+            return createDailyData(uuid);
+        }
+
+        cache.put(uuid, loaded);
+
+        return loaded;
+    }
+
+    private QuestData loadData(UUID uuid) {
+
+        String sql = "SELECT * FROM quests WHERE uuid = ?";
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
+
+            statement.setString(1, uuid.toString());
+
+            try (ResultSet result = statement.executeQuery()) {
+
+                if (!result.next()) {
+                    return null;
+                }
+
+                QuestData data = new QuestData();
+
+                for (Difficulty difficulty : Difficulty.values()) {
+                    String prefix = difficulty.key();
+
+                    data.setQuestId(difficulty, result.getString(prefix + "_id"));
+                    data.setState(difficulty,
+                            QuestState.byId(result.getInt(prefix + "_state")));
+                    data.setProgress(difficulty, result.getInt(prefix + "_progress"));
+                }
+
+                data.setActiveDifficulty(Difficulty.bySlot(result.getInt("active_slot")));
+                data.setAcceptedCount(result.getInt("accepted_count"));
+                data.setResetDate(result.getString("reset_date"));
+
+                return data;
+            }
+
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("퀘스트 데이터 조회 실패: {}", uuid, e);
+            return null;
+        }
+    }
+
+    /** 오늘치 퀘스트를 새로 뽑는다. 저장과 캐시 갱신까지 여기서 한다. */
+    private QuestData createDailyData(UUID uuid) {
+
+        QuestData data = new QuestData();
+
+        for (Difficulty difficulty : Difficulty.values()) {
+            data.setQuestId(difficulty, randomQuestId(difficulty));
+        }
+
+        data.setResetDate(today());
+
+        saveData(uuid, data);
+
+        return data;
+    }
+
+    private String randomQuestId(Difficulty difficulty) {
+
+        List<String> ids = new ArrayList<>();
+
+        for (Quest quest : quests.values()) {
+            if (quest.difficulty() == difficulty) {
+                ids.add(quest.id());
+            }
+        }
+
+        if (ids.isEmpty()) {
+            return null;
+        }
+
+        Collections.shuffle(ids);
+
+        return ids.get(0);
+    }
+
+    public void saveData(UUID uuid, QuestData data) {
+
+        cache.put(uuid, data);
+
+        String sql = """
+                INSERT INTO quests (
+                    uuid,
+                    easy_id, easy_state, easy_progress,
+                    normal_id, normal_state, normal_progress,
+                    hard_id, hard_state, hard_progress,
+                    active_slot, accepted_count, reset_date
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(uuid) DO UPDATE SET
+                    easy_id = excluded.easy_id,
+                    easy_state = excluded.easy_state,
+                    easy_progress = excluded.easy_progress,
+
+                    normal_id = excluded.normal_id,
+                    normal_state = excluded.normal_state,
+                    normal_progress = excluded.normal_progress,
+
+                    hard_id = excluded.hard_id,
+                    hard_state = excluded.hard_state,
+                    hard_progress = excluded.hard_progress,
+
+                    active_slot = excluded.active_slot,
+                    accepted_count = excluded.accepted_count,
+                    reset_date = excluded.reset_date
+                """;
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
+
+            statement.setString(1, uuid.toString());
+
+            int index = 2;
+
+            for (Difficulty difficulty : Difficulty.values()) {
+                statement.setString(index++, data.questId(difficulty));
+                statement.setInt(index++, data.state(difficulty).id());
+                statement.setInt(index++, data.progress(difficulty));
+            }
+
+            Difficulty active = data.activeDifficulty();
+
+            statement.setInt(index++, active == null ? -1 : active.slot());
+            statement.setInt(index++, data.acceptedCount());
+            statement.setString(index, data.resetDate());
+
+            statement.executeUpdate();
+
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("퀘스트 데이터 저장 실패: {}", uuid, e);
+        }
+    }
+
+    // =========================
+    // 조회
+    // =========================
+
+    public Quest getQuest(String id) {
+        return id == null ? null : quests.get(id);
+    }
+
+    public Quest getQuest(QuestData data, Difficulty difficulty) {
+        return getQuest(data.questId(difficulty));
+    }
+
+    public int questCount() {
+        return quests.size();
+    }
+
+    // =========================
+    // 수락
+    // =========================
+
+    public enum AcceptResult {
+        SUCCESS,
+        ALREADY_COMPLETED,
+        ALREADY_TAKEN,
+        LIMIT_REACHED,
+        OTHER_ACTIVE,
+        NO_QUEST
+    }
+
+    public AcceptResult acceptQuest(ServerPlayer player, Difficulty difficulty) {
+
+        QuestData data = getData(player.getUUID());
+
+        QuestState state = data.state(difficulty);
+
+        if (state == QuestState.COMPLETED) {
+            return AcceptResult.ALREADY_COMPLETED;
+        }
+
+        if (state != QuestState.NONE) {
+            return AcceptResult.ALREADY_TAKEN;
+        }
+
+        if (data.acceptedCount() >= DAILY_ACCEPT_LIMIT) {
+            return AcceptResult.LIMIT_REACHED;
+        }
+
+        if (data.activeDifficulty() != null) {
+            return AcceptResult.OTHER_ACTIVE;
+        }
+
+        if (getQuest(data, difficulty) == null) {
+            return AcceptResult.NO_QUEST;
+        }
+
+        data.setState(difficulty, QuestState.ACTIVE);
+        data.setActiveDifficulty(difficulty);
+        data.setAcceptedCount(data.acceptedCount() + 1);
+
+        // 수락 전에 가지고 있던 것은 진행도에 넣지 않는다 (레거시와 동일)
+        data.setProgress(difficulty, 0);
+
+        saveData(player.getUUID(), data);
+        updateHud(player);
+
+        return AcceptResult.SUCCESS;
+    }
+
+    // =========================
+    // 진행도
+    // =========================
+
+    /** 아이템 획득. Fabric API 에 이벤트가 없어 믹스인이 호출한다. */
+    public void onItemPickup(ServerPlayer player, Item item, int amount) {
+        addProgress(player, Quest.Type.COLLECT, item, null, amount);
+    }
+
+    private void addProgress(ServerPlayer player, Quest.Type type,
+                             Item item, EntityType<?> entityType, int amount) {
+
+        if (amount <= 0) {
+            return;
+        }
+
+        QuestData data = getData(player.getUUID());
+
+        Difficulty difficulty = data.activeDifficulty();
+
+        if (difficulty == null || data.state(difficulty) != QuestState.ACTIVE) {
+            return;
+        }
+
+        Quest quest = getQuest(data, difficulty);
+
+        if (quest == null || !quest.matches(type, item, entityType)) {
+            return;
+        }
+
+        int progress = Math.min(data.progress(difficulty) + amount, quest.amount());
+
+        if (progress == data.progress(difficulty)) {
+            return;
+        }
+
+        data.setProgress(difficulty, progress);
+
+        if (progress >= quest.amount()) {
+
+            data.setState(difficulty, QuestState.COMPLETABLE);
+
+            player.sendSystemMessage(Component
+                    .literal("[퀘스트] ").withStyle(ChatFormatting.AQUA)
+                    .append(Component.literal(quest.title() + " 목표를 달성했습니다! 보상을 받아가세요.")
+                            .withStyle(ChatFormatting.GREEN)));
+        }
+
+        saveData(player.getUUID(), data);
+        updateHud(player);
+    }
+
+    // =========================
+    // 보상 수령
+    // =========================
+
+    public boolean claimQuest(ServerPlayer player, Difficulty difficulty) {
+
+        QuestData data = getData(player.getUUID());
+
+        if (data.state(difficulty) != QuestState.COMPLETABLE) {
+            return false;
+        }
+
+        Quest quest = getQuest(data, difficulty);
+
+        if (quest == null) {
+            return false;
+        }
+
+        coinManager.addCoins(player.getUUID(), quest.reward());
+
+        data.setState(difficulty, QuestState.COMPLETED);
+
+        if (data.activeDifficulty() == difficulty) {
+            data.setActiveDifficulty(null);
+        }
+
+        saveData(player.getUUID(), data);
+        updateHud(player);
+
+        return true;
+    }
+
+    // =========================
+    // 이벤트
+    // =========================
+
+    public void register() {
+
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            ServerPlayer player = handler.getPlayer();
+
+            getData(player.getUUID());
+            updateHud(player);
+        });
+
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            UUID uuid = handler.getPlayer().getUUID();
+
+            ServerBossEvent bar = bossBars.remove(uuid);
+
+            if (bar != null) {
+                bar.removeAllPlayers();
+            }
+
+            cache.remove(uuid);
+        });
+
+        // 레거시 BlockBreakEvent. 부순 블록의 아이템 형태로 비교한다(돌 → minecraft:stone).
+        PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
+
+            if (!(player instanceof ServerPlayer serverPlayer)) {
+                return;
+            }
+
+            Item item = state.getBlock().asItem();
+
+            if (item == Items.AIR) {
+                return;
+            }
+
+            addProgress(serverPlayer, Quest.Type.BREAK, item, null, 1);
+        });
+
+        // 레거시 EntityDeathEvent + getKiller()
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
+
+            if (!(damageSource.getEntity() instanceof ServerPlayer killer)) {
+                return;
+            }
+
+            if (killer == entity) {
+                return;
+            }
+
+            addProgress(killer, Quest.Type.KILL, null, entity.getType(), 1);
+        });
+    }
+
+    // =========================
+    // 진행도 표시
+    // =========================
+
+    /**
+     * 레거시는 사이드바 스코어보드를 썼는데, Bukkit 의 "플레이어마다 다른 스코어보드" 는
+     * Bukkit 이 만들어낸 개념이고 바닐라 서버에는 스코어보드가 하나뿐이다. 사람마다 다른
+     * 사이드바를 띄우려면 패킷을 직접 조립해야 해서, 원래부터 1인용인 보스바로 바꿨다.
+     * 진행률 막대가 있어 남은 양도 눈으로 보인다.
+     */
+    public void updateHud(ServerPlayer player) {
+
+        QuestData data = getData(player.getUUID());
+
+        Difficulty difficulty = data.activeDifficulty();
+        Quest quest = difficulty == null ? null : getQuest(data, difficulty);
+
+        if (quest == null) {
+            hideHud(player);
+            return;
+        }
+
+        int progress = data.progress(difficulty);
+
+        ServerBossEvent bar = bossBars.computeIfAbsent(player.getUUID(), uuid -> {
+
+            ServerBossEvent created = new ServerBossEvent(
+                    UUID.randomUUID(),
+                    Component.empty(),
+                    difficulty.barColor(),
+                    BossEvent.BossBarOverlay.PROGRESS);
+
+            created.addPlayer(player);
+
+            return created;
+        });
+
+        bar.setColor(difficulty.barColor());
+
+        bar.setName(Component.literal(quest.title() + " ")
+                .withStyle(ChatFormatting.WHITE)
+                .append(Component.literal(progress + " / " + quest.amount())
+                        .withStyle(ChatFormatting.YELLOW)));
+
+        bar.setProgress(Math.min(1.0F, (float) progress / quest.amount()));
+        bar.setVisible(true);
+    }
+
+    private void hideHud(ServerPlayer player) {
+
+        ServerBossEvent bar = bossBars.get(player.getUUID());
+
+        if (bar != null) {
+            bar.setVisible(false);
+        }
+    }
+}
