@@ -1,0 +1,360 @@
+package kr.servermod.plot;
+
+import kr.servermod.gui.ChestGui;
+import kr.servermod.gui.GuiItems;
+import kr.servermod.gui.GuiPage;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+
+import java.util.List;
+
+/**
+ * 부지 관리 화면. 레거시 PlotGUI 배치를 그대로 옮겼다.
+ *
+ * 모든 화면을 4줄(36칸)로 맞췄다 — 부지 목록이 32칸을 써야 해서인데, 줄 수가 같아야
+ * 화면을 옮길 때 창을 새로 열지 않아 마우스 커서가 튀지 않는다.
+ */
+public final class PlotGui {
+
+    private static final int ROWS = 4;
+    private static final int SLOT_BACK = 35;
+
+    private PlotGui() {
+    }
+
+    public static void open(ServerPlayer player, PlotManager plots) {
+        ChestGui.open(player, new Main(plots));
+    }
+
+    // =========================
+    // 메인
+    // =========================
+
+    private static final class Main implements GuiPage {
+
+        private static final int SLOT_LIST = 11;
+        private static final int SLOT_MINE = 13;
+        private static final int SLOT_AUCTION = 15;
+        private static final int SLOT_CLOSE = 31;
+
+        private final PlotManager plots;
+
+        private Main(PlotManager plots) {
+            this.plots = plots;
+        }
+
+        @Override
+        public Component title() {
+            return Component.literal("부지 관리");
+        }
+
+        @Override
+        public int rows() {
+            return ROWS;
+        }
+
+        @Override
+        public void build(ServerPlayer player, ChestGui gui) {
+
+            gui.set(SLOT_LIST, GuiItems.of(Items.MAP,
+                    GuiItems.text("부지 목록", ChatFormatting.AQUA)));
+
+            gui.set(SLOT_MINE, GuiItems.of(Items.NAME_TAG,
+                    GuiItems.text("내 부지", ChatFormatting.GREEN)));
+
+            // 경매는 아직 이식 전
+            gui.set(SLOT_AUCTION, GuiItems.of(Items.CLOCK,
+                    GuiItems.text("부지 경매장", ChatFormatting.GOLD),
+                    List.of(GuiItems.blank(), GuiItems.gray("준비 중"))));
+
+            gui.set(SLOT_CLOSE, GuiItems.of(Items.BARRIER,
+                    GuiItems.text("닫기", ChatFormatting.RED)));
+        }
+
+        @Override
+        public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
+
+            switch (slot) {
+                case SLOT_LIST -> gui.setPage(new PlotList(plots));
+                case SLOT_MINE -> gui.setPage(new MyPlots(plots));
+                case SLOT_AUCTION -> player.sendSystemMessage(
+                        GuiItems.text("부지 경매장은 아직 준비 중입니다.", ChatFormatting.RED));
+                case SLOT_CLOSE -> player.closeContainer();
+                default -> {
+                }
+            }
+        }
+    }
+
+    // =========================
+    // 부지 목록 (32칸 = 슬롯 0~31)
+    // =========================
+
+    private static final class PlotList implements GuiPage {
+
+        private final PlotManager plots;
+
+        private PlotList(PlotManager plots) {
+            this.plots = plots;
+        }
+
+        @Override
+        public Component title() {
+            return Component.literal("부지 목록");
+        }
+
+        @Override
+        public int rows() {
+            return ROWS;
+        }
+
+        @Override
+        public void build(ServerPlayer player, ChestGui gui) {
+
+            for (Plot plot : plots.getPlots().values()) {
+
+                int slot = plot.getId() - 1;
+
+                if (slot < 0 || slot > 31) {
+                    continue;
+                }
+
+                gui.set(slot, icon(player, plot));
+            }
+
+            gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
+        }
+
+        private static net.minecraft.world.item.ItemStack icon(ServerPlayer player, Plot plot) {
+
+            Item item;
+            Component status;
+
+            if (!plot.isOwned()) {
+                item = Items.WOOL.pick(DyeColor.LIME);
+                status = GuiItems.text("구매 가능", ChatFormatting.GREEN);
+            } else if (plot.isOwner(player.getUUID())) {
+                item = Items.WOOL.pick(DyeColor.BLUE);
+                status = GuiItems.text("내 부지", ChatFormatting.AQUA);
+            } else {
+                item = Items.WOOL.pick(DyeColor.RED);
+                status = GuiItems.text("다른 플레이어 소유", ChatFormatting.RED);
+            }
+
+            return GuiItems.of(item,
+                    Component.literal(plot.getId() + "번 부지").withStyle(ChatFormatting.WHITE),
+                    List.of(
+                            GuiItems.blank(),
+                            status,
+                            GuiItems.blank(),
+                            GuiItems.gray("가격: ")
+                                    .copy().append(Component.literal(PlotManager.PLOT_PRICE + " 코인")
+                                            .withStyle(ChatFormatting.WHITE))
+                    ));
+        }
+
+        @Override
+        public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
+
+            if (slot == SLOT_BACK) {
+                gui.setPage(new Main(plots));
+                return;
+            }
+
+            if (slot < 0 || slot > 31) {
+                return;
+            }
+
+            int plotId = slot + 1;
+            Plot plot = plots.getPlot(plotId);
+
+            if (plot == null) {
+                return;
+            }
+
+            if (plot.isOwned()) {
+
+                player.sendSystemMessage(plot.isOwner(player.getUUID())
+                        ? GuiItems.text("이미 당신이 소유한 부지입니다. '내 부지'에서 반납할 수 있습니다.",
+                                ChatFormatting.YELLOW)
+                        : GuiItems.text("이미 다른 플레이어가 소유한 부지입니다.", ChatFormatting.RED));
+
+                return;
+            }
+
+            if (!plots.buyPlot(player.getUUID(), plotId)) {
+
+                player.sendSystemMessage(GuiItems.text(
+                        "부지 구매에 실패했습니다. 필요 코인: " + PlotManager.PLOT_PRICE,
+                        ChatFormatting.RED));
+
+                return;
+            }
+
+            player.sendSystemMessage(
+                    Component.literal(plotId + "번 부지를 구매했습니다! ")
+                            .withStyle(ChatFormatting.GREEN)
+                            .append(Component.literal("-" + PlotManager.PLOT_PRICE + " 코인")
+                                    .withStyle(ChatFormatting.YELLOW)));
+
+            gui.refresh();
+        }
+    }
+
+    // =========================
+    // 내 부지
+    // =========================
+
+    private static final class MyPlots implements GuiPage {
+
+        private final PlotManager plots;
+
+        /** 슬롯 → 부지 번호. 레거시는 아이템 이름을 파싱했는데 그건 깨지기 쉬워서 표로 들고 있는다. */
+        private final int[] slotToPlot = new int[32];
+
+        private MyPlots(PlotManager plots) {
+            this.plots = plots;
+        }
+
+        @Override
+        public Component title() {
+            return Component.literal("내 부지");
+        }
+
+        @Override
+        public int rows() {
+            return ROWS;
+        }
+
+        @Override
+        public void build(ServerPlayer player, ChestGui gui) {
+
+            java.util.Arrays.fill(slotToPlot, 0);
+
+            int slot = 0;
+
+            for (Plot plot : plots.getPlots().values()) {
+
+                if (!plot.isOwner(player.getUUID()) || slot > 31) {
+                    continue;
+                }
+
+                slotToPlot[slot] = plot.getId();
+
+                gui.set(slot, GuiItems.of(Items.WOOL.pick(DyeColor.BLUE),
+                        Component.literal(plot.getId() + "번 부지").withStyle(ChatFormatting.WHITE),
+                        List.of(
+                                GuiItems.blank(),
+                                GuiItems.text("내 소유 부지", ChatFormatting.AQUA),
+                                GuiItems.blank(),
+                                GuiItems.text("클릭하여 반납", ChatFormatting.YELLOW)
+                        )));
+
+                slot++;
+            }
+
+            if (slot == 0) {
+                gui.set(13, GuiItems.of(Items.PAPER,
+                        GuiItems.text("소유한 부지가 없습니다", ChatFormatting.GRAY),
+                        List.of(GuiItems.blank(), GuiItems.gray("'부지 목록'에서 구매할 수 있습니다"))));
+            }
+
+            gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
+        }
+
+        @Override
+        public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
+
+            if (slot == SLOT_BACK) {
+                gui.setPage(new Main(plots));
+                return;
+            }
+
+            if (slot < 0 || slot > 31 || slotToPlot[slot] == 0) {
+                return;
+            }
+
+            gui.setPage(new Confirm(plots, slotToPlot[slot]));
+        }
+    }
+
+    // =========================
+    // 반납 확인
+    // =========================
+
+    private static final class Confirm implements GuiPage {
+
+        private static final int SLOT_YES = 11;
+        private static final int SLOT_INFO = 13;
+        private static final int SLOT_NO = 15;
+
+        private final PlotManager plots;
+        private final int plotId;
+
+        private Confirm(PlotManager plots, int plotId) {
+            this.plots = plots;
+            this.plotId = plotId;
+        }
+
+        @Override
+        public Component title() {
+            return Component.literal("부지 반납 확인 - " + plotId);
+        }
+
+        @Override
+        public int rows() {
+            return ROWS;
+        }
+
+        @Override
+        public void build(ServerPlayer player, ChestGui gui) {
+
+            gui.set(SLOT_INFO, GuiItems.of(Items.PAPER,
+                    Component.literal(plotId + "번 부지 반납").withStyle(ChatFormatting.WHITE),
+                    List.of(
+                            GuiItems.blank(),
+                            GuiItems.gray("환급: ")
+                                    .copy().append(Component.literal(PlotManager.SELL_REFUND + " 코인")
+                                            .withStyle(ChatFormatting.WHITE)),
+                            GuiItems.text("반납 시 건축물이 모두 초기화됩니다.", ChatFormatting.RED)
+                    )));
+
+            gui.set(SLOT_YES, GuiItems.of(Items.WOOL.pick(DyeColor.LIME),
+                    GuiItems.text("반납 확정", ChatFormatting.GREEN)));
+
+            gui.set(SLOT_NO, GuiItems.of(Items.WOOL.pick(DyeColor.RED),
+                    GuiItems.text("취소", ChatFormatting.RED)));
+        }
+
+        @Override
+        public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
+
+            if (slot == SLOT_NO) {
+                gui.setPage(new MyPlots(plots));
+                return;
+            }
+
+            if (slot != SLOT_YES) {
+                return;
+            }
+
+            if (!plots.sellPlot(player.getUUID(), plotId)) {
+                player.sendSystemMessage(GuiItems.text("부지 반납에 실패했습니다.", ChatFormatting.RED));
+                player.closeContainer();
+                return;
+            }
+
+            player.sendSystemMessage(
+                    Component.literal(plotId + "번 부지를 반납했습니다! ")
+                            .withStyle(ChatFormatting.GREEN)
+                            .append(Component.literal("+" + PlotManager.SELL_REFUND + " 코인")
+                                    .withStyle(ChatFormatting.YELLOW)));
+
+            gui.setPage(new MyPlots(plots));
+        }
+    }
+}

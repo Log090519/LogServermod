@@ -27,24 +27,23 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class ChestGui {
 
-    /** 세 줄짜리 상자 = 27칸. 레거시가 전부 27칸을 썼다. */
-    public static final int ROWS = 3;
-    public static final int SIZE = ROWS * 9;
-
-    private final SimpleContainer container = new SimpleContainer(SIZE);
+    private final SimpleContainer container;
     private final ServerPlayer player;
+    private final int rows;
 
     private GuiPage page;
     private Menu menu;
 
-    private ChestGui(ServerPlayer player) {
+    private ChestGui(ServerPlayer player, int rows) {
         this.player = player;
+        this.rows = rows;
+        this.container = new SimpleContainer(rows * 9);
     }
 
     /** 새 창을 연다. 이 시점엔 커서가 중앙으로 가는데, 상자를 여는 동작이라 자연스럽다. */
     public static ChestGui open(ServerPlayer player, GuiPage page) {
 
-        ChestGui gui = new ChestGui(player);
+        ChestGui gui = new ChestGui(player, clampRows(page.rows()));
         gui.page = page;
         gui.rebuild();
 
@@ -64,17 +63,21 @@ public final class ChestGui {
      *
      * 제목은 이미 열려 있는 창에 open-screen 패킷을 다시 보내 바꾼다. 닫기 패킷이 가지 않으므로
      * 클라이언트는 화면만 다시 그리고 마우스는 건드리지 않는다.
+     *
+     * 줄 수가 다르면 상자 크기 자체가 달라서 새로 열 수밖에 없다(이때만 커서가 튄다).
      */
     public void setPage(GuiPage next) {
 
-        this.page = next;
-        rebuild();
+        boolean sameSize = clampRows(next.rows()) == rows;
+        boolean stillOpen = menu != null && player.containerMenu == menu;
 
-        // 어쩌다 창이 닫혀 있으면(F키 등) 새로 여는 수밖에 없다
-        if (menu == null || player.containerMenu != menu) {
+        if (!sameSize || !stillOpen) {
             open(player, next);
             return;
         }
+
+        this.page = next;
+        rebuild();
 
         player.connection.send(new ClientboundOpenScreenPacket(
                 menu.containerId, menu.getType(), next.title()
@@ -88,8 +91,12 @@ public final class ChestGui {
         rebuild();
     }
 
+    public int size() {
+        return rows * 9;
+    }
+
     public void set(int slot, ItemStack stack) {
-        if (slot >= 0 && slot < SIZE) {
+        if (slot >= 0 && slot < size()) {
             container.setItem(slot, stack);
         }
     }
@@ -97,6 +104,21 @@ public final class ChestGui {
     private void rebuild() {
         container.clearContent();
         page.build(player, this);
+    }
+
+    private static int clampRows(int rows) {
+        return Math.max(1, Math.min(6, rows));
+    }
+
+    private static MenuType<ChestMenu> menuType(int rows) {
+        return switch (rows) {
+            case 1 -> MenuType.GENERIC_9x1;
+            case 2 -> MenuType.GENERIC_9x2;
+            case 4 -> MenuType.GENERIC_9x4;
+            case 5 -> MenuType.GENERIC_9x5;
+            case 6 -> MenuType.GENERIC_9x6;
+            default -> MenuType.GENERIC_9x3;
+        };
     }
 
     /**
@@ -132,7 +154,7 @@ public final class ChestGui {
         private final ChestGui gui;
 
         private Menu(int syncId, Inventory playerInventory, ChestGui gui) {
-            super(MenuType.GENERIC_9x3, syncId, playerInventory, gui.container, ROWS);
+            super(menuType(gui.rows), syncId, playerInventory, gui.container, gui.rows);
             this.gui = gui;
         }
 
@@ -152,7 +174,7 @@ public final class ChestGui {
             }
 
             // 진열칸을 눌렀을 때만 반응. 나머지(플레이어 인벤토리, 화면 밖)는 그냥 무시한다.
-            if (slotId >= 0 && slotId < SIZE) {
+            if (slotId >= 0 && slotId < gui.size()) {
                 // button 0 = 좌클릭, 1 = 우클릭
                 gui.page.onClick(serverPlayer, gui, slotId, button == 1);
             }

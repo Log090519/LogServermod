@@ -3,12 +3,16 @@ package kr.servermod;
 import kr.servermod.coin.CoinCommand;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.database.Database;
+import kr.servermod.plot.PlotCommand;
+import kr.servermod.plot.PlotManager;
+import kr.servermod.plot.PlotProtection;
 import kr.servermod.shop.ShopCommand;
 import kr.servermod.shop.ShopConfig;
 import kr.servermod.shop.ShopManager;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,20 +26,30 @@ public class ServerMod implements ModInitializer {
     private final CoinManager coinManager = new CoinManager(database);
 
     private ShopManager shopManager;
+    private PlotManager plotManager;
 
     @Override
     public void onInitialize() {
         LOGGER.info("ServerMod 초기화 시작");
 
         shopManager = new ShopManager(coinManager, ShopConfig.load());
+        plotManager = new PlotManager(database, coinManager);
 
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             if (!database.connect()) {
-                LOGGER.error("데이터베이스를 열 수 없어 코인 관련 기능이 동작하지 않습니다.");
+                LOGGER.error("데이터베이스를 열 수 없어 코인·부지 기능이 동작하지 않습니다.");
             }
         });
 
+        // 부지는 월드가 준비된 뒤에야 경계 블록을 놓을 수 있다
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> plotManager.onServerStarted(server));
+
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> database.disconnect());
+
+        // 부지 반납 시 영역 초기화를 틱마다 조금씩 처리한다
+        ServerTickEvents.END_SERVER_TICK.register(server -> plotManager.tick());
+
+        new PlotProtection(plotManager).register();
 
         // 접속 시 플레이어 레코드 확보 + 이름 갱신 (레거시 PlayerListener 와 동일한 역할)
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -46,6 +60,7 @@ public class ServerMod implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             CoinCommand.register(dispatcher, coinManager);
             ShopCommand.register(dispatcher, shopManager);
+            PlotCommand.register(dispatcher, plotManager);
         });
 
         LOGGER.info("ServerMod 초기화 완료");
