@@ -30,6 +30,8 @@ public class EnchantManager {
 
     private final Random random = new Random();
 
+    private final EnchantEffects effects = new EnchantEffects(this);
+
     private SpecialEnchants enchants;
 
     public void onServerStarted(MinecraftServer server) {
@@ -45,6 +47,8 @@ public class EnchantManager {
     // =========================
 
     public void register() {
+
+        effects.register();
 
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
 

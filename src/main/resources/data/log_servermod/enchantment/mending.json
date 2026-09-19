@@ -24,5 +24,15 @@
   "slots": [
     "any"
   ],
-  "exclusive_set": "#log_servermod:special"
+  "exclusive_set": "#log_servermod:special",
+  "effects": {
+    "minecraft:repair_with_xp": [
+      {
+        "effect": {
+          "type": "minecraft:multiply",
+          "factor": 2.0
+        }
+      }
+    ]
+  }
 }

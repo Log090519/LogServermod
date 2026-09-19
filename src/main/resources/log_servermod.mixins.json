@@ -4,7 +4,10 @@
   "package": "kr.servermod.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
-    "ItemEntityPickupMixin"
+    "ItemEntityPickupMixin",
+    "ItemStackCorrectToolMixin",
+    "LivingEntityDamageMixin",
+    "PlayerDestroySpeedMixin"
   ],
   "injectors": {
     "defaultRequire": 1

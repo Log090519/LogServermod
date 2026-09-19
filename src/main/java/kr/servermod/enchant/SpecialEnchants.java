@@ -62,6 +62,29 @@ public final class SpecialEnchants {
         return enchants;
     }
 
+    /**
+     * 레지스트리 없이 스택에 붙은 인챈트만 보고 판정한다.
+     *
+     * 클라이언트에서도 쓸 수 있다는 게 핵심이다. 채굴 속도는 클라이언트가 균열
+     * 애니메이션을 그리려고 같은 계산을 하는데, 서버 쪽 값만 바꾸면 화면과 실제가
+     * 어긋난다(레거시에서 실제로 겪은 증상). 클라이언트에는 모드가 있어도 인챈트
+     * 레지스트리 조회를 안 해뒀으므로, 여기서는 붙어 있는 Holder 의 키를 직접 본다.
+     */
+    public static int levelOnStack(ItemStack stack, SpecialEnchant enchant) {
+
+        if (stack == null || stack.isEmpty()) {
+            return 0;
+        }
+
+        for (var entry : stack.getEnchantments().entrySet()) {
+            if (entry.getKey().is(enchant.key())) {
+                return entry.getIntValue();
+            }
+        }
+
+        return 0;
+    }
+
     public Holder<Enchantment> holder(SpecialEnchant enchant) {
         return holders.get(enchant);
     }
