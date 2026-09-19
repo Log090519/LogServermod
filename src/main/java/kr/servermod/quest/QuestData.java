@@ -22,6 +22,13 @@ public final class QuestData {
     /** 마지막으로 초기화한 날짜 (KST, ISO). */
     private String resetDate = "";
 
+    /**
+     * 자정을 넘겨 이어가는 퀘스트의 마감 시각 (epoch millis). 0 이면 연장 중이 아니다.
+     *
+     * 어제 진행 중이던 퀘스트 하나만 오늘 새벽 한 시까지 살려두는 장치다.
+     */
+    private long graceUntil;
+
     public QuestData() {
         for (int i = 0; i < SLOTS; i++) {
             states[i] = QuestState.NONE;
@@ -74,6 +81,14 @@ public final class QuestData {
 
     public void setResetDate(String resetDate) {
         this.resetDate = resetDate;
+    }
+
+    public long graceUntil() {
+        return graceUntil;
+    }
+
+    public void setGraceUntil(long graceUntil) {
+        this.graceUntil = graceUntil;
     }
 
     /** 세 난이도를 모두 완료했는지. */

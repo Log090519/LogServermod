@@ -8,7 +8,9 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerPlayer;
@@ -46,6 +48,17 @@ public class QuestManager {
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     /**
+     * 자정을 넘겨 진행 중이던 퀘스트를 몇 시까지 살려둘지 (KST).
+     *
+     * 시작 시점이 아니라 정각으로 고정한 이유: "물어본 때부터 한 시간"으로 하면
+     * 접속을 늦출수록 시간을 더 버는 꼴이 된다.
+     */
+    private static final int GRACE_END_HOUR = 1;
+
+    /** 자정 감지 주기. 1분이면 충분하고 부담도 없다. */
+    private static final int SWEEP_INTERVAL_TICKS = 1200;
+
+    /**
      * 믹스인에서 꺼내 쓰기 위한 정적 참조.
      *
      * 아이템 획득은 Fabric API 에 이벤트가 없어 믹스인으로 잡는데, 믹스인 클래스는
@@ -77,7 +90,15 @@ public class QuestManager {
     /** {@code /quest debug pickup} 으로 켠 사람. 획득할 때마다 채팅으로 알려준다. */
     private final Set<UUID> pickupDebug = new HashSet<>();
 
+    /** 연장 여부를 아직 안 물어본 사람. 접속 중이 아니면 다음 접속 때 묻는다. */
+    private final Set<UUID> gracePrompt = new HashSet<>();
+
     private MinecraftServer server;
+
+    /** 날짜가 바뀐 것을 알아채기 위한 직전 관측값. */
+    private String lastSweepDate = "";
+
+    private int sinceLastSweep;
 
     public QuestManager(Database database, CoinManager coinManager) {
         this.database = database;
@@ -127,7 +148,8 @@ public class QuestManager {
 
                     active_slot INTEGER NOT NULL DEFAULT -1,
                     accepted_count INTEGER NOT NULL DEFAULT 0,
-                    reset_date TEXT NOT NULL DEFAULT ''
+                    reset_date TEXT NOT NULL DEFAULT '',
+                    grace_until INTEGER NOT NULL DEFAULT 0
                 )
                 """;
 
@@ -135,6 +157,21 @@ public class QuestManager {
             statement.executeUpdate();
         } catch (SQLException e) {
             ServerMod.LOGGER.error("퀘스트 테이블 생성에 실패했습니다.", e);
+        }
+
+        addColumnIfMissing("grace_until", "INTEGER NOT NULL DEFAULT 0");
+    }
+
+    /** 이미 만들어진 표에 칸을 덧붙인다. 이미 있으면 SQLite 가 거부하는데 그게 정상이다. */
+    private void addColumnIfMissing(String column, String definition) {
+
+        String sql = "ALTER TABLE quests ADD COLUMN " + column + " " + definition;
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
+            statement.executeUpdate();
+            ServerMod.LOGGER.info("퀘스트 표에 {} 칸을 추가했습니다.", column);
+        } catch (SQLException e) {
+            // 이미 있는 경우 — 손댈 것 없다
         }
     }
 
@@ -148,13 +185,17 @@ public class QuestManager {
         QuestData cached = cache.get(uuid);
 
         if (cached != null) {
-            return today().equals(cached.resetDate()) ? cached : createDailyData(uuid);
+            return today().equals(cached.resetDate()) ? cached : rollOver(uuid, cached);
         }
 
         QuestData loaded = loadData(uuid);
 
-        if (loaded == null || !today().equals(loaded.resetDate())) {
+        if (loaded == null) {
             return createDailyData(uuid);
+        }
+
+        if (!today().equals(loaded.resetDate())) {
+            return rollOver(uuid, loaded);
         }
 
         cache.put(uuid, loaded);
@@ -190,6 +231,7 @@ public class QuestManager {
                 data.setActiveDifficulty(Difficulty.bySlot(result.getInt("active_slot")));
                 data.setAcceptedCount(result.getInt("accepted_count"));
                 data.setResetDate(result.getString("reset_date"));
+                data.setGraceUntil(result.getLong("grace_until"));
 
                 return data;
             }
@@ -198,6 +240,67 @@ public class QuestManager {
             ServerMod.LOGGER.error("퀘스트 데이터 조회 실패: {}", uuid, e);
             return null;
         }
+    }
+
+    /**
+     * 날짜가 바뀌었을 때의 처리.
+     *
+     * 어제 진행 중이던 퀘스트가 있으면 그 칸만 살려서 새벽 한 시까지 끌고 간다.
+     * 나머지 두 칸은 오늘 것으로 새로 뽑는다. 살릴 게 없으면 평소대로 전부 초기화한다.
+     */
+    private QuestData rollOver(UUID uuid, QuestData yesterday) {
+
+        Difficulty active = yesterday.activeDifficulty();
+
+        if (active == null) {
+            return createDailyData(uuid);
+        }
+
+        QuestState state = yesterday.state(active);
+
+        // 이미 보상까지 받았거나 손도 안 댄 칸은 살릴 이유가 없다
+        if (state != QuestState.ACTIVE && state != QuestState.COMPLETABLE) {
+            return createDailyData(uuid);
+        }
+
+        long deadline = graceDeadline();
+
+        // 마감이 이미 지난 뒤에 접속했으면 물어볼 것도 없다
+        if (System.currentTimeMillis() >= deadline) {
+            return createDailyData(uuid);
+        }
+
+        QuestData data = new QuestData();
+
+        for (Difficulty difficulty : Difficulty.values()) {
+            data.setQuestId(difficulty, difficulty == active
+                    ? yesterday.questId(active)
+                    : randomQuestId(difficulty));
+        }
+
+        data.setState(active, state);
+        data.setProgress(active, yesterday.progress(active));
+        data.setActiveDifficulty(active);
+        data.setGraceUntil(deadline);
+        data.setResetDate(today());
+
+        // 수락 횟수는 물려받지 않는다 — 어제 쓴 몫이라 오늘 세 번은 그대로 남는다
+
+        saveData(uuid, data);
+
+        gracePrompt.add(uuid);
+
+        return data;
+    }
+
+    /** 오늘 {@value #GRACE_END_HOUR} 시 정각 (KST) 의 epoch millis. */
+    private static long graceDeadline() {
+
+        return LocalDate.now(KST)
+                .atTime(GRACE_END_HOUR, 0)
+                .atZone(KST)
+                .toInstant()
+                .toEpochMilli();
     }
 
     /** 오늘치 퀘스트를 새로 뽑는다. 저장과 캐시 갱신까지 여기서 한다. */
@@ -245,9 +348,9 @@ public class QuestManager {
                     easy_id, easy_state, easy_progress,
                     normal_id, normal_state, normal_progress,
                     hard_id, hard_state, hard_progress,
-                    active_slot, accepted_count, reset_date
+                    active_slot, accepted_count, reset_date, grace_until
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(uuid) DO UPDATE SET
                     easy_id = excluded.easy_id,
                     easy_state = excluded.easy_state,
@@ -263,7 +366,8 @@ public class QuestManager {
 
                     active_slot = excluded.active_slot,
                     accepted_count = excluded.accepted_count,
-                    reset_date = excluded.reset_date
+                    reset_date = excluded.reset_date,
+                    grace_until = excluded.grace_until
                 """;
 
         try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
@@ -282,7 +386,8 @@ public class QuestManager {
 
             statement.setInt(index++, active == null ? -1 : active.slot());
             statement.setInt(index++, data.acceptedCount());
-            statement.setString(index, data.resetDate());
+            statement.setString(index++, data.resetDate());
+            statement.setLong(index, data.graceUntil());
 
             statement.executeUpdate();
 
@@ -468,6 +573,15 @@ public class QuestManager {
             data.setActiveDifficulty(null);
         }
 
+        // 자정을 넘겨 이어받은 칸이면 오늘 것으로 되돌려준다.
+        // 수락 한 번은 어제 이미 썼으므로, 이러지 않으면 이틀 합쳐 한 개를 손해 본다.
+        if (data.graceUntil() > 0) {
+            data.setQuestId(difficulty, randomQuestId(difficulty));
+            data.setState(difficulty, QuestState.NONE);
+            data.setProgress(difficulty, 0);
+            data.setGraceUntil(0);
+        }
+
         saveData(player.getUUID(), data);
         updateHud(player);
 
@@ -485,6 +599,7 @@ public class QuestManager {
 
             getData(player.getUUID());
             updateHud(player);
+            sendGracePrompt(player);
         });
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -541,6 +656,166 @@ public class QuestManager {
      * 사이드바를 띄우려면 패킷을 직접 조립해야 해서, 원래부터 1인용인 보스바로 바꿨다.
      * 진행률 막대가 있어 남은 양도 눈으로 보인다.
      */
+    // =========================
+    // 자정 연장
+    // =========================
+
+    /**
+     * 1분에 한 번 날짜가 바뀌었는지 본다.
+     *
+     * 초기화 자체는 {@link #getData} 가 불릴 때 게으르게 일어나지만, 그것만으로는
+     * 자정에 가만히 서 있는 사람이 아무것도 못 본다. 표시줄이 어제 것을 그대로 달고
+     * 있게 되고 연장을 물어볼 기회도 없다. 그래서 여기서 먼저 깨운다.
+     */
+    public void tick() {
+
+        if (server == null || ++sinceLastSweep < SWEEP_INTERVAL_TICKS) {
+            return;
+        }
+
+        sinceLastSweep = 0;
+
+        String today = today();
+
+        if (!today.equals(lastSweepDate)) {
+
+            lastSweepDate = today;
+
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                getData(player.getUUID());
+                updateHud(player);
+            }
+        }
+
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            sendGracePrompt(player);
+            expireGrace(player);
+        }
+    }
+
+    /** 아직 안 물어본 사람에게 한 번만 묻는다. */
+    private void sendGracePrompt(ServerPlayer player) {
+
+        UUID uuid = player.getUUID();
+
+        if (!gracePrompt.remove(uuid)) {
+            return;
+        }
+
+        QuestData data = getData(uuid);
+
+        Difficulty difficulty = data.activeDifficulty();
+        Quest quest = difficulty == null ? null : getQuest(data, difficulty);
+
+        if (quest == null || data.graceUntil() <= 0) {
+            return;
+        }
+
+        player.sendSystemMessage(Component
+                .literal(quest.title() + " ")
+                .withStyle(difficulty.color())
+                .append(Component
+                        .literal(data.progress(difficulty) + " / " + quest.amount())
+                        .withStyle(ChatFormatting.YELLOW)));
+
+        player.sendSystemMessage(Component.literal(String.format(
+                "%02d:00 까지 퀘스트를 연장 진행할 수 있습니다. 진행하시겠습니까?",
+                GRACE_END_HOUR)));
+
+        player.sendSystemMessage(Component.literal("  ")
+                .append(button("[ 진행 ]", ChatFormatting.GREEN, "/quest grace continue"))
+                .append(Component.literal("   "))
+                .append(button("[ 포기 ]", ChatFormatting.RED, "/quest grace abandon")));
+    }
+
+    private static Component button(String label, ChatFormatting color, String command) {
+
+        return Component.literal(label).withStyle(style -> style
+                .withColor(color)
+                .withBold(true)
+                .withClickEvent(new ClickEvent.RunCommand(command))
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal(command))));
+    }
+
+    /** 마감이 지났으면 접는다. 답을 안 한 사람도 여기서 정리된다. */
+    private void expireGrace(ServerPlayer player) {
+
+        QuestData data = getData(player.getUUID());
+
+        if (data.graceUntil() <= 0 || System.currentTimeMillis() < data.graceUntil()) {
+            return;
+        }
+
+        Difficulty difficulty = data.activeDifficulty();
+
+        // 연장 중에 보상까지 받았으면 정리할 것이 없다
+        if (difficulty == null) {
+            data.setGraceUntil(0);
+            saveData(player.getUUID(), data);
+            return;
+        }
+
+        dropGrace(player, data, difficulty);
+
+        player.sendSystemMessage(Component
+                .literal("연장 시간이 끝나 어제 퀘스트를 접었습니다.")
+                .withStyle(ChatFormatting.GRAY));
+    }
+
+    /** 이월분을 버리고 그 칸을 오늘 것으로 되돌린다. */
+    private void dropGrace(ServerPlayer player, QuestData data, Difficulty difficulty) {
+
+        data.setQuestId(difficulty, randomQuestId(difficulty));
+        data.setState(difficulty, QuestState.NONE);
+        data.setProgress(difficulty, 0);
+        data.setActiveDifficulty(null);
+        data.setGraceUntil(0);
+
+        saveData(player.getUUID(), data);
+        updateHud(player);
+    }
+
+    public enum GraceResult {
+        CONTINUED,
+        ABANDONED,
+        NONE
+    }
+
+    /** 안내 문구의 [진행] / [포기] 버튼이 부르는 곳. */
+    public GraceResult answerGrace(ServerPlayer player, boolean keep) {
+
+        QuestData data = getData(player.getUUID());
+
+        Difficulty difficulty = data.activeDifficulty();
+
+        if (data.graceUntil() <= 0 || difficulty == null) {
+            return GraceResult.NONE;
+        }
+
+        gracePrompt.remove(player.getUUID());
+
+        if (keep) {
+            return GraceResult.CONTINUED;
+        }
+
+        dropGrace(player, data, difficulty);
+
+        return GraceResult.ABANDONED;
+    }
+
+    /** 연장 마감까지 남은 분. 0 이면 연장 중이 아니다. */
+    public long graceMinutesLeft(ServerPlayer player) {
+
+        long until = getData(player.getUUID()).graceUntil();
+
+        if (until <= 0) {
+            return 0;
+        }
+
+        // 올림 — 30초 남았는데 "0분 남음"이라고 하면 이상하다
+        return Math.max(0, (until - System.currentTimeMillis() + 59_999) / 60_000);
+    }
+
     public void updateHud(ServerPlayer player) {
 
         QuestData data = getData(player.getUUID());

@@ -88,6 +88,7 @@ public class ServerMod implements ModInitializer {
             plotManager.tick();
             auctionManager.tick();
             npcManager.tick();
+            questManager.tick();
         });
 
         new PlotProtection(plotManager).register();

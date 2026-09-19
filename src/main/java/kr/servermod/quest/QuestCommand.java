@@ -19,6 +19,7 @@ import net.minecraft.world.entity.EntityType;
  * /quest debug pickup   아이템 주울 때마다 채팅 표시     (관리자)
  * </pre>
  *
+ * {@code /quest grace} 는 자정 연장 안내의 버튼이 누르는 자리라 누구나 쓸 수 있다.
  * 퀘스트 화면은 명령어가 아니라 퀘스트 NPC 우클릭으로 연다.
  */
 public final class QuestCommand {
@@ -31,12 +32,18 @@ public final class QuestCommand {
 
         dispatcher.register(
                 Commands.literal("quest")
-                        // 화면은 퀘스트 NPC 우클릭으로 연다. 남은 건 관리용뿐이라
-                        // 뿌리에서 막아 일반 플레이어 탭완성에 안 뜨게 한다.
-                        .requires(QuestCommand::isAdmin)
+                        // 화면은 퀘스트 NPC 우클릭으로 연다. 여기 남은 것은 관리용과,
+                        // 자정 연장 안내의 버튼이 누르는 grace 뿐이다.
+                        .then(Commands.literal("grace")
+                                .then(Commands.literal("continue")
+                                        .executes(ctx -> grace(ctx.getSource(), quests, true)))
+                                .then(Commands.literal("abandon")
+                                        .executes(ctx -> grace(ctx.getSource(), quests, false))))
                         .then(Commands.literal("reload")
+                                .requires(QuestCommand::isAdmin)
                                 .executes(ctx -> reload(ctx.getSource(), quests)))
                         .then(Commands.literal("debug")
+                                .requires(QuestCommand::isAdmin)
                                 .executes(ctx -> debug(ctx.getSource(), quests))
                                 .then(Commands.literal("pickup")
                                         .executes(ctx -> togglePickup(ctx.getSource(), quests))))
@@ -45,6 +52,33 @@ public final class QuestCommand {
 
     private static boolean isAdmin(CommandSourceStack source) {
         return source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+    }
+
+    /** 자정 연장 안내의 [진행] / [포기]. 플레이어가 직접 칠 일은 거의 없다. */
+    private static int grace(CommandSourceStack source, QuestManager quests, boolean keep)
+            throws CommandSyntaxException {
+
+        ServerPlayer player = source.getPlayerOrException();
+
+        QuestManager.GraceResult result = quests.answerGrace(player, keep);
+        long minutes = quests.graceMinutesLeft(player);
+
+        switch (result) {
+
+            case CONTINUED -> source.sendSuccess(() -> Component
+                    .literal("연장했습니다. " + minutes + "분 남았습니다.")
+                    .withStyle(ChatFormatting.GREEN), false);
+
+            case ABANDONED -> source.sendSuccess(() -> Component
+                    .literal("어제 퀘스트를 접었습니다. 오늘 퀘스트를 받을 수 있습니다.")
+                    .withStyle(ChatFormatting.YELLOW), false);
+
+            case NONE -> source.sendFailure(Component
+                    .literal("연장할 퀘스트가 없습니다.")
+                    .withStyle(ChatFormatting.RED));
+        }
+
+        return result == QuestManager.GraceResult.NONE ? 0 : 1;
     }
 
     private static int reload(CommandSourceStack source, QuestManager quests) {
