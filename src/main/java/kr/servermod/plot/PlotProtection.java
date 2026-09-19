@@ -1,8 +1,8 @@
 package kr.servermod.plot;
 
 import kr.servermod.gui.GuiItems;
-import net.fabricmc.fabric.api.event.player.BlockEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -11,6 +11,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.BlockHitResult;
 
 import java.util.UUID;
 
@@ -18,8 +19,15 @@ import java.util.UUID;
  * 남의 부지와 경계 블록을 보호한다. 레거시 PlotProtectionListener 대응.
  *
  * Bukkit 의 BlockBreakEvent / BlockPlaceEvent 가 Fabric 에는 없어서 다른 훅을 쓴다:
- * 파괴는 {@code PlayerBlockBreakEvents.BEFORE}, 설치는 {@code BlockEvents.USE_ITEM_ON}
- * (블록 아이템을 들고 우클릭한 경우만 걸러낸다).
+ * <ul>
+ *   <li>파괴 → {@code PlayerBlockBreakEvents.BEFORE} (false 반환이 취소)
+ *   <li>설치 → {@code UseBlockCallback} (FAIL 반환이 취소)
+ * </ul>
+ *
+ * 설치 쪽에서 {@code BlockEvents.USE_ITEM_ON} 을 먼저 써봤는데 안 먹혔다.
+ * 그건 "블록 자신의 우클릭 처리"({@code BlockState#useItemOn})를 감싸는 훅이라
+ * 아이템으로 블록을 놓는 경로를 잡지 못한다. {@code UseBlockCallback} 이
+ * 우클릭 처리 전체보다 앞에서 걸리는 올바른 지점이다.
  */
 public final class PlotProtection {
 
@@ -32,24 +40,47 @@ public final class PlotProtection {
     public void register() {
 
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) ->
-                allowed(player, pos, "이 부지에서는 블록을 파괴할 수 없습니다.", "부지의 경계는 파괴할 수 없습니다."));
+                allowed(player, pos,
+                        "이 부지에서는 블록을 파괴할 수 없습니다.",
+                        "부지의 경계는 파괴할 수 없습니다."));
 
-        BlockEvents.USE_ITEM_ON.register((stack, state, level, pos, player, hand, hit) -> {
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+
+            if (level.isClientSide()) {
+                return InteractionResult.PASS;
+            }
+
+            ItemStack stack = player.getItemInHand(hand);
 
             // 블록을 놓으려는 경우만 본다. 문 여닫기 같은 상호작용은 레거시와 동일하게 통과시킨다.
             if (!(stack.getItem() instanceof BlockItem)) {
                 return InteractionResult.PASS;
             }
 
-            // 실제로 블록이 놓일 자리는 클릭한 면의 바깥쪽이다
-            BlockPos placePos = hit.getBlockPos().relative(hit.getDirection());
-
-            boolean ok = allowed(player, placePos,
+            boolean ok = allowed(player, placePosition(level, hit),
                     "이 부지에서는 블록을 설치할 수 없습니다.",
                     "부지의 경계에는 블록을 설치할 수 없습니다.");
 
             return ok ? InteractionResult.PASS : InteractionResult.FAIL;
         });
+    }
+
+    /**
+     * 블록이 실제로 놓일 자리.
+     *
+     * 잔디처럼 대체 가능한 블록을 클릭했으면 그 자리에 바로 놓이고, 아니면 클릭한 면의 바깥쪽에 놓인다.
+     * 두 자리를 모두 검사하면 안 된다 — 내 부지에서 경계 돌의 옆면을 클릭해 내 땅에 블록을
+     * 놓는 정상적인 경우까지 막힌다.
+     */
+    private static BlockPos placePosition(net.minecraft.world.level.Level level, BlockHitResult hit) {
+
+        BlockPos clicked = hit.getBlockPos();
+
+        if (level.getBlockState(clicked).canBeReplaced()) {
+            return clicked;
+        }
+
+        return clicked.relative(hit.getDirection());
     }
 
     /**
