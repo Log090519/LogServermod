@@ -99,6 +99,18 @@ python modpack/tools/publish.py --push
 
 ### 인스턴스 zip 만들기
 
+```bash
+python modpack/tools/instance.py
+```
+
+`modpack/dist/Log_Server.zip` 이 나온다. 팩 주소는 `prism/instance.cfg` 에서 읽어오므로
+두 군데를 따로 고칠 일이 없다. `packwiz-installer-bootstrap.jar` 은 외부 파일이라
+저장소에 두지 않고 `~/Downloads` 나 `modpack/` 에서 찾아 쓴다.
+
+유저에게 줄 설명은 `유저안내.md` 에 있다.
+
+<details><summary>손으로 만들 때의 구조</summary>
+
 `prism/` 의 두 파일과 `.minecraft/packwiz-installer-bootstrap.jar` 을 담은 폴더를
 zip 으로 묶으면 된다.
 
@@ -114,6 +126,8 @@ Log Server/
 - `instance.cfg` 의 `PACK_URL` 을 실제 `pack.toml` 주소로 바꿔야 한다.
   예: `PreLaunchCommand="$INST_JAVA" -jar packwiz-installer-bootstrap.jar https://example.github.io/logpack/pack.toml`
 - 창 없이 조용히 돌리려면 주소 앞에 `-g` 를 붙인다.
+
+</details>
 
 바닐라 마인크래프트 런처로는 자동 업데이트가 안 된다. 실행 전 훅이 없어서다.
 

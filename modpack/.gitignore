@@ -4,3 +4,6 @@ pack/mods/Log_ServerMod-*.jar
 
 # 파이썬 캐시
 tools/__pycache__/
+
+# 유저 배포본 (부트스트랩 jar 포함, 외부 파일)
+dist/
