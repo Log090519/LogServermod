@@ -21,6 +21,7 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.entity.EntityTypeTest;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -36,12 +37,24 @@ public class NpcManager {
     /** 자리 점검 주기. 매 틱 돌 이유가 없다. */
     private static final int CHECK_INTERVAL_TICKS = 100;
 
+    /**
+     * 몇 번 연속으로 안 보여야 새로 세울지.
+     *
+     * <p>청크가 막 열린 순간에는 블록은 있어도 엔티티가 아직 안 올라와 있다. 한 번
+     * 못 찾았다고 바로 세우면 재시작할 때마다, 플레이어가 그 근처에 갈 때마다 주민이
+     * 하나씩 늘어난다. 실제로 그랬다.
+     */
+    private static final int MISSING_BEFORE_SPAWN = 2;
+
     private final ShopManager shop;
     private final PlotManager plots;
     private final PlotAuctionManager auctions;
     private final QuestManager quests;
 
     private Map<NpcType, NpcPosition> positions;
+
+    /** 종류별로 연속 몇 번 안 보였는지. */
+    private final Map<NpcType, Integer> missingStreak = new EnumMap<>(NpcType.class);
 
     private MinecraftServer server;
     private int sinceLastCheck;
@@ -65,7 +78,8 @@ public class NpcManager {
         this.positions = NpcConfig.load();
 
         for (NpcType type : NpcType.values()) {
-            // 서버가 막 떴을 땐 청크가 안 열려 있으므로 직접 연다 (레거시도 그랬다)
+            // 서버가 막 떴을 땐 청크가 안 열려 있으므로 직접 연다 (레거시도 그랬다).
+            // 다만 이때는 엔티티가 아직 안 올라와 있어서, 여기서 바로 세우지는 않는다.
             ensure(type, true);
         }
     }
@@ -167,11 +181,21 @@ public class NpcManager {
         List<Villager> found = find(level, type);
 
         if (found.isEmpty()) {
+
+            // 청크가 방금 열렸다면 엔티티가 아직 안 올라왔을 수 있다. 한 주기 더 본다.
+            if (missingStreak.merge(type, 1, Integer::sum) < MISSING_BEFORE_SPAWN) {
+                return;
+            }
+
+            missingStreak.put(type, 0);
+
             spawn(level, type, position);
             ServerMod.LOGGER.info("{} NPC 를 {} 에 세웠습니다.",
                     type.displayName(), position.describe());
             return;
         }
+
+        missingStreak.put(type, 0);
 
         Villager npc = found.getFirst();
 
@@ -241,6 +265,7 @@ public class NpcManager {
 
         remove(type);
 
+        missingStreak.put(type, 0);
         positions.put(type, position);
         NpcConfig.save(positions);
 

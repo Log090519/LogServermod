@@ -155,13 +155,7 @@ public final class ShopConfig {
 
         Map<String, Item> known = new LinkedHashMap<>();
 
-        for (Item item : ShopCatalog.ORES) {
-            known.put(idOf(item), item);
-        }
-        for (Item item : ShopCatalog.CROPS) {
-            known.put(idOf(item), item);
-        }
-        for (Item item : ShopCatalog.FISH) {
+        for (Item item : ShopCatalog.SELLABLE) {
             known.put(idOf(item), item);
         }
         for (Item item : ShopCatalog.SEEDS) {

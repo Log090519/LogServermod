@@ -8,6 +8,7 @@ import net.minecraft.world.item.Items;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * 상점에 뭐가 걸리고 뭐라고 불리는지.
@@ -140,6 +141,16 @@ public final class ShopCatalog {
     );
 
     /**
+     * 팔 수 있는 모든 품목.
+     *
+     * <p>카테고리를 늘릴 때 여기에도 넣어야 한다. 겹침 검사와 설정 읽기가 이 목록을
+     * 본다 — 예전에는 둘이 따로 카테고리를 나열해서, 야생 작물을 추가했을 때 설정 쪽만
+     * 조용히 빠졌다.
+     */
+    public static final List<Item> SELLABLE =
+            Stream.of(ORES, CROPS, WILD, FISH).flatMap(List::stream).toList();
+
+    /**
      * 사는 것과 파는 것이 겹치지 않는지 확인한다. 겹치면 서버를 띄우지 않는다.
      *
      * <p>겹친 채로 굴러가면 싼 쪽으로 사서 비싼 쪽에 파는 무한 코인이 열린다. 조용히
@@ -147,8 +158,7 @@ public final class ShopCatalog {
      */
     static {
         for (Item item : SEEDS) {
-            if (CROPS.contains(item) || ORES.contains(item)
-                    || FISH.contains(item) || WILD.contains(item)) {
+            if (SELLABLE.contains(item)) {
 
                 throw new IllegalStateException(
                         "상점에서 사고팔 수 있는 품목이 겹칩니다: "
