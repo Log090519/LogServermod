@@ -1,5 +1,6 @@
 package kr.servermod.gui;
 
+import kr.servermod.ServerMod;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
@@ -122,24 +123,35 @@ public final class ChestGui {
     }
 
     /**
-     * 품목을 한 칸씩 띄워 가운데 정렬한 진열 칸을 만든다.
+     * 품목을 한 줄에 가운데 정렬한 진열 칸을 만든다.
      *
      * 레거시는 칸 번호를 {9,11,13,15,17} 로 박아놔서 품목이 4종이면 마지막 칸이 비어
      * 왼쪽으로 쏠려 보였다. 개수에 맞춰 계산하면 몇 종이든 가운데 정렬된다.
      *
-     * @param count 품목 수 (한 줄에 최대 5종)
+     * 다섯 종까지는 한 칸씩 띄워 놓고, 그보다 많으면 붙여 놓는다. 한 줄은 아홉 칸이라
+     * 아홉 종이 한계다 — 예전에는 다섯 종에서 말없이 잘라내서, 품목을 늘렸을 때
+     * 뒤쪽이 화면에서 사라지는 것을 아무도 몰랐다.
+     *
+     * @param count 품목 수 (한 줄에 최대 9종)
      * @param row   0부터 세는 줄 번호
      */
     public static int[] centeredSlots(int count, int row) {
 
-        int items = Math.min(count, 5);
-        int span = items * 2 - 1;
+        int items = Math.min(count, 9);
+
+        if (items < count) {
+            ServerMod.LOGGER.warn("한 줄에는 {}종까지만 놓을 수 있어 {}종이 빠집니다.",
+                    items, count - items);
+        }
+
+        int step = items * 2 - 1 <= 9 ? 2 : 1;
+        int span = (items - 1) * step + 1;
         int start = row * 9 + (9 - span) / 2;
 
         int[] slots = new int[items];
 
         for (int i = 0; i < items; i++) {
-            slots[i] = start + i * 2;
+            slots[i] = start + i * step;
         }
 
         return slots;

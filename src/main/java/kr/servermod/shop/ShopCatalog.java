@@ -64,10 +64,19 @@ public final class ShopCatalog {
             Items.DIAMOND
     );
 
+    /**
+     * 한 줄에 아홉 종까지 들어간다. 더 늘리려면 카테고리를 쪼개야 한다.
+     *
+     * <p>호박·수박·사탕수수·대나무·다시마는 일부러 뺐다. 전부 레드스톤 농장으로
+     * 무한 자동 생산이 되는 것들이라, 고정가로 사주면 가만히 서 있는 것만으로
+     * 코인이 찍힌다. 여기 있는 것은 전부 손으로 심고 거둬야 하는 작물이다.
+     */
     public static final List<Item> CROPS = List.of(
             Items.WHEAT,
             Items.CARROT,
             Items.POTATO,
+            Items.BEETROOT,
+            Items.SWEET_BERRIES,
             CABBAGE,
             TOMATO,
             ONION,
@@ -89,7 +98,8 @@ public final class ShopCatalog {
             CABBAGE_SEEDS,
             TOMATO_SEEDS,
             ONION,
-            RICE
+            RICE,
+            Items.BEETROOT_SEEDS
     );
 
     // =========================
@@ -105,6 +115,8 @@ public final class ShopCatalog {
             Map.entry(Items.WHEAT, "밀"),
             Map.entry(Items.CARROT, "당근"),
             Map.entry(Items.POTATO, "감자"),
+            Map.entry(Items.BEETROOT, "비트"),
+            Map.entry(Items.SWEET_BERRIES, "달콤한 열매"),
             Map.entry(CABBAGE, "양배추"),
             Map.entry(TOMATO, "토마토"),
             Map.entry(ONION, "양파"),
@@ -112,6 +124,7 @@ public final class ShopCatalog {
 
             Map.entry(CABBAGE_SEEDS, "양배추 씨앗"),
             Map.entry(TOMATO_SEEDS, "토마토 씨앗"),
+            Map.entry(Items.BEETROOT_SEEDS, "비트 씨앗"),
 
             Map.entry(Items.COD, "대구"),
             Map.entry(Items.SALMON, "연어"),
@@ -152,6 +165,9 @@ public final class ShopCatalog {
         prices.put(Items.WHEAT, 6L);
         prices.put(Items.CARROT, 6L);
         prices.put(Items.POTATO, 6L);
+        prices.put(Items.BEETROOT, 6L);
+        // 덤불은 다시 심지 않아도 계속 열려서 한 번 깔아두면 손이 덜 간다
+        prices.put(Items.SWEET_BERRIES, 4L);
         prices.put(CABBAGE, 15L);
         prices.put(TOMATO, 12L);
         prices.put(ONION, 10L);
@@ -184,6 +200,7 @@ public final class ShopCatalog {
         prices.put(TOMATO_SEEDS, 8L);
         prices.put(ONION, 14L);
         prices.put(RICE, 12L);
+        prices.put(Items.BEETROOT_SEEDS, 7L);
 
         return prices;
     }
