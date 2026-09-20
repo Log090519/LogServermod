@@ -53,6 +53,14 @@ public final class ShopCatalog {
     public static final Item ONION = fd("onion");
     public static final Item RICE = fd("rice");
 
+    public static final Item WILD_CABBAGES = fd("wild_cabbages");
+    public static final Item WILD_TOMATOES = fd("wild_tomatoes");
+    public static final Item WILD_ONIONS = fd("wild_onions");
+    public static final Item WILD_RICE = fd("wild_rice");
+    public static final Item WILD_CARROTS = fd("wild_carrots");
+    public static final Item WILD_POTATOES = fd("wild_potatoes");
+    public static final Item WILD_BEETROOTS = fd("wild_beetroots");
+
     // =========================
     // 판매 카테고리 (레거시 sell.ores / sell.crops / sell.fish)
     // =========================
@@ -65,7 +73,7 @@ public final class ShopCatalog {
     );
 
     /**
-     * 한 줄에 아홉 종까지 들어간다. 더 늘리려면 카테고리를 쪼개야 한다.
+     * 심어서 거두는 작물. 한 줄에 아홉 종까지 들어간다.
      *
      * <p>호박·수박·사탕수수·대나무·다시마는 일부러 뺐다. 전부 레드스톤 농장으로
      * 무한 자동 생산이 되는 것들이라, 고정가로 사주면 가만히 서 있는 것만으로
@@ -75,12 +83,26 @@ public final class ShopCatalog {
             Items.WHEAT,
             Items.CARROT,
             Items.POTATO,
-            Items.BEETROOT,
-            Items.SWEET_BERRIES,
             CABBAGE,
             TOMATO,
             ONION,
             RICE
+    );
+
+    /**
+     * 월드에 자생하는 FD 덤불. 심어서 늘릴 수 없어 돌아다녀야만 모인다.
+     *
+     * <p>농사와 성격이 정반대라 카테고리를 따로 뒀다. 자동 생산이 원천적으로 불가능한
+     * 대신 유한하므로, 값은 탐험 수당 정도로 평평하게 잡았다.
+     */
+    public static final List<Item> WILD = List.of(
+            WILD_CABBAGES,
+            WILD_TOMATOES,
+            WILD_ONIONS,
+            WILD_RICE,
+            WILD_CARROTS,
+            WILD_POTATOES,
+            WILD_BEETROOTS
     );
 
     public static final List<Item> FISH = List.of(
@@ -98,8 +120,7 @@ public final class ShopCatalog {
             CABBAGE_SEEDS,
             TOMATO_SEEDS,
             ONION,
-            RICE,
-            Items.BEETROOT_SEEDS
+            RICE
     );
 
     // =========================
@@ -115,8 +136,6 @@ public final class ShopCatalog {
             Map.entry(Items.WHEAT, "밀"),
             Map.entry(Items.CARROT, "당근"),
             Map.entry(Items.POTATO, "감자"),
-            Map.entry(Items.BEETROOT, "비트"),
-            Map.entry(Items.SWEET_BERRIES, "달콤한 열매"),
             Map.entry(CABBAGE, "양배추"),
             Map.entry(TOMATO, "토마토"),
             Map.entry(ONION, "양파"),
@@ -124,7 +143,14 @@ public final class ShopCatalog {
 
             Map.entry(CABBAGE_SEEDS, "양배추 씨앗"),
             Map.entry(TOMATO_SEEDS, "토마토 씨앗"),
-            Map.entry(Items.BEETROOT_SEEDS, "비트 씨앗"),
+
+            Map.entry(WILD_CABBAGES, "야생 양배추"),
+            Map.entry(WILD_TOMATOES, "야생 토마토"),
+            Map.entry(WILD_ONIONS, "야생 양파"),
+            Map.entry(WILD_RICE, "야생 쌀"),
+            Map.entry(WILD_CARROTS, "야생 당근"),
+            Map.entry(WILD_POTATOES, "야생 감자"),
+            Map.entry(WILD_BEETROOTS, "야생 비트"),
 
             Map.entry(Items.COD, "대구"),
             Map.entry(Items.SALMON, "연어"),
@@ -165,13 +191,15 @@ public final class ShopCatalog {
         prices.put(Items.WHEAT, 6L);
         prices.put(Items.CARROT, 6L);
         prices.put(Items.POTATO, 6L);
-        prices.put(Items.BEETROOT, 6L);
-        // 덤불은 다시 심지 않아도 계속 열려서 한 번 깔아두면 손이 덜 간다
-        prices.put(Items.SWEET_BERRIES, 4L);
         prices.put(CABBAGE, 15L);
         prices.put(TOMATO, 12L);
         prices.put(ONION, 10L);
         prices.put(RICE, 8L);
+
+        // 야생 덤불은 탐험해야만 나오고 심어서 불릴 수 없다. 대신 유한하다.
+        for (Item wild : WILD) {
+            prices.put(wild, 20L);
+        }
 
         prices.put(Items.COD, 10L);
         prices.put(Items.SALMON, 10L);
@@ -200,7 +228,6 @@ public final class ShopCatalog {
         prices.put(TOMATO_SEEDS, 8L);
         prices.put(ONION, 14L);
         prices.put(RICE, 12L);
-        prices.put(Items.BEETROOT_SEEDS, 7L);
 
         return prices;
     }

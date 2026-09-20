@@ -26,6 +26,7 @@ public final class SellGui {
     private enum Category {
         ORES("판매 - 광물", ShopCatalog.ORES),
         CROPS("판매 - 농작물", ShopCatalog.CROPS),
+        WILD("판매 - 야생 작물", ShopCatalog.WILD),
         FISH("판매 - 어류", ShopCatalog.FISH);
 
         private final String title;
@@ -53,7 +54,8 @@ public final class SellGui {
     static final class Categories implements GuiPage {
 
         private static final int SLOT_ORES = 10;
-        private static final int SLOT_CROPS = 13;
+        private static final int SLOT_CROPS = 12;
+        private static final int SLOT_WILD = 14;
         private static final int SLOT_FISH = 16;
 
         private final ShopManager shop;
@@ -72,6 +74,9 @@ public final class SellGui {
 
             gui.set(SLOT_ORES, GuiItems.of(Items.DIAMOND, GuiItems.text("광물", ChatFormatting.AQUA)));
             gui.set(SLOT_CROPS, GuiItems.of(Items.WHEAT, GuiItems.text("농작물", ChatFormatting.GREEN)));
+            gui.set(SLOT_WILD, GuiItems.of(ShopCatalog.WILD_CABBAGES,
+                    GuiItems.text("야생 작물", ChatFormatting.DARK_GREEN),
+                    List.of(GuiItems.gray("돌아다니다 만나는 덤불"))));
             gui.set(SLOT_FISH, GuiItems.of(Items.COD, GuiItems.text("어류", ChatFormatting.BLUE)));
 
             gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
@@ -83,6 +88,7 @@ public final class SellGui {
             switch (slot) {
                 case SLOT_ORES -> gui.setPage(new ItemList(shop, Category.ORES));
                 case SLOT_CROPS -> gui.setPage(new ItemList(shop, Category.CROPS));
+                case SLOT_WILD -> gui.setPage(new ItemList(shop, Category.WILD));
                 case SLOT_FISH -> gui.setPage(new ItemList(shop, Category.FISH));
                 case SLOT_BACK -> gui.setPage(new ShopGui(shop));
                 default -> {
