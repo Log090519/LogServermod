@@ -49,9 +49,16 @@ public final class ShopCatalog {
     public static final Item TOMATO = fd("tomato");
     public static final Item TOMATO_SEEDS = fd("tomato_seeds");
 
-    /** 양파와 쌀은 씨앗과 수확물이 같은 아이템이다. 가격을 잡을 때 주의할 것. */
+    /**
+     * 양파는 씨앗과 수확물이 같은 아이템이다. FD 에 양파 씨앗이 따로 없어서
+     * 가를 방법이 없으므로 <b>판매만</b> 하고 사지는 못하게 뒀다. 심을 양파는
+     * 야생 양파 덤불에서 구한다.
+     */
     public static final Item ONION = fd("onion");
+
+    /** 쌀은 심는 용도. 파는 것은 수확할 때 따로 나오는 이삭이다. */
     public static final Item RICE = fd("rice");
+    public static final Item RICE_PANICLE = fd("rice_panicle");
 
     public static final Item WILD_CABBAGES = fd("wild_cabbages");
     public static final Item WILD_TOMATOES = fd("wild_tomatoes");
@@ -86,7 +93,7 @@ public final class ShopCatalog {
             CABBAGE,
             TOMATO,
             ONION,
-            RICE
+            RICE_PANICLE
     );
 
     /**
@@ -116,12 +123,39 @@ public final class ShopCatalog {
     // 구매 카테고리 (레거시 buy.seeds)
     // =========================
 
+    /**
+     * <b>여기 있는 것은 {@link #CROPS} 에 있으면 안 된다.</b>
+     *
+     * <p>사고파는 값이 같은 아이템에 동시에 매겨지면, 싼 쪽으로 사서 비싼 쪽으로 파는
+     * 것만으로 코인이 불어난다. 심는 것과 파는 것을 아예 다른 아이템으로 갈라두면
+     * 그 구멍이 원천적으로 막히고, 가격도 서로 눈치 볼 것 없이 매길 수 있다.
+     *
+     * <p>양배추·토마토는 FD 가 씨앗을 따로 주고, 쌀은 수확할 때 이삭이 따로 나온다.
+     * 양파만 가를 수가 없어서 구매 목록에서 뺐다.
+     */
     public static final List<Item> SEEDS = List.of(
             CABBAGE_SEEDS,
             TOMATO_SEEDS,
-            ONION,
             RICE
     );
+
+    /**
+     * 사는 것과 파는 것이 겹치지 않는지 확인한다. 겹치면 서버를 띄우지 않는다.
+     *
+     * <p>겹친 채로 굴러가면 싼 쪽으로 사서 비싼 쪽에 파는 무한 코인이 열린다. 조용히
+     * 굴러가다 경제가 망가진 뒤에 발견되는 것보다 지금 멈추는 편이 낫다.
+     */
+    static {
+        for (Item item : SEEDS) {
+            if (CROPS.contains(item) || ORES.contains(item)
+                    || FISH.contains(item) || WILD.contains(item)) {
+
+                throw new IllegalStateException(
+                        "상점에서 사고팔 수 있는 품목이 겹칩니다: "
+                                + BuiltInRegistries.ITEM.getKey(item));
+            }
+        }
+    }
 
     // =========================
     // 한글 이름
@@ -140,6 +174,7 @@ public final class ShopCatalog {
             Map.entry(TOMATO, "토마토"),
             Map.entry(ONION, "양파"),
             Map.entry(RICE, "쌀"),
+            Map.entry(RICE_PANICLE, "쌀 이삭"),
 
             Map.entry(CABBAGE_SEEDS, "양배추 씨앗"),
             Map.entry(TOMATO_SEEDS, "토마토 씨앗"),
@@ -158,9 +193,8 @@ public final class ShopCatalog {
             Map.entry(Items.PUFFERFISH, "복어")
     );
 
-    /** 양파·쌀은 그대로 심는 작물이라 구매 화면에서만 심는 용도임을 밝혀준다. */
+    /** 쌀은 그대로 심는 작물이라 구매 화면에서만 심는 용도임을 밝혀준다. */
     private static final Map<Item, String> BUY_NAMES = Map.of(
-            ONION, "양파 (심는 용)",
             RICE, "쌀 (심는 용)"
     );
 
@@ -194,7 +228,7 @@ public final class ShopCatalog {
         prices.put(CABBAGE, 15L);
         prices.put(TOMATO, 12L);
         prices.put(ONION, 10L);
-        prices.put(RICE, 8L);
+        prices.put(RICE_PANICLE, 12L);
 
         // 야생 덤불은 탐험해야만 나오고 심어서 불릴 수 없다. 대신 유한하다.
         for (Item wild : WILD) {
@@ -217,16 +251,17 @@ public final class ShopCatalog {
     /**
      * 구매가.
      *
-     * <p><b>양파와 쌀은 판매가보다 반드시 비싸야 한다.</b> 씨앗과 수확물이 같은 아이템이라
-     * 구매가가 더 싸면 사서 바로 되파는 것만으로 코인이 불어난다. 레거시 옥수수 가격
-     * (구매 3 / 판매 6) 이 정확히 그 구멍이었다. 이익은 심어서 불리는 데서만 나와야 한다.
+     * <p>여기 있는 아이템은 판매 목록에 없으므로, 값을 판매가와 견줄 필요가 없다.
+     * 씨앗 값은 농사를 시작하는 비용일 뿐이고 한 번만 든다.
+     *
+     * <p>쌀은 수확량이 1 개뿐이라 팔 것이 남지 않을 것 같지만, 수확할 때 이삭이 따로
+     * 하나 더 나온다. 이삭은 쌀로 바뀔 뿐 되돌릴 수 없어서 값을 자유롭게 매길 수 있다.
      */
     public static Map<Item, Long> defaultBuyPrices() {
         Map<Item, Long> prices = new LinkedHashMap<>();
 
         prices.put(CABBAGE_SEEDS, 9L);
         prices.put(TOMATO_SEEDS, 8L);
-        prices.put(ONION, 14L);
         prices.put(RICE, 12L);
 
         return prices;
