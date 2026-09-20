@@ -174,7 +174,9 @@ public final class ShopCatalog {
             Map.entry(TOMATO, "토마토"),
             Map.entry(ONION, "양파"),
             Map.entry(RICE, "쌀"),
-            Map.entry(RICE_PANICLE, "쌀 이삭"),
+            // FD 한글 번역이 rice=쌀, rice_panicle=벼 다. 인벤토리와 이름이
+            // 어긋나면 같은 물건인 줄 모른다.
+            Map.entry(RICE_PANICLE, "벼"),
 
             Map.entry(CABBAGE_SEEDS, "양배추 씨앗"),
             Map.entry(TOMATO_SEEDS, "토마토 씨앗"),
