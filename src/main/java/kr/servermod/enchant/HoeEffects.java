@@ -1,18 +1,24 @@
 package kr.servermod.enchant;
 
+import kr.servermod.ServerMod;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -34,6 +40,14 @@ final class HoeEffects {
 
     /** 이만큼 가만히 있어야 주변 작물이 빨리 자란다. */
     private static final long STILL_REQUIRED_MS = 3_000L;
+
+    /**
+     * 한 번에 자라게 할 작물 수 상한.
+     *
+     * <p>반경 7이면 볼 칸이 1000개가 넘는다. 논처럼 물에 잠긴 밭이면 한 번 자랄 때마다
+     * 물 흐름까지 다시 계산돼서, 상한이 없으면 서버 틱이 통째로 밀린다.
+     */
+    private static final int MAX_GROWN_PER_CHECK = 24;
 
     private final Random random = new Random();
 
@@ -141,12 +155,15 @@ final class HoeEffects {
             return;
         }
 
-        if (!level.getBlockState(pos).isAir()) {
-            return;
-        }
+        // 직접 블록을 놓지 않고 아이템에게 심으라고 시킨다.
+        //
+        // 벼를 캔 자리는 공기가 아니라 물이고, 벼는 그 물이 그대로 있어야 살아남는다.
+        // 직접 놓으면 물이 지워져 심자마자 떨어진다. 어디에 어떤 상태로 놓을지는
+        // 아이템과 블록이 이미 알고 있으니 그쪽에 맡기는 편이 모든 작물에 맞다.
+        BlockHitResult hit = new BlockHitResult(
+                Vec3.atCenterOf(pos), Direction.UP, pos.below(), false);
 
-        level.setBlockAndUpdate(pos, crop.defaultBlockState());
-        offHand.shrink(1);
+        seed.place(new BlockPlaceContext(player, InteractionHand.OFF_HAND, offHand, hit));
     }
 
     // =========================
@@ -217,9 +234,15 @@ final class HoeEffects {
      */
     private void grow(ServerLevel level, BlockPos center, int radius) {
 
+        int grown = 0;
+
         for (BlockPos pos : BlockPos.betweenClosed(
                 center.offset(-radius, -2, -radius),
                 center.offset(radius, 2, radius))) {
+
+            if (grown >= MAX_GROWN_PER_CHECK) {
+                return;
+            }
 
             BlockState state = level.getBlockState(pos);
 
@@ -233,11 +256,24 @@ final class HoeEffects {
                 continue;
             }
 
+            // 자연 성장 대상이 아닌 블록에 성장 틱을 물리면 무슨 일이 날지 모른다
+            if (!state.isRandomlyTicking()) {
+                continue;
+            }
+
             if (random.nextDouble() >= 0.5) {
                 continue;
             }
 
-            state.randomTick(level, pos.immutable(), level.getRandom());
+            // 남의 모드 코드를 부르는 자리다. 블록 하나가 이상하다고 서버가
+            // 내려가서는 안 되므로 여기서 막고 로그만 남긴다.
+            try {
+                state.randomTick(level, pos.immutable(), level.getRandom());
+                grown++;
+            } catch (RuntimeException e) {
+                ServerMod.LOGGER.error("작물 성장 처리 중 오류: {} @ {}",
+                        state.getBlock(), pos, e);
+            }
         }
     }
 
