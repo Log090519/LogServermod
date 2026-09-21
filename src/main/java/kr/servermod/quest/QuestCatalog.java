@@ -24,41 +24,41 @@ public final class QuestCatalog {
         // ---- 쉬움 ----
         quests.add(new Quest("wheat", Difficulty.EASY,
                 "밀 수확", "밀 32개를 수확하세요.",
-                Quest.Type.COLLECT, Items.WHEAT, null, 32, 150));
+                Quest.Type.COLLECT, Items.WHEAT, null, 32, 1800));
 
         quests.add(new Quest("carrot", Difficulty.EASY,
                 "당근 수집", "당근 32개를 수집하세요.",
-                Quest.Type.COLLECT, Items.CARROT, null, 32, 150));
+                Quest.Type.COLLECT, Items.CARROT, null, 32, 1800));
 
         quests.add(new Quest("zombie", Difficulty.EASY,
                 "좀비 처치", "좀비 10마리를 처치하세요.",
-                Quest.Type.KILL, null, EntityTypes.ZOMBIE, 10, 180));
+                Quest.Type.KILL, null, EntityTypes.ZOMBIE, 10, 2160));
 
         // ---- 보통 ----
         quests.add(new Quest("iron", Difficulty.NORMAL,
                 "철 수집", "철 주괴 16개를 수집하세요.",
-                Quest.Type.COLLECT, Items.IRON_INGOT, null, 16, 400));
+                Quest.Type.COLLECT, Items.IRON_INGOT, null, 16, 4800));
 
         quests.add(new Quest("gold", Difficulty.NORMAL,
                 "금 수집", "금 주괴 16개를 수집하세요.",
-                Quest.Type.COLLECT, Items.GOLD_INGOT, null, 16, 500));
+                Quest.Type.COLLECT, Items.GOLD_INGOT, null, 16, 6000));
 
         quests.add(new Quest("cobble", Difficulty.NORMAL,
                 "돌 채굴", "돌 128개를 채굴하세요.",
-                Quest.Type.BREAK, Items.STONE, null, 128, 450));
+                Quest.Type.BREAK, Items.STONE, null, 128, 5400));
 
         // ---- 어려움 ----
         quests.add(new Quest("diamond", Difficulty.HARD,
                 "다이아몬드 수집", "다이아몬드 8개를 수집하세요.",
-                Quest.Type.COLLECT, Items.DIAMOND, null, 8, 1000));
+                Quest.Type.COLLECT, Items.DIAMOND, null, 8, 12000));
 
         quests.add(new Quest("skeleton", Difficulty.HARD,
                 "스켈레톤 처치", "스켈레톤 30마리를 처치하세요.",
-                Quest.Type.KILL, null, EntityTypes.SKELETON, 30, 1200));
+                Quest.Type.KILL, null, EntityTypes.SKELETON, 30, 14400));
 
         quests.add(new Quest("obsidian", Difficulty.HARD,
                 "흑요석 채굴", "흑요석 32개를 채굴하세요.",
-                Quest.Type.BREAK, Items.OBSIDIAN, null, 32, 1100));
+                Quest.Type.BREAK, Items.OBSIDIAN, null, 32, 13200));
 
         return quests;
     }

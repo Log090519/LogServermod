@@ -209,6 +209,15 @@ public final class PlotGui {
                 return;
             }
 
+            if (plots.ownedCount(player.getUUID()) >= PlotManager.MAX_PLOTS_PER_PLAYER) {
+
+                player.sendSystemMessage(GuiItems.text(
+                        "부지는 한 사람당 " + PlotManager.MAX_PLOTS_PER_PLAYER
+                                + "칸까지만 가질 수 있습니다.", ChatFormatting.RED));
+
+                return;
+            }
+
             if (!plots.buyPlot(player.getUUID(), plotId)) {
 
                 player.sendSystemMessage(GuiItems.text(

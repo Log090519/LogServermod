@@ -27,16 +27,25 @@ import java.util.UUID;
  */
 public class PlotAuctionManager {
 
-    public static final long LISTING_FEE = 3_000L;
-    public static final long MIN_STARTING_PRICE = 40_000L;
-    public static final long MIN_BID_INCREMENT = 1_000L;
+    public static final long LISTING_FEE = 20_000L;
+    public static final long MIN_STARTING_PRICE = 250_000L;
+    public static final long MIN_BID_INCREMENT = 10_000L;
     /** 우클릭 한 번에 올리는 폭. 좌클릭은 {@link #MIN_BID_INCREMENT} 만큼만 올린다. */
-    public static final long JUMP_BID_INCREMENT = 10_000L;
+    public static final long JUMP_BID_INCREMENT = 50_000L;
     public static final double SALE_FEE_RATE = 0.03;
     public static final double FAILED_LISTING_REFUND_RATE = 0.95;
 
-    private static final long NO_BID_TIMEOUT_MS = 30L * 60 * 1000;
-    private static final long BID_SETTLE_TIMEOUT_MS = 3L * 60 * 1000;
+    /**
+     * 아무도 입찰하지 않으면 유찰되기까지.
+     *
+     * <p>30분이었는데, 동시 접속이 다섯 명 남짓인 서버에서는 그 사이에 아무도 경매를
+     * 못 보고 지나간다. 세 시간이면 한 번은 눈에 띈다. 승인할 때 {@code at <시>} 로
+     * 사람이 많은 시간에 맞춰 예약하는 것과 같이 쓰면 된다.
+     */
+    private static final long NO_BID_TIMEOUT_MS = 3L * 60 * 60 * 1000;
+
+    /** 마지막 입찰 후 이만큼 조용하면 낙찰. 막판 눈치싸움에 숨 돌릴 틈은 줘야 한다. */
+    private static final long BID_SETTLE_TIMEOUT_MS = 5L * 60 * 1000;
     private static final long RELIST_COOLDOWN_MS = 4L * 60 * 60 * 1000;
 
     /** 레거시는 1초 주기 BukkitRunnable 이었다. 서버 틱에서 같은 주기로 돌린다. */

@@ -23,7 +23,7 @@ public class ShopManager {
     }
 
     /** 강화석 → 가공된 강화석 변환 비용. 레거시와 같은 값. */
-    public static final long PROCESS_COST = 25_000L;
+    public static final long PROCESS_COST = 50_000L;
 
     public long coins(ServerPlayer player) {
         return coinManager.getCoins(player.getUUID());

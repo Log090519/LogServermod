@@ -570,7 +570,8 @@ public final class PlotAuctionGui {
                 return;
             }
 
-            long delta = rightClick ? 10_000L : 1_000L;
+            // 시작가가 25만부터라 예전 단위(1천/1만)로는 손가락이 아프다
+            long delta = rightClick ? 100_000L : 10_000L;
 
             switch (slot) {
 

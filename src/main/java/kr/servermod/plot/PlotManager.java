@@ -32,8 +32,20 @@ import java.util.UUID;
  */
 public class PlotManager {
 
-    public static final long PLOT_PRICE = 50_000L;
-    public static final long SELL_REFUND = 12_500L;
+    public static final long PLOT_PRICE = 200_000L;
+
+    /** 반납 환급. 구매가의 25% 다 — 함부로 사고팔지 못하게 하는 장치다. */
+    public static final long SELL_REFUND = 50_000L;
+
+    /**
+     * 한 사람이 가질 수 있는 부지 수.
+     *
+     * <p>제한이 없으면 부자 한 명이 32칸을 다 산다. 하루 10만을 벌 수 있으니 이론상
+     * 시즌 안에 가능하다. 예상 인원 20~30명에 상한 4칸이면 수요가 공급을 크게 넘어서
+     * 경매가 살아난다 — 대신 먼저 산 여덟 명이면 부지가 동나므로, 중반에 2차 구역을
+     * 열 준비를 해둘 것.
+     */
+    public static final int MAX_PLOTS_PER_PLAYER = 4;
 
     private static final int PLOT_Y = 69;
     private static final int RESET_COLUMNS_PER_TICK = 8;
@@ -207,11 +219,29 @@ public class PlotManager {
     // 구매 / 반납
     // =========================
 
+    /** 이 사람이 가진 부지 수. */
+    public int ownedCount(UUID uuid) {
+
+        int count = 0;
+
+        for (Plot plot : plots.values()) {
+            if (plot.isOwner(uuid)) {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
     public boolean buyPlot(UUID uuid, int plotId) {
 
         Plot plot = plots.get(plotId);
 
         if (plot == null || plot.isOwned()) {
+            return false;
+        }
+
+        if (ownedCount(uuid) >= MAX_PLOTS_PER_PLAYER) {
             return false;
         }
 

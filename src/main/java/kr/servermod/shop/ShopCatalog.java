@@ -228,34 +228,38 @@ public final class ShopCatalog {
     /**
      * 판매가.
      *
-     * <p>밀·당근·감자와 광물·어류는 레거시 값 그대로다. 양배추 15 도 레거시가 잡아둔 값이다.
-     * 나머지 FD 작물은 그 아래에 끼워 넣었다.
+     * <p>2026-09-21 에 시즌제 경제에 맞춰 전부 열 배로 올렸다. 하루 수입 10만을 기준으로
+     * 잡았기 때문이다 — 값을 올린 것이 아니라 단위를 바꾼 것에 가깝다. 품목 사이의 비율은
+     * 레거시 그대로다(밀 6 : 양배추 15 → 60 : 150).
+     *
+     * <p>비율을 그대로 둔 이유: 하루 판매 한도를 코인 단위로 걸 예정이라, 가격 차이는
+     * "같은 돈을 벌려면 얼마나 일해야 하는가"로만 작동하고 총수입은 한도가 정한다.
      */
     public static Map<Item, Long> defaultSellPrices() {
         Map<Item, Long> prices = new LinkedHashMap<>();
 
-        prices.put(Items.WHEAT, 6L);
-        prices.put(Items.CARROT, 6L);
-        prices.put(Items.POTATO, 6L);
-        prices.put(CABBAGE, 15L);
-        prices.put(TOMATO, 12L);
-        prices.put(ONION, 10L);
-        prices.put(RICE_PANICLE, 12L);
+        prices.put(Items.WHEAT, 60L);
+        prices.put(Items.CARROT, 60L);
+        prices.put(Items.POTATO, 60L);
+        prices.put(CABBAGE, 150L);
+        prices.put(TOMATO, 120L);
+        prices.put(ONION, 100L);
+        prices.put(RICE_PANICLE, 120L);
 
         // 야생 덤불은 탐험해야만 나오고 심어서 불릴 수 없다. 대신 유한하다.
         for (Item wild : WILD) {
-            prices.put(wild, 20L);
+            prices.put(wild, 200L);
         }
 
-        prices.put(Items.COD, 10L);
-        prices.put(Items.SALMON, 10L);
-        prices.put(Items.TROPICAL_FISH, 10L);
-        prices.put(Items.PUFFERFISH, 20L);
+        prices.put(Items.COD, 100L);
+        prices.put(Items.SALMON, 100L);
+        prices.put(Items.TROPICAL_FISH, 100L);
+        prices.put(Items.PUFFERFISH, 200L);
 
-        prices.put(Items.IRON_INGOT, 6L);
-        prices.put(Items.GOLD_INGOT, 8L);
-        prices.put(Items.EMERALD, 12L);
-        prices.put(Items.DIAMOND, 16L);
+        prices.put(Items.IRON_INGOT, 60L);
+        prices.put(Items.GOLD_INGOT, 80L);
+        prices.put(Items.EMERALD, 120L);
+        prices.put(Items.DIAMOND, 160L);
 
         return prices;
     }
@@ -272,9 +276,9 @@ public final class ShopCatalog {
     public static Map<Item, Long> defaultBuyPrices() {
         Map<Item, Long> prices = new LinkedHashMap<>();
 
-        prices.put(CABBAGE_SEEDS, 9L);
-        prices.put(TOMATO_SEEDS, 8L);
-        prices.put(RICE, 12L);
+        prices.put(CABBAGE_SEEDS, 90L);
+        prices.put(TOMATO_SEEDS, 80L);
+        prices.put(RICE, 120L);
 
         return prices;
     }
