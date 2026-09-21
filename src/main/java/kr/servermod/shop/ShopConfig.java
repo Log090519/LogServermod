@@ -20,6 +20,10 @@ import java.util.Map;
  *
  * 파일이 없으면 {@link ShopCatalog} 기본값으로 새로 쓴다. 가격만 건드리면 되므로
  * 서버 운영 중 조정할 때 재빌드가 필요 없다.
+ *
+ * <p>{@code quota} 섹션은 누진 하락의 제값 구간이다({@link SellLedger} 참고).
+ * 경제를 손볼 때 가격보다 이쪽을 먼저 건드리는 편이 낫다 — 가격은 "한 번에 얼마"를
+ * 정하고 구간은 "하루에 얼마"를 정하는데, 문제가 생기는 쪽은 대개 후자다.
  */
 public final class ShopConfig {
 
@@ -27,10 +31,15 @@ public final class ShopConfig {
 
     private final Map<Item, Long> buyPrices;
     private final Map<Item, Long> sellPrices;
+    private final Map<Item, Integer> quotas;
 
-    private ShopConfig(Map<Item, Long> buyPrices, Map<Item, Long> sellPrices) {
+    private ShopConfig(Map<Item, Long> buyPrices,
+                       Map<Item, Long> sellPrices,
+                       Map<Item, Integer> quotas) {
+
         this.buyPrices = buyPrices;
         this.sellPrices = sellPrices;
+        this.quotas = quotas;
     }
 
     public long buyPrice(Item item) {
@@ -39,6 +48,11 @@ public final class ShopConfig {
 
     public long sellPrice(Item item) {
         return sellPrices.getOrDefault(item, 0L);
+    }
+
+    /** 제값 구간. 0 이면 이 품목에는 누진이 걸리지 않는다. */
+    public int quota(Item item) {
+        return quotas.getOrDefault(item, 0);
     }
 
     // =========================
@@ -53,11 +67,12 @@ public final class ShopConfig {
 
         Map<Item, Long> buy = ShopCatalog.defaultBuyPrices();
         Map<Item, Long> sell = ShopCatalog.defaultSellPrices();
+        Map<Item, Integer> quota = ShopCatalog.defaultQuotas();
 
         if (!Files.exists(path)) {
-            write(path, buy, sell);
+            write(path, buy, sell, quota);
             ServerMod.LOGGER.info("상점 설정을 새로 만들었습니다: {}", path);
-            return new ShopConfig(buy, sell);
+            return new ShopConfig(buy, sell, quota);
         }
 
         try {
@@ -67,16 +82,25 @@ public final class ShopConfig {
             if (root != null) {
                 readSection(root, "buy", buy);
                 readSection(root, "sell", sell);
+                readQuotas(root, quota);
             }
 
             ServerMod.LOGGER.info("상점 설정을 읽었습니다: {}", path);
+
+            // 예전 버전이 만든 파일에는 새로 생긴 칸이 없다. 그대로 두면 운영자가
+            // 그런 설정이 있는 줄도 모르므로, 빠진 섹션이 있으면 채워서 다시 쓴다.
+            // 이미 적어둔 값은 위에서 읽어 반영한 뒤라 덮어써도 잃지 않는다.
+            if (root == null || !root.has("buy") || !root.has("sell") || !root.has("quota")) {
+                write(path, buy, sell, quota);
+                ServerMod.LOGGER.info("상점 설정에 빠진 항목을 채워 넣었습니다: {}", path);
+            }
 
         } catch (IOException | RuntimeException e) {
             // 설정이 깨져 있어도 서버는 떠야 하므로 기본값으로 계속 진행한다
             ServerMod.LOGGER.error("상점 설정을 읽지 못해 기본값을 사용합니다: {}", path, e);
         }
 
-        return new ShopConfig(buy, sell);
+        return new ShopConfig(buy, sell, quota);
     }
 
     /** 설정에 있는 항목만 덮어쓴다 — 빠진 품목은 기본값이 유지된다. */
@@ -105,11 +129,46 @@ public final class ShopConfig {
         }
     }
 
-    private static void write(Path path, Map<Item, Long> buy, Map<Item, Long> sell) {
+    /**
+     * 제값 구간을 읽는다. 음수는 0 으로 친다 — 누진을 끄겠다는 뜻으로 받아들인다.
+     *
+     * <p>가격과 따로 읽는 이유는 타입이 달라서일 뿐이다. 구간은 개수라서 long 일 이유가
+     * 없고, {@link SellLedger} 의 경계 계산이 int 로 맞춰져 있다.
+     */
+    private static void readQuotas(JsonObject root, Map<Item, Integer> target) {
+
+        if (!root.has("quota") || !root.get("quota").isJsonObject()) {
+            return;
+        }
+
+        JsonObject object = root.getAsJsonObject("quota");
+
+        for (String key : object.keySet()) {
+
+            Item item = itemById(key);
+
+            if (item == null) {
+                ServerMod.LOGGER.warn("알 수 없는 상점 아이템: {} (quota 섹션)", key);
+                continue;
+            }
+
+            try {
+                target.put(item, Math.max(0, object.get(key).getAsInt()));
+            } catch (RuntimeException e) {
+                ServerMod.LOGGER.warn("제값 구간이 숫자가 아닙니다: quota.{}", key);
+            }
+        }
+    }
+
+    private static void write(Path path,
+                              Map<Item, Long> buy,
+                              Map<Item, Long> sell,
+                              Map<Item, Integer> quota) {
 
         JsonObject root = new JsonObject();
         root.add("buy", toJson(buy));
         root.add("sell", toJson(sell));
+        root.add("quota", toJson(quota));
 
         try {
             Files.createDirectories(path.getParent());
@@ -119,11 +178,11 @@ public final class ShopConfig {
         }
     }
 
-    private static JsonObject toJson(Map<Item, Long> prices) {
+    private static JsonObject toJson(Map<Item, ? extends Number> prices) {
 
         JsonObject object = new JsonObject();
 
-        for (Map.Entry<Item, Long> entry : prices.entrySet()) {
+        for (Map.Entry<Item, ? extends Number> entry : prices.entrySet()) {
             object.addProperty(idOf(entry.getKey()), entry.getValue());
         }
 

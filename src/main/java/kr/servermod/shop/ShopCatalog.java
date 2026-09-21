@@ -228,12 +228,17 @@ public final class ShopCatalog {
     /**
      * 판매가.
      *
-     * <p>2026-09-21 에 시즌제 경제에 맞춰 전부 열 배로 올렸다. 하루 수입 10만을 기준으로
-     * 잡았기 때문이다 — 값을 올린 것이 아니라 단위를 바꾼 것에 가깝다. 품목 사이의 비율은
-     * 레거시 그대로다(밀 6 : 양배추 15 → 60 : 150).
+     * <p>여기 적힌 값은 <b>제값</b>이다. 실제 지급액은 {@link SellLedger} 가 오늘 판 양을
+     * 보고 깎는다 — 제값 구간을 넘기면 70%, 40%, 20% 로 떨어진다.
      *
-     * <p>비율을 그대로 둔 이유: 하루 판매 한도를 코인 단위로 걸 예정이라, 가격 차이는
-     * "같은 돈을 벌려면 얼마나 일해야 하는가"로만 작동하고 총수입은 한도가 정한다.
+     * <p>2026-09-21 에 시즌제 경제(하루 수입 10만)에 맞춰 다시 잡았다. 농작물은 레거시
+     * 비율을 그대로 열 배 한 것이고(밀 6 : 양배추 15 → 60 : 150), 광물·어류·야생은 거기서
+     * 더 올렸다. 레거시 비율대로면 다이아 한 개가 밀 세 개 값이었는데, 밀은 밭만 넓히면
+     * 얼마든지 나오고 다이아는 그렇지 않다. 자동화가 어려운 쪽을 후하게 쳐준 것이다.
+     *
+     * <p>이렇게 후하게 줘도 되는 이유가 누진 하락이다. 무한 생산은 구간을 금방 넘겨
+     * 20% 까지 떨어지므로, 단가를 올려도 이득을 보는 쪽은 여러 가지를 조금씩 하는
+     * 사람이다.
      */
     public static Map<Item, Long> defaultSellPrices() {
         Map<Item, Long> prices = new LinkedHashMap<>();
@@ -248,20 +253,61 @@ public final class ShopCatalog {
 
         // 야생 덤불은 탐험해야만 나오고 심어서 불릴 수 없다. 대신 유한하다.
         for (Item wild : WILD) {
-            prices.put(wild, 200L);
+            prices.put(wild, 400L);
         }
 
-        prices.put(Items.COD, 100L);
-        prices.put(Items.SALMON, 100L);
-        prices.put(Items.TROPICAL_FISH, 100L);
-        prices.put(Items.PUFFERFISH, 200L);
+        prices.put(Items.COD, 250L);
+        prices.put(Items.SALMON, 250L);
+        prices.put(Items.TROPICAL_FISH, 250L);
+        prices.put(Items.PUFFERFISH, 500L);
 
-        prices.put(Items.IRON_INGOT, 60L);
-        prices.put(Items.GOLD_INGOT, 80L);
-        prices.put(Items.EMERALD, 120L);
-        prices.put(Items.DIAMOND, 160L);
+        prices.put(Items.IRON_INGOT, 150L);
+        prices.put(Items.GOLD_INGOT, 200L);
+        prices.put(Items.EMERALD, 300L);
+        prices.put(Items.DIAMOND, 500L);
 
         return prices;
+    }
+
+    /**
+     * 제값 구간 — 오늘 이만큼까지는 제값을 다 받는다.
+     *
+     * <p>품목마다 <b>구간 하나가 7,000~10,000 코인</b>이 되도록 맞췄다. 그래서 무엇을
+     * 하든 한 시간쯤이면 구간을 채우고, 하루 목표 10만을 채우려면 여러 가지를 해야 한다.
+     * 한 우물만 파면 구간을 넘겨 20% 를 받게 되므로 자연히 갈아타게 된다.
+     *
+     * <p>비싼 품목일수록 구간이 좁다 — 다이아 20개와 밀 120개가 같은 무게라는 뜻이다.
+     * 값이 비싼 이유가 구하기 어려워서이므로, 개수를 같게 두면 광물만 파는 게 답이 된다.
+     *
+     * <p>여기 없는 품목은 누진이 걸리지 않고 언제나 제값이다. 새 품목을 판매 목록에
+     * 넣을 때 여기에도 넣어야 한다.
+     */
+    public static Map<Item, Integer> defaultQuotas() {
+        Map<Item, Integer> quotas = new LinkedHashMap<>();
+
+        quotas.put(Items.WHEAT, 120);
+        quotas.put(Items.CARROT, 120);
+        quotas.put(Items.POTATO, 120);
+        quotas.put(CABBAGE, 60);
+        quotas.put(TOMATO, 70);
+        quotas.put(ONION, 80);
+        quotas.put(RICE_PANICLE, 70);
+
+        for (Item wild : WILD) {
+            quotas.put(wild, 24);
+        }
+
+        quotas.put(Items.COD, 32);
+        quotas.put(Items.SALMON, 32);
+        quotas.put(Items.TROPICAL_FISH, 32);
+        quotas.put(Items.PUFFERFISH, 20);
+
+        quotas.put(Items.IRON_INGOT, 48);
+        quotas.put(Items.GOLD_INGOT, 40);
+        quotas.put(Items.EMERALD, 28);
+        quotas.put(Items.DIAMOND, 20);
+
+        return quotas;
     }
 
     /**

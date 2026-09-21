@@ -7,8 +7,10 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** 판매 화면 3단계: 카테고리 → 품목 → 수량. 레거시 SellGUI 배치를 그대로 옮겼다. */
@@ -125,23 +127,23 @@ public final class SellGui {
 
                 Item item = category.items.get(i);
 
+                List<Component> lore = new ArrayList<>();
+
+                lore.add(GuiItems.gray("보유량: ")
+                        .copy().append(Component.literal(
+                                        String.valueOf(shop.countItems(player, item)))
+                                .withStyle(ChatFormatting.WHITE)));
+                lore.add(GuiItems.blank());
+                lore.addAll(priceLore(player, shop, item));
+                lore.add(GuiItems.blank());
+                lore.add(GuiItems.text("좌클릭 ", ChatFormatting.GREEN)
+                        .copy().append(GuiItems.gray("- 1개 판매")));
+                lore.add(GuiItems.text("우클릭 ", ChatFormatting.AQUA)
+                        .copy().append(GuiItems.gray("- 수량 선택")));
+
                 gui.set(slots[i], GuiItems.of(item,
                         Component.literal(ShopCatalog.name(item)).withStyle(ChatFormatting.WHITE),
-                        List.of(
-                                GuiItems.gray("보유량: ")
-                                        .copy().append(Component.literal(String.valueOf(
-                                                shop.countItems(player, item)))
-                                                .withStyle(ChatFormatting.WHITE)),
-                                GuiItems.blank(),
-                                GuiItems.text("판매 가격: ", ChatFormatting.YELLOW)
-                                        .copy().append(Component.literal(shop.sellPrice(item) + " 코인")
-                                                .withStyle(ChatFormatting.WHITE)),
-                                GuiItems.blank(),
-                                GuiItems.text("좌클릭 ", ChatFormatting.GREEN)
-                                        .copy().append(GuiItems.gray("- 1개 판매")),
-                                GuiItems.text("우클릭 ", ChatFormatting.AQUA)
-                                        .copy().append(GuiItems.gray("- 수량 선택"))
-                        )));
+                        lore));
             }
 
             gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
@@ -200,25 +202,46 @@ public final class SellGui {
         @Override
         public void build(ServerPlayer player, ChestGui gui) {
 
+            int held = shop.countItems(player, item);
+
+            List<Component> info = new ArrayList<>();
+
+            info.add(GuiItems.gray("보유량: ")
+                    .copy().append(Component.literal(String.valueOf(held))
+                            .withStyle(ChatFormatting.WHITE)));
+            info.add(GuiItems.blank());
+            info.addAll(priceLore(player, shop, item));
+
             gui.set(SLOT_INFO, GuiItems.of(item,
                     Component.literal(ShopCatalog.name(item)).withStyle(ChatFormatting.WHITE),
-                    List.of(
-                            GuiItems.gray("보유량: ")
-                                    .copy().append(Component.literal(String.valueOf(
-                                            shop.countItems(player, item)))
-                                            .withStyle(ChatFormatting.WHITE)),
-                            GuiItems.blank(),
-                            GuiItems.gray("개당 가격: ")
-                                    .copy().append(Component.literal(shop.sellPrice(item) + " 코인")
-                                            .withStyle(ChatFormatting.YELLOW))
-                    )));
+                    info));
 
-            gui.set(SLOT_16, GuiItems.of(Items.IRON_BLOCK, GuiItems.text("16개 판매", ChatFormatting.YELLOW)));
-            gui.set(SLOT_32, GuiItems.of(Items.GOLD_BLOCK, GuiItems.text("32개 판매", ChatFormatting.YELLOW)));
-            gui.set(SLOT_64, GuiItems.of(Items.DIAMOND_BLOCK, GuiItems.text("64개 판매", ChatFormatting.YELLOW)));
-            gui.set(SLOT_ALL, GuiItems.of(Items.CHEST, GuiItems.text("전부 판매", ChatFormatting.YELLOW)));
+            gui.set(SLOT_16, option(player, Items.IRON_BLOCK, "16개 판매", 16));
+            gui.set(SLOT_32, option(player, Items.GOLD_BLOCK, "32개 판매", 32));
+            gui.set(SLOT_64, option(player, Items.DIAMOND_BLOCK, "64개 판매", 64));
+            gui.set(SLOT_ALL, option(player, Items.CHEST, "전부 판매 (" + held + "개)", held));
 
             gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
+        }
+
+        /**
+         * 수량 버튼 하나. 받을 총액을 미리 보여준다.
+         *
+         * <p>누진이 걸린 뒤로는 개당 가격 × 개수로 계산이 맞지 않는다. 안 보여주면
+         * 팔고 나서야 얼마 받는지 알게 되는데, 그건 속은 기분이 든다.
+         */
+        private ItemStack option(ServerPlayer player, Item icon, String label, int amount) {
+
+            List<Component> lore = new ArrayList<>();
+
+            if (amount > 0) {
+                lore.add(GuiItems.gray("받을 코인: ")
+                        .copy().append(Component.literal(
+                                        shop.quote(player, item, amount) + " 코인")
+                                .withStyle(ChatFormatting.YELLOW)));
+            }
+
+            return GuiItems.of(icon, GuiItems.text(label, ChatFormatting.YELLOW), lore);
         }
 
         @Override
@@ -269,21 +292,95 @@ public final class SellGui {
         return null;
     }
 
+    /**
+     * 값이 얼마고 왜 그런지. 품목 목록과 수량 선택 두 곳에서 같은 내용을 보여준다.
+     *
+     * <p>누진 하락({@link SellLedger})은 설명 없이 겪으면 "왜 돈이 덜 들어오지?"가 된다.
+     * 오늘 얼마나 팔았는지와 지금 시세를 같이 보여줘야 규칙으로 읽히고, 자정에 돌아온다는
+     * 말이 있어야 손해 본 기분이 안 든다.
+     */
+    private static List<Component> priceLore(ServerPlayer player, ShopManager shop, Item item) {
+
+        int quota = shop.quota(item);
+        int sold = shop.soldToday(player, item);
+        int percent = shop.pricePercent(player, item);
+
+        List<Component> lines = new ArrayList<>();
+
+        Component price = GuiItems.text("판매 가격: ", ChatFormatting.YELLOW)
+                .copy().append(Component.literal(shop.unitPrice(player, item) + " 코인")
+                        .withStyle(ChatFormatting.WHITE));
+
+        if (percent < 100) {
+            price = price.copy().append(GuiItems.gray(" (제값 " + shop.basePrice(item) + ")"));
+        }
+
+        lines.add(price);
+
+        // 누진이 안 걸린 품목이면 아래 두 줄은 거짓말이 된다
+        if (quota <= 0) {
+            return lines;
+        }
+
+        lines.add(GuiItems.gray("오늘 판매: ")
+                .copy().append(Component.literal(sold + " / 제값 " + quota + "개")
+                        .withStyle(color(percent))));
+
+        lines.add(GuiItems.gray("시세: ")
+                .copy().append(Component.literal(percent + "%").withStyle(color(percent)))
+                .append(GuiItems.gray(percent == 100 ? "" : " · 자정에 회복")));
+
+        return lines;
+    }
+
+    /** 시세를 색으로도 알려준다 — 숫자만으로는 좋은 건지 나쁜 건지 안 와닿는다. */
+    private static ChatFormatting color(int percent) {
+
+        if (percent >= 100) {
+            return ChatFormatting.GREEN;
+        }
+        if (percent >= 70) {
+            return ChatFormatting.YELLOW;
+        }
+        if (percent >= 40) {
+            return ChatFormatting.GOLD;
+        }
+
+        return ChatFormatting.RED;
+    }
+
     private static boolean sell(ServerPlayer player, ShopManager shop, Item item, int amount) {
 
-        long reward = shop.sell(player, item, amount);
+        int before = shop.pricePercent(player, item);
 
-        if (reward < 0) {
+        ShopManager.SellResult result = shop.sell(player, item, amount);
+
+        if (result == null) {
             player.sendSystemMessage(
                     GuiItems.text("해당 아이템이 부족합니다.", ChatFormatting.RED));
             return false;
         }
 
-        player.sendSystemMessage(
-                Component.literal(ShopCatalog.name(item) + " " + amount + "개를 판매했습니다. ")
-                        .withStyle(ChatFormatting.GREEN)
-                        .append(Component.literal("+" + reward + " 코인")
-                                .withStyle(ChatFormatting.YELLOW)));
+        Component message = Component.literal(
+                        ShopCatalog.name(item) + " " + result.amount() + "개를 판매했습니다. ")
+                .withStyle(ChatFormatting.GREEN)
+                .append(Component.literal("+" + result.reward() + " 코인")
+                        .withStyle(ChatFormatting.YELLOW));
+
+        if (result.discounted()) {
+            message = message.copy()
+                    .append(GuiItems.gray(" (제값 " + result.fullReward() + ")"));
+        }
+
+        player.sendSystemMessage(message);
+
+        // 구간을 넘긴 순간에만 알린다. 매번 띄우면 한 개씩 파는 사람이 도배를 당한다.
+        if (result.percent() != before) {
+            player.sendSystemMessage(GuiItems.gray("시세가 ").copy()
+                    .append(Component.literal(result.percent() + "%")
+                            .withStyle(color(result.percent())))
+                    .append(GuiItems.gray("로 내렸습니다. 자정에 제값으로 돌아옵니다.")));
+        }
 
         return true;
     }

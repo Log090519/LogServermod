@@ -13,6 +13,7 @@ import kr.servermod.plot.PlotManager;
 import kr.servermod.plot.PlotProtection;
 import kr.servermod.quest.QuestCommand;
 import kr.servermod.quest.QuestManager;
+import kr.servermod.shop.SellLedger;
 import kr.servermod.shop.ShopConfig;
 import kr.servermod.shop.ShopManager;
 import net.fabricmc.api.EnvType;
@@ -32,6 +33,7 @@ public class ServerMod implements ModInitializer {
 
     private final Database database = new Database();
     private final CoinManager coinManager = new CoinManager(database);
+    private final SellLedger sellLedger = new SellLedger(database);
 
     private ShopManager shopManager;
     private PlotManager plotManager;
@@ -58,7 +60,7 @@ public class ServerMod implements ModInitializer {
             return;
         }
 
-        shopManager = new ShopManager(coinManager, ShopConfig.load());
+        shopManager = new ShopManager(coinManager, ShopConfig.load(), sellLedger);
         plotManager = new PlotManager(database, coinManager);
         auctionManager = new PlotAuctionManager(database, coinManager, plotManager);
         questManager = new QuestManager(database, coinManager);
@@ -75,6 +77,7 @@ public class ServerMod implements ModInitializer {
             plotManager.onServerStarted(server);
             auctionManager.onServerStarted(server);
             questManager.onServerStarted(server);
+            sellLedger.onServerStarted();
             // 인챈트는 데이터팩 레지스트리라 서버가 뜬 뒤에야 조회할 수 있다
             enchantManager.onServerStarted(server);
             // 안내 주민은 월드가 열린 뒤에 세운다

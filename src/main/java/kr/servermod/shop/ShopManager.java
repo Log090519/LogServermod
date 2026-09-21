@@ -8,6 +8,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.UUID;
+
 /**
  * 구매/판매 처리. 레거시 BuyManager + SellManager 를 합쳤다.
  * 둘 다 "가격표를 보고 코인과 아이템을 주고받는다"는 같은 일을 해서 나눌 이유가 없었다.
@@ -16,10 +18,12 @@ public class ShopManager {
 
     private final CoinManager coinManager;
     private final ShopConfig config;
+    private final SellLedger ledger;
 
-    public ShopManager(CoinManager coinManager, ShopConfig config) {
+    public ShopManager(CoinManager coinManager, ShopConfig config, SellLedger ledger) {
         this.coinManager = coinManager;
         this.config = config;
+        this.ledger = ledger;
     }
 
     /** 강화석 → 가공된 강화석 변환 비용. 레거시와 같은 값. */
@@ -33,8 +37,46 @@ public class ShopManager {
         return config.buyPrice(item);
     }
 
-    public long sellPrice(Item item) {
+    // =========================
+    // 판매가 조회
+    //
+    // 판매가가 사람마다 다르다. 오늘 많이 판 사람은 싸게 받는다 — 이유는
+    // SellLedger 클래스 주석에 있다.
+    // =========================
+
+    /** 깎이기 전의 값. 가격표에 적힌 그 값이다. */
+    public long basePrice(Item item) {
         return config.sellPrice(item);
+    }
+
+    /** 오늘 이만큼까지는 제값을 다 받는다. 0 이면 이 품목엔 누진이 없다. */
+    public int quota(Item item) {
+        return config.quota(item);
+    }
+
+    public int soldToday(ServerPlayer player, Item item) {
+        return ledger.sold(player.getUUID(), item);
+    }
+
+    /** 지금 이 사람이 받는 값이 제값의 몇 % 인지. */
+    public int pricePercent(ServerPlayer player, Item item) {
+        return SellLedger.percentAt(quota(item), soldToday(player, item));
+    }
+
+    /** 지금 이 사람이 한 개를 팔면 받는 값. */
+    public long unitPrice(ServerPlayer player, Item item) {
+        return SellLedger.unitPrice(basePrice(item), pricePercent(player, item));
+    }
+
+    /**
+     * 지금 이 사람이 {@code amount} 개를 팔면 받는 총액.
+     *
+     * <p>{@link #unitPrice} × 개수가 아니다. 파는 도중에 구간을 넘어가면 넘어간
+     * 몫부터 값이 달라지기 때문이다.
+     */
+    public long quote(ServerPlayer player, Item item, int amount) {
+        return SellLedger.revenue(
+                basePrice(item), quota(item), soldToday(player, item), amount);
     }
 
     // =========================
@@ -143,13 +185,28 @@ public class ShopManager {
         return amount > 0 && countItems(player, item) >= amount;
     }
 
-    /** 성공하면 지급된 코인, 실패하면 -1 을 반환한다. */
-    public long sell(ServerPlayer player, Item item, int amount) {
+    /**
+     * 판매 결과.
+     *
+     * @param amount     실제로 판 개수
+     * @param reward     실제로 받은 코인
+     * @param fullReward 누진이 없었다면 받았을 코인. 같으면 안 깎인 것이다.
+     * @param percent    <b>판 뒤의</b> 시세. 다음에 팔 때 받을 비율이라 이걸 보여줘야 한다.
+     */
+    public record SellResult(int amount, long reward, long fullReward, int percent) {
 
-        long price = sellPrice(item);
+        public boolean discounted() {
+            return reward < fullReward;
+        }
+    }
 
-        if (price <= 0 || amount <= 0 || !canSell(player, item, amount)) {
-            return -1;
+    /** 성공하면 결과, 실패하면 null 을 반환한다. */
+    public SellResult sell(ServerPlayer player, Item item, int amount) {
+
+        long base = basePrice(item);
+
+        if (base <= 0 || amount <= 0 || !canSell(player, item, amount)) {
+            return null;
         }
 
         int removed = removeItems(player, item, amount);
@@ -163,16 +220,27 @@ public class ShopManager {
         }
 
         if (removed <= 0) {
-            return -1;
+            return null;
         }
 
-        long reward = price * removed;
+        UUID uuid = player.getUUID();
+        int quota = quota(item);
+        int sold = ledger.sold(uuid, item);
 
-        if (!coinManager.addCoins(player.getUUID(), reward)) {
-            return -1;
+        long reward = SellLedger.revenue(base, quota, sold, removed);
+
+        if (!coinManager.addCoins(uuid, reward)) {
+            return null;
         }
 
-        return reward;
+        // 코인을 준 뒤에 적는다. 반대로 하면 지급이 실패했을 때 판 것으로 남는다.
+        ledger.record(uuid, item, removed);
+
+        return new SellResult(
+                removed,
+                reward,
+                base * removed,
+                SellLedger.percentAt(quota, sold + removed));
     }
 
     /** 실제로 회수한 개수를 반환한다. */
