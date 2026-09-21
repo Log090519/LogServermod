@@ -1,5 +1,6 @@
 package kr.servermod.shop;
 
+import kr.servermod.ServerMod;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
@@ -168,6 +169,101 @@ public final class ShopCatalog {
     }
 
     // =========================
+    // 제값 구간을 함께 쓰는 묶음
+    // =========================
+
+    /**
+     * 한 번의 활동으로 같이 나오는 품목들. 장부에서 <b>합쳐서</b> 센다.
+     *
+     * <p>낚싯대를 한 번 던지면 대구·연어·복어·열대어가 안 골라도 같이 나온다. 품목마다
+     * 구간을 따로 주면 낚싯대 하나가 구간 네 개를 먹어서, 가만히 서서 클릭만 하는 데
+     * 한 시간에 5만이 나왔다. 밭은 다섯 종을 기르려면 밭을 다섯 개 만들어야 하는 것과
+     * 대비된다 — 그쪽은 노력이 다섯 배라 구간이 다섯 개인 게 맞다.
+     *
+     * <p>야생 덤불도 같은 이유로 묶었다. 일곱 종을 따로 세면 제값 합계가 67,200 이 되는데,
+     * 그건 돌아다니기만 하는 활동에 줄 값이 아니다.
+     *
+     * <p>광물은 <b>일부러 안 묶었다.</b> 철·금·다이아·에메랄드도 한 번의 채굴로 같이
+     * 나오지만, 시간당 108개쯤이라 낚시(255개)의 절반도 안 된다. 계산해보면 시급이
+     * 농사와 이미 같은 줄이라 손댈 이유가 없었다.
+     */
+    private static final Map<Item, String> QUOTA_GROUPS = buildQuotaGroups();
+
+    /** 묶음 이름을 화면에 뭐라고 보여줄지. "(어류 합산)" 처럼 붙는다. */
+    private static final Map<String, String> GROUP_NAMES = Map.of(
+            "fish", "어류",
+            "wild", "야생 작물"
+    );
+
+    private static Map<Item, String> buildQuotaGroups() {
+
+        Map<Item, String> groups = new LinkedHashMap<>();
+
+        for (Item item : FISH) {
+            groups.put(item, "fish");
+        }
+        for (Item item : WILD) {
+            groups.put(item, "wild");
+        }
+
+        return groups;
+    }
+
+    /** 장부에 셀 때 쓰는 키. 묶음에 속하면 묶음 이름, 아니면 아이템 등록 ID. */
+    public static String quotaKey(Item item) {
+
+        String group = QUOTA_GROUPS.get(item);
+
+        return group != null ? group : BuiltInRegistries.ITEM.getKey(item).toString();
+    }
+
+    /** 이 품목이 속한 묶음의 한글 이름. 묶이지 않았으면 null. */
+    public static String groupName(Item item) {
+
+        String group = QUOTA_GROUPS.get(item);
+
+        return group == null ? null : GROUP_NAMES.get(group);
+    }
+
+    /**
+     * 묶인 품목끼리 구간 값을 같게 맞춘다.
+     *
+     * <p>설정 파일은 품목마다 한 줄이라, 운영자가 대구만 고치고 연어는 그냥 둘 수 있다.
+     * 그런데 둘은 같은 칸을 세므로 값이 다르면 어느 쪽이 맞는지 알 수 없게 된다.
+     * 먼저 나온 값으로 맞추고 로그를 남긴다.
+     */
+    public static void normalizeQuotas(Map<Item, Integer> quotas) {
+
+        Map<String, Integer> byGroup = new LinkedHashMap<>();
+
+        for (Map.Entry<Item, String> entry : QUOTA_GROUPS.entrySet()) {
+
+            Integer value = quotas.get(entry.getKey());
+
+            if (value == null) {
+                continue;
+            }
+
+            Integer first = byGroup.putIfAbsent(entry.getValue(), value);
+
+            if (first != null && !first.equals(value)) {
+                ServerMod.LOGGER.warn(
+                        "{} 묶음은 제값 구간을 함께 쓰는데 값이 다릅니다 ({} / {}). {} 으로 맞춥니다.",
+                        entry.getValue(), first, value, first);
+            }
+        }
+
+        for (Map.Entry<Item, String> entry : QUOTA_GROUPS.entrySet()) {
+
+            Integer value = byGroup.get(entry.getValue());
+
+            if (value != null) {
+                quotas.put(entry.getKey(), value);
+            }
+        }
+    }
+
+    // =========================
     // 한글 이름
     // =========================
 
@@ -279,6 +375,9 @@ public final class ShopCatalog {
      * <p>비싼 품목일수록 구간이 좁다 — 다이아 20개와 밀 120개가 같은 무게라는 뜻이다.
      * 값이 비싼 이유가 구하기 어려워서이므로, 개수를 같게 두면 광물만 파는 게 답이 된다.
      *
+     * <p>어류와 야생 작물은 {@link #QUOTA_GROUPS} 로 묶여 있어서, 여기 적은 값이
+     * <b>묶음 전체의 구간</b>이다. 네 줄에 40 이 적혀 있어도 세는 칸은 하나다.
+     *
      * <p>여기 없는 품목은 누진이 걸리지 않고 언제나 제값이다. 새 품목을 판매 목록에
      * 넣을 때 여기에도 넣어야 한다.
      */
@@ -293,14 +392,15 @@ public final class ShopCatalog {
         quotas.put(ONION, 80);
         quotas.put(RICE_PANICLE, 70);
 
+        // 아래 둘은 묶음이라 값이 일곱 줄·네 줄이어도 세는 칸은 하나다.
+        // 40 은 "대구 40마리"가 아니라 "어종을 다 합쳐 40마리"라는 뜻이다.
         for (Item wild : WILD) {
-            quotas.put(wild, 24);
+            quotas.put(wild, 32);
         }
 
-        quotas.put(Items.COD, 32);
-        quotas.put(Items.SALMON, 32);
-        quotas.put(Items.TROPICAL_FISH, 32);
-        quotas.put(Items.PUFFERFISH, 20);
+        for (Item fish : FISH) {
+            quotas.put(fish, 40);
+        }
 
         quotas.put(Items.IRON_INGOT, 48);
         quotas.put(Items.GOLD_INGOT, 40);

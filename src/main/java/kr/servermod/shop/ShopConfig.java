@@ -85,6 +85,9 @@ public final class ShopConfig {
                 readQuotas(root, quota);
             }
 
+            // 묶인 품목은 설정에서 따로 적혀 있어도 한 칸으로 센다
+            ShopCatalog.normalizeQuotas(quota);
+
             ServerMod.LOGGER.info("상점 설정을 읽었습니다: {}", path);
 
             // 예전 버전이 만든 파일에는 새로 생긴 칸이 없다. 그대로 두면 운영자가

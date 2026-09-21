@@ -322,9 +322,19 @@ public final class SellGui {
             return lines;
         }
 
-        lines.add(GuiItems.gray("오늘 판매: ")
+        // 어류·야생 작물은 종류를 합쳐서 센다. 안 적어두면 대구를 안 팔았는데
+        // 숫자가 올라가 있는 것으로 보인다.
+        String group = ShopCatalog.groupName(item);
+
+        Component today = GuiItems.gray("오늘 판매: ")
                 .copy().append(Component.literal(sold + " / 제값 " + quota + "개")
-                        .withStyle(color(percent))));
+                        .withStyle(color(percent)));
+
+        if (group != null) {
+            today = today.copy().append(GuiItems.gray(" (" + group + " 합산)"));
+        }
+
+        lines.add(today);
 
         lines.add(GuiItems.gray("시세: ")
                 .copy().append(Component.literal(percent + "%").withStyle(color(percent)))

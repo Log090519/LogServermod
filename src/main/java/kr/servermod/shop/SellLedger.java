@@ -2,7 +2,6 @@ package kr.servermod.shop;
 
 import kr.servermod.ServerMod;
 import kr.servermod.database.Database;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 
 import java.sql.PreparedStatement;
@@ -27,6 +26,9 @@ import java.util.UUID;
  *
  * <p>구간은 품목마다 다르다 — {@link ShopCatalog#defaultQuotas()} 참고. 어느 활동을
  * 해도 제값 구간 하나가 7,000~10,000 코인쯤 되도록 맞춰뒀다.
+ *
+ * <p>어류처럼 한 번의 활동으로 같이 나오는 품목은 구간을 함께 쓴다
+ * ({@link ShopCatalog#quotaKey}). 안 그러면 낚싯대 하나가 구간 네 개를 먹는다.
  */
 public final class SellLedger {
 
@@ -36,19 +38,29 @@ public final class SellLedger {
      * 누적 판매량이 제값 구간의 몇 배를 넘을 때마다 단가가 어떻게 되는지.
      *
      * <p>{@code TIER_MULTIPLIER[i]} 배를 넘으면 {@code TIER_PERCENT[i + 1]} 이 된다.
-     * 마지막 20% 는 바닥이라 더 내려가지 않는다 — 0 으로 만들면 "팔 수 없음"과 같아져서
+     * 마지막 5% 는 바닥이라 더 내려가지 않는다 — 0 으로 만들면 "팔 수 없음"과 같아져서
      * 한도를 거부한 이유가 무색해진다.
+     *
+     * <p>처음에는 20% 에서 끊었는데, 그러면 무한히 반복할 수 있는 활동이 그 값에
+     * 정비례해서 계속 돈을 만든다. 손 낚시가 시급 15,400 으로 농사(7,560)의 두 배였다.
+     * 8배·16배 구간을 더 파서 갈아넣을수록 손해가 되게 했다. 한두 시간 하는 사람은
+     * 8배 근처까지도 못 가므로 <b>정상적인 플레이에는 영향이 없다.</b>
      */
-    private static final int[] TIER_MULTIPLIER = {1, 2, 4};
-    private static final int[] TIER_PERCENT = {100, 70, 40, 20};
+    private static final int[] TIER_MULTIPLIER = {1, 2, 4, 8, 16};
+    private static final int[] TIER_PERCENT = {100, 70, 40, 20, 10, 5};
 
     /** 장부를 며칠치 남길지. 오늘 것만 쓰지만 나중에 랭킹에 쓸 수 있게 조금 남긴다. */
     private static final int KEEP_DAYS = 7;
 
     private final Database database;
 
-    /** uuid → (아이템 → 오늘 누적 판매량). {@link #cacheDate} 가 오늘이 아니면 통째로 버린다. */
-    private final Map<UUID, Map<Item, Integer>> cache = new HashMap<>();
+    /**
+     * uuid → (구간 키 → 오늘 누적 판매량). {@link #cacheDate} 가 오늘이 아니면 통째로 버린다.
+     *
+     * <p>키가 아이템이 아니라 {@link ShopCatalog#quotaKey} 인 이유: 어류처럼 한 번의
+     * 활동으로 같이 나오는 품목은 합쳐서 세야 한다.
+     */
+    private final Map<UUID, Map<String, Integer>> cache = new HashMap<>();
 
     private String cacheDate = "";
 
@@ -146,9 +158,9 @@ public final class SellLedger {
         return LocalDate.now(KST).toString();
     }
 
-    /** 오늘 이 사람이 이 품목을 몇 개 팔았는지. */
+    /** 오늘 이 사람이 이 품목(묶음이면 묶음 전체)을 몇 개 팔았는지. */
     public int sold(UUID uuid, Item item) {
-        return todayOf(uuid).getOrDefault(item, 0);
+        return todayOf(uuid).getOrDefault(ShopCatalog.quotaKey(item), 0);
     }
 
     /** 판매를 장부에 더한다. 코인을 지급한 뒤에 부를 것. */
@@ -158,8 +170,10 @@ public final class SellLedger {
             return;
         }
 
-        Map<Item, Integer> mine = todayOf(uuid);
-        mine.merge(item, amount, Integer::sum);
+        String key = ShopCatalog.quotaKey(item);
+
+        Map<String, Integer> mine = todayOf(uuid);
+        mine.merge(key, amount, Integer::sum);
 
         String sql = """
                 INSERT INTO sell_ledger (uuid, item, date, amount)
@@ -171,7 +185,7 @@ public final class SellLedger {
         try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
 
             statement.setString(1, uuid.toString());
-            statement.setString(2, idOf(item));
+            statement.setString(2, key);
             statement.setString(3, cacheDate);
             statement.setInt(4, amount);
 
@@ -189,7 +203,7 @@ public final class SellLedger {
      * <p>날짜가 바뀌면 캐시를 통째로 버린다. 접속해 있는 채로 자정을 넘겨도 다음 판매
      * 때 알아서 새 날이 된다 — 따로 자정 감지를 돌릴 필요가 없다.
      */
-    private Map<Item, Integer> todayOf(UUID uuid) {
+    private Map<String, Integer> todayOf(UUID uuid) {
 
         String today = today();
 
@@ -198,21 +212,21 @@ public final class SellLedger {
             cacheDate = today;
         }
 
-        Map<Item, Integer> cached = cache.get(uuid);
+        Map<String, Integer> cached = cache.get(uuid);
 
         if (cached != null) {
             return cached;
         }
 
-        Map<Item, Integer> loaded = load(uuid, today);
+        Map<String, Integer> loaded = load(uuid, today);
         cache.put(uuid, loaded);
 
         return loaded;
     }
 
-    private Map<Item, Integer> load(UUID uuid, String date) {
+    private Map<String, Integer> load(UUID uuid, String date) {
 
-        Map<Item, Integer> amounts = new HashMap<>();
+        Map<String, Integer> amounts = new HashMap<>();
 
         String sql = "SELECT item, amount FROM sell_ledger WHERE uuid = ? AND date = ?";
 
@@ -223,12 +237,8 @@ public final class SellLedger {
 
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
-
-                    Item item = itemById(result.getString("item"));
-
-                    if (item != null) {
-                        amounts.put(item, result.getInt("amount"));
-                    }
+                    // 상점에서 빠진 품목이 남아 있을 수 있다. 아무도 안 찾으면 그만이다.
+                    amounts.put(result.getString("item"), result.getInt("amount"));
                 }
             }
 
@@ -249,6 +259,7 @@ public final class SellLedger {
         String sql = """
                 CREATE TABLE IF NOT EXISTS sell_ledger (
                     uuid TEXT NOT NULL,
+                    -- 아이템 등록 ID, 또는 묶음 키("fish" 처럼)
                     item TEXT NOT NULL,
                     date TEXT NOT NULL,
                     amount INTEGER NOT NULL DEFAULT 0,
@@ -285,25 +296,5 @@ public final class SellLedger {
         } catch (SQLException e) {
             ServerMod.LOGGER.error("판매 장부 정리에 실패했습니다.", e);
         }
-    }
-
-    // =========================
-    // 아이템 ID 변환
-    // =========================
-
-    private static String idOf(Item item) {
-        return BuiltInRegistries.ITEM.getKey(item).toString();
-    }
-
-    /** 상점에서 빠진 품목이 장부에 남아 있을 수 있다. 그런 줄은 그냥 무시한다. */
-    private static Item itemById(String id) {
-
-        for (Item item : ShopCatalog.SELLABLE) {
-            if (idOf(item).equals(id)) {
-                return item;
-            }
-        }
-
-        return null;
     }
 }
