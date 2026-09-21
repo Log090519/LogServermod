@@ -20,8 +20,10 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
@@ -42,12 +44,17 @@ final class HoeEffects {
     private static final long STILL_REQUIRED_MS = 3_000L;
 
     /**
-     * 한 번에 자라게 할 작물 수 상한.
+     * 레벨별 (반경, 초당 자라게 할 작물 수).
      *
-     * <p>반경 7이면 볼 칸이 1000개가 넘는다. 논처럼 물에 잠긴 밭이면 한 번 자랄 때마다
-     * 물 흐름까지 다시 계산돼서, 상한이 없으면 서버 틱이 통째로 밀린다.
+     * <p>처음에는 반경 2/5/7 에 초당 24개였는데, 그러면 30분 걸릴 밭이 1분 만에 다 익었다.
+     * 설명은 "빠르게 자랍니다"이고 원래 의도도 1.5배였는데 실제로는 30배였다. 그 결과
+     * 농사 수입이 시간당 8만 코인까지 나와서, 채굴·낚시·퀘스트가 전부 의미를 잃었다
+     * (부지 한 칸이 5만이다). 여기 숫자가 서버 경제를 직접 정한다 — 함부로 올리지 말 것.
+     *
+     * <p>레벨 3 기준 9×9 밭이 약 3분에 다 자란다. 자연 성장이 30분쯤이니 약 7배다.
      */
-    private static final int MAX_GROWN_PER_CHECK = 24;
+    private static final int[] RADIUS_BY_LEVEL = {0, 2, 3, 4};
+    private static final int[] GROWTH_BY_LEVEL = {0, 1, 2, 3};
 
     private final Random random = new Random();
 
@@ -56,6 +63,9 @@ final class HoeEffects {
     private final Map<UUID, BlockPos> lastPos = new HashMap<>();
 
     private int tickCounter;
+
+    /** 성장시킬 후보를 담아두는 곳. 매초 새로 만들지 않으려고 하나를 돌려 쓴다. */
+    private final List<BlockPos> candidates = new ArrayList<>();
 
     // =========================
     // 수확
@@ -212,18 +222,15 @@ final class HoeEffects {
             return;
         }
 
-        int radius = switch (level) {
-            case 1 -> 2;
-            case 2 -> 5;
-            case 3 -> 7;
-            default -> 0;
-        };
+        if (level >= RADIUS_BY_LEVEL.length) {
+            return;
+        }
 
-        grow(player.level(), pos, radius);
+        grow(player.level(), pos, RADIUS_BY_LEVEL[level], GROWTH_BY_LEVEL[level]);
     }
 
     /**
-     * 1.5배 성장속도 근사 — 매초 50% 확률로 성장 틱을 한 번 더 준다 (레거시 판단 유지).
+     * 주변 작물 몇 개를 골라 성장을 한 번씩 더 시킨다.
      *
      * <p>나이 값을 직접 올리지 않고 블록에게 성장을 시킨다. 숫자만 올리면 벼처럼 두 칸을
      * 차지하는 작물이 윗칸을 못 만들고 멈춘다. 블록 자신의 성장 로직을 태우면 그 모드가
@@ -231,18 +238,17 @@ final class HoeEffects {
      *
      * <p>대상을 뼛가루가 먹히는 블록으로 좁힌 이유: 나이 값만 보고 고르면 불(fire)이
      * 걸린다. 괭이를 들고 가만히 서 있는 것만으로 주변에 불이 번지게 된다.
+     *
+     * <p>후보를 모은 뒤 그중에서 무작위로 고른다. 예전에는 좌표 순서대로 훑다가 상한에
+     * 걸려 멈췄는데, 그러면 밭의 같은 구석만 계속 자라고 반대쪽은 영영 안 자랐다.
      */
-    private void grow(ServerLevel level, BlockPos center, int radius) {
+    private void grow(ServerLevel level, BlockPos center, int radius, int count) {
 
-        int grown = 0;
+        candidates.clear();
 
         for (BlockPos pos : BlockPos.betweenClosed(
                 center.offset(-radius, -2, -radius),
                 center.offset(radius, 2, radius))) {
-
-            if (grown >= MAX_GROWN_PER_CHECK) {
-                return;
-            }
 
             BlockState state = level.getBlockState(pos);
 
@@ -261,18 +267,19 @@ final class HoeEffects {
                 continue;
             }
 
-            if (random.nextDouble() >= 0.5) {
-                continue;
-            }
+            candidates.add(pos.immutable());
+        }
+
+        for (int i = 0; i < count && !candidates.isEmpty(); i++) {
+
+            BlockPos pos = candidates.remove(random.nextInt(candidates.size()));
 
             // 남의 모드 코드를 부르는 자리다. 블록 하나가 이상하다고 서버가
             // 내려가서는 안 되므로 여기서 막고 로그만 남긴다.
             try {
-                state.randomTick(level, pos.immutable(), level.getRandom());
-                grown++;
+                level.getBlockState(pos).randomTick(level, pos, level.getRandom());
             } catch (RuntimeException e) {
-                ServerMod.LOGGER.error("작물 성장 처리 중 오류: {} @ {}",
-                        state.getBlock(), pos, e);
+                ServerMod.LOGGER.error("작물 성장 처리 중 오류: {}", pos, e);
             }
         }
     }
