@@ -142,7 +142,7 @@ public final class SellGui {
                         .copy().append(GuiItems.gray("- 수량 선택")));
 
                 gui.set(slots[i], GuiItems.of(item,
-                        Component.literal(ShopCatalog.name(item)).withStyle(ChatFormatting.WHITE),
+                        ShopCatalog.name(item).copy().withStyle(ChatFormatting.WHITE),
                         lore));
             }
 
@@ -196,7 +196,7 @@ public final class SellGui {
 
         @Override
         public Component title() {
-            return Component.literal("판매 수량 - " + ShopCatalog.name(item));
+            return Component.literal("판매 수량 - ").append(ShopCatalog.name(item));
         }
 
         @Override
@@ -213,7 +213,7 @@ public final class SellGui {
             info.addAll(priceLore(player, shop, item));
 
             gui.set(SLOT_INFO, GuiItems.of(item,
-                    Component.literal(ShopCatalog.name(item)).withStyle(ChatFormatting.WHITE),
+                    ShopCatalog.name(item).copy().withStyle(ChatFormatting.WHITE),
                     info));
 
             gui.set(SLOT_16, option(player, Items.IRON_BLOCK, "16개 판매", 16));
@@ -371,8 +371,8 @@ public final class SellGui {
             return false;
         }
 
-        Component message = Component.literal(
-                        ShopCatalog.name(item) + " " + result.amount() + "개를 판매했습니다. ")
+        Component message = ShopCatalog.name(item).copy()
+                .append(Component.literal(" " + result.amount() + "개를 판매했습니다. "))
                 .withStyle(ChatFormatting.GREEN)
                 .append(Component.literal("+" + result.reward() + " 코인")
                         .withStyle(ChatFormatting.YELLOW));

@@ -102,7 +102,7 @@ public final class BuyGui {
                 Item item = items.get(i);
 
                 gui.set(slots[i], GuiItems.of(item,
-                        Component.literal(ShopCatalog.buyName(item)).withStyle(ChatFormatting.WHITE),
+                        ShopCatalog.buyName(item).copy().withStyle(ChatFormatting.WHITE),
                         List.of(
                                 GuiItems.blank(),
                                 GuiItems.text("구매 가격: ", ChatFormatting.YELLOW)
@@ -165,14 +165,14 @@ public final class BuyGui {
 
         @Override
         public Component title() {
-            return Component.literal("구매 수량 - " + ShopCatalog.buyName(item));
+            return Component.literal("구매 수량 - ").append(ShopCatalog.buyName(item));
         }
 
         @Override
         public void build(ServerPlayer player, ChestGui gui) {
 
             gui.set(SLOT_INFO, GuiItems.of(item,
-                    Component.literal(ShopCatalog.buyName(item)).withStyle(ChatFormatting.WHITE),
+                    ShopCatalog.buyName(item).copy().withStyle(ChatFormatting.WHITE),
                     List.of(GuiItems.gray("개당 가격: ")
                             .copy().append(Component.literal(shop.buyPrice(item) + " 코인")
                                     .withStyle(ChatFormatting.YELLOW)))));
@@ -234,10 +234,10 @@ public final class BuyGui {
             return;
         }
 
-        player.sendSystemMessage(
-                Component.literal(ShopCatalog.buyName(item) + " " + amount + "개를 구매했습니다. ")
-                        .withStyle(ChatFormatting.GREEN)
-                        .append(Component.literal("-" + cost + " 코인")
-                                .withStyle(ChatFormatting.YELLOW)));
+        player.sendSystemMessage(ShopCatalog.buyName(item).copy()
+                .append(Component.literal(" " + amount + "개를 구매했습니다. "))
+                .withStyle(ChatFormatting.GREEN)
+                .append(Component.literal("-" + cost + " 코인")
+                        .withStyle(ChatFormatting.YELLOW)));
     }
 }

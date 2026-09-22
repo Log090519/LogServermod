@@ -2,8 +2,10 @@ package kr.servermod.shop;
 
 import kr.servermod.ServerMod;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 import java.util.LinkedHashMap;
@@ -264,57 +266,47 @@ public final class ShopCatalog {
     }
 
     // =========================
-    // 한글 이름
+    // 이름
     // =========================
 
-    private static final Map<Item, String> NAMES = Map.ofEntries(
-            Map.entry(Items.IRON_INGOT, "철 주괴"),
-            Map.entry(Items.GOLD_INGOT, "금 주괴"),
-            Map.entry(Items.EMERALD, "에메랄드"),
-            Map.entry(Items.DIAMOND, "다이아몬드"),
-
-            Map.entry(Items.WHEAT, "밀"),
-            Map.entry(Items.CARROT, "당근"),
-            Map.entry(Items.POTATO, "감자"),
-            Map.entry(CABBAGE, "양배추"),
-            Map.entry(TOMATO, "토마토"),
-            Map.entry(ONION, "양파"),
-            Map.entry(RICE, "쌀"),
-            // FD 한글 번역이 rice=쌀, rice_panicle=벼 다. 인벤토리와 이름이
-            // 어긋나면 같은 물건인 줄 모른다.
-            Map.entry(RICE_PANICLE, "벼"),
-
-            Map.entry(CABBAGE_SEEDS, "양배추 씨앗"),
-            Map.entry(TOMATO_SEEDS, "토마토 씨앗"),
-
-            Map.entry(WILD_CABBAGES, "야생 양배추"),
-            Map.entry(WILD_TOMATOES, "야생 토마토"),
-            Map.entry(WILD_ONIONS, "야생 양파"),
-            Map.entry(WILD_RICE, "야생 쌀"),
-            Map.entry(WILD_CARROTS, "야생 당근"),
-            Map.entry(WILD_POTATOES, "야생 감자"),
-            Map.entry(WILD_BEETROOTS, "야생 비트"),
-
-            Map.entry(Items.COD, "대구"),
-            Map.entry(Items.SALMON, "연어"),
-            Map.entry(Items.TROPICAL_FISH, "열대어"),
-            Map.entry(Items.PUFFERFISH, "복어")
-    );
-
-    /** 쌀은 그대로 심는 작물이라 구매 화면에서만 심는 용도임을 밝혀준다. */
-    private static final Map<Item, String> BUY_NAMES = Map.of(
-            RICE, "쌀 (심는 용)"
-    );
-
-    public static String name(Item item) {
-        String name = NAMES.get(item);
-        // 이름을 안 정해둔 품목은 등록 ID 로 대신한다 (상점에 걸린 건 전부 위에 있으므로 예외 상황용)
-        return name != null ? name : BuiltInRegistries.ITEM.getKey(item).getPath();
+    /**
+     * 화면에 보여줄 이름.
+     *
+     * <p>한글을 직접 적어두지 않고 아이템 자신의 이름을 가져온다. 예전에는 품목마다
+     * 한글을 손으로 적었는데, 그러면 오타가 나도 아무도 모른다 — 실제로 야생 벼를
+     * "야생 쌀"로 적어두고 있었다. 인벤토리와 상점의 이름이 다르면 같은 물건인 줄
+     * 모른다는 게 문제의 본질이라, 아예 같은 값을 쓰는 쪽으로 바꿨다.
+     *
+     * <p>덤으로 번역도 따라온다. 영어 클라이언트로 들어온 사람에게는 영어로 보인다.
+     *
+     * <p>{@code ItemStack} 을 하나 만드는 비용이 있지만, 화면을 열 때만 부르므로
+     * 신경 쓸 일이 아니다. {@code getDescriptionId()} 를 쓰지 않은 이유는 그게
+     * {@code final} 이라 블록 아이템이 못 덮어쓰기 때문이다 — 돌이
+     * {@code item.minecraft.stone} 으로 나올 수 있다.
+     */
+    public static Component name(Item item) {
+        return new ItemStack(item).getItemName();
     }
 
-    public static String buyName(Item item) {
-        String name = BUY_NAMES.get(item);
-        return name != null ? name : name(item);
+    /**
+     * 심는 용도임을 밝혀야 하는 품목의 꼬리표.
+     *
+     * <p>쌀은 그대로 심는 작물이라 인벤토리 이름만으로는 판매용 이삭과 헷갈린다.
+     */
+    private static final Map<Item, String> BUY_NOTES = Map.of(
+            RICE, "(심는 용)"
+    );
+
+    /** 구매 화면용 이름. 꼬리표가 필요한 품목에만 붙는다. */
+    public static Component buyName(Item item) {
+
+        String note = BUY_NOTES.get(item);
+
+        if (note == null) {
+            return name(item);
+        }
+
+        return name(item).copy().append(Component.literal(" " + note));
     }
 
     // =========================
