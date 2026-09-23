@@ -42,6 +42,14 @@ HUB = YELLOW
 SIDES = {'north': RED, 'east': YELLOW, 'south': BLUE, 'west': GREEN}   # north = 정면
 
 BLADE_FRAMES = 8            # 180도를 8칸으로 (1틱씩 → 한 바퀴 0.8초)
+
+# 모자 전체를 머리 중심(8,8,8)에서 이만큼 키운다.
+# 처음엔 머리(1.6~14.4)보다 0.5픽셀(0.8칸) 바깥에 붙였는데, 그 자리가 정확히 스킨의
+# 바깥 레이어(모자 레이어, 머리보다 0.5픽셀 큼)와 겹쳤다. 두 면이 같은 자리에 있으면
+# 번갈아 보이며 깜빡인다(z-fighting). 바닐라 투구는 1픽셀 바깥에 그린다 — 그보다 조금 더
+# 크게 잡아 바깥 레이어와 확실히 떨어뜨린다. 1.15 면 몸통 옆면이 -0.28~16.28 로 바깥
+# 레이어(0.8~15.2)보다 약 0.7픽셀 바깥이다.
+HAT_SCALE = 1.15
 ICON_FRAMES = 8
 
 
@@ -208,6 +216,18 @@ def uv32(x0, y0, x1, y1):
 
 
 def cap_elements():
+    return [scaled(el) for el in _cap_elements()]
+
+
+def scaled(el):
+    """머리 중심(8,8,8)을 기준으로 HAT_SCALE 배. 가운데 세로 판(x=8, z=8)은 제자리다."""
+    out = dict(el)
+    out['from'] = [round(8 + (c - 8) * HAT_SCALE, 3) for c in el['from']]
+    out['to'] = [round(8 + (c - 8) * HAT_SCALE, 3) for c in el['to']]
+    return out
+
+
+def _cap_elements():
     side_uv = {s: uv32(16, i * 5, 31, i * 5 + 5) for i, s in enumerate(['north', 'east', 'south', 'west'])}
     stem_uv = uv32(0, 16, 4, 20)
     hub_uv = uv32(4, 16, 8, 20)
@@ -294,7 +314,7 @@ NORMALS = {'north': (0, 0, -1), 'south': (0, 0, 1), 'west': (-1, 0, 0),
 SHADE = {'up': 1.0, 'down': 0.5, 'north': 0.8, 'south': 0.8, 'east': 0.6, 'west': 0.6}
 
 
-def render(elements, textures, yaw, pitch, size=320, zoom=13.0, center=(8, 11, 8)):
+def render(elements, textures, yaw, pitch, size=320, zoom=11.5, center=(8, 11, 8)):
     cy_, sy_ = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
     cp, sp = math.cos(math.radians(pitch)), math.sin(math.radians(pitch))
 

@@ -24,9 +24,13 @@ import java.util.UUID;
  * <p>발자국을 남기지 않는 때:
  * <ul>
  *   <li><b>투명 상태</b> — 투명 물약을 먹고 숨었는데 발자국이 보이면 안 된다</li>
- *   <li>관전 모드, 탈것 위, 물속, 공중(점프·낙하 중)</li>
+ *   <li>관전 모드, 탈것 위, 물속</li>
  *   <li>제자리 — 틱마다 조금씩 움직이는 것까지 세면 서 있기만 해도 파티클이 샌다</li>
  * </ul>
+ *
+ * <p><b>공중에서도 남긴다.</b> 처음엔 "발자국이니 땅을 밟을 때만"으로 막았는데, 뛰면서
+ * 점프하면 대부분 공중이라 자국이 뚝뚝 끊겨 고장 난 것처럼 보였다. 수직으로만 떨어질 때는
+ * 가로로 안 움직이니 어차피 안 나온다.
  */
 public class FootstepManager {
 
@@ -102,8 +106,7 @@ public class FootstepManager {
     }
 
     private static boolean canLeaveFootsteps(ServerPlayer player) {
-        return player.onGround()
-                && !player.isInvisible()
+        return !player.isInvisible()
                 && !player.isSpectator()
                 && !player.isPassenger()
                 && !player.isInWater();
