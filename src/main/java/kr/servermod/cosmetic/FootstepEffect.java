@@ -27,7 +27,18 @@ public enum FootstepEffect {
     FLAME("flame", "불꽃", ParticleTypes.FLAME, Items.BLAZE_POWDER, 0.05, 0.1, 0.005, 1),
     SOUL("soul", "영혼 불꽃", ParticleTypes.SOUL_FIRE_FLAME, Items.SOUL_TORCH, 0.05, 0.1, 0.005, 1),
     STAR("star", "별빛", ParticleTypes.END_ROD, Items.END_ROD, 0.1, 0.1, 0.01, 1),
-    FIREFLY("firefly", "반딧불", ParticleTypes.FIREFLY, Items.FIREFLY_BUSH, 0.25, 0.2, 0.0, 1);
+
+    /**
+     * 이름은 반딧불이지만 바닐라 FIREFLY 파티클이 아니라 발광 오징어의 GLOW 를 쓴다.
+     *
+     * <p>FIREFLY 는 반딧불 덤불 주변에 은은하게 떠다니라고 만든 것이라 발자국에 안 맞았다.
+     * 수명이 10~15초로 길고, 처음 30% 동안(3~4.5초) 투명했다가 서서히 나타나서, 걸음마다
+     * 뿌리면 보일 때쯤엔 이미 지나간 뒤였다(FireflyParticle 의 FADE_IN_ALPHA_TIME = 0.3).
+     * GLOW 는 뿌리자마자 보이고, 스스로 빛나며, 연한 민트빛이라 반딧불과 비슷하다.
+     *
+     * <p>id 는 "firefly" 그대로 둔다 — 이미 반딧불로 맞춰둔 부적이 그대로 이어진다.
+     */
+    FIREFLY("firefly", "반딧불", ParticleTypes.GLOW, Items.FIREFLY_BUSH, 0.3, 0.2, 0.0, 2);
 
     private final String id;
     private final String displayName;
