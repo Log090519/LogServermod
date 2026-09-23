@@ -13,8 +13,15 @@ from PIL import Image, ImageDraw
 OUT = pathlib.Path(__file__).parent
 S = 16                      # 슈퍼샘플 배율
 SIZE = 16                   # 최종 텍스처 크기
-FRAMES = 8                  # 날개 네 개라 90도마다 같은 모양 → 90도를 8칸으로
-CENTER = (10.0, 5.5)        # 바퀴 중심 (오른쪽 위, 바닐라 손에 드는 아이템처럼 대각선)
+# 360도를 다 그린다. 처음엔 "날개 네 개라 90도마다 같은 모양"이라며 90도만 그렸는데,
+# 무지개는 날개 색이 전부 달라서 90도 돌고 원래 자리로 튀어 돌아갔다. 한 색짜리도 중심이
+# 픽셀 격자와 어긋나 있어 90도 돌린 모양이 첫 장과 픽셀 단위로 안 맞았다.
+FRAMES = 32                 # 11.25도씩. 1틱씩 넘기면 한 바퀴 1.6초
+
+# 바퀴 중심은 반드시 픽셀 한가운데(x.5, y.5)에 둔다. 그래야 90도 회전이 픽셀 격자를
+# 그대로 옮겨서 네 방향 모양이 똑같이 떨어진다. 막대(1.5,14.5)→중심이 정확히 45도가 되고
+# 가운데 핀도 정중앙에 온다.
+CENTER = (9.5, 6.5)
 RADIUS = 5.6
 BLADE_SPAN = 56      # 날개 하나가 차지하는 각도. 90 에 가까우면 틈이 없어져 돌 때 뭉개진다
 EDGE = 0.72
@@ -99,7 +106,7 @@ def render(theta, colors):
 def main():
     strips = {}
     for name, _, colors in VARIANTS:
-        frames = [render(i * (math.pi / 2) / FRAMES, colors) for i in range(FRAMES)]
+        frames = [render(i * (2 * math.pi) / FRAMES, colors) for i in range(FRAMES)]
         strips[name] = frames
 
         # 실제 텍스처: 세로로 이어 붙인 띠 + 멈춘 한 장
@@ -113,7 +120,8 @@ def main():
     # ---- 미리보기: 줄 = 색, 칸 = 프레임, 8배 확대, 체크 무늬 배경
     Z = 8
     cell = SIZE * Z + 8
-    sheet = Image.new('RGBA', (cell * FRAMES + 8, cell * len(VARIANTS) + 8), (40, 40, 44, 255))
+    shown = list(range(0, FRAMES, FRAMES // 8))      # 45도마다
+    sheet = Image.new('RGBA', (cell * len(shown) + 8, cell * len(VARIANTS) + 8), (40, 40, 44, 255))
     checker = Image.new('RGBA', (SIZE * Z, SIZE * Z))
     cd = ImageDraw.Draw(checker)
     for yy in range(0, SIZE * Z, Z * 2):
@@ -123,7 +131,7 @@ def main():
             cd.rectangle([xx, yy + Z, xx + Z - 1, yy + 2 * Z - 1], fill=(170, 170, 170, 255))
             cd.rectangle([xx + Z, yy + Z, xx + 2 * Z - 1, yy + 2 * Z - 1], fill=(196, 196, 196, 255))
     for r, (name, _, _) in enumerate(VARIANTS):
-        for c, f in enumerate(strips[name]):
+        for c, f in enumerate(strips[name][i] for i in shown):
             tile = checker.copy()
             tile.alpha_composite(f.resize((SIZE * Z, SIZE * Z), Image.NEAREST))
             sheet.paste(tile, (8 + c * cell, 8 + r * cell))

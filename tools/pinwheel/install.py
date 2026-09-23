@@ -19,8 +19,32 @@ ASSETS = HERE.parents[1] / 'src' / 'main' / 'resources' / 'assets' / 'log_server
 
 COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'purple', 'rainbow']
 
-# 8프레임 × 1틱 = 90도에 0.4초. 날개가 네 개라 90도마다 같은 모양이니 한 바퀴 1.6초.
+# 32프레임 × 1틱 = 한 바퀴 1.6초 (draw.py 가 360도를 그린다)
 MCMETA = {'animation': {'frametime': 1}}
+
+# 손에 들었을 때 크기. 바닐라 handheld(3인칭 0.85, 1인칭 0.68)의 몇 배인지.
+# 막대기 크기로는 바람개비 바퀴가 작아 보였다.
+HELD_SCALE = 1.25
+
+HANDHELD = {  # 바닐라 models/item/handheld.json 의 display 그대로
+    'thirdperson_righthand': {'rotation': [0, -90, 55], 'translation': [0, 4.0, 0.5], 'scale': 0.85},
+    'thirdperson_lefthand': {'rotation': [0, 90, -55], 'translation': [0, 4.0, 0.5], 'scale': 0.85},
+    'firstperson_righthand': {'rotation': [0, -90, 25], 'translation': [1.13, 3.2, 1.13], 'scale': 0.68},
+    'firstperson_lefthand': {'rotation': [0, 90, -25], 'translation': [1.13, 3.2, 1.13], 'scale': 0.68},
+}
+
+
+def held_display():
+    display = {}
+    for context, t in HANDHELD.items():
+        s = round(t['scale'] * HELD_SCALE, 4)
+        display[context] = {'rotation': t['rotation'], 'translation': t['translation'],
+                            'scale': [s, s, s]}
+    return display
+
+
+def model(ref):
+    return {'type': 'minecraft:model', 'model': ref}
 
 
 def dump(path, obj):
@@ -40,23 +64,49 @@ for color in COLORS:
     shutil.copyfile(HERE / 'textures' / (name + '_spin.png'), tex / (name + '_spin.png'))
     dump(tex / (name + '_spin.png.mcmeta'), MCMETA)
 
-    # 모델 — handheld 라 손에 막대처럼 비스듬히 쥔다
-    for suffix in ('', '_spin'):
-        dump(ASSETS / 'models' / 'item' / (name + suffix + '.json'), {
-            'parent': 'minecraft:item/handheld',
-            'textures': {'layer0': 'log_servermod:item/' + name + suffix},
-        })
+    # 모델 — handheld 라 손에 막대처럼 비스듬히 쥔다.
+    # 멈춘 모델은 화면 속·바닥·액자에서만 쓰여 손 크기가 상관없다. 도는 모델만 키운다.
+    dump(ASSETS / 'models' / 'item' / (name + '.json'), {
+        'parent': 'minecraft:item/handheld',
+        'textures': {'layer0': 'log_servermod:item/' + name},
+    })
+    dump(ASSETS / 'models' / 'item' / (name + '_spin.json'), {
+        'parent': 'minecraft:item/handheld',
+        'textures': {'layer0': 'log_servermod:item/' + name + '_spin'},
+        'display': held_display(),
+    })
 
-    # 아이템 모델 정의 — 들고 있을 때만 도는 모델
+    static = model('log_servermod:item/' + name)
+    spin = model('log_servermod:item/' + name + '_spin')
+
+    # 아이템 모델 정의
+    #   손·머리 등(fallback) → 돈다
+    #   바닥·액자·선반        → 멈춘다
+    #   화면 속(gui)          → 핫바에서 선택된 칸이거나(selected) 마우스로 집어 들었으면
+    #                           (carried) 돈다. 인벤토리에 그냥 놓여 있으면 멈춘다.
+    #   selected 는 LocalPlayer 의 선택 칸 아이템과 같은지, carried 는 커서에 든 아이템인지 본다.
     dump(ASSETS / 'items' / (name + '.json'), {
         'model': {
             'type': 'minecraft:select',
             'property': 'minecraft:display_context',
-            'cases': [{
-                'when': ['gui', 'ground', 'fixed', 'on_shelf'],
-                'model': {'type': 'minecraft:model', 'model': 'log_servermod:item/' + name},
-            }],
-            'fallback': {'type': 'minecraft:model', 'model': 'log_servermod:item/' + name + '_spin'},
+            'cases': [
+                {
+                    'when': ['gui'],
+                    'model': {
+                        'type': 'minecraft:condition',
+                        'property': 'minecraft:selected',
+                        'on_true': spin,
+                        'on_false': {
+                            'type': 'minecraft:condition',
+                            'property': 'minecraft:carried',
+                            'on_true': spin,
+                            'on_false': static,
+                        },
+                    },
+                },
+                {'when': ['ground', 'fixed', 'on_shelf'], 'model': static},
+            ],
+            'fallback': spin,
         }
     })
 
