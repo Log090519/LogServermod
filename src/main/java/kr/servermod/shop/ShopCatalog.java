@@ -155,11 +155,20 @@ public final class ShopCatalog {
             Stream.of(ORES, CROPS, WILD, FISH).flatMap(List::stream).toList();
 
     /**
-     * 특수 아이템 — 코인으로만 살 수 있는 모드 전용 물건. 지금은 바람개비 여덟 종.
+     * 특수 아이템 — 코인으로만 살 수 있는 모드 전용 물건. 화면에 줄 단위로 깐다.
+     *
+     * <p>한 줄에 아홉 칸이라 바람개비 여덟 종이 한 줄을 다 쓴다. 모자·부적은 다음 줄.
+     * 새 코스메틱을 넣을 때는 여기 줄에 붙이거나 줄을 늘린다 — 화면이 세 줄이라
+     * 뒤로가기 칸(22)이 있는 마지막 줄을 빼면 두 줄까지다.
      *
      * <p>코스메틱이라 한 번 사면 끝이다. 소모처로는 약한 대신 비싸게 받는다.
      */
-    public static final List<Item> SPECIAL = ModItems.PINWHEELS;
+    public static final List<List<Item>> SPECIAL_ROWS = List.of(
+            ModItems.PINWHEELS,
+            List.of(ModItems.PROPELLER_HAT, ModItems.FOOTSTEP_CHARM));
+
+    public static final List<Item> SPECIAL =
+            SPECIAL_ROWS.stream().flatMap(List::stream).toList();
 
     /** 살 수 있는 모든 품목. 겹침 검사와 설정 읽기가 이 목록을 본다. */
     public static final List<Item> BUYABLE =
@@ -439,6 +448,11 @@ public final class ShopCatalog {
         for (Item pinwheel : ModItems.PINWHEELS) {
             prices.put(pinwheel, pinwheel == ModItems.PINWHEEL_RAINBOW ? 150_000L : 50_000L);
         }
+
+        // 프로펠러 모자 10만 — 머리 위라 멀리서도 보이는, 가장 눈에 띄는 코스메틱이다.
+        // 발자국 부적 5만 — 파티클 아홉 종을 하나로 다 쓸 수 있다.
+        prices.put(ModItems.PROPELLER_HAT, 100_000L);
+        prices.put(ModItems.FOOTSTEP_CHARM, 50_000L);
 
         return prices;
     }

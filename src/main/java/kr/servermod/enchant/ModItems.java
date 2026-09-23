@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
@@ -25,6 +26,11 @@ import java.util.List;
  * 등록하므로 둘 다 애초에 발생하지 않는다.
  */
 public final class ModItems {
+
+    /** 빨주노초파남보 — 바람개비 텍스처의 밝은 쪽 날개 색과 같다.
+     *  정적 필드는 위에서부터 초기화되므로 이걸 쓰는 아이템보다 먼저 선언해야 한다. */
+    private static final int[] RAINBOW = {
+            0xFF7070, 0xFFB060, 0xFFEC78, 0x96E268, 0x7CC2FF, 0x7C84E2, 0xC47CEC};
 
     public static final Item ENCHANT_STONE_FRAGMENT = register(
             "enchant_stone_fragment", "강화석 파편", ChatFormatting.YELLOW,
@@ -57,7 +63,7 @@ public final class ModItems {
 
     /** 날개마다 색이 다른 바람개비. 이름도 글자마다 무지개색이다. */
     public static final Item PINWHEEL_RAINBOW = register(
-            "pinwheel_rainbow", rainbow("무지개 바람개비"), 1,
+            "pinwheel_rainbow", multicolor("무지개 바람개비", RAINBOW), 1,
             List.of("들고 있으면 바람을 받아 돌아갑니다.", "일곱 빛깔을 한데 모은 바람개비."));
 
     /** 상점 진열 순서 그대로다 — 빨주노초파남보, 그리고 무지개. */
@@ -65,12 +71,40 @@ public final class ModItems {
             PINWHEEL_RED, PINWHEEL_ORANGE, PINWHEEL_YELLOW, PINWHEEL_GREEN,
             PINWHEEL_BLUE, PINWHEEL_INDIGO, PINWHEEL_PURPLE, PINWHEEL_RAINBOW);
 
+    // =========================
+    // 프로펠러 모자 — 머리에 쓰면 프로펠러가 돈다
+    //
+    // 바닐라는 머리 장착 아이템에 갑옷 모델(equippable 의 asset)이 없으면 아이템 모델을
+    // 그대로 머리에 그린다(HumanoidArmorLayer.shouldRender). 그래서 모델 JSON 만으로 모자가
+    // 된다. 우클릭하면 바로 쓰고, 인벤토리 머리 칸에 넣어도 된다.
+    // =========================
+
+    /** 이름도 모자 네 면 색(빨·노·파·초)을 글자마다 돌려 입힌다. */
+    public static final Item PROPELLER_HAT = register(
+            "propeller_hat", multicolor("프로펠러 모자", 0xFF7070, 0xFFEC78, 0x7CC2FF, 0x96E268),
+            new Item.Properties().equippable(EquipmentSlot.HEAD), 1,
+            List.of("머리에 쓰면 프로펠러가 빙글빙글 돕니다."));
+
+    // =========================
+    // 발자국 부적 — 걸을 때 발밑에 파티클
+    //
+    // 설정(무슨 파티클인지, 켜졌는지)은 부적 자체에 담는다(CUSTOM_DATA). 그래서 남에게
+    // 주면 설정도 같이 간다. 기능은 kr.servermod.cosmetic.FootstepManager.
+    // 켜졌는지는 인챈트 반짝임으로 보여준다 — 새 부적은 켜진 채로 나오므로 기본값이 반짝임.
+    // =========================
+
+    public static final Item FOOTSTEP_CHARM = register(
+            "footstep_charm", Component.literal("발자국 부적").withStyle(ChatFormatting.GOLD),
+            new Item.Properties().component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true), 1,
+            List.of("인벤토리에 있으면 걸을 때 발자국이 남습니다.", "우클릭 - 파티클 고르기 · 켜고 끄기"));
+
     private ModItems() {
     }
 
     /** 정적 필드 초기화를 강제해 등록을 일으킨다. 모드 초기화에서 한 번 부른다. */
     public static void init() {
-        ServerMod.LOGGER.info("아이템을 등록했습니다: 강화석 3종, 바람개비 {}종.", PINWHEELS.size());
+        ServerMod.LOGGER.info("아이템을 등록했습니다: 강화석 3종, 바람개비 {}종, 프로펠러 모자, 발자국 부적.",
+                PINWHEELS.size());
     }
 
     /** 강화석 계열인지 (마법부여대 가로채기 판정용). */
@@ -90,10 +124,8 @@ public final class ModItems {
                 List.of("들고 있으면 바람을 받아 돌아갑니다."));
     }
 
-    /** 글자마다 빨주노초파남보를 돌려 입힌다. 띄어쓰기는 색을 쓰지 않는다. */
-    private static Component rainbow(String text) {
-
-        int[] colors = {0xFF7070, 0xFFB060, 0xFFEC78, 0x96E268, 0x7CC2FF, 0x7C84E2, 0xC47CEC};
+    /** 글자마다 색을 돌려 입힌다. 띄어쓰기는 색을 쓰지 않는다. */
+    private static Component multicolor(String text, int... colors) {
 
         MutableComponent name = Component.empty();
         int next = 0;
@@ -115,11 +147,16 @@ public final class ModItems {
     }
 
     private static Item register(String path, Component name, int maxStack, List<String> lore) {
+        return register(path, name, new Item.Properties(), maxStack, lore);
+    }
+
+    private static Item register(String path, Component name, Item.Properties properties,
+                                 int maxStack, List<String> lore) {
 
         ResourceKey<Item> key = ResourceKey.create(Registries.ITEM,
                 Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, path));
 
-        Item item = new NamedItem(new Item.Properties()
+        Item item = new NamedItem(properties
                 .setId(key)
                 .stacksTo(maxStack)
                 .component(DataComponents.LORE, new ItemLore(lore.stream()

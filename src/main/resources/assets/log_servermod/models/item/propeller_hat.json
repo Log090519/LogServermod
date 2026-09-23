@@ -1,0 +1,349 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "cap": "log_servermod:item/propeller_hat",
+    "blades": "log_servermod:item/propeller_hat_blades",
+    "particle": "log_servermod:item/propeller_hat"
+  },
+  "elements": [
+    {
+      "name": "cap",
+      "from": [
+        0.8,
+        10.4,
+        0.8
+      ],
+      "to": [
+        15.2,
+        15.2,
+        15.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8.0,
+            0.0,
+            15.5,
+            2.5
+          ],
+          "texture": "#cap"
+        },
+        "east": {
+          "uv": [
+            8.0,
+            2.5,
+            15.5,
+            5.0
+          ],
+          "texture": "#cap"
+        },
+        "south": {
+          "uv": [
+            8.0,
+            5.0,
+            15.5,
+            7.5
+          ],
+          "texture": "#cap"
+        },
+        "west": {
+          "uv": [
+            8.0,
+            7.5,
+            15.5,
+            10.0
+          ],
+          "texture": "#cap"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            0.0,
+            7.5,
+            7.5
+          ],
+          "texture": "#cap"
+        }
+      }
+    },
+    {
+      "name": "dome",
+      "from": [
+        2.8,
+        15.2,
+        2.8
+      ],
+      "to": [
+        13.2,
+        16.4,
+        13.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8.0,
+            0.0,
+            13.0,
+            1.0
+          ],
+          "texture": "#cap"
+        },
+        "east": {
+          "uv": [
+            8.0,
+            2.5,
+            13.0,
+            3.5
+          ],
+          "texture": "#cap"
+        },
+        "south": {
+          "uv": [
+            8.0,
+            5.0,
+            13.0,
+            6.0
+          ],
+          "texture": "#cap"
+        },
+        "west": {
+          "uv": [
+            8.0,
+            7.5,
+            13.0,
+            8.5
+          ],
+          "texture": "#cap"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            0.0,
+            7.5,
+            7.5
+          ],
+          "texture": "#cap"
+        }
+      }
+    },
+    {
+      "name": "stem",
+      "from": [
+        7.4,
+        16.4,
+        7.4
+      ],
+      "to": [
+        8.6,
+        17.4,
+        8.6
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            8.0,
+            2.0,
+            10.0
+          ],
+          "texture": "#cap"
+        },
+        "east": {
+          "uv": [
+            0.0,
+            8.0,
+            2.0,
+            10.0
+          ],
+          "texture": "#cap"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            8.0,
+            2.0,
+            10.0
+          ],
+          "texture": "#cap"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            8.0,
+            2.0,
+            10.0
+          ],
+          "texture": "#cap"
+        }
+      }
+    },
+    {
+      "name": "hub",
+      "from": [
+        7.1,
+        17.2,
+        7.1
+      ],
+      "to": [
+        8.9,
+        18.2,
+        8.9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2.0,
+            8.0,
+            4.0,
+            10.0
+          ],
+          "texture": "#cap"
+        },
+        "east": {
+          "uv": [
+            2.0,
+            8.0,
+            4.0,
+            10.0
+          ],
+          "texture": "#cap"
+        },
+        "south": {
+          "uv": [
+            2.0,
+            8.0,
+            4.0,
+            10.0
+          ],
+          "texture": "#cap"
+        },
+        "west": {
+          "uv": [
+            2.0,
+            8.0,
+            4.0,
+            10.0
+          ],
+          "texture": "#cap"
+        },
+        "up": {
+          "uv": [
+            2.0,
+            8.0,
+            4.0,
+            10.0
+          ],
+          "texture": "#cap"
+        },
+        "down": {
+          "uv": [
+            2.0,
+            8.0,
+            4.0,
+            10.0
+          ],
+          "texture": "#cap"
+        }
+      }
+    },
+    {
+      "name": "blades_top",
+      "from": [
+        2,
+        17.7,
+        2
+      ],
+      "to": [
+        14,
+        17.7,
+        14
+      ],
+      "faces": {
+        "up": {
+          "uv": [
+            2,
+            0,
+            14,
+            12
+          ],
+          "texture": "#blades"
+        },
+        "down": {
+          "uv": [
+            2,
+            0,
+            14,
+            12
+          ],
+          "texture": "#blades"
+        }
+      }
+    },
+    {
+      "name": "blades_x",
+      "from": [
+        2,
+        17.3,
+        8
+      ],
+      "to": [
+        14,
+        18.1,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            13,
+            14,
+            14
+          ],
+          "texture": "#blades"
+        },
+        "south": {
+          "uv": [
+            2,
+            13,
+            14,
+            14
+          ],
+          "texture": "#blades"
+        }
+      }
+    },
+    {
+      "name": "blades_z",
+      "from": [
+        8,
+        17.3,
+        2
+      ],
+      "to": [
+        8,
+        18.1,
+        14
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            2,
+            15,
+            14,
+            16
+          ],
+          "texture": "#blades"
+        },
+        "west": {
+          "uv": [
+            2,
+            15,
+            14,
+            16
+          ],
+          "texture": "#blades"
+        }
+      }
+    }
+  ]
+}

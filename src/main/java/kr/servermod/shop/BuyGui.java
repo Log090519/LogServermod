@@ -1,15 +1,18 @@
 package kr.servermod.shop;
 
+import kr.servermod.enchant.ModItems;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.gui.GuiPage;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import kr.servermod.enchant.ModItems;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemLore;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -176,35 +179,44 @@ public final class BuyGui {
         @Override
         public void build(ServerPlayer player, ChestGui gui) {
 
-            List<Item> items = ShopCatalog.SPECIAL;
-            int[] slots = ChestGui.centeredSlots(items.size(), ITEM_ROW);
+            // 줄마다 가운데 정렬로 깐다 — 윗줄 바람개비 여덟, 아랫줄 모자·부적
+            List<List<Item>> rows = ShopCatalog.SPECIAL_ROWS;
 
-            for (int i = 0; i < slots.length; i++) {
+            for (int row = 0; row < rows.size(); row++) {
 
-                Item item = items.get(i);
+                List<Item> items = rows.get(row);
+                int[] slots = ChestGui.centeredSlots(items.size(), row);
 
-                List<Component> lore = new ArrayList<>();
-
-                lore.add(GuiItems.gray("손에 들면 바람을 받아 돌아갑니다."));
-                lore.add(GuiItems.blank());
-                lore.add(GuiItems.text("구매 가격: ", ChatFormatting.YELLOW)
-                        .copy().append(Component.literal(shop.buyPrice(item) + " 코인")
-                                .withStyle(ChatFormatting.WHITE)));
-
-                // 모으는 물건이라 뭘 이미 가졌는지 보여준다
-                if (shop.countItems(player, item) > 0) {
-                    lore.add(GuiItems.text("보유 중", ChatFormatting.GREEN));
+                for (int i = 0; i < slots.length; i++) {
+                    gui.set(slots[i], card(player, items.get(i)));
                 }
-
-                lore.add(GuiItems.blank());
-                lore.add(GuiItems.text("클릭 ", ChatFormatting.GREEN)
-                        .copy().append(GuiItems.gray("- 구매")));
-
-                // 이름 색을 덮어쓰지 않는다 — 바람개비는 이름 자체가 제 색이다
-                gui.set(slots[i], GuiItems.of(item, ShopCatalog.buyName(item), lore));
             }
 
             gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
+        }
+
+        /** 진열 한 칸 — 아이템 자신의 설명 + 가격 + 보유 여부. */
+        private ItemStack card(ServerPlayer player, Item item) {
+
+            // 설명은 아이템 자신의 것을 쓴다 — 바람개비·모자·부적이 다 다르다
+            List<Component> lore = new ArrayList<>(description(item));
+
+            lore.add(GuiItems.blank());
+            lore.add(GuiItems.text("구매 가격: ", ChatFormatting.YELLOW)
+                    .copy().append(Component.literal(shop.buyPrice(item) + " 코인")
+                            .withStyle(ChatFormatting.WHITE)));
+
+            // 모으는 물건이라 뭘 이미 가졌는지 보여준다
+            if (shop.countItems(player, item) > 0) {
+                lore.add(GuiItems.text("보유 중", ChatFormatting.GREEN));
+            }
+
+            lore.add(GuiItems.blank());
+            lore.add(GuiItems.text("클릭 ", ChatFormatting.GREEN)
+                    .copy().append(GuiItems.gray("- 구매")));
+
+            // 이름 색을 덮어쓰지 않는다 — 바람개비·모자는 이름 자체가 제 색이다
+            return GuiItems.of(item, ShopCatalog.buyName(item), lore);
         }
 
         @Override
@@ -215,11 +227,29 @@ public final class BuyGui {
                 return;
             }
 
-            Item item = itemAt(ShopCatalog.SPECIAL, slot);
+            Item item = specialAt(slot);
 
             if (item != null) {
                 gui.setPage(new Confirm(shop, item));
             }
+        }
+
+        private static Item specialAt(int slot) {
+
+            List<List<Item>> rows = ShopCatalog.SPECIAL_ROWS;
+
+            for (int row = 0; row < rows.size(); row++) {
+
+                int[] slots = ChestGui.centeredSlots(rows.get(row).size(), row);
+
+                for (int i = 0; i < slots.length; i++) {
+                    if (slots[i] == slot) {
+                        return rows.get(row).get(i);
+                    }
+                }
+            }
+
+            return null;
         }
     }
 
@@ -356,6 +386,14 @@ public final class BuyGui {
     // =========================
     // 공통
     // =========================
+
+    /** 아이템에 붙어 있는 설명(lore). 모드 아이템은 등록할 때 설명을 달아뒀다. */
+    private static List<Component> description(Item item) {
+
+        ItemLore lore = item.components().get(DataComponents.LORE);
+
+        return lore == null ? List.of() : lore.lines();
+    }
 
     private static Item itemAt(List<Item> items, int slot) {
 
