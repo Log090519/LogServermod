@@ -1,6 +1,7 @@
 package kr.servermod.shop;
 
 import kr.servermod.ServerMod;
+import kr.servermod.enchant.ModItems;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -154,13 +155,24 @@ public final class ShopCatalog {
             Stream.of(ORES, CROPS, WILD, FISH).flatMap(List::stream).toList();
 
     /**
+     * 특수 아이템 — 코인으로만 살 수 있는 모드 전용 물건. 지금은 바람개비 여덟 종.
+     *
+     * <p>코스메틱이라 한 번 사면 끝이다. 소모처로는 약한 대신 비싸게 받는다.
+     */
+    public static final List<Item> SPECIAL = ModItems.PINWHEELS;
+
+    /** 살 수 있는 모든 품목. 겹침 검사와 설정 읽기가 이 목록을 본다. */
+    public static final List<Item> BUYABLE =
+            Stream.of(SEEDS, SPECIAL).flatMap(List::stream).toList();
+
+    /**
      * 사는 것과 파는 것이 겹치지 않는지 확인한다. 겹치면 서버를 띄우지 않는다.
      *
      * <p>겹친 채로 굴러가면 싼 쪽으로 사서 비싼 쪽에 파는 무한 코인이 열린다. 조용히
      * 굴러가다 경제가 망가진 뒤에 발견되는 것보다 지금 멈추는 편이 낫다.
      */
     static {
-        for (Item item : SEEDS) {
+        for (Item item : BUYABLE) {
             if (SELLABLE.contains(item)) {
 
                 throw new IllegalStateException(
@@ -421,6 +433,12 @@ public final class ShopCatalog {
         prices.put(CABBAGE_SEEDS, 9L);
         prices.put(TOMATO_SEEDS, 8L);
         prices.put(RICE, 12L);
+
+        // 바람개비 — 한 색 5만, 무지개 15만 (사용자 지정). 하루 수입이 1만 남짓이라
+        // 한 색이 닷새치다. 여덟 종을 다 모으면 50만으로, 하드 유저 시즌 수입의 절반쯤 된다.
+        for (Item pinwheel : ModItems.PINWHEELS) {
+            prices.put(pinwheel, pinwheel == ModItems.PINWHEEL_RAINBOW ? 150_000L : 50_000L);
+        }
 
         return prices;
     }

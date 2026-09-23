@@ -93,7 +93,7 @@ public final class ShopConfig {
             // 예전 버전이 만든 파일에는 새로 생긴 칸이 없다. 그대로 두면 운영자가
             // 그런 설정이 있는 줄도 모르므로, 빠진 섹션이 있으면 채워서 다시 쓴다.
             // 이미 적어둔 값은 위에서 읽어 반영한 뒤라 덮어써도 잃지 않는다.
-            if (root == null || !root.has("buy") || !root.has("sell") || !root.has("quota")) {
+            if (root == null || incomplete(root, buy, sell, quota)) {
                 write(path, buy, sell, quota);
                 ServerMod.LOGGER.info("상점 설정에 빠진 항목을 채워 넣었습니다: {}", path);
             }
@@ -163,6 +163,39 @@ public final class ShopConfig {
         }
     }
 
+    /**
+     * 파일에 빠진 섹션이나 품목이 있는지.
+     *
+     * <p>예전에는 섹션이 통째로 없을 때만 다시 썼다. 그러면 새 품목(바람개비 등)을 넣어도
+     * 파일에 안 나타나서, 운영자가 그 가격을 바꿀 수 있다는 걸 모른다.
+     */
+    private static boolean incomplete(JsonObject root,
+                                      Map<Item, Long> buy,
+                                      Map<Item, Long> sell,
+                                      Map<Item, Integer> quota) {
+
+        return missing(root, "buy", buy.keySet())
+                || missing(root, "sell", sell.keySet())
+                || missing(root, "quota", quota.keySet());
+    }
+
+    private static boolean missing(JsonObject root, String section, Iterable<Item> items) {
+
+        if (!root.has(section) || !root.get(section).isJsonObject()) {
+            return true;
+        }
+
+        JsonObject object = root.getAsJsonObject(section);
+
+        for (Item item : items) {
+            if (!object.has(idOf(item))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static void write(Path path,
                               Map<Item, Long> buy,
                               Map<Item, Long> sell,
@@ -220,7 +253,7 @@ public final class ShopConfig {
         for (Item item : ShopCatalog.SELLABLE) {
             known.put(idOf(item), item);
         }
-        for (Item item : ShopCatalog.SEEDS) {
+        for (Item item : ShopCatalog.BUYABLE) {
             known.put(idOf(item), item);
         }
 

@@ -7,6 +7,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
@@ -38,12 +39,38 @@ public final class ModItems {
             List.of("마법부여대에서 특별한 힘을 부여할 때 사용됩니다.",
                     "강화석보다 좋은 결과가 나올 확률이 높습니다."));
 
+    // =========================
+    // 바람개비 — 들고 있으면 도는 코스메틱
+    //
+    // 도는 건 코드가 아니라 리소스가 한다. 아이템 모델 정의(items/pinwheel_*.json)가
+    // 화면 속·바닥·액자에서는 멈춘 그림을, 손에 들었을 때는 움직이는 텍스처를 고른다.
+    // 바닐라 삼지창이 손에 들 때만 3D 로 바뀌는 것과 같은 장치다.
+    // =========================
+
+    public static final Item PINWHEEL_RED = pinwheel("red", "빨간 바람개비", 0xFF7070);
+    public static final Item PINWHEEL_ORANGE = pinwheel("orange", "주황 바람개비", 0xFFB060);
+    public static final Item PINWHEEL_YELLOW = pinwheel("yellow", "노란 바람개비", 0xFFEC78);
+    public static final Item PINWHEEL_GREEN = pinwheel("green", "초록 바람개비", 0x96E268);
+    public static final Item PINWHEEL_BLUE = pinwheel("blue", "파란 바람개비", 0x7CC2FF);
+    public static final Item PINWHEEL_INDIGO = pinwheel("indigo", "남색 바람개비", 0x7C84E2);
+    public static final Item PINWHEEL_PURPLE = pinwheel("purple", "보라 바람개비", 0xC47CEC);
+
+    /** 날개마다 색이 다른 바람개비. 이름도 글자마다 무지개색이다. */
+    public static final Item PINWHEEL_RAINBOW = register(
+            "pinwheel_rainbow", rainbow("무지개 바람개비"), 1,
+            List.of("들고 있으면 바람을 받아 돌아갑니다.", "일곱 빛깔을 한데 모은 바람개비."));
+
+    /** 상점 진열 순서 그대로다 — 빨주노초파남보, 그리고 무지개. */
+    public static final List<Item> PINWHEELS = List.of(
+            PINWHEEL_RED, PINWHEEL_ORANGE, PINWHEEL_YELLOW, PINWHEEL_GREEN,
+            PINWHEEL_BLUE, PINWHEEL_INDIGO, PINWHEEL_PURPLE, PINWHEEL_RAINBOW);
+
     private ModItems() {
     }
 
     /** 정적 필드 초기화를 강제해 등록을 일으킨다. 모드 초기화에서 한 번 부른다. */
     public static void init() {
-        ServerMod.LOGGER.info("아이템 3종을 등록했습니다.");
+        ServerMod.LOGGER.info("아이템을 등록했습니다: 강화석 3종, 바람개비 {}종.", PINWHEELS.size());
     }
 
     /** 강화석 계열인지 (마법부여대 가로채기 판정용). */
@@ -53,19 +80,55 @@ public final class ModItems {
 
     private static Item register(String path, String name, ChatFormatting color,
                                  List<String> lore) {
+        return register(path, Component.literal(name).withStyle(color), 64, lore);
+    }
+
+    /** 한 색짜리 바람개비. 이름 색은 텍스처의 밝은 쪽 날개 색과 같다. */
+    private static Item pinwheel(String color, String name, int rgb) {
+        return register("pinwheel_" + color,
+                Component.literal(name).withStyle(style -> style.withColor(rgb)), 1,
+                List.of("들고 있으면 바람을 받아 돌아갑니다."));
+    }
+
+    /** 글자마다 빨주노초파남보를 돌려 입힌다. 띄어쓰기는 색을 쓰지 않는다. */
+    private static Component rainbow(String text) {
+
+        int[] colors = {0xFF7070, 0xFFB060, 0xFFEC78, 0x96E268, 0x7CC2FF, 0x7C84E2, 0xC47CEC};
+
+        MutableComponent name = Component.empty();
+        int next = 0;
+
+        for (int i = 0; i < text.length(); i++) {
+
+            String letter = String.valueOf(text.charAt(i));
+
+            if (letter.isBlank()) {
+                name.append(Component.literal(letter));
+                continue;
+            }
+
+            int rgb = colors[next++ % colors.length];
+            name.append(Component.literal(letter).withStyle(style -> style.withColor(rgb)));
+        }
+
+        return name;
+    }
+
+    private static Item register(String path, Component name, int maxStack, List<String> lore) {
 
         ResourceKey<Item> key = ResourceKey.create(Registries.ITEM,
                 Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, path));
 
         Item item = new NamedItem(new Item.Properties()
                 .setId(key)
+                .stacksTo(maxStack)
                 .component(DataComponents.LORE, new ItemLore(lore.stream()
                         .map(line -> (Component) Component.literal(line)
                                 .withStyle(style -> style
                                         .withColor(ChatFormatting.GRAY)
                                         .withItalic(false)))
                         .toList())),
-                Component.literal(name).withStyle(color));
+                name);
 
         return Registry.register(BuiltInRegistries.ITEM, key, item);
     }

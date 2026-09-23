@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "log_servermod:item/pinwheel_yellow_spin"
+  }
+}
