@@ -32,15 +32,15 @@ import java.util.UUID;
  */
 public class PlotManager {
 
-    public static final long PLOT_PRICE = 200_000L;
+    public static final long PLOT_PRICE = 20_000L;
 
     /** 반납 환급. 구매가의 25% 다 — 함부로 사고팔지 못하게 하는 장치다. */
-    public static final long SELL_REFUND = 50_000L;
+    public static final long SELL_REFUND = 5_000L;
 
     /**
      * 한 사람이 가질 수 있는 부지 수.
      *
-     * <p>제한이 없으면 부자 한 명이 32칸을 다 산다. 하루 10만을 벌 수 있으니 이론상
+     * <p>제한이 없으면 부자 한 명이 32칸을 다 산다. 하루 1만을 벌 수 있으니 이론상
      * 시즌 안에 가능하다. 예상 인원 20~30명에 상한 4칸이면 수요가 공급을 크게 넘어서
      * 경매가 살아난다 — 대신 먼저 산 여덟 명이면 부지가 동나므로, 중반에 2차 구역을
      * 열 준비를 해둘 것.

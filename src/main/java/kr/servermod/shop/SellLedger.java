@@ -25,10 +25,20 @@ import java.util.UUID;
  * 말고는 대형 농장을 막을 수단이 없었다.
  *
  * <p>구간은 품목마다 다르다 — {@link ShopCatalog#defaultQuotas()} 참고. 어느 활동을
- * 해도 제값 구간 하나가 7,000~10,000 코인쯤 되도록 맞춰뒀다.
+ * 해도 제값 구간 하나가 700~1,000 코인쯤 되도록 맞춰뒀다.
  *
  * <p>어류처럼 한 번의 활동으로 같이 나오는 품목은 구간을 함께 쓴다
  * ({@link ShopCatalog#quotaKey}). 안 그러면 낚싯대 하나가 구간 네 개를 먹는다.
+ *
+ * <h2>잔돈</h2>
+ *
+ * <p>코인 단위가 작아서(밀 6) 깊은 구간은 한 개에 1코인이 안 된다 — 밀의 5% 는 0.3 이다.
+ * 예전에는 1코인 밑으로 안 내려가게 막아뒀는데, 그러면 밀의 20%·10%·5% 구간이 전부
+ * 1코인으로 뭉개져서 자동 농장을 막으려던 깊은 구간이 제 역할을 못 했다.
+ *
+ * <p>그래서 계산은 1/100 코인 단위로 하고, 1코인이 안 되는 나머지는 장부에 적어뒀다가
+ * 다음 판매에 보탠다. 화면과 잔고에는 정수만 나온다. 이렇게 하면 한 개씩 열 번 팔든
+ * 열 개를 한 번에 팔든 받는 돈이 정확히 같다.
  */
 public final class SellLedger {
 
@@ -42,7 +52,7 @@ public final class SellLedger {
      * 한도를 거부한 이유가 무색해진다.
      *
      * <p>처음에는 20% 에서 끊었는데, 그러면 무한히 반복할 수 있는 활동이 그 값에
-     * 정비례해서 계속 돈을 만든다. 손 낚시가 시급 15,400 으로 농사(7,560)의 두 배였다.
+     * 정비례해서 계속 돈을 만든다. 손 낚시가 시급 1,540 으로 농사(756)의 두 배였다.
      * 8배·16배 구간을 더 파서 갈아넣을수록 손해가 되게 했다. 한두 시간 하는 사람은
      * 8배 근처까지도 못 가므로 <b>정상적인 플레이에는 영향이 없다.</b>
      */
@@ -55,17 +65,27 @@ public final class SellLedger {
     private final Database database;
 
     /**
-     * uuid → (구간 키 → 오늘 누적 판매량). {@link #cacheDate} 가 오늘이 아니면 통째로 버린다.
+     * uuid → (구간 키 → 오늘치 기록). {@link #cacheDate} 가 오늘이 아니면 통째로 버린다.
      *
      * <p>키가 아이템이 아니라 {@link ShopCatalog#quotaKey} 인 이유: 어류처럼 한 번의
      * 활동으로 같이 나오는 품목은 합쳐서 세야 한다.
      */
-    private final Map<UUID, Map<String, Integer>> cache = new HashMap<>();
+    private final Map<UUID, Map<String, Tally>> cache = new HashMap<>();
 
     private String cacheDate = "";
 
     public SellLedger(Database database) {
         this.database = database;
+    }
+
+    /** 구간 키 하나의 오늘치 기록. */
+    private static final class Tally {
+
+        /** 오늘 판 개수. */
+        int amount;
+
+        /** 아직 1코인이 안 돼서 못 준 돈. 1/100 코인 단위라 0~99 다. */
+        int remainder;
     }
 
     // =========================
@@ -116,18 +136,24 @@ public final class SellLedger {
         return Integer.MAX_VALUE;
     }
 
-    /** 제값 {@code base} 인 품목의 현재 단가. 1 코인 밑으로는 내려가지 않는다. */
+    /**
+     * 화면에 보여줄 한 개 값. 1코인이 안 되면 0 이다 — 화면에서 "1 미만"으로 보여준다.
+     *
+     * <p>표시용이다. 실제 정산은 {@link #revenueCents} 로 잔돈까지 따진다.
+     */
     public static long unitPrice(long base, int percent) {
-        return Math.max(1L, base * percent / 100);
+        return base * percent / 100;
     }
 
     /**
-     * 이미 {@code sold} 개를 판 사람이 {@code amount} 개를 더 팔 때 받는 총액.
+     * 이미 {@code sold} 개를 판 사람이 {@code amount} 개를 더 팔 때 받는 총액,
+     * <b>1/100 코인 단위</b>.
      *
      * <p>구간을 넘어가면 넘어간 만큼만 깎인다. 한 번에 몰아 파는 것과 나눠 파는 것의
      * 결과가 같아야 하기 때문이다 — 다르면 유저가 클릭 수로 이득을 보는 요령이 생긴다.
+     * 제값 × 퍼센트가 곧 1/100 코인이라 나눗셈이 없고, 그래서 버려지는 끝수도 없다.
      */
-    public static long revenue(long base, int quota, int sold, int amount) {
+    public static long revenueCents(long base, int quota, int sold, int amount) {
 
         long total = 0;
         int cursor = sold;
@@ -141,13 +167,44 @@ public final class SellLedger {
                     ? remaining
                     : Math.min(remaining, boundary - cursor);
 
-            total += unitPrice(base, percentAt(quota, cursor)) * take;
+            total += base * percentAt(quota, cursor) * take;
 
             cursor += take;
             remaining -= take;
         }
 
         return total;
+    }
+
+    // =========================
+    // 정산
+    // =========================
+
+    /**
+     * 한 번의 판매 정산.
+     *
+     * @param coins     지금 줄 코인
+     * @param remainder 다음 판매로 넘길 잔돈 (1/100 코인, 0~99)
+     */
+    public record Settlement(long coins, int remainder) {
+    }
+
+    /**
+     * 이 사람이 지금 {@code amount} 개를 팔면 얼마를 받는지. <b>장부는 바꾸지 않는다.</b>
+     *
+     * <p>미리보기(수량 버튼의 "받을 코인")와 실제 판매가 같은 계산을 쓴다. 그래야 보여준
+     * 금액과 받는 금액이 어긋나지 않는다.
+     */
+    public Settlement settle(UUID uuid, Item item, long base, int quota, int amount) {
+
+        Tally tally = todayOf(uuid).get(ShopCatalog.quotaKey(item));
+
+        int sold = tally == null ? 0 : tally.amount;
+        int carried = tally == null ? 0 : tally.remainder;
+
+        long cents = revenueCents(base, quota, sold, amount) + carried;
+
+        return new Settlement(cents / 100, (int) (cents % 100));
     }
 
     // =========================
@@ -160,11 +217,19 @@ public final class SellLedger {
 
     /** 오늘 이 사람이 이 품목(묶음이면 묶음 전체)을 몇 개 팔았는지. */
     public int sold(UUID uuid, Item item) {
-        return todayOf(uuid).getOrDefault(ShopCatalog.quotaKey(item), 0);
+
+        Tally tally = todayOf(uuid).get(ShopCatalog.quotaKey(item));
+
+        return tally == null ? 0 : tally.amount;
     }
 
-    /** 판매를 장부에 더한다. 코인을 지급한 뒤에 부를 것. */
-    public void record(UUID uuid, Item item, int amount) {
+    /**
+     * 판매를 장부에 더한다. 코인을 지급한 뒤에 부를 것.
+     *
+     * @param remainder {@link #settle} 이 돌려준 잔돈. 더하는 게 아니라 그 값으로 바꾼다 —
+     *                  settle 이 이미 이전 잔돈을 보태서 계산했기 때문이다.
+     */
+    public void record(UUID uuid, Item item, int amount, int remainder) {
 
         if (amount <= 0) {
             return;
@@ -172,14 +237,16 @@ public final class SellLedger {
 
         String key = ShopCatalog.quotaKey(item);
 
-        Map<String, Integer> mine = todayOf(uuid);
-        mine.merge(key, amount, Integer::sum);
+        Tally tally = todayOf(uuid).computeIfAbsent(key, k -> new Tally());
+        tally.amount += amount;
+        tally.remainder = remainder;
 
         String sql = """
-                INSERT INTO sell_ledger (uuid, item, date, amount)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO sell_ledger (uuid, item, date, amount, remainder)
+                VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT(uuid, item, date)
-                DO UPDATE SET amount = amount + excluded.amount
+                DO UPDATE SET amount = amount + excluded.amount,
+                              remainder = excluded.remainder
                 """;
 
         try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
@@ -188,6 +255,7 @@ public final class SellLedger {
             statement.setString(2, key);
             statement.setString(3, cacheDate);
             statement.setInt(4, amount);
+            statement.setInt(5, remainder);
 
             statement.executeUpdate();
 
@@ -201,9 +269,10 @@ public final class SellLedger {
      * 이 사람의 오늘치 장부. 없으면 DB 에서 읽어 캐시에 올린다.
      *
      * <p>날짜가 바뀌면 캐시를 통째로 버린다. 접속해 있는 채로 자정을 넘겨도 다음 판매
-     * 때 알아서 새 날이 된다 — 따로 자정 감지를 돌릴 필요가 없다.
+     * 때 알아서 새 날이 된다 — 따로 자정 감지를 돌릴 필요가 없다. 잔돈도 같이 버려지는데,
+     * 품목마다 1코인이 안 되는 돈이라 신경 쓸 일이 아니다.
      */
-    private Map<String, Integer> todayOf(UUID uuid) {
+    private Map<String, Tally> todayOf(UUID uuid) {
 
         String today = today();
 
@@ -212,23 +281,23 @@ public final class SellLedger {
             cacheDate = today;
         }
 
-        Map<String, Integer> cached = cache.get(uuid);
+        Map<String, Tally> cached = cache.get(uuid);
 
         if (cached != null) {
             return cached;
         }
 
-        Map<String, Integer> loaded = load(uuid, today);
+        Map<String, Tally> loaded = load(uuid, today);
         cache.put(uuid, loaded);
 
         return loaded;
     }
 
-    private Map<String, Integer> load(UUID uuid, String date) {
+    private Map<String, Tally> load(UUID uuid, String date) {
 
-        Map<String, Integer> amounts = new HashMap<>();
+        Map<String, Tally> tallies = new HashMap<>();
 
-        String sql = "SELECT item, amount FROM sell_ledger WHERE uuid = ? AND date = ?";
+        String sql = "SELECT item, amount, remainder FROM sell_ledger WHERE uuid = ? AND date = ?";
 
         try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
 
@@ -238,7 +307,11 @@ public final class SellLedger {
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
                     // 상점에서 빠진 품목이 남아 있을 수 있다. 아무도 안 찾으면 그만이다.
-                    amounts.put(result.getString("item"), result.getInt("amount"));
+                    Tally tally = new Tally();
+                    tally.amount = result.getInt("amount");
+                    tally.remainder = result.getInt("remainder");
+
+                    tallies.put(result.getString("item"), tally);
                 }
             }
 
@@ -247,7 +320,7 @@ public final class SellLedger {
             ServerMod.LOGGER.error("판매 장부 조회 실패: {}", uuid, e);
         }
 
-        return amounts;
+        return tallies;
     }
 
     // =========================
@@ -263,6 +336,8 @@ public final class SellLedger {
                     item TEXT NOT NULL,
                     date TEXT NOT NULL,
                     amount INTEGER NOT NULL DEFAULT 0,
+                    -- 1코인이 안 돼서 다음 판매로 넘긴 돈. 1/100 코인 단위
+                    remainder INTEGER NOT NULL DEFAULT 0,
                     PRIMARY KEY (uuid, item, date)
                 )
                 """;
@@ -274,7 +349,24 @@ public final class SellLedger {
             return;
         }
 
+        addRemainderColumn();
         prune();
+    }
+
+    /**
+     * 잔돈 칸이 생기기 전(0.8.0)에 만든 표에 칸을 덧붙인다.
+     * 이미 있으면 SQLite 가 거부하는데 그게 정상이다.
+     */
+    private void addRemainderColumn() {
+
+        String sql = "ALTER TABLE sell_ledger ADD COLUMN remainder INTEGER NOT NULL DEFAULT 0";
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
+            statement.executeUpdate();
+            ServerMod.LOGGER.info("판매 장부 표에 remainder 칸을 추가했습니다.");
+        } catch (SQLException e) {
+            // 이미 있는 경우 — 손댈 것 없다
+        }
     }
 
     /** 오래된 날짜를 지운다. 날짜가 ISO 문자열이라 문자열 비교로 정렬이 맞는다. */

@@ -179,10 +179,10 @@ public final class ShopCatalog {
      *
      * <p>낚싯대를 한 번 던지면 대구·연어·복어·열대어가 안 골라도 같이 나온다. 품목마다
      * 구간을 따로 주면 낚싯대 하나가 구간 네 개를 먹어서, 가만히 서서 클릭만 하는 데
-     * 한 시간에 5만이 나왔다. 밭은 다섯 종을 기르려면 밭을 다섯 개 만들어야 하는 것과
+     * 한 시간에 5천이 나왔다. 밭은 다섯 종을 기르려면 밭을 다섯 개 만들어야 하는 것과
      * 대비된다 — 그쪽은 노력이 다섯 배라 구간이 다섯 개인 게 맞다.
      *
-     * <p>야생 덤불도 같은 이유로 묶었다. 일곱 종을 따로 세면 제값 합계가 67,200 이 되는데,
+     * <p>야생 덤불도 같은 이유로 묶었다. 일곱 종을 따로 세면 제값 합계가 6,720 이 되는데,
      * 그건 돌아다니기만 하는 활동에 줄 값이 아니다.
      *
      * <p>광물은 <b>일부러 안 묶었다.</b> 철·금·다이아·에메랄드도 한 번의 채굴로 같이
@@ -317,42 +317,46 @@ public final class ShopCatalog {
      * 판매가.
      *
      * <p>여기 적힌 값은 <b>제값</b>이다. 실제 지급액은 {@link SellLedger} 가 오늘 판 양을
-     * 보고 깎는다 — 제값 구간을 넘기면 70%, 40%, 20% 로 떨어진다.
+     * 보고 깎는다 — 제값 구간을 넘기면 70%, 40%, 20%, 10%, 5% 로 떨어진다.
      *
-     * <p>2026-09-21 에 시즌제 경제(하루 수입 10만)에 맞춰 다시 잡았다. 농작물은 레거시
-     * 비율을 그대로 열 배 한 것이고(밀 6 : 양배추 15 → 60 : 150), 광물·어류·야생은 거기서
-     * 더 올렸다. 레거시 비율대로면 다이아 한 개가 밀 세 개 값이었는데, 밀은 밭만 넓히면
-     * 얼마든지 나오고 다이아는 그렇지 않다. 자동화가 어려운 쪽을 후하게 쳐준 것이다.
+     * <p>농작물은 레거시 값 그대로다(밀 6, 양배추 15). 광물·어류·야생은 레거시보다 올렸다.
+     * 레거시 비율대로면 다이아 한 개가 밀 세 개 값이었는데, 밀은 밭만 넓히면 얼마든지
+     * 나오고 다이아는 그렇지 않다. 자동화가 어려운 쪽을 후하게 쳐준 것이다.
      *
      * <p>이렇게 후하게 줘도 되는 이유가 누진 하락이다. 무한 생산은 구간을 금방 넘겨
-     * 20% 까지 떨어지므로, 단가를 올려도 이득을 보는 쪽은 여러 가지를 조금씩 하는
+     * 5% 까지 떨어지므로, 단가를 올려도 이득을 보는 쪽은 여러 가지를 조금씩 하는
      * 사람이다.
+     *
+     * <p><b>단위 이력:</b> 2026-09-21 에 하루 수입 10만에 맞춘다고 전부 열 배 했다가,
+     * 09-23 에 다시 1/10 로 되돌렸다. 경제는 비율로 돌아가서 단위는 균형에 영향이 없는데,
+     * 하루 10만·강화 수백만 같은 숫자가 "돈 뿌리는 서버"처럼 가벼워 보였기 때문이다.
+     * <b>1/10 이 한계다</b> — 모든 가격의 최대공약수가 10이라 더 나누면 소수가 나온다.
      */
     public static Map<Item, Long> defaultSellPrices() {
         Map<Item, Long> prices = new LinkedHashMap<>();
 
-        prices.put(Items.WHEAT, 60L);
-        prices.put(Items.CARROT, 60L);
-        prices.put(Items.POTATO, 60L);
-        prices.put(CABBAGE, 150L);
-        prices.put(TOMATO, 120L);
-        prices.put(ONION, 100L);
-        prices.put(RICE_PANICLE, 120L);
+        prices.put(Items.WHEAT, 6L);
+        prices.put(Items.CARROT, 6L);
+        prices.put(Items.POTATO, 6L);
+        prices.put(CABBAGE, 15L);
+        prices.put(TOMATO, 12L);
+        prices.put(ONION, 10L);
+        prices.put(RICE_PANICLE, 12L);
 
         // 야생 덤불은 탐험해야만 나오고 심어서 불릴 수 없다. 대신 유한하다.
         for (Item wild : WILD) {
-            prices.put(wild, 400L);
+            prices.put(wild, 40L);
         }
 
-        prices.put(Items.COD, 250L);
-        prices.put(Items.SALMON, 250L);
-        prices.put(Items.TROPICAL_FISH, 250L);
-        prices.put(Items.PUFFERFISH, 500L);
+        prices.put(Items.COD, 25L);
+        prices.put(Items.SALMON, 25L);
+        prices.put(Items.TROPICAL_FISH, 25L);
+        prices.put(Items.PUFFERFISH, 50L);
 
-        prices.put(Items.IRON_INGOT, 150L);
-        prices.put(Items.GOLD_INGOT, 200L);
-        prices.put(Items.EMERALD, 300L);
-        prices.put(Items.DIAMOND, 500L);
+        prices.put(Items.IRON_INGOT, 15L);
+        prices.put(Items.GOLD_INGOT, 20L);
+        prices.put(Items.EMERALD, 30L);
+        prices.put(Items.DIAMOND, 50L);
 
         return prices;
     }
@@ -360,8 +364,8 @@ public final class ShopCatalog {
     /**
      * 제값 구간 — 오늘 이만큼까지는 제값을 다 받는다.
      *
-     * <p>품목마다 <b>구간 하나가 7,000~10,000 코인</b>이 되도록 맞췄다. 그래서 무엇을
-     * 하든 한 시간쯤이면 구간을 채우고, 하루 목표 10만을 채우려면 여러 가지를 해야 한다.
+     * <p>품목마다 <b>구간 하나가 700~1,000 코인</b>이 되도록 맞췄다. 그래서 무엇을
+     * 하든 한 시간쯤이면 구간을 채우고, 하루 목표 1만을 채우려면 여러 가지를 해야 한다.
      * 한 우물만 파면 구간을 넘겨 20% 를 받게 되므로 자연히 갈아타게 된다.
      *
      * <p>비싼 품목일수록 구간이 좁다 — 다이아 20개와 밀 120개가 같은 무게라는 뜻이다.
@@ -414,9 +418,9 @@ public final class ShopCatalog {
     public static Map<Item, Long> defaultBuyPrices() {
         Map<Item, Long> prices = new LinkedHashMap<>();
 
-        prices.put(CABBAGE_SEEDS, 90L);
-        prices.put(TOMATO_SEEDS, 80L);
-        prices.put(RICE, 120L);
+        prices.put(CABBAGE_SEEDS, 9L);
+        prices.put(TOMATO_SEEDS, 8L);
+        prices.put(RICE, 12L);
 
         return prices;
     }

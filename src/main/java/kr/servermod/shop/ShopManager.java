@@ -27,7 +27,7 @@ public class ShopManager {
     }
 
     /** 강화석 → 가공된 강화석 변환 비용. 레거시와 같은 값. */
-    public static final long PROCESS_COST = 50_000L;
+    public static final long PROCESS_COST = 5_000L;
 
     public long coins(ServerPlayer player) {
         return coinManager.getCoins(player.getUUID());
@@ -72,11 +72,11 @@ public class ShopManager {
      * 지금 이 사람이 {@code amount} 개를 팔면 받는 총액.
      *
      * <p>{@link #unitPrice} × 개수가 아니다. 파는 도중에 구간을 넘어가면 넘어간
-     * 몫부터 값이 달라지기 때문이다.
+     * 몫부터 값이 달라지고, 지난번 판매에서 넘어온 잔돈도 보태지기 때문이다.
+     * 실제 판매와 같은 계산({@link SellLedger#settle})을 써서 보여준 값과 받는 값이 같다.
      */
     public long quote(ServerPlayer player, Item item, int amount) {
-        return SellLedger.revenue(
-                basePrice(item), quota(item), soldToday(player, item), amount);
+        return ledger.settle(player.getUUID(), item, basePrice(item), quota(item), amount).coins();
     }
 
     // =========================
@@ -227,18 +227,20 @@ public class ShopManager {
         int quota = quota(item);
         int sold = ledger.sold(uuid, item);
 
-        long reward = SellLedger.revenue(base, quota, sold, removed);
+        SellLedger.Settlement settlement = ledger.settle(uuid, item, base, quota, removed);
 
-        if (!coinManager.addCoins(uuid, reward)) {
+        // 깊은 구간에서 한 개만 팔면 0코인일 수 있다(밀 5% = 0.3). 그래도 정상이다 —
+        // 잔돈이 장부에 쌓였다가 다음 판매 때 나온다.
+        if (!coinManager.addCoins(uuid, settlement.coins())) {
             return null;
         }
 
         // 코인을 준 뒤에 적는다. 반대로 하면 지급이 실패했을 때 판 것으로 남는다.
-        ledger.record(uuid, item, removed);
+        ledger.record(uuid, item, removed, settlement.remainder());
 
         return new SellResult(
                 removed,
-                reward,
+                settlement.coins(),
                 base * removed,
                 SellLedger.percentAt(quota, sold + removed));
     }

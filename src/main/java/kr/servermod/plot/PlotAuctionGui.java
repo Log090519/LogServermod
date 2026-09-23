@@ -506,6 +506,15 @@ public final class PlotAuctionGui {
 
     private static final class AdminPrice implements GuiPage {
 
+        /**
+         * 시작가를 조정할 때 한 번에 움직이는 양. 우클릭은 열 배.
+         *
+         * <p>안내문과 실제 동작이 같은 값을 쓰게 상수로 뺐다. 0.7.0 에서 동작만 열 배로 바꾸고
+         * 안내문은 그대로 둬서, 한동안 "+1,000" 이라 써놓고 1만씩 움직였다.
+         */
+        private static final long PRICE_STEP = 1_000L;
+        private static final long PRICE_STEP_LARGE = 10_000L;
+
         private static final int SLOT_UP = 10;
         private static final int SLOT_INFO = 13;
         private static final int SLOT_DOWN = 16;
@@ -547,12 +556,12 @@ public final class PlotAuctionGui {
             gui.set(SLOT_UP, GuiItems.of(Items.DYE.pick(DyeColor.LIME),
                     GuiItems.text("가격 올리기", ChatFormatting.GREEN),
                     List.of(GuiItems.blank(),
-                            GuiItems.gray("좌클릭 +1,000 / 우클릭 +10,000"))));
+                            GuiItems.gray("좌클릭 +" + PRICE_STEP + " / 우클릭 +" + PRICE_STEP_LARGE))));
 
             gui.set(SLOT_DOWN, GuiItems.of(Items.DYE.pick(DyeColor.RED),
                     GuiItems.text("가격 내리기", ChatFormatting.RED),
                     List.of(GuiItems.blank(),
-                            GuiItems.gray("좌클릭 -1,000 / 우클릭 -10,000"))));
+                            GuiItems.gray("좌클릭 -" + PRICE_STEP + " / 우클릭 -" + PRICE_STEP_LARGE))));
 
             gui.set(SLOT_APPROVE, GuiItems.of(Items.WOOL.pick(DyeColor.LIME),
                     GuiItems.text("이 가격으로 승인", ChatFormatting.GREEN)));
@@ -570,8 +579,7 @@ public final class PlotAuctionGui {
                 return;
             }
 
-            // 시작가가 25만부터라 예전 단위(1천/1만)로는 손가락이 아프다
-            long delta = rightClick ? 100_000L : 10_000L;
+            long delta = rightClick ? PRICE_STEP_LARGE : PRICE_STEP;
 
             switch (slot) {
 

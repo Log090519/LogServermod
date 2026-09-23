@@ -307,8 +307,12 @@ public final class SellGui {
 
         List<Component> lines = new ArrayList<>();
 
+        // 깊은 구간이면 한 개에 1코인이 안 된다(밀 5% = 0.3). 소수는 보여주지 않는다 —
+        // 실제로는 잔돈이 쌓였다가 몇 개마다 1코인씩 나온다.
+        long unit = shop.unitPrice(player, item);
+
         Component price = GuiItems.text("판매 가격: ", ChatFormatting.YELLOW)
-                .copy().append(Component.literal(shop.unitPrice(player, item) + " 코인")
+                .copy().append(Component.literal(unit > 0 ? unit + " 코인" : "1 코인 미만")
                         .withStyle(ChatFormatting.WHITE));
 
         if (percent < 100) {

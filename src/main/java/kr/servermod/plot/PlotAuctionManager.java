@@ -27,11 +27,11 @@ import java.util.UUID;
  */
 public class PlotAuctionManager {
 
-    public static final long LISTING_FEE = 20_000L;
-    public static final long MIN_STARTING_PRICE = 250_000L;
-    public static final long MIN_BID_INCREMENT = 10_000L;
+    public static final long LISTING_FEE = 2_000L;
+    public static final long MIN_STARTING_PRICE = 25_000L;
+    public static final long MIN_BID_INCREMENT = 1_000L;
     /** 우클릭 한 번에 올리는 폭. 좌클릭은 {@link #MIN_BID_INCREMENT} 만큼만 올린다. */
-    public static final long JUMP_BID_INCREMENT = 50_000L;
+    public static final long JUMP_BID_INCREMENT = 5_000L;
     public static final double SALE_FEE_RATE = 0.03;
     public static final double FAILED_LISTING_REFUND_RATE = 0.95;
 
