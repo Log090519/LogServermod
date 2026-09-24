@@ -94,13 +94,13 @@ public final class BuyGui {
         @Override
         public void build(ServerPlayer player, ChestGui gui) {
 
+            // 카테고리 칸에는 설명을 달지 않는다 — 이름과 아이콘이면 충분하다(사용자 판단).
+            // 설명은 물건 칸에만: 아이템 자신의 설명과 가격.
             gui.set(SLOT_BUILDING, GuiItems.of(Items.BRICKS,
-                    GuiItems.text("건축자재", ChatFormatting.GOLD),
-                    List.of(GuiItems.blank(), GuiItems.gray("집 짓는 블록"))));
+                    GuiItems.text("건축자재", ChatFormatting.GOLD)));
 
             gui.set(SLOT_SPECIAL, GuiItems.of(ModItems.PINWHEEL_RAINBOW,
-                    GuiItems.text("특수 아이템", ChatFormatting.LIGHT_PURPLE),
-                    List.of(GuiItems.blank(), GuiItems.gray("코인으로만 살 수 있는 물건"))));
+                    GuiItems.text("특수 아이템", ChatFormatting.LIGHT_PURPLE)));
 
             gui.set(SLOT_MISC, GuiItems.of(Items.WHEAT_SEEDS,
                     GuiItems.text("기타 (씨앗 등)", ChatFormatting.GREEN)));
@@ -150,44 +150,18 @@ public final class BuyGui {
         @Override
         public void build(ServerPlayer player, ChestGui gui) {
 
-            gui.set(SLOT_BASIC, category(Items.BRICKS, "기본 자재",
-                    count(ShopCatalog.BASIC_MATERIALS.size())));
-
-            gui.set(SLOT_WOOD, category(Items.OAK_LOG, "목재",
-                    "원목 " + count(flatSize(ShopCatalog.WOOD_ROWS)),
-                    "껍질은 도끼로 우클릭해서 벗기세요"));
-
-            gui.set(SLOT_COLOR, category(Items.WOOL.pick(DyeColor.ORANGE), "색 블록",
-                    ShopCatalog.COLOR_BLOCKS.size() + "종 × 16색"));
-
-            gui.set(SLOT_COPPER, category(ShopCatalog.COPPER.getFirst(), "구리",
-                    "다 산화된 구리 " + count(ShopCatalog.COPPER.size()),
-                    "도끼로 긁으면 한 단계씩 되돌아가고",
-                    "벌집을 바르면 그 단계에서 멈춥니다"));
-
-            gui.set(SLOT_LIGHTING, category(Items.LANTERN, "조명·장식",
-                    count(ShopCatalog.LIGHTING.size())));
-
-            gui.set(SLOT_SPECIAL, category(Items.AMETHYST_BLOCK, "특수 블록",
-                    count(ShopCatalog.SPECIAL_BLOCKS.size())));
+            gui.set(SLOT_BASIC, category(Items.BRICKS, "기본 자재"));
+            gui.set(SLOT_WOOD, category(Items.OAK_LOG, "목재"));
+            gui.set(SLOT_COLOR, category(Items.WOOL.pick(DyeColor.ORANGE), "색 블록"));
+            gui.set(SLOT_COPPER, category(ShopCatalog.COPPER.getFirst(), "구리"));
+            gui.set(SLOT_LIGHTING, category(Items.LANTERN, "조명·장식"));
+            gui.set(SLOT_SPECIAL, category(Items.AMETHYST_BLOCK, "특수 블록"));
 
             gui.set(SLOT_BACK, backButton());
         }
 
-        private static ItemStack category(Item icon, String name, String... notes) {
-
-            List<Component> lore = new ArrayList<>();
-            lore.add(GuiItems.blank());
-
-            for (String note : notes) {
-                lore.add(GuiItems.gray(note));
-            }
-
-            return GuiItems.of(icon, GuiItems.text(name, ChatFormatting.GOLD), lore);
-        }
-
-        private static String count(int n) {
-            return n + "종";
+        private static ItemStack category(Item icon, String name) {
+            return GuiItems.of(icon, GuiItems.text(name, ChatFormatting.GOLD));
         }
 
         @Override
@@ -502,7 +476,10 @@ public final class BuyGui {
             return shelf(List.of(entries));
         }
 
-        /** 묶음 한 칸 — 몇 종인지, 얼마인지, 몇 개 모았는지. */
+        /**
+         * 묶음 한 칸 — 얼마인지, 몇 개 모았는지만. 카테고리 칸이라 설명은 안 단다
+         * (물건 설명은 펼친 화면의 각 칸에 있다).
+         */
         private ItemStack groupCard(ServerPlayer player, ShopCatalog.SpecialGroup group) {
 
             List<Item> items = group.items();
@@ -511,21 +488,14 @@ public final class BuyGui {
             long dearest = items.stream().mapToLong(shop::buyPrice).max().orElse(0);
             long owned = items.stream().filter(item -> shop.countItems(player, item) > 0).count();
 
-            // 설명은 묶음 첫 물건 것을 빌린다 — 색만 다르고 하는 일은 같다
-            List<Component> lore = new ArrayList<>(description(items.getFirst()));
-
-            lore.add(GuiItems.blank());
-            lore.add(GuiItems.text("가격: ", ChatFormatting.YELLOW).copy()
-                    .append(Component.literal((cheapest == dearest ? cheapest + "" : cheapest + " ~ " + dearest)
-                            + " 코인").withStyle(ChatFormatting.WHITE)));
-            lore.add(GuiItems.gray("모은 것: ").copy()
-                    .append(Component.literal(owned + " / " + items.size())
-                            .withStyle(owned == items.size() ? ChatFormatting.GREEN : ChatFormatting.WHITE)));
-            lore.add(GuiItems.blank());
-            lore.add(GuiItems.text("클릭 ", ChatFormatting.GREEN)
-                    .copy().append(GuiItems.gray("- 둘러보기")));
-
-            return GuiItems.of(group.icon(), GuiItems.text(group.name(), ChatFormatting.GOLD), lore);
+            return GuiItems.of(group.icon(), GuiItems.text(group.name(), ChatFormatting.GOLD), List.of(
+                    GuiItems.blank(),
+                    GuiItems.text("가격: ", ChatFormatting.YELLOW).copy()
+                            .append(Component.literal((cheapest == dearest ? cheapest + "" : cheapest + " ~ " + dearest)
+                                    + " 코인").withStyle(ChatFormatting.WHITE)),
+                    GuiItems.gray("모은 것: ").copy()
+                            .append(Component.literal(owned + " / " + items.size())
+                                    .withStyle(owned == items.size() ? ChatFormatting.GREEN : ChatFormatting.WHITE))));
         }
 
         @Override
@@ -850,10 +820,6 @@ public final class BuyGui {
         ItemLore lore = item.components().get(DataComponents.LORE);
 
         return lore == null ? List.of() : lore.lines();
-    }
-
-    private static int flatSize(List<? extends List<?>> rows) {
-        return rows.stream().mapToInt(List::size).sum();
     }
 
     private static void buy(ServerPlayer player, ShopManager shop, Item item, int amount) {
