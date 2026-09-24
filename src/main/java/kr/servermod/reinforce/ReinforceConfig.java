@@ -94,8 +94,10 @@ public final class ReinforceConfig {
      *   <li>사용자가 뺐다 — 관통</li>
      * </ul>
      *
-     * <p>보호 VI 는 네 부위 전부 V 면 상한(80%)에 걸려 더 줄지 않는다. 일부 부위만 보호가
-     * 있을 때 차이가 난다 — 사용자에게 알렸다.
+     * <p><b>보호는 V 까지.</b> 피해 감소는 보호 점수(레벨 = 부위당 점수) × 4% 인데 20점(80%)에서
+     * 잘린다({@code CombatRules.getDamageAfterMagicAbsorb}). 네 부위 V 가 정확히 20점이라 VI 는
+     * 망치만 날리는 단계였다(겉날개로 한 부위가 빌 때만 의미). 처음엔 사용자가 VI 로 정했다가
+     * 이걸 듣고 V 로 바꿨다(2026-09-24).
      */
     private static Map<String, Integer> defaultMaxLevels() {
 
@@ -109,7 +111,7 @@ public final class ReinforceConfig {
         levels.put("minecraft:looting", 4);              // (3)
         levels.put("minecraft:fire_aspect", 4);          // (2)
         levels.put("minecraft:power", 8);                // (5)
-        levels.put("minecraft:protection", 6);           // (4)
+        levels.put("minecraft:protection", 5);           // (4) — 상한 80% 가 네 부위 V 에서 끝난다
         levels.put("minecraft:respiration", 5);          // (3)
 
         return levels;
