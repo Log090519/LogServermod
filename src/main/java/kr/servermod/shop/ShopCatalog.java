@@ -175,15 +175,13 @@ public final class ShopCatalog {
      */
     public static final List<SpecialGroup> SPECIAL_GROUPS = List.of(
             new SpecialGroup("바람개비", ModItems.PINWHEEL_RAINBOW, ModItems.PINWHEELS),
-            new SpecialGroup("동물 귀 머리띠", ModItems.CAT_EARS, ModItems.ANIMAL_EARS),
-            new SpecialGroup("깃발", ModItems.FLAG_RAINBOW, ModItems.FLAGS));
+            new SpecialGroup("동물 귀 머리띠", ModItems.CAT_EARS, ModItems.ANIMAL_EARS));
 
     /** 낱개로 놓는 코스메틱. 윗줄에 묶음 뒤로 이어진다. 한 번 사면 끝이라 구매 확인을 거친다. */
     public static final List<Item> SPECIAL_SINGLES = List.of(
             ModItems.PROPELLER_HAT,
             ModItems.HALO,
             ModItems.CROWN,
-            ModItems.UMBRELLA,
             ModItems.FOOTSTEP_CHARM);
 
     /**
@@ -592,16 +590,9 @@ public final class ShopCatalog {
             prices.put(ears, 50_000L);
         }
 
-        // 우산 5만. 깃발 한 색 3만 · 무지개 9만 — 바람개비(5만/15만)보다 한 단계 싸게.
-        // 들고 있어야만 보이는 물건이라 머리 코스메틱보다 덜 눈에 띈다.
-        prices.put(ModItems.UMBRELLA, 50_000L);
-
         // 지팡이는 100번 쓰면 사라진다. 폭죽 한 발 200, 비눗방울 한 번 100 코인 꼴.
         prices.put(ModItems.FIREWORK_WAND, 20_000L);
         prices.put(ModItems.BUBBLE_WAND, 10_000L);
-        for (Item flag : ModItems.FLAGS) {
-            prices.put(flag, flag == ModItems.FLAG_RAINBOW ? 90_000L : 30_000L);
-        }
 
         // 강화 망치 1만 — 추가 강화의 코인 비용이 전부 여기 들어 있다(단계마다 1·3·8개).
         // 강화 자체는 코인을 안 쓴다. 망치로 사두게 해서 코인이 빠지는 곳을 상점 하나로 모았다.

@@ -96,6 +96,11 @@ public final class ShopConfig {
             if (root == null || incomplete(root, buy, sell, quota)) {
                 write(path, buy, sell, quota);
                 ServerMod.LOGGER.info("상점 설정에 빠진 항목을 채워 넣었습니다: {}", path);
+            } else if (hasRemovedItems(root)) {
+                // 상점에서 뺀 품목(예: 0.16.1 의 깃발·우산)이 파일에 남아 있으면 켤 때마다
+                // "알 수 없는 상점 아이템" 경고가 뜬다. 지금 있는 품목만 다시 써서 치운다.
+                write(path, buy, sell, quota);
+                ServerMod.LOGGER.info("상점 설정에서 더는 팔지 않는 품목을 지웠습니다: {}", path);
             }
 
         } catch (IOException | RuntimeException e) {
@@ -177,6 +182,25 @@ public final class ShopConfig {
         return missing(root, "buy", buy.keySet())
                 || missing(root, "sell", sell.keySet())
                 || missing(root, "quota", quota.keySet());
+    }
+
+    /** 파일에 지금 상점에 없는 품목이 적혀 있는지. */
+    private static boolean hasRemovedItems(JsonObject root) {
+
+        for (String section : new String[]{"buy", "sell", "quota"}) {
+
+            if (!root.has(section) || !root.get(section).isJsonObject()) {
+                continue;
+            }
+
+            for (String key : root.getAsJsonObject(section).keySet()) {
+                if (itemById(key) == null) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static boolean missing(JsonObject root, String section, Iterable<Item> items) {

@@ -150,16 +150,37 @@ def crown_elements():
 
 # ================================================================== 동물 귀 머리띠
 # 머리 위를 가로지르는 띠 + 양옆으로 내려오는 띠 + 귀 두 개.
-# 옆 띠는 x -0.4~0.4 / 15.6~16.4 — 바깥 레이어(0.8~15.2)보다 바깥이다.
+#
+# 처음 판(0.14.0)은 게임에서 보니 살짝 컸다(사용자). 띠를 얇게(0.8 → 0.6) 머리에 바짝 붙이고
+# (옆 띠 바깥면 -0.4 → 0.0), 귀는 밑동을 기준으로 EAR_SCALE 배 줄였다.
+# 옆 띠 안쪽 면은 0.6 / 15.4 — 바깥 레이어(0.8~15.2)와 0.2 떨어져 있어 겹치지 않는다.
 FUR, INNER, TIP, BAND = range(4)
+BAND_TOP = 16.0         # 띠 윗면 = 귀가 서는 자리
+EAR_SCALE = 0.88
 
 
 def band_elements():
     return [
-        box([-0.4, 15.4, 7.2], [16.4, 16.2, 8.8], BAND),     # 위
-        box([-0.4, 10.4, 7.2], [0.4, 15.4, 8.8], BAND),      # 왼쪽
-        box([15.6, 10.4, 7.2], [16.4, 15.4, 8.8], BAND),     # 오른쪽
+        box([0.0, 15.4, 7.4], [16.0, BAND_TOP, 8.6], BAND),     # 위
+        box([0.0, 11.2, 7.4], [0.6, 15.4, 8.6], BAND),          # 왼쪽
+        box([15.4, 11.2, 7.4], [16.0, 15.4, 8.6], BAND),        # 오른쪽
     ]
+
+
+def shrink(elements, cx, base=16.2):
+    """귀 요소들을 밑동 가운데(cx, base, 8)를 기준으로 EAR_SCALE 배 줄여 띠 위(BAND_TOP)에 세운다."""
+    def move(p):
+        return [round(cx + (p[0] - cx) * EAR_SCALE, 3),
+                round(BAND_TOP + (p[1] - base) * EAR_SCALE, 3),
+                round(8 + (p[2] - 8) * EAR_SCALE, 3)]
+
+    out = []
+    for el in elements:
+        el = dict(el, **{'from': move(el['from']), 'to': move(el['to'])})
+        if 'rotation' in el:
+            el['rotation'] = dict(el['rotation'], origin=move(el['rotation']['origin']))
+        out.append(el)
+    return out
 
 
 def stepped_ear(cx, rows, inner_rows, tip=None, z=(7.4, 8.6)):
@@ -179,25 +200,30 @@ def stepped_ear(cx, rows, inner_rows, tip=None, z=(7.4, 8.6)):
 def cat_elements():
     rows = [(4.0, 16.2, 17.4), (2.8, 17.4, 18.6), (1.6, 18.6, 19.8)]
     inner = [(2.4, 16.2, 17.4), (1.2, 17.4, 18.4)]
-    return band_elements() + stepped_ear(4.2, rows, inner) + stepped_ear(11.8, rows, inner)
+    return (band_elements()
+            + shrink(stepped_ear(4.4, rows, inner), 4.4)
+            + shrink(stepped_ear(11.6, rows, inner), 11.6))
 
 
 def fox_elements():
     rows = [(4.8, 16.2, 17.6), (3.6, 17.6, 19.0), (2.2, 19.0, 20.4)]
     inner = [(3.0, 16.2, 17.6), (1.8, 17.6, 18.8)]
     tip = (1.0, 20.4, 21.4)
-    return band_elements() + stepped_ear(4.0, rows, inner, tip) + stepped_ear(12.0, rows, inner, tip)
+    return (band_elements()
+            + shrink(stepped_ear(4.2, rows, inner, tip), 4.2)
+            + shrink(stepped_ear(11.8, rows, inner, tip), 11.8))
 
 
 def rabbit_elements():
     """길쭉한 귀 두 개. 바깥쪽으로 12도 벌린다(+x 가 오른쪽이므로 왼귀 +, 오른귀 -)."""
     els = band_elements()
-    for cx, angle in ((4.6, 12), (11.4, -12)):
+    for cx, angle in ((4.8, 12), (11.2, -12)):
         rot = {'origin': [cx, 16.2, 8], 'axis': 'z', 'angle': angle}
-        els.append(box([cx - 1.1, 16.2, 7.3], [cx + 1.1, 23.2, 8.7], FUR, rotation=rot))
-        els.append(box([cx - 0.7, 23.2, 7.3], [cx + 0.7, 24.0, 8.7], FUR, rotation=rot))
-        els.append(box([cx - 0.5, 17.0, 7.2], [cx + 0.5, 22.4, 7.3], INNER,
-                       faces=('north',), rotation=rot))
+        els += shrink([
+            box([cx - 1.1, 16.2, 7.3], [cx + 1.1, 23.2, 8.7], FUR, rotation=rot),
+            box([cx - 0.7, 23.2, 7.3], [cx + 0.7, 24.0, 8.7], FUR, rotation=rot),
+            box([cx - 0.5, 17.0, 7.2], [cx + 0.5, 22.4, 7.3], INNER, faces=('north',), rotation=rot),
+        ], cx)
     return els
 
 

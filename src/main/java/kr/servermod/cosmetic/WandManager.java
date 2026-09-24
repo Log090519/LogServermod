@@ -31,7 +31,8 @@ public class WandManager {
     /** 지팡이가 쏜 폭죽에 붙이는 표식. 이게 있으면 터져도 피해가 없다(FireworkNoDamageMixin). */
     public static final String COSMETIC_TAG = "log_servermod_cosmetic";
 
-    private static final int FIREWORK_COOLDOWN_TICKS = 30;
+    /** 1초. 처음엔 1.5초였는데 게임에서 써보니 길었다(사용자). */
+    private static final int FIREWORK_COOLDOWN_TICKS = 20;
     private static final int BUBBLE_COOLDOWN_TICKS = 10;
     private static final int BUBBLES_PER_USE = 8;
 

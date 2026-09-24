@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/handheld",
-  "textures": {
-    "layer0": "log_servermod:item/flag_rainbow"
-  }
-}
