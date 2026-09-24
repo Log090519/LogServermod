@@ -485,28 +485,30 @@ public final class ShopCatalog {
     public static Map<Item, Long> defaultSellPrices() {
         Map<Item, Long> prices = new LinkedHashMap<>();
 
-        prices.put(Items.WHEAT, 6L);
-        prices.put(Items.CARROT, 6L);
-        prices.put(Items.POTATO, 6L);
-        prices.put(CABBAGE, 15L);
-        prices.put(TOMATO, 12L);
-        prices.put(ONION, 10L);
-        prices.put(RICE_PANICLE, 12L);
+        // 0.18.2 에서 전부 20~30% 올렸다(사용자: 코스메틱·소모처 가격에 비해 수입이 모자람).
+        // 양파는 씨앗과 수확물이 같지만 구매 목록에 없어서(SEEDS 주석) 되파는 구멍 걱정은 없다.
+        prices.put(Items.WHEAT, 8L);
+        prices.put(Items.CARROT, 8L);
+        prices.put(Items.POTATO, 8L);
+        prices.put(CABBAGE, 18L);
+        prices.put(TOMATO, 15L);
+        prices.put(ONION, 12L);
+        prices.put(RICE_PANICLE, 15L);
 
         // 야생 덤불은 탐험해야만 나오고 심어서 불릴 수 없다. 대신 유한하다.
         for (Item wild : WILD) {
-            prices.put(wild, 40L);
+            prices.put(wild, 50L);
         }
 
-        prices.put(Items.COD, 25L);
-        prices.put(Items.SALMON, 25L);
-        prices.put(Items.TROPICAL_FISH, 25L);
-        prices.put(Items.PUFFERFISH, 50L);
+        prices.put(Items.COD, 30L);
+        prices.put(Items.SALMON, 30L);
+        prices.put(Items.TROPICAL_FISH, 30L);
+        prices.put(Items.PUFFERFISH, 60L);
 
-        prices.put(Items.IRON_INGOT, 15L);
-        prices.put(Items.GOLD_INGOT, 20L);
-        prices.put(Items.EMERALD, 30L);
-        prices.put(Items.DIAMOND, 50L);
+        prices.put(Items.IRON_INGOT, 18L);
+        prices.put(Items.GOLD_INGOT, 25L);
+        prices.put(Items.EMERALD, 35L);
+        prices.put(Items.DIAMOND, 60L);
 
         return prices;
     }
@@ -514,7 +516,7 @@ public final class ShopCatalog {
     /**
      * 제값 구간 — 오늘 이만큼까지는 제값을 다 받는다.
      *
-     * <p>품목마다 <b>구간 하나가 700~1,000 코인</b>이 되도록 맞췄다. 그래서 무엇을
+     * <p>품목마다 <b>구간 하나가 700~1,000 코인</b>이 되도록 맞췄다(0.18.2 판매가 인상 뒤로는 800~1,200). 그래서 무엇을
      * 하든 한 시간쯤이면 구간을 채우고, 하루 목표 1만을 채우려면 여러 가지를 해야 한다.
      * 한 우물만 파면 구간을 넘겨 20% 를 받게 되므로 자연히 갈아타게 된다.
      *
