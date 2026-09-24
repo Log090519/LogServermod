@@ -139,6 +139,24 @@ public final class ModItems {
             FLAG_BLUE, FLAG_INDIGO, FLAG_PURPLE, FLAG_RAINBOW);
 
     // =========================
+    // 쓰면 줄어드는 코스메틱 — 폭죽 지팡이, 비눗방울 막대
+    //
+    // 내구도 100. 우클릭마다 1씩 줄고 다 쓰면 사라진다. 기능은 kr.servermod.cosmetic.WandManager.
+    // =========================
+
+    private static final int WAND_USES = 100;
+
+    public static final Item FIREWORK_WAND = register(
+            "firework_wand", multicolor("폭죽 지팡이", 0xFF7070, 0xFFEC78, 0x7CC2FF),
+            new Item.Properties().durability(WAND_USES), 1,
+            List.of("우클릭 - 머리 위로 불꽃놀이", "터져도 아무도 다치지 않습니다.", "100번 쓰면 사라집니다."));
+
+    public static final Item BUBBLE_WAND = register(
+            "bubble_wand", Component.literal("비눗방울 막대").withStyle(style -> style.withColor(0x9AD8FF)),
+            new Item.Properties().durability(WAND_USES), 1,
+            List.of("우클릭 - 비눗방울을 붑니다", "100번 쓰면 사라집니다."));
+
+    // =========================
     // 발자국 부적 — 걸을 때 발밑에 파티클
     //
     // 설정(무슨 파티클인지, 켜졌는지)은 부적 자체에 담는다(CUSTOM_DATA). 그래서 남에게
@@ -170,8 +188,8 @@ public final class ModItems {
 
         registerCreativeTab();
 
-        ServerMod.LOGGER.info("아이템을 등록했습니다: 강화석 3종, 바람개비 {}종, 머리 코스메틱 {}종, 우산, 깃발 {}종, 발자국 부적, 강화 망치.",
-                PINWHEELS.size(), 3 + ANIMAL_EARS.size(), FLAGS.size());
+        ServerMod.LOGGER.info("아이템을 등록했습니다: 강화석 3종, 바람개비 {}종, 머리 코스메틱 {}종, 우산, 깃발 {}종, "
+                + "지팡이 2종, 발자국 부적, 강화 망치.", PINWHEELS.size(), 3 + ANIMAL_EARS.size(), FLAGS.size());
     }
 
     /**

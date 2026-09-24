@@ -3,6 +3,8 @@ package kr.servermod;
 import kr.servermod.coin.CoinCommand;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.cosmetic.FootstepManager;
+import kr.servermod.cosmetic.ModParticles;
+import kr.servermod.cosmetic.WandManager;
 import kr.servermod.database.Database;
 import kr.servermod.enchant.EnchantManager;
 import kr.servermod.enchant.ModItems;
@@ -44,6 +46,7 @@ public class ServerMod implements ModInitializer {
     private final EnchantManager enchantManager = new EnchantManager();
     private final FootstepManager footstepManager = new FootstepManager();
     private final ReinforceManager reinforceManager = new ReinforceManager();
+    private final WandManager wandManager = new WandManager();
 
     @Override
     public void onInitialize() {
@@ -52,6 +55,8 @@ public class ServerMod implements ModInitializer {
         // 아이템·인챈트 등록은 클라이언트에서도 해야 한다.
         // 서버와 레지스트리가 다르면 접속 자체가 거부된다(알 수 없는 레지스트리 항목).
         ModItems.init();
+        // 파티클 종류도 양쪽이 알아야 한다 — 서버가 보낸 "비눗방울"을 클라이언트가 알아듣게
+        ModParticles.init();
 
         // 나머지는 전용 서버에서만 켠다.
         //
@@ -109,6 +114,7 @@ public class ServerMod implements ModInitializer {
         npcManager.register();
         footstepManager.register();
         reinforceManager.register();
+        wandManager.register();
 
         // 접속 시 플레이어 레코드 확보 + 이름 갱신 (레거시 PlayerListener 와 동일한 역할)
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {

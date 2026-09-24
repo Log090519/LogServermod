@@ -1,9 +1,11 @@
 package kr.servermod.client;
 
+import kr.servermod.cosmetic.ModParticles;
 import kr.servermod.enchant.SpecialEnchant;
 import kr.servermod.enchant.SpecialEnchants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
@@ -12,7 +14,7 @@ import java.util.List;
 /**
  * 클라이언트에서만 도는 것들.
  *
- * <p>지금은 툴팁 하나뿐이다. 특별 인챈트를 진짜 인챈트로 등록하면서 바닐라가 이름만
+ * <p>비눗방울 파티클 그리기, 그리고 특별 인챈트 툴팁. 특별 인챈트를 진짜 인챈트로 등록하면서 바닐라가 이름만
  * 그리게 됐는데(바닐라는 인챈트 설명이라는 개념이 없다), 무슨 효과인지 알 방법이
  * 부여 화면의 목록밖에 없어서 툴팁에 설명 줄을 끼워 넣는다.
  */
@@ -20,6 +22,9 @@ public class ServerModClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+
+        // 비눗방울 막대가 뿌리는 파티클을 어떻게 그릴지
+        ParticleProviderRegistry.getInstance().register(ModParticles.SOAP_BUBBLE, SoapBubbleParticle.Provider::new);
 
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
 

@@ -468,13 +468,13 @@ public final class BuyGui {
             gui.set(SLOT_BACK, backButton());
         }
 
-        /** 묶음 먼저, 낱개 뒤 — 한 줄에. */
+        /** 윗줄: 묶음 → 낱개 코스메틱. 아랫줄: 쓰면 없어지는 것(망치·지팡이). */
         private static Map<Integer, Object> entries() {
 
-            List<Object> entries = new ArrayList<>(ShopCatalog.SPECIAL_GROUPS);
-            entries.addAll(ShopCatalog.SPECIAL_SINGLES);
+            List<Object> cosmetics = new ArrayList<>(ShopCatalog.SPECIAL_GROUPS);
+            cosmetics.addAll(ShopCatalog.SPECIAL_SINGLES);
 
-            return shelf(List.of(entries));
+            return shelf(List.of(cosmetics, new ArrayList<Object>(ShopCatalog.SPECIAL_CONSUMABLES)));
         }
 
         /**

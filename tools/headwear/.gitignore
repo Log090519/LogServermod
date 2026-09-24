@@ -1,3 +1,4 @@
 textures/
 model/
 preview_*
+__pycache__/
