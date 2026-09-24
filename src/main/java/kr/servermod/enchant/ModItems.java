@@ -1,6 +1,7 @@
 package kr.servermod.enchant;
 
 import kr.servermod.ServerMod;
+import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
@@ -11,6 +12,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
@@ -114,8 +116,41 @@ public final class ModItems {
 
     /** 정적 필드 초기화를 강제해 등록을 일으킨다. 모드 초기화에서 한 번 부른다. */
     public static void init() {
+
+        registerCreativeTab();
+
         ServerMod.LOGGER.info("아이템을 등록했습니다: 강화석 3종, 바람개비 {}종, 프로펠러 모자, 발자국 부적, 강화 망치.",
                 PINWHEELS.size());
+    }
+
+    /**
+     * 크리에이티브 인벤토리의 "서버 아이템" 탭.
+     *
+     * <p>크리에이티브 검색은 <b>어느 탭에든 들어 있는 아이템만</b> 찾는다. 탭이 없어서 모드 아이템이
+     * 검색에 안 떴고, /give 로만 받을 수 있었다(2026-09-24 사용자 요청).
+     *
+     * <p>목록을 손으로 적지 않고 우리 네임스페이스에 등록된 아이템을 전부 담는다 — 새 아이템을
+     * 만들면 저절로 들어간다. 순서는 등록 순서. 클라이언트도 이 탭을 알아야 보이는데, init() 은
+     * 서버·클라이언트 양쪽에서 불린다.
+     */
+    private static void registerCreativeTab() {
+
+        ResourceKey<CreativeModeTab> key = ResourceKey.create(Registries.CREATIVE_MODE_TAB,
+                Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "items"));
+
+        CreativeModeTab tab = FabricCreativeModeTab.builder()
+                .title(Component.literal("서버 아이템"))
+                .icon(() -> new ItemStack(PINWHEEL_RAINBOW))
+                .displayItems((parameters, output) -> {
+                    for (Item item : BuiltInRegistries.ITEM) {
+                        if (BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(ServerMod.MOD_ID)) {
+                            output.accept(item);
+                        }
+                    }
+                })
+                .build();
+
+        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, key, tab);
     }
 
     /** 강화석 계열인지 (마법부여대 가로채기 판정용). */
