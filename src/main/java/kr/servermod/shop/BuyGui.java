@@ -13,17 +13,58 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.level.block.ColorCollection;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
-/** 구매 화면 3단계: 카테고리 → 품목 → 수량. 레거시 BuyGUI 배치를 그대로 옮겼다. */
+/**
+ * 구매 화면. 레거시 BuyGUI 의 "카테고리 → 품목 → 수량" 에서 시작했다.
+ *
+ * <pre>
+ *   구매 ─┬─ 건축자재 ─┬─ 기본 자재 · 목재 · 구리 · 조명·장식 · 특수 블록 ──► 진열 ──► 수량
+ *         │            └─ 색 블록 ──► 종류 다섯 ──► 색 구매 ◄──► 색 고르기
+ *         ├─ 특수 아이템 ──► 구매 확인
+ *         └─ 기타 (씨앗) ──► 진열 ──► 수량
+ * </pre>
+ *
+ * <p>모든 화면이 세 줄이다. 줄 수가 같아야 창을 새로 열지 않고 넘어가서 커서가 안 튄다.
+ */
 public final class BuyGui {
 
     private static final int SLOT_BACK = 22;
 
-    /** 품목은 가운데 줄(1번 줄)에 가운데 정렬로 깐다. */
+    /** 한 줄짜리 진열은 가운데 줄(1번 줄)에 깐다. 두 줄이면 0·1번 줄을 쓴다. */
     private static final int ITEM_ROW = 1;
+
+    /**
+     * 사람마다, 색 블록 종류마다 마지막으로 고른 색. 나갔다 들어와도 그 색으로 열린다.
+     *
+     * <p>서버가 꺼지면 날아가는데 상관없다 — 다시 고르면 되는 편의 기능이라 DB 에 둘
+     * 이유가 없다.
+     */
+    private static final Map<UUID, Map<ColorCollection<Item>, DyeColor>> CHOSEN_COLORS = new HashMap<>();
+
+    /**
+     * 16색을 늘어놓는 순서. 바닐라 창작 인벤토리 순서라 무채색 → 갈색 → 무지개로 이어진다.
+     * {@link DyeColor} 선언 순서(하양·주황·자홍…)는 색이 뒤죽박죽이다.
+     */
+    private static final List<DyeColor> COLOR_ORDER = List.of(
+            DyeColor.WHITE, DyeColor.LIGHT_GRAY, DyeColor.GRAY, DyeColor.BLACK,
+            DyeColor.BROWN, DyeColor.RED, DyeColor.ORANGE, DyeColor.YELLOW,
+            DyeColor.LIME, DyeColor.GREEN, DyeColor.CYAN, DyeColor.LIGHT_BLUE,
+            DyeColor.BLUE, DyeColor.PURPLE, DyeColor.MAGENTA, DyeColor.PINK
+    );
+
+    /** 한 줄에 아홉 칸이라 아홉·일곱으로 나눈다. 일곱은 가운데 정렬이 딱 맞는다. */
+    private static final List<List<DyeColor>> COLOR_ROWS = List.of(
+            COLOR_ORDER.subList(0, 9),
+            COLOR_ORDER.subList(9, COLOR_ORDER.size())
+    );
 
     private BuyGui() {
     }
@@ -52,10 +93,9 @@ public final class BuyGui {
         @Override
         public void build(ServerPlayer player, ChestGui gui) {
 
-            List<Component> soon = List.of(GuiItems.blank(), GuiItems.gray("준비 중"));
-
             gui.set(SLOT_BUILDING, GuiItems.of(Items.BRICKS,
-                    GuiItems.text("건축자재", ChatFormatting.GOLD), soon));
+                    GuiItems.text("건축자재", ChatFormatting.GOLD),
+                    List.of(GuiItems.blank(), GuiItems.gray("집 짓는 블록"))));
 
             gui.set(SLOT_SPECIAL, GuiItems.of(ModItems.PINWHEEL_RAINBOW,
                     GuiItems.text("특수 아이템", ChatFormatting.LIGHT_PURPLE),
@@ -64,17 +104,16 @@ public final class BuyGui {
             gui.set(SLOT_MISC, GuiItems.of(Items.WHEAT_SEEDS,
                     GuiItems.text("기타 (씨앗 등)", ChatFormatting.GREEN)));
 
-            gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
+            gui.set(SLOT_BACK, backButton());
         }
 
         @Override
         public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
 
             switch (slot) {
-                case SLOT_BUILDING -> player.sendSystemMessage(
-                        GuiItems.text("해당 카테고리는 아직 준비 중입니다.", ChatFormatting.RED));
+                case SLOT_BUILDING -> gui.setPage(new Building(shop));
                 case SLOT_SPECIAL -> gui.setPage(new Special(shop));
-                case SLOT_MISC -> gui.setPage(new Seeds(shop));
+                case SLOT_MISC -> gui.setPage(new Shelf(shop, "기타", List.of(ShopCatalog.SEEDS), this));
                 case SLOT_BACK -> gui.setPage(new ShopGui(shop));
                 default -> {
                 }
@@ -83,72 +122,327 @@ public final class BuyGui {
     }
 
     // =========================
-    // 2단계 — 씨앗 목록
+    // 2단계 — 건축자재 카테고리
     // =========================
 
-    private static final class Seeds implements GuiPage {
+    /** 여섯 칸을 세 개씩 두 줄로. 여섯은 한 줄에 놓으면 가운데가 반 칸 어긋난다. */
+    private static final class Building implements GuiPage {
+
+        private static final int SLOT_BASIC = 2;
+        private static final int SLOT_WOOD = 4;
+        private static final int SLOT_COLOR = 6;
+        private static final int SLOT_COPPER = 11;
+        private static final int SLOT_LIGHTING = 13;
+        private static final int SLOT_SPECIAL = 15;
 
         private final ShopManager shop;
 
-        private Seeds(ShopManager shop) {
+        private Building(ShopManager shop) {
             this.shop = shop;
         }
 
         @Override
         public Component title() {
-            return Component.literal("구매 - 기타");
+            return Component.literal("구매 - 건축자재");
         }
 
         @Override
         public void build(ServerPlayer player, ChestGui gui) {
 
-            List<Item> items = ShopCatalog.SEEDS;
-            int[] slots = ChestGui.centeredSlots(items.size(), ITEM_ROW);
+            gui.set(SLOT_BASIC, category(Items.BRICKS, "기본 자재",
+                    count(ShopCatalog.BASIC_MATERIALS.size())));
 
-            for (int i = 0; i < slots.length; i++) {
+            gui.set(SLOT_WOOD, category(Items.OAK_LOG, "목재",
+                    "원목 " + count(flatSize(ShopCatalog.WOOD_ROWS)),
+                    "껍질은 도끼로 우클릭해서 벗기세요"));
 
-                Item item = items.get(i);
+            gui.set(SLOT_COLOR, category(Items.WOOL.pick(DyeColor.ORANGE), "색 블록",
+                    ShopCatalog.COLOR_BLOCKS.size() + "종 × 16색"));
 
-                gui.set(slots[i], GuiItems.of(item,
-                        ShopCatalog.buyName(item).copy().withStyle(ChatFormatting.WHITE),
-                        List.of(
-                                GuiItems.blank(),
-                                GuiItems.text("구매 가격: ", ChatFormatting.YELLOW)
-                                        .copy().append(Component.literal(shop.buyPrice(item) + " 코인")
-                                                .withStyle(ChatFormatting.WHITE)),
-                                GuiItems.blank(),
-                                GuiItems.text("좌클릭 ", ChatFormatting.GREEN)
-                                        .copy().append(GuiItems.gray("- 1개 구매")),
-                                GuiItems.text("우클릭 ", ChatFormatting.AQUA)
-                                        .copy().append(GuiItems.gray("- 수량 선택"))
-                        )));
+            gui.set(SLOT_COPPER, category(ShopCatalog.COPPER.getFirst(), "구리",
+                    "다 산화된 구리 " + count(ShopCatalog.COPPER.size()),
+                    "도끼로 긁으면 한 단계씩 되돌아가고",
+                    "벌집을 바르면 그 단계에서 멈춥니다"));
+
+            gui.set(SLOT_LIGHTING, category(Items.LANTERN, "조명·장식",
+                    count(ShopCatalog.LIGHTING.size())));
+
+            gui.set(SLOT_SPECIAL, category(Items.AMETHYST_BLOCK, "특수 블록",
+                    count(ShopCatalog.SPECIAL_BLOCKS.size())));
+
+            gui.set(SLOT_BACK, backButton());
+        }
+
+        private static ItemStack category(Item icon, String name, String... notes) {
+
+            List<Component> lore = new ArrayList<>();
+            lore.add(GuiItems.blank());
+
+            for (String note : notes) {
+                lore.add(GuiItems.gray(note));
             }
 
-            gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
+            return GuiItems.of(icon, GuiItems.text(name, ChatFormatting.GOLD), lore);
+        }
+
+        private static String count(int n) {
+            return n + "종";
+        }
+
+        @Override
+        public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
+
+            switch (slot) {
+                case SLOT_BASIC -> gui.setPage(new Shelf(shop, "기본 자재",
+                        List.of(ShopCatalog.BASIC_MATERIALS), this));
+                case SLOT_WOOD -> gui.setPage(new Shelf(shop, "목재", ShopCatalog.WOOD_ROWS, this));
+                case SLOT_COLOR -> gui.setPage(new ColorKinds(shop, this));
+                case SLOT_COPPER -> gui.setPage(new Shelf(shop, "구리",
+                        List.of(ShopCatalog.COPPER), this));
+                case SLOT_LIGHTING -> gui.setPage(new Shelf(shop, "조명·장식",
+                        List.of(ShopCatalog.LIGHTING), this));
+                case SLOT_SPECIAL -> gui.setPage(new Shelf(shop, "특수 블록",
+                        List.of(ShopCatalog.SPECIAL_BLOCKS), this));
+                case SLOT_BACK -> gui.setPage(new Categories(shop));
+                default -> {
+                }
+            }
+        }
+    }
+
+    // =========================
+    // 3단계 — 진열 (씨앗·건축자재 공용)
+    // =========================
+
+    /** 좌클릭 1개, 우클릭 수량 선택. 한 줄이면 가운데 줄, 두 줄이면 위 두 줄에 깐다. */
+    private static final class Shelf implements GuiPage {
+
+        private final ShopManager shop;
+        private final String name;
+        private final List<List<Item>> rows;
+        private final GuiPage back;
+
+        private Shelf(ShopManager shop, String name, List<List<Item>> rows, GuiPage back) {
+            this.shop = shop;
+            this.name = name;
+            this.rows = rows;
+            this.back = back;
+        }
+
+        @Override
+        public Component title() {
+            return Component.literal("구매 - " + name);
+        }
+
+        @Override
+        public void build(ServerPlayer player, ChestGui gui) {
+
+            shelf(rows).forEach((slot, item) -> gui.set(slot, card(shop, item)));
+
+            gui.set(SLOT_BACK, backButton());
         }
 
         @Override
         public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
 
             if (slot == SLOT_BACK) {
-                gui.setPage(new Categories(shop));
+                gui.setPage(back);
                 return;
             }
 
-            Item item = itemAt(ShopCatalog.SEEDS, slot);
+            Item item = shelf(rows).get(slot);
 
-            if (item == null) {
+            if (item != null) {
+                buyOrAsk(player, gui, shop, item, rightClick, this);
+            }
+        }
+    }
+
+    // =========================
+    // 3단계 — 색 블록
+    //
+    // 다섯 종류 × 16색 = 80칸이라 한 화면에 못 깐다. 종류를 고르면 "지금 색" 하나만
+    // 보여주는 구매 화면이 뜨고, 색은 옆 버튼으로 바꾼다. 같은 색을 여러 번 사는 게
+    // 보통이라, 매번 16색 중에서 찾게 하지 않으려고 이렇게 나눴다(사용자 지정 구조).
+    // =========================
+
+    /** 종류 다섯. 아이콘은 그 종류에서 마지막으로 고른 색이다. */
+    private static final class ColorKinds implements GuiPage {
+
+        private final ShopManager shop;
+        private final GuiPage back;
+
+        private ColorKinds(ShopManager shop, GuiPage back) {
+            this.shop = shop;
+            this.back = back;
+        }
+
+        @Override
+        public Component title() {
+            return Component.literal("구매 - 색 블록");
+        }
+
+        @Override
+        public void build(ServerPlayer player, ChestGui gui) {
+
+            shelf(List.of(ShopCatalog.COLOR_BLOCKS)).forEach((slot, kind) -> {
+
+                Item item = kind.pick(chosenColor(player, kind));
+
+                gui.set(slot, GuiItems.of(item,
+                        ShopCatalog.buyName(item).copy().withStyle(ChatFormatting.WHITE),
+                        List.of(
+                                GuiItems.blank(),
+                                priceLine("구매 가격: ", shop.buyPrice(item)),
+                                GuiItems.blank(),
+                                GuiItems.text("클릭 ", ChatFormatting.GREEN)
+                                        .copy().append(GuiItems.gray("- 16색 중에서 사기"))
+                        )));
+            });
+
+            gui.set(SLOT_BACK, backButton());
+        }
+
+        @Override
+        public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
+
+            if (slot == SLOT_BACK) {
+                gui.setPage(back);
                 return;
             }
 
-            if (rightClick) {
-                gui.setPage(new Quantity(shop, item));
+            ColorCollection<Item> kind = shelf(List.of(ShopCatalog.COLOR_BLOCKS)).get(slot);
+
+            if (kind != null) {
+                gui.setPage(new ColorShelf(shop, kind, this));
+            }
+        }
+    }
+
+    /** 한 종류의 구매 화면 — 지금 고른 색 하나 + 색 고르기 버튼. */
+    private static final class ColorShelf implements GuiPage {
+
+        private static final int SLOT_ITEM = 11;
+        private static final int SLOT_PICK = 15;
+
+        private final ShopManager shop;
+        private final ColorCollection<Item> kind;
+        private final GuiPage back;
+
+        private ColorShelf(ShopManager shop, ColorCollection<Item> kind, GuiPage back) {
+            this.shop = shop;
+            this.kind = kind;
+            this.back = back;
+        }
+
+        @Override
+        public Component title() {
+            return Component.literal("구매 - 색 블록");
+        }
+
+        @Override
+        public void build(ServerPlayer player, ChestGui gui) {
+
+            DyeColor color = chosenColor(player, kind);
+
+            gui.set(SLOT_ITEM, card(shop, kind.pick(color)));
+
+            // 염료 아이콘이 지금 색을 보여준다 — 이름을 안 읽어도 무슨 색인지 보이게
+            gui.set(SLOT_PICK, GuiItems.of(Items.DYE.pick(color),
+                    GuiItems.text("색 고르기", ChatFormatting.AQUA),
+                    List.of(
+                            GuiItems.blank(),
+                            GuiItems.gray("지금: ").copy()
+                                    .append(colorName(color).copy().withStyle(ChatFormatting.WHITE)),
+                            GuiItems.blank(),
+                            GuiItems.text("클릭 ", ChatFormatting.GREEN)
+                                    .copy().append(GuiItems.gray("- 16색 중에서 고르기"))
+                    )));
+
+            gui.set(SLOT_BACK, backButton());
+        }
+
+        @Override
+        public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
+
+            switch (slot) {
+                case SLOT_ITEM -> buyOrAsk(player, gui, shop,
+                        kind.pick(chosenColor(player, kind)), rightClick, this);
+                case SLOT_PICK -> gui.setPage(new ColorPicker(shop, kind, this));
+                case SLOT_BACK -> gui.setPage(back);
+                default -> {
+                }
+            }
+        }
+    }
+
+    /** 16색. 고르면 기억해두고 구매 화면으로 돌아간다. */
+    private static final class ColorPicker implements GuiPage {
+
+        private final ShopManager shop;
+        private final ColorCollection<Item> kind;
+        private final GuiPage back;
+
+        private ColorPicker(ShopManager shop, ColorCollection<Item> kind, GuiPage back) {
+            this.shop = shop;
+            this.kind = kind;
+            this.back = back;
+        }
+
+        @Override
+        public Component title() {
+            return Component.literal("색 고르기");
+        }
+
+        @Override
+        public void build(ServerPlayer player, ChestGui gui) {
+
+            DyeColor current = chosenColor(player, kind);
+
+            shelf(COLOR_ROWS).forEach((slot, color) -> {
+
+                Item item = kind.pick(color);
+                boolean selected = color == current;
+
+                ItemStack icon = GuiItems.of(item,
+                        ShopCatalog.buyName(item).copy()
+                                .withStyle(selected ? ChatFormatting.GOLD : ChatFormatting.WHITE),
+                        List.of(
+                                GuiItems.blank(),
+                                priceLine("구매 가격: ", shop.buyPrice(item)),
+                                GuiItems.blank(),
+                                selected
+                                        ? GuiItems.text("선택됨", ChatFormatting.GREEN)
+                                        : GuiItems.gray("클릭 - 이 색으로")
+                        ));
+
+                // 지금 색만 반짝이게 — 발자국 부적 설정 창과 같은 표시
+                if (selected) {
+                    icon.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                }
+
+                gui.set(slot, icon);
+            });
+
+            gui.set(SLOT_BACK, backButton());
+        }
+
+        @Override
+        public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
+
+            if (slot == SLOT_BACK) {
+                gui.setPage(back);
                 return;
             }
 
-            // 화면을 다시 열지 않고 내용만 갱신한다
-            buy(player, shop, item, 1);
-            gui.refresh();
+            DyeColor color = shelf(COLOR_ROWS).get(slot);
+
+            if (color == null) {
+                return;
+            }
+
+            CHOSEN_COLORS.computeIfAbsent(player.getUUID(), uuid -> new HashMap<>()).put(kind, color);
+            gui.setPage(back);
         }
     }
 
@@ -157,7 +451,7 @@ public final class BuyGui {
     // =========================
 
     /**
-     * 코인으로만 살 수 있는 모드 전용 물건. 지금은 바람개비 여덟 종.
+     * 코인으로만 살 수 있는 모드 전용 물건 — 바람개비, 프로펠러 모자, 발자국 부적.
      *
      * <p>한 개에 수만 코인이라 씨앗처럼 좌클릭 한 번에 사지게 두지 않는다. 누르면 확인
      * 화면으로 넘어간다 — 15만짜리를 잘못 눌러 날리면 되돌릴 방법이 없다. 수량 선택도
@@ -179,20 +473,10 @@ public final class BuyGui {
         @Override
         public void build(ServerPlayer player, ChestGui gui) {
 
-            // 줄마다 가운데 정렬로 깐다 — 윗줄 바람개비 여덟, 아랫줄 모자·부적
-            List<List<Item>> rows = ShopCatalog.SPECIAL_ROWS;
+            // 윗줄 바람개비 여덟, 아랫줄 모자·부적
+            shelf(ShopCatalog.SPECIAL_ROWS).forEach((slot, item) -> gui.set(slot, card(player, item)));
 
-            for (int row = 0; row < rows.size(); row++) {
-
-                List<Item> items = rows.get(row);
-                int[] slots = ChestGui.centeredSlots(items.size(), row);
-
-                for (int i = 0; i < slots.length; i++) {
-                    gui.set(slots[i], card(player, items.get(i)));
-                }
-            }
-
-            gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
+            gui.set(SLOT_BACK, backButton());
         }
 
         /** 진열 한 칸 — 아이템 자신의 설명 + 가격 + 보유 여부. */
@@ -202,9 +486,7 @@ public final class BuyGui {
             List<Component> lore = new ArrayList<>(description(item));
 
             lore.add(GuiItems.blank());
-            lore.add(GuiItems.text("구매 가격: ", ChatFormatting.YELLOW)
-                    .copy().append(Component.literal(shop.buyPrice(item) + " 코인")
-                            .withStyle(ChatFormatting.WHITE)));
+            lore.add(priceLine("구매 가격: ", shop.buyPrice(item)));
 
             // 모으는 물건이라 뭘 이미 가졌는지 보여준다
             if (shop.countItems(player, item) > 0) {
@@ -227,29 +509,11 @@ public final class BuyGui {
                 return;
             }
 
-            Item item = specialAt(slot);
+            Item item = shelf(ShopCatalog.SPECIAL_ROWS).get(slot);
 
             if (item != null) {
                 gui.setPage(new Confirm(shop, item));
             }
-        }
-
-        private static Item specialAt(int slot) {
-
-            List<List<Item>> rows = ShopCatalog.SPECIAL_ROWS;
-
-            for (int row = 0; row < rows.size(); row++) {
-
-                int[] slots = ChestGui.centeredSlots(rows.get(row).size(), row);
-
-                for (int i = 0; i < slots.length; i++) {
-                    if (slots[i] == slot) {
-                        return rows.get(row).get(i);
-                    }
-                }
-            }
-
-            return null;
         }
     }
 
@@ -283,8 +547,7 @@ public final class BuyGui {
             List<Component> info = new ArrayList<>();
 
             info.add(GuiItems.blank());
-            info.add(GuiItems.text("가격: ", ChatFormatting.YELLOW)
-                    .copy().append(Component.literal(price + " 코인").withStyle(ChatFormatting.WHITE)));
+            info.add(priceLine("가격: ", price));
             info.add(GuiItems.gray("보유 코인: ")
                     .copy().append(Component.literal(coins + " 코인")
                             .withStyle(affordable ? ChatFormatting.WHITE : ChatFormatting.RED)));
@@ -320,22 +583,37 @@ public final class BuyGui {
     }
 
     // =========================
-    // 3단계 — 수량 선택
+    // 4단계 — 수량 선택
     // =========================
 
+    /**
+     * 사고 나서도 이 화면에 머문다. 건축자재는 수십 묶음씩 사는데, 살 때마다 진열로
+     * 돌아가면 "우클릭 → 64개"를 매번 다시 해야 한다. 보유 코인을 같이 보여줘서
+     * 누를 때마다 줄어드는 게 보인다.
+     */
     private static final class Quantity implements GuiPage {
 
         private static final int SLOT_INFO = 4;
-        private static final int SLOT_16 = 11;
-        private static final int SLOT_32 = 13;
-        private static final int SLOT_64 = 15;
+
+        private record Option(int slot, int amount, Item icon) {
+        }
+
+        /** 256 은 64 네 묶음 — 큰 건축용이다. */
+        private static final List<Option> OPTIONS = List.of(
+                new Option(10, 16, Items.IRON_BLOCK),
+                new Option(12, 32, Items.GOLD_BLOCK),
+                new Option(14, 64, Items.DIAMOND_BLOCK),
+                new Option(16, 256, Items.NETHERITE_BLOCK)
+        );
 
         private final ShopManager shop;
         private final Item item;
+        private final GuiPage back;
 
-        private Quantity(ShopManager shop, Item item) {
+        private Quantity(ShopManager shop, Item item, GuiPage back) {
             this.shop = shop;
             this.item = item;
+            this.back = back;
         }
 
         @Override
@@ -346,46 +624,123 @@ public final class BuyGui {
         @Override
         public void build(ServerPlayer player, ChestGui gui) {
 
+            long price = shop.buyPrice(item);
+
             gui.set(SLOT_INFO, GuiItems.of(item,
                     ShopCatalog.buyName(item).copy().withStyle(ChatFormatting.WHITE),
-                    List.of(GuiItems.gray("개당 가격: ")
-                            .copy().append(Component.literal(shop.buyPrice(item) + " 코인")
-                                    .withStyle(ChatFormatting.YELLOW)))));
+                    List.of(
+                            priceLine("개당 가격: ", price),
+                            GuiItems.gray("보유 코인: ").copy()
+                                    .append(Component.literal(shop.coins(player) + " 코인")
+                                            .withStyle(ChatFormatting.WHITE))
+                    )));
 
-            gui.set(SLOT_16, GuiItems.of(Items.IRON_BLOCK, GuiItems.text("16개 구매", ChatFormatting.YELLOW)));
-            gui.set(SLOT_32, GuiItems.of(Items.GOLD_BLOCK, GuiItems.text("32개 구매", ChatFormatting.YELLOW)));
-            gui.set(SLOT_64, GuiItems.of(Items.DIAMOND_BLOCK, GuiItems.text("64개 구매", ChatFormatting.YELLOW)));
+            for (Option option : OPTIONS) {
+                gui.set(option.slot(), GuiItems.of(option.icon(),
+                        GuiItems.text(option.amount() + "개 구매", ChatFormatting.YELLOW),
+                        List.of(GuiItems.gray("합계: ").copy()
+                                .append(Component.literal(price * option.amount() + " 코인")
+                                        .withStyle(ChatFormatting.WHITE)))));
+            }
 
-            gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
+            gui.set(SLOT_BACK, backButton());
         }
 
         @Override
         public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
 
             if (slot == SLOT_BACK) {
-                gui.setPage(new Seeds(shop));
+                gui.setPage(back);
                 return;
             }
 
-            int amount = switch (slot) {
-                case SLOT_16 -> 16;
-                case SLOT_32 -> 32;
-                case SLOT_64 -> 64;
-                default -> 0;
-            };
-
-            if (amount <= 0) {
-                return;
+            for (Option option : OPTIONS) {
+                if (option.slot() == slot) {
+                    buy(player, shop, item, option.amount());
+                    gui.refresh();
+                    return;
+                }
             }
-
-            buy(player, shop, item, amount);
-            gui.setPage(new Seeds(shop));
         }
     }
 
     // =========================
     // 공통
     // =========================
+
+    /**
+     * 줄 목록을 칸 번호에 맞춰 깐다. 줄마다 가운데 정렬.
+     *
+     * <p>한 줄이면 가운데 줄에, 두 줄이면 위 두 줄에 놓는다 — 마지막 줄에는 뒤로가기가 있다.
+     */
+    private static <T> Map<Integer, T> shelf(List<? extends List<? extends T>> rows) {
+
+        Map<Integer, T> slots = new LinkedHashMap<>();
+        int firstRow = rows.size() == 1 ? ITEM_ROW : 0;
+
+        for (int row = 0; row < rows.size(); row++) {
+
+            List<? extends T> items = rows.get(row);
+            int[] positions = ChestGui.centeredSlots(items.size(), firstRow + row);
+
+            for (int i = 0; i < positions.length; i++) {
+                slots.put(positions[i], items.get(i));
+            }
+        }
+
+        return slots;
+    }
+
+    /** 진열 한 칸 — 이름, 가격, 좌클릭 1개 / 우클릭 수량. */
+    private static ItemStack card(ShopManager shop, Item item) {
+
+        return GuiItems.of(item,
+                ShopCatalog.buyName(item).copy().withStyle(ChatFormatting.WHITE),
+                List.of(
+                        GuiItems.blank(),
+                        priceLine("구매 가격: ", shop.buyPrice(item)),
+                        GuiItems.blank(),
+                        GuiItems.text("좌클릭 ", ChatFormatting.GREEN)
+                                .copy().append(GuiItems.gray("- 1개 구매")),
+                        GuiItems.text("우클릭 ", ChatFormatting.AQUA)
+                                .copy().append(GuiItems.gray("- 수량 선택"))
+                ));
+    }
+
+    /** 좌클릭이면 하나 사고 그 자리에서 갱신, 우클릭이면 수량 화면으로. */
+    private static void buyOrAsk(ServerPlayer player, ChestGui gui, ShopManager shop,
+                                 Item item, boolean rightClick, GuiPage current) {
+
+        if (rightClick) {
+            gui.setPage(new Quantity(shop, item, current));
+            return;
+        }
+
+        // 화면을 다시 열지 않고 내용만 갱신한다
+        buy(player, shop, item, 1);
+        gui.refresh();
+    }
+
+    private static Component priceLine(String label, long price) {
+        return GuiItems.text(label, ChatFormatting.YELLOW).copy()
+                .append(Component.literal(price + " 코인").withStyle(ChatFormatting.WHITE));
+    }
+
+    private static ItemStack backButton() {
+        return GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기"));
+    }
+
+    private static DyeColor chosenColor(ServerPlayer player, ColorCollection<Item> kind) {
+
+        Map<ColorCollection<Item>, DyeColor> chosen = CHOSEN_COLORS.get(player.getUUID());
+
+        return chosen == null ? DyeColor.WHITE : chosen.getOrDefault(kind, DyeColor.WHITE);
+    }
+
+    /** 색 이름. 바닐라 번역 키라 클라이언트 언어로 보인다("빨간색", "Red"). */
+    private static Component colorName(DyeColor color) {
+        return Component.translatable("color.minecraft." + color.getName());
+    }
 
     /** 아이템에 붙어 있는 설명(lore). 모드 아이템은 등록할 때 설명을 달아뒀다. */
     private static List<Component> description(Item item) {
@@ -395,17 +750,8 @@ public final class BuyGui {
         return lore == null ? List.of() : lore.lines();
     }
 
-    private static Item itemAt(List<Item> items, int slot) {
-
-        int[] slots = ChestGui.centeredSlots(items.size(), ITEM_ROW);
-
-        for (int i = 0; i < slots.length; i++) {
-            if (slots[i] == slot) {
-                return items.get(i);
-            }
-        }
-
-        return null;
+    private static int flatSize(List<? extends List<?>> rows) {
+        return rows.stream().mapToInt(List::size).sum();
     }
 
     private static void buy(ServerPlayer player, ShopManager shop, Item item, int amount) {

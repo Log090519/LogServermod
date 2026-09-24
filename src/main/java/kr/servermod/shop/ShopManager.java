@@ -17,13 +17,26 @@ import java.util.UUID;
 public class ShopManager {
 
     private final CoinManager coinManager;
-    private final ShopConfig config;
     private final SellLedger ledger;
 
-    public ShopManager(CoinManager coinManager, ShopConfig config, SellLedger ledger) {
+    private ShopConfig config;
+
+    public ShopManager(CoinManager coinManager, SellLedger ledger) {
         this.coinManager = coinManager;
-        this.config = config;
         this.ledger = ledger;
+    }
+
+    /**
+     * 가격표를 읽는다. <b>서버가 시작될 때</b> 부를 것 — 모드 초기화 중에 부르면 안 된다.
+     *
+     * <p>가격표는 {@link ShopCatalog} 를 거치고, 그게 Farmer's Delight 아이템을 레지스트리에서
+     * 찾는다. 그런데 Fabric 은 {@code depends} 에 FD 를 적어도 <b>초기화 순서를 보장하지 않는다.</b>
+     * 예전에는 초기화 중에 읽었는데, 실서버에서는 우연히 FD 가 먼저라 돌았고 개발 서버에서는
+     * 우리가 먼저라 "FD 아이템이 없다"며 부팅이 멈췄다. 모드를 하나 더하거나 빼기만 해도
+     * 실서버 순서가 뒤집힐 수 있었다. 서버 시작 시점에는 모든 모드의 등록이 끝나 있다.
+     */
+    public void loadConfig() {
+        this.config = ShopConfig.load();
     }
 
     /** 강화석 → 가공된 강화석 변환 비용. 레거시와 같은 값. */

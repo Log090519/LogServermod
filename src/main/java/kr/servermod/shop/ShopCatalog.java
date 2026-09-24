@@ -8,6 +8,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.ColorCollection;
+import net.minecraft.world.level.block.WeatheringCopperCollection;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,8 +39,10 @@ public final class ShopCatalog {
     /**
      * FD 아이템을 등록 ID 로 가져온다.
      *
-     * <p>{@code Items.X} 같은 상수가 없으므로 레지스트리를 거친다. FD 를 {@code depends}
-     * 로 걸어뒀으므로 우리 초기화보다 FD 등록이 먼저 끝난다 — 없으면 설정이 잘못된 것이라
+     * <p>{@code Items.X} 같은 상수가 없으므로 레지스트리를 거친다. 그래서 <b>이 클래스는 서버
+     * 시작 뒤에만 건드려야 한다</b> — {@code depends} 에 FD 를 적어도 Fabric 은 초기화 순서를
+     * 보장하지 않아서, 모드 초기화 중에 건드리면 FD 등록 전일 수 있다
+     * ({@link ShopManager#loadConfig} 참고). 서버 시작 뒤에도 없으면 설정이 잘못된 것이라
      * 조용히 넘기지 않고 바로 터뜨린다.
      */
     private static Item fd(String path) {
@@ -170,9 +174,104 @@ public final class ShopCatalog {
     public static final List<Item> SPECIAL =
             SPECIAL_ROWS.stream().flatMap(List::stream).toList();
 
+    // =========================
+    // 건축자재 (구매 전용)
+    //
+    // 경제 설계상 시즌 소모처의 절반을 여기서 맡는다. 되팔기 구멍은 없다 — 이 중 어느
+    // 것도 판매 목록(광물·작물·어류)으로 되돌아가지 않는다. 품목을 늘릴 때 이것만 지키면 된다.
+    // =========================
+
+    public static final List<Item> BASIC_MATERIALS = List.of(
+            Items.GLASS_PANE,
+            Items.COBBLESTONE,
+            Items.GLASS,
+            Items.SMOOTH_STONE,
+            Items.SANDSTONE,
+            Items.RED_SANDSTONE,
+            Items.BRICKS,
+            Items.NETHER_BRICKS
+    );
+
+    /**
+     * 원목만 판다. 판자는 원목 하나에서 네 개 나오고, 껍질 벗긴 원목은 도끼로 우클릭하면
+     * 공짜로 된다 — 따로 팔 이유가 없다(2026-09-24 사용자 결정).
+     *
+     * <p>열두 종이라 한 줄(아홉 칸)에 안 들어간다. 윗줄 지상 나무 아홉, 아랫줄 대나무·네더 줄기.
+     */
+    public static final List<List<Item>> WOOD_ROWS = List.of(
+            List.of(Items.OAK_LOG, Items.SPRUCE_LOG, Items.BIRCH_LOG,
+                    Items.JUNGLE_LOG, Items.ACACIA_LOG, Items.DARK_OAK_LOG,
+                    Items.MANGROVE_LOG, Items.CHERRY_LOG, Items.PALE_OAK_LOG),
+            List.of(Items.BAMBOO_BLOCK, Items.CRIMSON_STEM, Items.WARPED_STEM));
+
+    /** 색 블록. 종류마다 16색이라 화면에서는 종류를 먼저 고르고 색은 따로 고른다. */
+    public static final List<ColorCollection<Item>> COLOR_BLOCKS = List.of(
+            Items.WOOL,
+            Items.DYED_TERRACOTTA,
+            Items.STAINED_GLASS,
+            Items.CONCRETE,
+            Items.GLAZED_TERRACOTTA
+    );
+
+    /**
+     * 구리. <b>다 산화된 것만</b> 판다(2026-09-24 사용자 결정).
+     *
+     * <p>도끼로 긁으면 한 단계씩 되돌아가서 나머지 세 단계를 전부 만들 수 있고, 벌집으로
+     * 왁스칠하면 그 단계에서 멈춘다. 새 구리는 캐서 만들면 되지만 산화는 오래 기다려야
+     * 한다 — 코인으로 사는 게 그 기다림이다.
+     */
+    public static final List<Item> COPPER = List.of(
+            oxidized(Items.COPPER_BLOCK),
+            oxidized(Items.CUT_COPPER),
+            oxidized(Items.COPPER_BARS),
+            oxidized(Items.COPPER_GRATE),
+            oxidized(Items.CHISELED_COPPER)
+    );
+
+    /** 26.x 부터 구리는 산화 네 단계 × 왁스 여부가 한 묶음이다. 여기서 쓰는 건 왁스 안 한 쪽. */
+    private static Item oxidized(WeatheringCopperCollection<Item> copper) {
+        return copper.weathering().oxidized();
+    }
+
+    /**
+     * 조명·장식. 여기 구리는 산화 안 된 새것이다 — 구리 전구는 산화될수록 어두워진다.
+     */
+    public static final List<Item> LIGHTING = List.of(
+            Items.FLOWER_POT,
+            Items.CANDLE,
+            Items.LANTERN,
+            Items.GLOWSTONE,
+            Items.COPPER_LANTERN.weathering().unaffected(),
+            Items.COPPER_BULB.weathering().unaffected(),
+            Items.SEA_LANTERN
+    );
+
+    /** 특수 블록 — 캐거나 모으기 번거로운 것들. 특수 <b>아이템</b>(코스메틱)과는 다른 칸이다. */
+    public static final List<Item> SPECIAL_BLOCKS = List.of(
+            Items.SNOW_BLOCK,
+            Items.CLAY,
+            Items.QUARTZ_BLOCK,
+            Items.QUARTZ_PILLAR,
+            Items.PRISMARINE,
+            Items.PRISMARINE_BRICKS,
+            Items.AMETHYST_BLOCK,
+            Items.DARK_PRISMARINE,
+            Items.BLUE_ICE
+    );
+
+    public static final List<Item> BUILDING = Stream.of(
+                    BASIC_MATERIALS,
+                    WOOD_ROWS.stream().flatMap(List::stream).toList(),
+                    COLOR_BLOCKS.stream().flatMap(colors -> colors.asList().stream()).toList(),
+                    COPPER,
+                    LIGHTING,
+                    SPECIAL_BLOCKS)
+            .flatMap(List::stream)
+            .toList();
+
     /** 살 수 있는 모든 품목. 겹침 검사와 설정 읽기가 이 목록을 본다. */
     public static final List<Item> BUYABLE =
-            Stream.of(SEEDS, SPECIAL).flatMap(List::stream).toList();
+            Stream.of(SEEDS, SPECIAL, BUILDING).flatMap(List::stream).toList();
 
     /**
      * 사는 것과 파는 것이 겹치지 않는지 확인한다. 겹치면 서버를 띄우지 않는다.
@@ -454,6 +553,63 @@ public final class ShopCatalog {
         prices.put(ModItems.PROPELLER_HAT, 100_000L);
         prices.put(ModItems.FOOTSTEP_CHARM, 50_000L);
 
+        // 건축자재 — 주당 3만(시즌 30만)을 여기서 쓰도록 잡았다. 유리 3,000개, 콘크리트
+        // 1,200개, 푸른 얼음 300개가 각각 한 주치다. 5,000블록짜리 건축 하나가 2~3주치.
+        prices.put(Items.GLASS_PANE, 4L);
+        prices.put(Items.COBBLESTONE, 6L);
+        prices.put(Items.GLASS, 10L);
+        prices.put(Items.SMOOTH_STONE, 10L);
+        prices.put(Items.SANDSTONE, 10L);
+        prices.put(Items.RED_SANDSTONE, 12L);
+        prices.put(Items.BRICKS, 20L);
+        prices.put(Items.NETHER_BRICKS, 25L);
+
+        // 네더 줄기는 네더까지 가야 해서 조금 더 받는다
+        for (List<Item> row : WOOD_ROWS) {
+            for (Item log : row) {
+                prices.put(log, 20L);
+            }
+        }
+        prices.put(Items.CRIMSON_STEM, 25L);
+        prices.put(Items.WARPED_STEM, 25L);
+
+        // 색 블록은 종류마다 16색이 같은 값이다
+        colorPrices(prices, Items.WOOL, 15L);
+        colorPrices(prices, Items.DYED_TERRACOTTA, 20L);
+        colorPrices(prices, Items.STAINED_GLASS, 20L);
+        colorPrices(prices, Items.CONCRETE, 25L);
+        colorPrices(prices, Items.GLAZED_TERRACOTTA, 40L);
+
+        prices.put(oxidized(Items.COPPER_BLOCK), 30L);
+        prices.put(oxidized(Items.CUT_COPPER), 35L);
+        prices.put(oxidized(Items.COPPER_BARS), 35L);
+        prices.put(oxidized(Items.COPPER_GRATE), 40L);
+        prices.put(oxidized(Items.CHISELED_COPPER), 40L);
+
+        prices.put(Items.FLOWER_POT, 15L);
+        prices.put(Items.CANDLE, 20L);
+        prices.put(Items.LANTERN, 30L);
+        prices.put(Items.GLOWSTONE, 40L);
+        prices.put(Items.COPPER_LANTERN.weathering().unaffected(), 50L);
+        prices.put(Items.COPPER_BULB.weathering().unaffected(), 50L);
+        prices.put(Items.SEA_LANTERN, 60L);
+
+        prices.put(Items.SNOW_BLOCK, 15L);
+        prices.put(Items.CLAY, 25L);
+        prices.put(Items.QUARTZ_BLOCK, 35L);
+        prices.put(Items.QUARTZ_PILLAR, 40L);
+        prices.put(Items.PRISMARINE, 50L);
+        prices.put(Items.PRISMARINE_BRICKS, 60L);
+        prices.put(Items.AMETHYST_BLOCK, 70L);
+        prices.put(Items.DARK_PRISMARINE, 70L);
+        prices.put(Items.BLUE_ICE, 100L);
+
         return prices;
+    }
+
+    private static void colorPrices(Map<Item, Long> prices, ColorCollection<Item> colors, long price) {
+        for (Item item : colors.asList()) {
+            prices.put(item, price);
+        }
     }
 }

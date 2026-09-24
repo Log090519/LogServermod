@@ -15,7 +15,6 @@ import kr.servermod.plot.PlotProtection;
 import kr.servermod.quest.QuestCommand;
 import kr.servermod.quest.QuestManager;
 import kr.servermod.shop.SellLedger;
-import kr.servermod.shop.ShopConfig;
 import kr.servermod.shop.ShopManager;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
@@ -62,13 +61,16 @@ public class ServerMod implements ModInitializer {
             return;
         }
 
-        shopManager = new ShopManager(coinManager, ShopConfig.load(), sellLedger);
+        shopManager = new ShopManager(coinManager, sellLedger);
         plotManager = new PlotManager(database, coinManager);
         auctionManager = new PlotAuctionManager(database, coinManager, plotManager);
         questManager = new QuestManager(database, coinManager);
         npcManager = new NpcManager(shopManager, plotManager, auctionManager, questManager);
 
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+            // 가격표는 FD 아이템을 찾으므로 모든 모드가 초기화된 뒤에 읽는다 (이유는 loadConfig 주석)
+            shopManager.loadConfig();
+
             if (!database.connect()) {
                 LOGGER.error("데이터베이스를 열 수 없어 코인·부지 기능이 동작하지 않습니다.");
             }
