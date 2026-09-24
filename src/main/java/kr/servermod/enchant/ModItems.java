@@ -111,6 +111,34 @@ public final class ModItems {
     public static final List<Item> ANIMAL_EARS = List.of(CAT_EARS, RABBIT_EARS, FOX_EARS);
 
     // =========================
+    // 손에 드는 코스메틱 — 우산, 깃발
+    //
+    // 3인칭(남이 볼 때)만 3D 로 머리 위에 펼쳐지고, 1인칭·인벤토리는 평면 그림이다
+    // (items/*.json 의 display_context 선택). 1인칭에서 3D 우산을 들면 화면이 다 가려진다.
+    // 모델은 tools/handheld 가 만든다.
+    // =========================
+
+    public static final Item UMBRELLA = register(
+            "umbrella", multicolor("우산", 0xFF6A6A, 0xF4F0E8), 1,
+            List.of("손에 들면 머리 위로 우산이 펼쳐집니다."));
+
+    public static final Item FLAG_RED = flag("red", "빨간 깃발", 0xFF7070);
+    public static final Item FLAG_ORANGE = flag("orange", "주황 깃발", 0xFFB060);
+    public static final Item FLAG_YELLOW = flag("yellow", "노란 깃발", 0xFFEC78);
+    public static final Item FLAG_GREEN = flag("green", "초록 깃발", 0x96E268);
+    public static final Item FLAG_BLUE = flag("blue", "파란 깃발", 0x7CC2FF);
+    public static final Item FLAG_INDIGO = flag("indigo", "남색 깃발", 0x7C84E2);
+    public static final Item FLAG_PURPLE = flag("purple", "보라 깃발", 0xC47CEC);
+
+    public static final Item FLAG_RAINBOW = register(
+            "flag_rainbow", multicolor("무지개 깃발", RAINBOW), 1,
+            List.of("손에 들면 머리 위에서 깃발이 펄럭입니다.", "일곱 빛깔 줄무늬 깃발."));
+
+    public static final List<Item> FLAGS = List.of(
+            FLAG_RED, FLAG_ORANGE, FLAG_YELLOW, FLAG_GREEN,
+            FLAG_BLUE, FLAG_INDIGO, FLAG_PURPLE, FLAG_RAINBOW);
+
+    // =========================
     // 발자국 부적 — 걸을 때 발밑에 파티클
     //
     // 설정(무슨 파티클인지, 켜졌는지)은 부적 자체에 담는다(CUSTOM_DATA). 그래서 남에게
@@ -142,8 +170,8 @@ public final class ModItems {
 
         registerCreativeTab();
 
-        ServerMod.LOGGER.info("아이템을 등록했습니다: 강화석 3종, 바람개비 {}종, 머리 코스메틱 {}종, 발자국 부적, 강화 망치.",
-                PINWHEELS.size(), 3 + ANIMAL_EARS.size());
+        ServerMod.LOGGER.info("아이템을 등록했습니다: 강화석 3종, 바람개비 {}종, 머리 코스메틱 {}종, 우산, 깃발 {}종, 발자국 부적, 강화 망치.",
+                PINWHEELS.size(), 3 + ANIMAL_EARS.size(), FLAGS.size());
     }
 
     /**
@@ -191,6 +219,13 @@ public final class ModItems {
         return register("pinwheel_" + color,
                 Component.literal(name).withStyle(style -> style.withColor(rgb)), 1,
                 List.of("들고 있으면 바람을 받아 돌아갑니다."));
+    }
+
+    /** 한 색짜리 깃발. 이름 색은 바람개비와 같은 팔레트. */
+    private static Item flag(String color, String name, int rgb) {
+        return register("flag_" + color,
+                Component.literal(name).withStyle(style -> style.withColor(rgb)), 1,
+                List.of("손에 들면 머리 위에서 깃발이 펄럭입니다."));
     }
 
     /** 동물 귀 머리띠. 이름 색은 귀 털색에서 따왔다(검은 고양이는 읽히게 밝은 회보라). */

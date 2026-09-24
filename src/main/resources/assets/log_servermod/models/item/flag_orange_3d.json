@@ -1,0 +1,213 @@
+{
+  "textures": {
+    "cloth": "log_servermod:item/flag_orange_cloth",
+    "parts": "log_servermod:item/flag_parts",
+    "particle": "log_servermod:item/flag_orange"
+  },
+  "elements": [
+    {
+      "from": [
+        7.5,
+        0.0,
+        7.5
+      ],
+      "to": [
+        8.5,
+        30.0,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            1,
+            6,
+            15
+          ],
+          "texture": "#parts"
+        },
+        "east": {
+          "uv": [
+            1,
+            1,
+            6,
+            15
+          ],
+          "texture": "#parts"
+        },
+        "south": {
+          "uv": [
+            1,
+            1,
+            6,
+            15
+          ],
+          "texture": "#parts"
+        },
+        "west": {
+          "uv": [
+            1,
+            1,
+            6,
+            15
+          ],
+          "texture": "#parts"
+        },
+        "up": {
+          "uv": [
+            1,
+            1,
+            6,
+            15
+          ],
+          "texture": "#parts"
+        },
+        "down": {
+          "uv": [
+            1,
+            1,
+            6,
+            15
+          ],
+          "texture": "#parts"
+        }
+      }
+    },
+    {
+      "from": [
+        7.2,
+        30.0,
+        7.2
+      ],
+      "to": [
+        8.8,
+        31.6,
+        8.8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            1,
+            14,
+            15
+          ],
+          "texture": "#parts"
+        },
+        "east": {
+          "uv": [
+            9,
+            1,
+            14,
+            15
+          ],
+          "texture": "#parts"
+        },
+        "south": {
+          "uv": [
+            9,
+            1,
+            14,
+            15
+          ],
+          "texture": "#parts"
+        },
+        "west": {
+          "uv": [
+            9,
+            1,
+            14,
+            15
+          ],
+          "texture": "#parts"
+        },
+        "up": {
+          "uv": [
+            9,
+            1,
+            14,
+            15
+          ],
+          "texture": "#parts"
+        },
+        "down": {
+          "uv": [
+            9,
+            1,
+            14,
+            15
+          ],
+          "texture": "#parts"
+        }
+      }
+    },
+    {
+      "from": [
+        8.5,
+        20.0,
+        8.0
+      ],
+      "to": [
+        24.5,
+        30.0,
+        8.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            10
+          ],
+          "texture": "#cloth"
+        },
+        "south": {
+          "uv": [
+            16,
+            0,
+            0,
+            10
+          ],
+          "texture": "#cloth"
+        }
+      }
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        6.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        6.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  }
+}

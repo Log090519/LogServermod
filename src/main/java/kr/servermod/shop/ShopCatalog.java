@@ -175,7 +175,8 @@ public final class ShopCatalog {
      */
     public static final List<SpecialGroup> SPECIAL_GROUPS = List.of(
             new SpecialGroup("바람개비", ModItems.PINWHEEL_RAINBOW, ModItems.PINWHEELS),
-            new SpecialGroup("동물 귀 머리띠", ModItems.CAT_EARS, ModItems.ANIMAL_EARS));
+            new SpecialGroup("동물 귀 머리띠", ModItems.CAT_EARS, ModItems.ANIMAL_EARS),
+            new SpecialGroup("깃발", ModItems.FLAG_RAINBOW, ModItems.FLAGS));
 
     /**
      * 낱개로 놓는 특수 아이템. 한 개씩만 사는 코스메틱(겹쳐지지 않는 것)은 구매 확인을 거치고,
@@ -185,6 +186,7 @@ public final class ShopCatalog {
             ModItems.PROPELLER_HAT,
             ModItems.HALO,
             ModItems.CROWN,
+            ModItems.UMBRELLA,
             ModItems.FOOTSTEP_CHARM,
             ModItems.REINFORCE_HAMMER);
 
@@ -579,6 +581,13 @@ public final class ShopCatalog {
         prices.put(ModItems.CROWN, 500_000L);
         for (Item ears : ModItems.ANIMAL_EARS) {
             prices.put(ears, 50_000L);
+        }
+
+        // 우산 5만. 깃발 한 색 3만 · 무지개 9만 — 바람개비(5만/15만)보다 한 단계 싸게.
+        // 들고 있어야만 보이는 물건이라 머리 코스메틱보다 덜 눈에 띈다.
+        prices.put(ModItems.UMBRELLA, 50_000L);
+        for (Item flag : ModItems.FLAGS) {
+            prices.put(flag, flag == ModItems.FLAG_RAINBOW ? 90_000L : 30_000L);
         }
 
         // 강화 망치 1만 — 추가 강화의 코인 비용이 전부 여기 들어 있다(단계마다 1·3·8개).
