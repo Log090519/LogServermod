@@ -98,12 +98,23 @@ public final class ModItems {
             new Item.Properties().component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true), 1,
             List.of("인벤토리에 있으면 걸을 때 발자국이 남습니다.", "우클릭 - 파티클 고르기 · 켜고 끄기"));
 
+    // =========================
+    // 강화 망치 — 인챈트를 바닐라 최대 레벨 너머로 올린다
+    //
+    // 보조 손에 들고 모루를 우클릭하면 추가 강화 창이 열린다(강화석 + 마법부여대와 같은 규칙).
+    // 코인은 망치를 살 때 빠진다 — 강화 자체는 망치와 경험치만 쓴다. 기능은 kr.servermod.reinforce.
+    // =========================
+
+    public static final Item REINFORCE_HAMMER = register(
+            "reinforce_hammer", "강화 망치", ChatFormatting.GOLD,
+            List.of("보조 손에 들고 모루를 우클릭하면", "주 손 도구의 인챈트를 최대 레벨 너머로 강화합니다."));
+
     private ModItems() {
     }
 
     /** 정적 필드 초기화를 강제해 등록을 일으킨다. 모드 초기화에서 한 번 부른다. */
     public static void init() {
-        ServerMod.LOGGER.info("아이템을 등록했습니다: 강화석 3종, 바람개비 {}종, 프로펠러 모자, 발자국 부적.",
+        ServerMod.LOGGER.info("아이템을 등록했습니다: 강화석 3종, 바람개비 {}종, 프로펠러 모자, 발자국 부적, 강화 망치.",
                 PINWHEELS.size());
     }
 

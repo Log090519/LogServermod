@@ -460,6 +460,7 @@ public final class BuyGui {
 
             entries().forEach((slot, entry) -> gui.set(slot, switch (entry) {
                 case ShopCatalog.SpecialGroup group -> groupCard(player, group);
+                case Item item when stackable(item) -> card(shop, item, coins);
                 case Item item -> specialCard(shop, player, item, coins);
                 default -> ItemStack.EMPTY;
             }));
@@ -508,10 +509,19 @@ public final class BuyGui {
 
             switch (entries().get(slot)) {
                 case ShopCatalog.SpecialGroup group -> gui.setPage(new SpecialGroupPage(shop, group, this));
+                case Item item when stackable(item) -> buyOrAsk(player, gui, shop, item, rightClick, this);
                 case Item item -> gui.setPage(new Confirm(shop, item, this));
                 case null, default -> {
                 }
             }
+        }
+
+        /**
+         * 겹쳐지는 소모품(강화 망치)은 여러 개씩 사므로 수량 선택을 쓴다. 한 개씩만 갖는
+         * 코스메틱은 비싸고 되돌릴 수 없어서 구매 확인을 거친다.
+         */
+        private static boolean stackable(Item item) {
+            return item.getDefaultMaxStackSize() > 1;
         }
     }
 
@@ -758,20 +768,30 @@ public final class BuyGui {
         return slots;
     }
 
-    /** 진열 한 칸 — 이름, 가격, 좌클릭 1개 / 우클릭 수량. */
+    /**
+     * 진열 한 칸 — 이름, 가격, 좌클릭 1개 / 우클릭 수량.
+     *
+     * <p>아이템에 자기 설명이 있으면(강화 망치 등 모드 아이템) 맨 위에 붙인다. 바닐라 블록은
+     * 설명이 없어서 그대로다. 이름 색도 모드 아이템은 제 색을 쓴다.
+     */
     private static ItemStack card(ShopManager shop, Item item, long coins) {
 
-        return GuiItems.of(item,
-                ShopCatalog.buyName(item).copy().withStyle(ChatFormatting.WHITE),
-                List.of(
-                        GuiItems.blank(),
-                        priceLine("구매 가격: ", shop.buyPrice(item), coins),
-                        GuiItems.blank(),
-                        GuiItems.text("좌클릭 ", ChatFormatting.GREEN)
-                                .copy().append(GuiItems.gray("- 1개 구매")),
-                        GuiItems.text("우클릭 ", ChatFormatting.AQUA)
-                                .copy().append(GuiItems.gray("- 수량 선택"))
-                ));
+        List<Component> lore = new ArrayList<>(description(item));
+        boolean described = !lore.isEmpty();
+
+        lore.add(GuiItems.blank());
+        lore.add(priceLine("구매 가격: ", shop.buyPrice(item), coins));
+        lore.add(GuiItems.blank());
+        lore.add(GuiItems.text("좌클릭 ", ChatFormatting.GREEN)
+                .copy().append(GuiItems.gray("- 1개 구매")));
+        lore.add(GuiItems.text("우클릭 ", ChatFormatting.AQUA)
+                .copy().append(GuiItems.gray("- 수량 선택")));
+
+        Component name = described
+                ? ShopCatalog.buyName(item)
+                : ShopCatalog.buyName(item).copy().withStyle(ChatFormatting.WHITE);
+
+        return GuiItems.of(item, name, lore);
     }
 
     /** 좌클릭이면 하나 사고 그 자리에서 갱신, 우클릭이면 수량 화면으로. */

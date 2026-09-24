@@ -14,6 +14,7 @@ import kr.servermod.plot.PlotManager;
 import kr.servermod.plot.PlotProtection;
 import kr.servermod.quest.QuestCommand;
 import kr.servermod.quest.QuestManager;
+import kr.servermod.reinforce.ReinforceManager;
 import kr.servermod.shop.SellLedger;
 import kr.servermod.shop.ShopManager;
 import net.fabricmc.api.EnvType;
@@ -42,6 +43,7 @@ public class ServerMod implements ModInitializer {
     private NpcManager npcManager;
     private final EnchantManager enchantManager = new EnchantManager();
     private final FootstepManager footstepManager = new FootstepManager();
+    private final ReinforceManager reinforceManager = new ReinforceManager();
 
     @Override
     public void onInitialize() {
@@ -87,6 +89,7 @@ public class ServerMod implements ModInitializer {
             // 안내 주민은 월드가 열린 뒤에 세운다
             npcManager.onServerStarted(server);
             footstepManager.onServerStarted(server);
+            reinforceManager.onServerStarted(server);
         });
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> database.disconnect());
@@ -105,6 +108,7 @@ public class ServerMod implements ModInitializer {
         enchantManager.register();
         npcManager.register();
         footstepManager.register();
+        reinforceManager.register();
 
         // 접속 시 플레이어 레코드 확보 + 이름 갱신 (레거시 PlayerListener 와 동일한 역할)
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {

@@ -176,9 +176,14 @@ public final class ShopCatalog {
     public static final List<SpecialGroup> SPECIAL_GROUPS = List.of(
             new SpecialGroup("바람개비", ModItems.PINWHEEL_RAINBOW, ModItems.PINWHEELS));
 
+    /**
+     * 낱개로 놓는 특수 아이템. 한 개씩만 사는 코스메틱(겹쳐지지 않는 것)은 구매 확인을 거치고,
+     * 강화 망치처럼 겹쳐지는 소모품은 건축자재처럼 좌클릭 1개 / 우클릭 수량으로 산다.
+     */
     public static final List<Item> SPECIAL_SINGLES = List.of(
             ModItems.PROPELLER_HAT,
-            ModItems.FOOTSTEP_CHARM);
+            ModItems.FOOTSTEP_CHARM,
+            ModItems.REINFORCE_HAMMER);
 
     public static final List<Item> SPECIAL = Stream.concat(
                     SPECIAL_GROUPS.stream().flatMap(group -> group.items().stream()),
@@ -563,6 +568,10 @@ public final class ShopCatalog {
         // 발자국 부적 5만 — 파티클 아홉 종을 하나로 다 쓸 수 있다.
         prices.put(ModItems.PROPELLER_HAT, 100_000L);
         prices.put(ModItems.FOOTSTEP_CHARM, 50_000L);
+
+        // 강화 망치 1만 — 추가 강화의 코인 비용이 전부 여기 들어 있다(단계마다 1·3·8개).
+        // 강화 자체는 코인을 안 쓴다. 망치로 사두게 해서 코인이 빠지는 곳을 상점 하나로 모았다.
+        prices.put(ModItems.REINFORCE_HAMMER, 10_000L);
 
         // 건축자재 — 주당 3만(시즌 30만)을 여기서 쓰도록 잡았다. 유리 3,000개, 콘크리트
         // 1,200개, 푸른 얼음 300개가 각각 한 주치다. 5,000블록짜리 건축 하나가 2~3주치.
