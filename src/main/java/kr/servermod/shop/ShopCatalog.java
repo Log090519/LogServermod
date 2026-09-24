@@ -522,7 +522,12 @@ public final class ShopCatalog {
      * 값이 비싼 이유가 구하기 어려워서이므로, 개수를 같게 두면 광물만 파는 게 답이 된다.
      *
      * <p>어류와 야생 작물은 {@link #QUOTA_GROUPS} 로 묶여 있어서, 여기 적은 값이
-     * <b>묶음 전체의 구간</b>이다. 네 줄에 40 이 적혀 있어도 세는 칸은 하나다.
+     * <b>묶음 전체의 구간</b>이다. 네 줄에 32 가 적혀 있어도 세는 칸은 하나다.
+     *
+     * <p><b>전부 2의 거듭제곱(16·32·64·128)이다</b>(0.18.1, 사용자 요청). 120·70·48 처럼 적혀 있으면
+     * "몇 묶음 팔면 되나"를 매번 셈해야 해서 불편했다. 구간 경계가 구간의 1·2·4·8·16배라
+     * 이렇게 두면 모든 경계가 한 묶음(64)의 배수나 약수로 떨어진다. 값은 위의 700~1,000 원칙에
+     * 가장 가까운 쪽으로 골랐고, 금·어류는 농장으로 무한히 나오는 품목이라 낮은 쪽을 택했다.
      *
      * <p>여기 없는 품목은 누진이 걸리지 않고 언제나 제값이다. 새 품목을 판매 목록에
      * 넣을 때 여기에도 넣어야 한다.
@@ -530,28 +535,28 @@ public final class ShopCatalog {
     public static Map<Item, Integer> defaultQuotas() {
         Map<Item, Integer> quotas = new LinkedHashMap<>();
 
-        quotas.put(Items.WHEAT, 120);
-        quotas.put(Items.CARROT, 120);
-        quotas.put(Items.POTATO, 120);
-        quotas.put(CABBAGE, 60);
-        quotas.put(TOMATO, 70);
-        quotas.put(ONION, 80);
-        quotas.put(RICE_PANICLE, 70);
+        quotas.put(Items.WHEAT, 128);
+        quotas.put(Items.CARROT, 128);
+        quotas.put(Items.POTATO, 128);
+        quotas.put(CABBAGE, 64);
+        quotas.put(TOMATO, 64);
+        quotas.put(ONION, 64);
+        quotas.put(RICE_PANICLE, 64);
 
         // 아래 둘은 묶음이라 값이 일곱 줄·네 줄이어도 세는 칸은 하나다.
-        // 40 은 "대구 40마리"가 아니라 "어종을 다 합쳐 40마리"라는 뜻이다.
+        // 32 는 "대구 32마리"가 아니라 "어종을 다 합쳐 32마리"라는 뜻이다.
         for (Item wild : WILD) {
             quotas.put(wild, 32);
         }
 
         for (Item fish : FISH) {
-            quotas.put(fish, 40);
+            quotas.put(fish, 32);
         }
 
-        quotas.put(Items.IRON_INGOT, 48);
-        quotas.put(Items.GOLD_INGOT, 40);
-        quotas.put(Items.EMERALD, 28);
-        quotas.put(Items.DIAMOND, 20);
+        quotas.put(Items.IRON_INGOT, 64);
+        quotas.put(Items.GOLD_INGOT, 32);
+        quotas.put(Items.EMERALD, 32);
+        quotas.put(Items.DIAMOND, 16);
 
         return quotas;
     }
