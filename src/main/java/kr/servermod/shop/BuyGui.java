@@ -28,7 +28,8 @@ import java.util.UUID;
  * <pre>
  *   구매 ─┬─ 건축자재 ─┬─ 기본 자재 · 목재 · 구리 · 조명·장식 · 특수 블록 ──► 진열 ──► 수량
  *         │            └─ 색 블록 ──► 종류 다섯 ──► 색 구매 ◄──► 색 고르기
- *         ├─ 특수 아이템 ──► 구매 확인
+ *         ├─ 특수 아이템 ─┬─ 바람개비 ──► 여덟 색 ──► 구매 확인
+ *         │               └─ 모자 · 부적 ──► 구매 확인
  *         └─ 기타 (씨앗) ──► 진열 ──► 수량
  * </pre>
  *
@@ -237,7 +238,9 @@ public final class BuyGui {
         @Override
         public void build(ServerPlayer player, ChestGui gui) {
 
-            shelf(rows).forEach((slot, item) -> gui.set(slot, card(shop, item)));
+            long coins = shop.coins(player);
+
+            shelf(rows).forEach((slot, item) -> gui.set(slot, card(shop, item, coins)));
 
             gui.set(SLOT_BACK, backButton());
         }
@@ -285,6 +288,8 @@ public final class BuyGui {
         @Override
         public void build(ServerPlayer player, ChestGui gui) {
 
+            long coins = shop.coins(player);
+
             shelf(List.of(ShopCatalog.COLOR_BLOCKS)).forEach((slot, kind) -> {
 
                 Item item = kind.pick(chosenColor(player, kind));
@@ -293,7 +298,7 @@ public final class BuyGui {
                         ShopCatalog.buyName(item).copy().withStyle(ChatFormatting.WHITE),
                         List.of(
                                 GuiItems.blank(),
-                                priceLine("구매 가격: ", shop.buyPrice(item)),
+                                priceLine("구매 가격: ", shop.buyPrice(item), coins),
                                 GuiItems.blank(),
                                 GuiItems.text("클릭 ", ChatFormatting.GREEN)
                                         .copy().append(GuiItems.gray("- 16색 중에서 사기"))
@@ -345,7 +350,7 @@ public final class BuyGui {
 
             DyeColor color = chosenColor(player, kind);
 
-            gui.set(SLOT_ITEM, card(shop, kind.pick(color)));
+            gui.set(SLOT_ITEM, card(shop, kind.pick(color), shop.coins(player)));
 
             // 염료 아이콘이 지금 색을 보여준다 — 이름을 안 읽어도 무슨 색인지 보이게
             gui.set(SLOT_PICK, GuiItems.of(Items.DYE.pick(color),
@@ -398,6 +403,7 @@ public final class BuyGui {
         public void build(ServerPlayer player, ChestGui gui) {
 
             DyeColor current = chosenColor(player, kind);
+            long coins = shop.coins(player);
 
             shelf(COLOR_ROWS).forEach((slot, color) -> {
 
@@ -409,7 +415,7 @@ public final class BuyGui {
                                 .withStyle(selected ? ChatFormatting.GOLD : ChatFormatting.WHITE),
                         List.of(
                                 GuiItems.blank(),
-                                priceLine("구매 가격: ", shop.buyPrice(item)),
+                                priceLine("구매 가격: ", shop.buyPrice(item), coins),
                                 GuiItems.blank(),
                                 selected
                                         ? GuiItems.text("선택됨", ChatFormatting.GREEN)
@@ -453,6 +459,9 @@ public final class BuyGui {
     /**
      * 코인으로만 살 수 있는 모드 전용 물건 — 바람개비, 프로펠러 모자, 발자국 부적.
      *
+     * <p>가운데 줄에 묶음(바람개비)이 먼저, 낱개가 뒤에 놓인다. 묶음은 누르면 펼쳐진다 —
+     * 색만 다른 여덟 개가 한 화면을 차지하면 다른 물건이 묻혔다.
+     *
      * <p>한 개에 수만 코인이라 씨앗처럼 좌클릭 한 번에 사지게 두지 않는다. 누르면 확인
      * 화면으로 넘어간다 — 15만짜리를 잘못 눌러 날리면 되돌릴 방법이 없다. 수량 선택도
      * 없다. 하나씩 사는 물건이다.
@@ -473,32 +482,50 @@ public final class BuyGui {
         @Override
         public void build(ServerPlayer player, ChestGui gui) {
 
-            // 윗줄 바람개비 여덟, 아랫줄 모자·부적
-            shelf(ShopCatalog.SPECIAL_ROWS).forEach((slot, item) -> gui.set(slot, card(player, item)));
+            long coins = shop.coins(player);
+
+            entries().forEach((slot, entry) -> gui.set(slot, switch (entry) {
+                case ShopCatalog.SpecialGroup group -> groupCard(player, group);
+                case Item item -> specialCard(shop, player, item, coins);
+                default -> ItemStack.EMPTY;
+            }));
 
             gui.set(SLOT_BACK, backButton());
         }
 
-        /** 진열 한 칸 — 아이템 자신의 설명 + 가격 + 보유 여부. */
-        private ItemStack card(ServerPlayer player, Item item) {
+        /** 묶음 먼저, 낱개 뒤 — 한 줄에. */
+        private static Map<Integer, Object> entries() {
 
-            // 설명은 아이템 자신의 것을 쓴다 — 바람개비·모자·부적이 다 다르다
-            List<Component> lore = new ArrayList<>(description(item));
+            List<Object> entries = new ArrayList<>(ShopCatalog.SPECIAL_GROUPS);
+            entries.addAll(ShopCatalog.SPECIAL_SINGLES);
+
+            return shelf(List.of(entries));
+        }
+
+        /** 묶음 한 칸 — 몇 종인지, 얼마인지, 몇 개 모았는지. */
+        private ItemStack groupCard(ServerPlayer player, ShopCatalog.SpecialGroup group) {
+
+            List<Item> items = group.items();
+
+            long cheapest = items.stream().mapToLong(shop::buyPrice).min().orElse(0);
+            long dearest = items.stream().mapToLong(shop::buyPrice).max().orElse(0);
+            long owned = items.stream().filter(item -> shop.countItems(player, item) > 0).count();
+
+            // 설명은 묶음 첫 물건 것을 빌린다 — 색만 다르고 하는 일은 같다
+            List<Component> lore = new ArrayList<>(description(items.getFirst()));
 
             lore.add(GuiItems.blank());
-            lore.add(priceLine("구매 가격: ", shop.buyPrice(item)));
-
-            // 모으는 물건이라 뭘 이미 가졌는지 보여준다
-            if (shop.countItems(player, item) > 0) {
-                lore.add(GuiItems.text("보유 중", ChatFormatting.GREEN));
-            }
-
+            lore.add(GuiItems.text("가격: ", ChatFormatting.YELLOW).copy()
+                    .append(Component.literal((cheapest == dearest ? cheapest + "" : cheapest + " ~ " + dearest)
+                            + " 코인").withStyle(ChatFormatting.WHITE)));
+            lore.add(GuiItems.gray("모은 것: ").copy()
+                    .append(Component.literal(owned + " / " + items.size())
+                            .withStyle(owned == items.size() ? ChatFormatting.GREEN : ChatFormatting.WHITE)));
             lore.add(GuiItems.blank());
             lore.add(GuiItems.text("클릭 ", ChatFormatting.GREEN)
-                    .copy().append(GuiItems.gray("- 구매")));
+                    .copy().append(GuiItems.gray("- 둘러보기")));
 
-            // 이름 색을 덮어쓰지 않는다 — 바람개비·모자는 이름 자체가 제 색이다
-            return GuiItems.of(item, ShopCatalog.buyName(item), lore);
+            return GuiItems.of(group.icon(), GuiItems.text(group.name(), ChatFormatting.GOLD), lore);
         }
 
         @Override
@@ -509,12 +536,80 @@ public final class BuyGui {
                 return;
             }
 
-            Item item = shelf(ShopCatalog.SPECIAL_ROWS).get(slot);
-
-            if (item != null) {
-                gui.setPage(new Confirm(shop, item));
+            switch (entries().get(slot)) {
+                case ShopCatalog.SpecialGroup group -> gui.setPage(new SpecialGroupPage(shop, group, this));
+                case Item item -> gui.setPage(new Confirm(shop, item, this));
+                case null, default -> {
+                }
             }
         }
+    }
+
+    /** 묶음을 펼친 화면 — 바람개비 여덟 색. */
+    private static final class SpecialGroupPage implements GuiPage {
+
+        private final ShopManager shop;
+        private final ShopCatalog.SpecialGroup group;
+        private final GuiPage back;
+
+        private SpecialGroupPage(ShopManager shop, ShopCatalog.SpecialGroup group, GuiPage back) {
+            this.shop = shop;
+            this.group = group;
+            this.back = back;
+        }
+
+        @Override
+        public Component title() {
+            return Component.literal("구매 - " + group.name());
+        }
+
+        @Override
+        public void build(ServerPlayer player, ChestGui gui) {
+
+            long coins = shop.coins(player);
+
+            shelf(List.of(group.items()))
+                    .forEach((slot, item) -> gui.set(slot, specialCard(shop, player, item, coins)));
+
+            gui.set(SLOT_BACK, backButton());
+        }
+
+        @Override
+        public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
+
+            if (slot == SLOT_BACK) {
+                gui.setPage(back);
+                return;
+            }
+
+            Item item = shelf(List.of(group.items())).get(slot);
+
+            if (item != null) {
+                gui.setPage(new Confirm(shop, item, this));
+            }
+        }
+    }
+
+    /** 특수 아이템 한 칸 — 아이템 자신의 설명 + 가격 + 보유 여부. */
+    private static ItemStack specialCard(ShopManager shop, ServerPlayer player, Item item, long coins) {
+
+        // 설명은 아이템 자신의 것을 쓴다 — 바람개비·모자·부적이 다 다르다
+        List<Component> lore = new ArrayList<>(description(item));
+
+        lore.add(GuiItems.blank());
+        lore.add(priceLine("구매 가격: ", shop.buyPrice(item), coins));
+
+        // 모으는 물건이라 뭘 이미 가졌는지 보여준다
+        if (shop.countItems(player, item) > 0) {
+            lore.add(GuiItems.text("보유 중", ChatFormatting.GREEN));
+        }
+
+        lore.add(GuiItems.blank());
+        lore.add(GuiItems.text("클릭 ", ChatFormatting.GREEN)
+                .copy().append(GuiItems.gray("- 구매")));
+
+        // 이름 색을 덮어쓰지 않는다 — 바람개비·모자는 이름 자체가 제 색이다
+        return GuiItems.of(item, ShopCatalog.buyName(item), lore);
     }
 
     /** 비싼 물건 구매 확인. 강화석 가공 확인과 같은 배치 — 확정 11 / 정보 13 / 취소 15. */
@@ -526,10 +621,12 @@ public final class BuyGui {
 
         private final ShopManager shop;
         private final Item item;
+        private final GuiPage back;
 
-        private Confirm(ShopManager shop, Item item) {
+        private Confirm(ShopManager shop, Item item, GuiPage back) {
             this.shop = shop;
             this.item = item;
+            this.back = back;
         }
 
         @Override
@@ -547,7 +644,7 @@ public final class BuyGui {
             List<Component> info = new ArrayList<>();
 
             info.add(GuiItems.blank());
-            info.add(priceLine("가격: ", price));
+            info.add(priceLine("가격: ", price, coins));
             info.add(GuiItems.gray("보유 코인: ")
                     .copy().append(Component.literal(coins + " 코인")
                             .withStyle(affordable ? ChatFormatting.WHITE : ChatFormatting.RED)));
@@ -573,9 +670,9 @@ public final class BuyGui {
             switch (slot) {
                 case SLOT_CONFIRM -> {
                     buy(player, shop, item, 1);
-                    gui.setPage(new Special(shop));
+                    gui.setPage(back);
                 }
-                case SLOT_CANCEL -> gui.setPage(new Special(shop));
+                case SLOT_CANCEL -> gui.setPage(back);
                 default -> {
                 }
             }
@@ -625,22 +722,22 @@ public final class BuyGui {
         public void build(ServerPlayer player, ChestGui gui) {
 
             long price = shop.buyPrice(item);
+            long coins = shop.coins(player);
 
             gui.set(SLOT_INFO, GuiItems.of(item,
                     ShopCatalog.buyName(item).copy().withStyle(ChatFormatting.WHITE),
                     List.of(
-                            priceLine("개당 가격: ", price),
+                            priceLine("개당 가격: ", price, coins),
                             GuiItems.gray("보유 코인: ").copy()
-                                    .append(Component.literal(shop.coins(player) + " 코인")
+                                    .append(Component.literal(coins + " 코인")
                                             .withStyle(ChatFormatting.WHITE))
                     )));
 
+            // 합계마다 살 수 있는지 색이 갈린다 — 16개는 초록인데 256개는 빨강일 수 있다
             for (Option option : OPTIONS) {
                 gui.set(option.slot(), GuiItems.of(option.icon(),
                         GuiItems.text(option.amount() + "개 구매", ChatFormatting.YELLOW),
-                        List.of(GuiItems.gray("합계: ").copy()
-                                .append(Component.literal(price * option.amount() + " 코인")
-                                        .withStyle(ChatFormatting.WHITE)))));
+                        List.of(priceLine("합계: ", price * option.amount(), coins))));
             }
 
             gui.set(SLOT_BACK, backButton());
@@ -692,13 +789,13 @@ public final class BuyGui {
     }
 
     /** 진열 한 칸 — 이름, 가격, 좌클릭 1개 / 우클릭 수량. */
-    private static ItemStack card(ShopManager shop, Item item) {
+    private static ItemStack card(ShopManager shop, Item item, long coins) {
 
         return GuiItems.of(item,
                 ShopCatalog.buyName(item).copy().withStyle(ChatFormatting.WHITE),
                 List.of(
                         GuiItems.blank(),
-                        priceLine("구매 가격: ", shop.buyPrice(item)),
+                        priceLine("구매 가격: ", shop.buyPrice(item), coins),
                         GuiItems.blank(),
                         GuiItems.text("좌클릭 ", ChatFormatting.GREEN)
                                 .copy().append(GuiItems.gray("- 1개 구매")),
@@ -721,9 +818,14 @@ public final class BuyGui {
         gui.refresh();
     }
 
-    private static Component priceLine(String label, long price) {
+    /**
+     * "구매 가격: N 코인". 값은 지금 코인으로 살 수 있으면 초록, 모자라면 빨강 —
+     * 설명을 끝까지 안 읽어도 살 수 있는 것만 눈에 들어오게(2026-09-24 사용자 요청).
+     */
+    private static Component priceLine(String label, long price, long coins) {
         return GuiItems.text(label, ChatFormatting.YELLOW).copy()
-                .append(Component.literal(price + " 코인").withStyle(ChatFormatting.WHITE));
+                .append(Component.literal(price + " 코인")
+                        .withStyle(coins >= price ? ChatFormatting.GREEN : ChatFormatting.RED));
     }
 
     private static ItemStack backButton() {

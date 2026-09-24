@@ -159,20 +159,31 @@ public final class ShopCatalog {
             Stream.of(ORES, CROPS, WILD, FISH).flatMap(List::stream).toList();
 
     /**
-     * 특수 아이템 — 코인으로만 살 수 있는 모드 전용 물건. 화면에 줄 단위로 깐다.
+     * 색·종류가 여럿인 특수 아이템 묶음. 구매 화면에서 한 칸으로 접혀 있다가 누르면 펼쳐진다
+     * — 건축자재를 카테고리로 나눈 것과 같다(2026-09-24 사용자 요청).
+     */
+    public record SpecialGroup(String name, Item icon, List<Item> items) {
+    }
+
+    /**
+     * 특수 아이템 — 코인으로만 살 수 있는 모드 전용 물건.
      *
-     * <p>한 줄에 아홉 칸이라 바람개비 여덟 종이 한 줄을 다 쓴다. 모자·부적은 다음 줄.
-     * 새 코스메틱을 넣을 때는 여기 줄에 붙이거나 줄을 늘린다 — 화면이 세 줄이라
-     * 뒤로가기 칸(22)이 있는 마지막 줄을 빼면 두 줄까지다.
+     * <p>화면 가운데 줄에 묶음 먼저, 낱개가 뒤에 한 칸씩 놓인다. 한 줄이 아홉 칸이라 묶음과
+     * 낱개를 합쳐 아홉 개까지다. 바람개비처럼 색만 다른 것이 늘어나면 묶음으로 넣을 것.
      *
      * <p>코스메틱이라 한 번 사면 끝이다. 소모처로는 약한 대신 비싸게 받는다.
      */
-    public static final List<List<Item>> SPECIAL_ROWS = List.of(
-            ModItems.PINWHEELS,
-            List.of(ModItems.PROPELLER_HAT, ModItems.FOOTSTEP_CHARM));
+    public static final List<SpecialGroup> SPECIAL_GROUPS = List.of(
+            new SpecialGroup("바람개비", ModItems.PINWHEEL_RAINBOW, ModItems.PINWHEELS));
 
-    public static final List<Item> SPECIAL =
-            SPECIAL_ROWS.stream().flatMap(List::stream).toList();
+    public static final List<Item> SPECIAL_SINGLES = List.of(
+            ModItems.PROPELLER_HAT,
+            ModItems.FOOTSTEP_CHARM);
+
+    public static final List<Item> SPECIAL = Stream.concat(
+                    SPECIAL_GROUPS.stream().flatMap(group -> group.items().stream()),
+                    SPECIAL_SINGLES.stream())
+            .toList();
 
     // =========================
     // 건축자재 (구매 전용)
