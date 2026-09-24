@@ -2,6 +2,7 @@ package kr.servermod;
 
 import kr.servermod.coin.CoinCommand;
 import kr.servermod.coin.CoinManager;
+import kr.servermod.consumable.ReturnScrollManager;
 import kr.servermod.cosmetic.FootstepManager;
 import kr.servermod.cosmetic.ModParticles;
 import kr.servermod.cosmetic.WandManager;
@@ -51,6 +52,7 @@ public class ServerMod implements ModInitializer {
     private final FootstepManager footstepManager = new FootstepManager();
     private final ReinforceManager reinforceManager = new ReinforceManager();
     private final WandManager wandManager = new WandManager();
+    private final ReturnScrollManager returnScrolls = new ReturnScrollManager();
 
     @Override
     public void onInitialize() {
@@ -100,6 +102,7 @@ public class ServerMod implements ModInitializer {
             footstepManager.onServerStarted(server);
             reinforceManager.onServerStarted(server);
             nameStyles.onServerStarted(server);
+            returnScrolls.onServerStarted(server);
         });
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> database.disconnect());
@@ -111,6 +114,7 @@ public class ServerMod implements ModInitializer {
             npcManager.tick();
             questManager.tick();
             footstepManager.tick();
+            returnScrolls.tick();
         });
 
         new PlotProtection(plotManager).register();
@@ -121,6 +125,7 @@ public class ServerMod implements ModInitializer {
         reinforceManager.register();
         wandManager.register();
         nameStyles.register();
+        returnScrolls.register();
 
         // 업적 칭호 — 해낸 순간 저절로 들어온다. 새 퀘스트가 생기면 여기에 더 건다.
         reinforceManager.onMaxed(player -> nameStyles.grant(player.getUUID(), TitleCatalog.BLACKSMITH));

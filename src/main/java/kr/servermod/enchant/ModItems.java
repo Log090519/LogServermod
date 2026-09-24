@@ -15,9 +15,17 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.level.Level;
 
 import java.util.List;
+import java.util.function.BiFunction;
 
 /**
  * 모드가 추가하는 아이템.
@@ -154,6 +162,36 @@ public final class ModItems {
             "reinforce_hammer", "강화 망치", ChatFormatting.GOLD,
             List.of("보조 손에 들고 모루를 우클릭하면", "주 손 도구의 인챈트를 최대 레벨 너머로 강화합니다."));
 
+    // =========================
+    // 특수 소모품 — 귀환 주문서, 경험치 병
+    // =========================
+
+    /** 기능은 kr.servermod.consumable.ReturnScrollManager (우클릭 → 스폰/침대 고르기 → 3초 뒤 이동). */
+    public static final Item RETURN_SCROLL = register(
+            "return_scroll", Component.literal("귀환 주문서").withStyle(style -> style.withColor(0x8FA8FF)), 64,
+            List.of("우클릭 - 스폰이나 내 침대로 돌아갑니다", "3초 동안 움직이거나 맞으면 취소됩니다.",
+                    "도착해야 한 장이 사라집니다."));
+
+    /** 한 병에 오르는 레벨. 강화·마법부여대·모루 비용이 전부 레벨이라 점수가 아니라 레벨로 준다. */
+    public static final int EXP_BOTTLE_LEVELS = 5;
+
+    /**
+     * 바닐라 경험치 병(던지면 구슬 3~11개가 랜덤으로)과 다르다 — 마시면 정해진 레벨이 바로 오른다
+     * (사용자: "우리가 아는 아이템 형식이 아니라 따로"). 마시는 모션은 바닐라 소모 컴포넌트가 그린다.
+     */
+    public static final Item EXP_BOTTLE = register(
+            "exp_bottle", Component.literal("경험치 병").withStyle(style -> style.withColor(0x9CFF5A)),
+            new Item.Properties()
+                    .component(DataComponents.CONSUMABLE, Consumable.builder()
+                            .consumeSeconds(1.0f)
+                            .animation(ItemUseAnimation.DRINK)
+                            .sound(SoundEvents.GENERIC_DRINK)
+                            .hasConsumeParticles(false)
+                            .build())
+                    .component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true),
+            64, List.of("마시면 레벨이 " + EXP_BOTTLE_LEVELS + " 오릅니다."),
+            ExpBottleItem::new);
+
     private ModItems() {
     }
 
@@ -163,7 +201,7 @@ public final class ModItems {
         registerCreativeTab();
 
         ServerMod.LOGGER.info("아이템을 등록했습니다: 강화석 3종, 바람개비 {}종, 머리 코스메틱 {}종, "
-                + "지팡이 2종, 발자국 부적, 강화 망치.", PINWHEELS.size(), 3 + ANIMAL_EARS.size());
+                + "지팡이 2종, 발자국 부적, 강화 망치, 귀환 주문서, 경험치 병.", PINWHEELS.size(), 3 + ANIMAL_EARS.size());
     }
 
     /**
@@ -248,11 +286,17 @@ public final class ModItems {
 
     private static Item register(String path, Component name, Item.Properties properties,
                                  int maxStack, List<String> lore) {
+        return register(path, name, properties, maxStack, lore, NamedItem::new);
+    }
+
+    private static Item register(String path, Component name, Item.Properties properties,
+                                 int maxStack, List<String> lore,
+                                 BiFunction<Item.Properties, Component, Item> factory) {
 
         ResourceKey<Item> key = ResourceKey.create(Registries.ITEM,
                 Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, path));
 
-        Item item = new NamedItem(properties
+        Item item = factory.apply(properties
                 .setId(key)
                 .stacksTo(maxStack)
                 .component(DataComponents.LORE, new ItemLore(lore.stream()
@@ -280,7 +324,7 @@ public final class ModItems {
      * (강화석 하늘색 / 파편 노랑 / 가공 보라)을 살리려고 {@link #getName} 을 덮었다.
      * 모루로 이름을 바꾸면 CUSTOM_NAME 이 먼저 걸리므로 그쪽은 그대로 동작한다.
      */
-    private static final class NamedItem extends Item {
+    private static class NamedItem extends Item {
 
         private final Component name;
 
@@ -292,6 +336,26 @@ public final class ModItems {
         @Override
         public Component getName(ItemStack stack) {
             return name;
+        }
+    }
+
+    /** 다 마시면 레벨을 올린다. 병을 줄이는 건 바닐라 소모 컴포넌트가 한다(super). */
+    private static final class ExpBottleItem extends NamedItem {
+
+        private ExpBottleItem(Properties properties, Component name) {
+            super(properties, name);
+        }
+
+        @Override
+        public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
+
+            if (entity instanceof ServerPlayer player) {
+                player.giveExperienceLevels(EXP_BOTTLE_LEVELS);
+                level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.0f);
+            }
+
+            return super.finishUsingItem(stack, level, entity);
         }
     }
 }

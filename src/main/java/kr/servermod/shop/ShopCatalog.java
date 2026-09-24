@@ -193,7 +193,9 @@ public final class ShopCatalog {
     public static final List<Item> SPECIAL_CONSUMABLES = List.of(
             ModItems.REINFORCE_HAMMER,
             ModItems.FIREWORK_WAND,
-            ModItems.BUBBLE_WAND);
+            ModItems.BUBBLE_WAND,
+            ModItems.RETURN_SCROLL,
+            ModItems.EXP_BOTTLE);
 
     public static final List<Item> SPECIAL = Stream.of(
                     SPECIAL_GROUPS.stream().flatMap(group -> group.items().stream()),
@@ -597,6 +599,13 @@ public final class ShopCatalog {
         // 강화 망치 1만 — 추가 강화의 코인 비용이 전부 여기 들어 있다(단계마다 1·3·8개).
         // 강화 자체는 코인을 안 쓴다. 망치로 사두게 해서 코인이 빠지는 곳을 상점 하나로 모았다.
         prices.put(ModItems.REINFORCE_HAMMER, 10_000L);
+
+        // 귀환 주문서 5천(사용자 지정) — 하루 목표 수입(1만)의 절반. 걸어가면 공짜라 편의값이다.
+        prices.put(ModItems.RETURN_SCROLL, 5_000L);
+
+        // 경험치 병 한 병 5레벨에 3천 — 강화 1단계(30레벨)면 6병 1.8만, 망치 값(1만)보다 조금 비싸다.
+        // 몹 사냥으로 모으면 공짜라, 시간을 코인으로 사는 값이다.
+        prices.put(ModItems.EXP_BOTTLE, 3_000L);
 
         // 건축자재 — 주당 3만(시즌 30만)을 여기서 쓰도록 잡았다. 유리 3,000개, 콘크리트
         // 1,200개, 푸른 얼음 300개가 각각 한 주치다. 5,000블록짜리 건축 하나가 2~3주치.
