@@ -9,7 +9,9 @@
     "ItemEntityPickupMixin",
     "ItemStackCorrectToolMixin",
     "LivingEntityDamageMixin",
-    "PlayerDestroySpeedMixin"
+    "PlayerDestroySpeedMixin",
+    "PlayerDisplayNameMixin",
+    "ServerPlayerTabNameMixin"
   ],
   "injectors": {
     "defaultRequire": 1

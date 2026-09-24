@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * 4x8 = 32개 구획의 소유권과 경계 블록을 관리한다.
@@ -62,6 +63,10 @@ public class PlotManager {
     private final CoinManager coinManager;
 
     private final Map<Integer, Plot> plots = new HashMap<>();
+
+    /** 부지가 누군가에게 넘어간 뒤(구매·낙찰·관리자 지정). 업적 칭호([지주])가 여기 걸린다. */
+    private Consumer<UUID> onAcquired = owner -> {
+    };
 
     /** 반납 시 초기화할 좌표를 쌓아두고 틱마다 조금씩 비운다. */
     private final Deque<int[]> resetQueue = new ArrayDeque<>();
@@ -261,6 +266,8 @@ public class PlotManager {
 
         ServerMod.LOGGER.info("부지 구매: {}번 / {}", plotId, uuid);
 
+        onAcquired.accept(uuid);
+
         return true;
     }
 
@@ -303,6 +310,14 @@ public class PlotManager {
         savePlot(plot);
         updateBoundaries(plot);
         updateAllCorners();
+
+        if (uuid != null) {
+            onAcquired.accept(uuid);
+        }
+    }
+
+    public void onAcquired(Consumer<UUID> listener) {
+        this.onAcquired = listener;
     }
 
     public void removeOwner(int plotId) {

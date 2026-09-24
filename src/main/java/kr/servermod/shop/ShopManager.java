@@ -3,6 +3,7 @@ package kr.servermod.shop;
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.enchant.ModItems;
+import kr.servermod.name.NameStyleManager;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
@@ -18,12 +19,19 @@ public class ShopManager {
 
     private final CoinManager coinManager;
     private final SellLedger ledger;
+    private final NameStyleManager nameStyles;
 
     private ShopConfig config;
 
-    public ShopManager(CoinManager coinManager, SellLedger ledger) {
+    public ShopManager(CoinManager coinManager, SellLedger ledger, NameStyleManager nameStyles) {
         this.coinManager = coinManager;
         this.ledger = ledger;
+        this.nameStyles = nameStyles;
+    }
+
+    /** 이름 색·칭호도 상점에서 판다. 파는 건 아이템이 아니라서 가격표가 저쪽에 있다. */
+    public NameStyleManager nameStyles() {
+        return nameStyles;
     }
 
     /**

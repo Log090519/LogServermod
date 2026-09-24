@@ -8,6 +8,9 @@ import kr.servermod.cosmetic.WandManager;
 import kr.servermod.database.Database;
 import kr.servermod.enchant.EnchantManager;
 import kr.servermod.enchant.ModItems;
+import kr.servermod.name.NameStyleCommand;
+import kr.servermod.name.NameStyleManager;
+import kr.servermod.name.TitleCatalog;
 import kr.servermod.npc.NpcCommand;
 import kr.servermod.npc.NpcManager;
 import kr.servermod.plot.PlotAuctionManager;
@@ -37,6 +40,7 @@ public class ServerMod implements ModInitializer {
     private final Database database = new Database();
     private final CoinManager coinManager = new CoinManager(database);
     private final SellLedger sellLedger = new SellLedger(database);
+    private final NameStyleManager nameStyles = new NameStyleManager(database, coinManager);
 
     private ShopManager shopManager;
     private PlotManager plotManager;
@@ -68,7 +72,7 @@ public class ServerMod implements ModInitializer {
             return;
         }
 
-        shopManager = new ShopManager(coinManager, sellLedger);
+        shopManager = new ShopManager(coinManager, sellLedger, nameStyles);
         plotManager = new PlotManager(database, coinManager);
         auctionManager = new PlotAuctionManager(database, coinManager, plotManager);
         questManager = new QuestManager(database, coinManager);
@@ -95,6 +99,7 @@ public class ServerMod implements ModInitializer {
             npcManager.onServerStarted(server);
             footstepManager.onServerStarted(server);
             reinforceManager.onServerStarted(server);
+            nameStyles.onServerStarted(server);
         });
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> database.disconnect());
@@ -115,6 +120,15 @@ public class ServerMod implements ModInitializer {
         footstepManager.register();
         reinforceManager.register();
         wandManager.register();
+        nameStyles.register();
+
+        // 업적 칭호 — 해낸 순간 저절로 들어온다. 새 퀘스트가 생기면 여기에 더 건다.
+        reinforceManager.onMaxed(player -> nameStyles.grant(player.getUUID(), TitleCatalog.BLACKSMITH));
+        plotManager.onAcquired(owner -> {
+            if (plotManager.ownedCount(owner) >= PlotManager.MAX_PLOTS_PER_PLAYER) {
+                nameStyles.grant(owner, TitleCatalog.LANDLORD);
+            }
+        });
 
         // 접속 시 플레이어 레코드 확보 + 이름 갱신 (레거시 PlayerListener 와 동일한 역할)
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -127,6 +141,7 @@ public class ServerMod implements ModInitializer {
             PlotCommand.register(dispatcher, plotManager, auctionManager);
             QuestCommand.register(dispatcher, questManager);
             NpcCommand.register(dispatcher, npcManager);
+            NameStyleCommand.register(dispatcher, nameStyles);
         });
 
         LOGGER.info("ServerMod 초기화 완료");

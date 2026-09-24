@@ -4,6 +4,7 @@ import kr.servermod.enchant.ModItems;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.gui.GuiPage;
+import kr.servermod.name.NameStyleGui;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -30,6 +31,7 @@ import java.util.UUID;
  *         │            └─ 색 블록 ──► 종류 다섯 ──► 색 구매 ◄──► 색 고르기
  *         ├─ 특수 아이템 ─┬─ 바람개비 ──► 여덟 색 ──► 구매 확인
  *         │               └─ 모자 · 부적 ──► 구매 확인
+ *         ├─ 이름 꾸미기 ──► 이름 색 · 칭호 (NameStyleGui)
  *         └─ 기타 (씨앗) ──► 진열 ──► 수량
  * </pre>
  *
@@ -77,7 +79,8 @@ public final class BuyGui {
     static final class Categories implements GuiPage {
 
         private static final int SLOT_BUILDING = 10;
-        private static final int SLOT_SPECIAL = 13;
+        private static final int SLOT_SPECIAL = 12;
+        private static final int SLOT_NAME = 14;
         private static final int SLOT_MISC = 16;
 
         private final ShopManager shop;
@@ -102,6 +105,9 @@ public final class BuyGui {
             gui.set(SLOT_SPECIAL, GuiItems.of(ModItems.PINWHEEL_RAINBOW,
                     GuiItems.text("특수 아이템", ChatFormatting.LIGHT_PURPLE)));
 
+            gui.set(SLOT_NAME, GuiItems.of(Items.NAME_TAG,
+                    GuiItems.text("이름 꾸미기", ChatFormatting.AQUA)));
+
             gui.set(SLOT_MISC, GuiItems.of(Items.WHEAT_SEEDS,
                     GuiItems.text("기타 (씨앗 등)", ChatFormatting.GREEN)));
 
@@ -114,6 +120,7 @@ public final class BuyGui {
             switch (slot) {
                 case SLOT_BUILDING -> gui.setPage(new Building(shop));
                 case SLOT_SPECIAL -> gui.setPage(new Special(shop));
+                case SLOT_NAME -> gui.setPage(new NameStyleGui.Main(shop.nameStyles(), this));
                 case SLOT_MISC -> gui.setPage(new Shelf(shop, "기타", List.of(ShopCatalog.SEEDS), this));
                 case SLOT_BACK -> gui.setPage(new ShopGui(shop));
                 default -> {

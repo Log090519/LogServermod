@@ -18,6 +18,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.function.Consumer;
 
 /**
  * 추가 강화 — 인챈트를 바닐라 최대 레벨 너머로 올린다(효율 VI, VII …).
@@ -36,6 +37,10 @@ import java.util.Random;
 public class ReinforceManager {
 
     private final Random random = new Random();
+
+    /** 인챈트 하나를 끝까지 올렸을 때. 업적 칭호([대장장이])가 여기 걸린다. */
+    private Consumer<ServerPlayer> onMaxed = player -> {
+    };
 
     private MinecraftServer server;
     private ReinforceConfig config;
@@ -66,6 +71,10 @@ public class ReinforceManager {
 
             return InteractionResult.SUCCESS;
         });
+    }
+
+    public void onMaxed(Consumer<ServerPlayer> listener) {
+        this.onMaxed = listener;
     }
 
     public ReinforceConfig config() {
@@ -191,6 +200,7 @@ public class ReinforceManager {
         // 끝까지 올린 건 서버 전체에 알린다 — "서버 최초 효율 VII" 같은 기록거리가 된다
         if (level + 1 >= entry.max()) {
             announce(player, tool, enchantment, level + 1);
+            onMaxed.accept(player);
         }
 
         return Outcome.SUCCESS;
