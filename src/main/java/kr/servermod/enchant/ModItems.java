@@ -88,6 +88,29 @@ public final class ModItems {
             List.of("머리에 쓰면 프로펠러가 빙글빙글 돕니다."));
 
     // =========================
+    // 머리 코스메틱 — 천사 고리, 왕관, 동물 귀 머리띠
+    //
+    // 프로펠러 모자와 같은 방식(asset 없는 머리 장착 → 아이템 모델을 머리에 그린다).
+    // 모델은 tools/headwear 가 만든다. 전부 머리 위나 스킨 바깥 레이어 밖에 놓여 깜빡이지 않는다.
+    // =========================
+
+    public static final Item HALO = register(
+            "halo", Component.literal("천사 고리").withStyle(style -> style.withColor(0xFFE88A)),
+            new Item.Properties().equippable(EquipmentSlot.HEAD), 1,
+            List.of("머리에 쓰면 빛나는 고리가 떠오릅니다."));
+
+    public static final Item CROWN = register(
+            "crown", Component.literal("왕관").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+            new Item.Properties().equippable(EquipmentSlot.HEAD), 1,
+            List.of("루비·사파이어·에메랄드를 박은 금관.", "서버에서 가장 비싼 물건입니다."));
+
+    public static final Item CAT_EARS = ears("cat_ears", "고양이 귀 머리띠", 0xB8B4C8);
+    public static final Item RABBIT_EARS = ears("rabbit_ears", "토끼 귀 머리띠", 0xFFC0D0);
+    public static final Item FOX_EARS = ears("fox_ears", "여우 귀 머리띠", 0xFF9A48);
+
+    public static final List<Item> ANIMAL_EARS = List.of(CAT_EARS, RABBIT_EARS, FOX_EARS);
+
+    // =========================
     // 발자국 부적 — 걸을 때 발밑에 파티클
     //
     // 설정(무슨 파티클인지, 켜졌는지)은 부적 자체에 담는다(CUSTOM_DATA). 그래서 남에게
@@ -119,8 +142,8 @@ public final class ModItems {
 
         registerCreativeTab();
 
-        ServerMod.LOGGER.info("아이템을 등록했습니다: 강화석 3종, 바람개비 {}종, 프로펠러 모자, 발자국 부적, 강화 망치.",
-                PINWHEELS.size());
+        ServerMod.LOGGER.info("아이템을 등록했습니다: 강화석 3종, 바람개비 {}종, 머리 코스메틱 {}종, 발자국 부적, 강화 망치.",
+                PINWHEELS.size(), 3 + ANIMAL_EARS.size());
     }
 
     /**
@@ -168,6 +191,13 @@ public final class ModItems {
         return register("pinwheel_" + color,
                 Component.literal(name).withStyle(style -> style.withColor(rgb)), 1,
                 List.of("들고 있으면 바람을 받아 돌아갑니다."));
+    }
+
+    /** 동물 귀 머리띠. 이름 색은 귀 털색에서 따왔다(검은 고양이는 읽히게 밝은 회보라). */
+    private static Item ears(String path, String name, int rgb) {
+        return register(path, Component.literal(name).withStyle(style -> style.withColor(rgb)),
+                new Item.Properties().equippable(EquipmentSlot.HEAD), 1,
+                List.of("머리에 쓰면 귀가 쫑긋 섭니다."));
     }
 
     /** 글자마다 색을 돌려 입힌다. 띄어쓰기는 색을 쓰지 않는다. */

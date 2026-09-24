@@ -174,7 +174,8 @@ public final class ShopCatalog {
      * <p>코스메틱이라 한 번 사면 끝이다. 소모처로는 약한 대신 비싸게 받는다.
      */
     public static final List<SpecialGroup> SPECIAL_GROUPS = List.of(
-            new SpecialGroup("바람개비", ModItems.PINWHEEL_RAINBOW, ModItems.PINWHEELS));
+            new SpecialGroup("바람개비", ModItems.PINWHEEL_RAINBOW, ModItems.PINWHEELS),
+            new SpecialGroup("동물 귀 머리띠", ModItems.CAT_EARS, ModItems.ANIMAL_EARS));
 
     /**
      * 낱개로 놓는 특수 아이템. 한 개씩만 사는 코스메틱(겹쳐지지 않는 것)은 구매 확인을 거치고,
@@ -182,6 +183,8 @@ public final class ShopCatalog {
      */
     public static final List<Item> SPECIAL_SINGLES = List.of(
             ModItems.PROPELLER_HAT,
+            ModItems.HALO,
+            ModItems.CROWN,
             ModItems.FOOTSTEP_CHARM,
             ModItems.REINFORCE_HAMMER);
 
@@ -568,6 +571,15 @@ public final class ShopCatalog {
         // 발자국 부적 5만 — 파티클 아홉 종을 하나로 다 쓸 수 있다.
         prices.put(ModItems.PROPELLER_HAT, 100_000L);
         prices.put(ModItems.FOOTSTEP_CHARM, 50_000L);
+
+        // 천사 고리 10만 — 프로펠러 모자와 같은 급. 동물 귀는 셋 다 5만(모으는 재미).
+        // 왕관 50만 — 하드 유저의 시즌 수입 절반. 쓰고 다니는 것 자체가 "부자 인증"이라
+        // 남는 코인을 한 번에 크게 빼는 게 목적이다.
+        prices.put(ModItems.HALO, 100_000L);
+        prices.put(ModItems.CROWN, 500_000L);
+        for (Item ears : ModItems.ANIMAL_EARS) {
+            prices.put(ears, 50_000L);
+        }
 
         // 강화 망치 1만 — 추가 강화의 코인 비용이 전부 여기 들어 있다(단계마다 1·3·8개).
         // 강화 자체는 코인을 안 쓴다. 망치로 사두게 해서 코인이 빠지는 곳을 상점 하나로 모았다.
