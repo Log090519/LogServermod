@@ -4,6 +4,8 @@ import kr.servermod.ServerMod;
 import kr.servermod.plot.PlotAuctionManager;
 import kr.servermod.plot.PlotGui;
 import kr.servermod.plot.PlotManager;
+import kr.servermod.plotworld.PlotWorldGui;
+import kr.servermod.plotworld.PlotWorldManager;
 import kr.servermod.quest.QuestGui;
 import kr.servermod.quest.QuestManager;
 import kr.servermod.shop.ShopGui;
@@ -50,6 +52,7 @@ public class NpcManager {
     private final PlotManager plots;
     private final PlotAuctionManager auctions;
     private final QuestManager quests;
+    private final PlotWorldManager plotWorld;
 
     private Map<NpcType, NpcPosition> positions;
 
@@ -60,12 +63,18 @@ public class NpcManager {
     private int sinceLastCheck;
 
     public NpcManager(ShopManager shop, PlotManager plots,
-                      PlotAuctionManager auctions, QuestManager quests) {
+                      PlotAuctionManager auctions, QuestManager quests, PlotWorldManager plotWorld) {
 
         this.shop = shop;
         this.plots = plots;
         this.auctions = auctions;
         this.quests = quests;
+        this.plotWorld = plotWorld;
+    }
+
+    /** NPC 가 서는 월드. 부지 월드가 안 읽혔으면 null. */
+    private ServerLevel level(NpcType type) {
+        return server.getLevel(type.dimension());
     }
 
     // =========================
@@ -132,6 +141,7 @@ public class NpcManager {
             case SHOP -> ShopGui.open(player, shop);
             case QUEST -> QuestGui.open(player, quests);
             case PLOT -> PlotGui.open(player, plots, auctions);
+            case PLOT_WORLD -> PlotWorldGui.open(player, plotWorld);
         }
     }
 
@@ -163,10 +173,10 @@ public class NpcManager {
      */
     private void ensure(NpcType type, boolean loadChunk) {
 
-        ServerLevel level = server.overworld();
+        ServerLevel level = level(type);
         NpcPosition position = positions.get(type);
 
-        if (position == null) {
+        if (level == null || position == null) {
             return;
         }
 
@@ -253,12 +263,18 @@ public class NpcManager {
     // 명령용
     // =========================
 
-    /** 서 있는 자리에 다시 세운다. 기존 것은 치우고 좌표는 설정에 저장한다. */
-    public void placeAt(ServerPlayer player, NpcType type) {
+    /**
+     * 서 있는 자리에 다시 세운다. 기존 것은 치우고 좌표는 설정에 저장한다.
+     *
+     * @return 그 NPC 의 월드가 아닌 곳에 서 있으면 false (부지 관리인은 부지 월드에서만)
+     */
+    public boolean placeAt(ServerPlayer player, NpcType type) {
 
-        ServerLevel level = player.level() instanceof ServerLevel serverLevel
-                ? serverLevel
-                : server.overworld();
+        if (player.level().dimension() != type.dimension()) {
+            return false;
+        }
+
+        ServerLevel level = player.level();
 
         NpcPosition position = new NpcPosition(
                 player.getX(), player.getY(), player.getZ(), player.getYRot());
@@ -270,12 +286,17 @@ public class NpcManager {
         NpcConfig.save(positions);
 
         spawn(level, type, position);
+        return true;
     }
 
     /** 실제로 지운 수를 돌려준다. 좌표 설정은 그대로 둔다. */
     public int remove(NpcType type) {
 
-        ServerLevel level = server.overworld();
+        ServerLevel level = level(type);
+
+        if (level == null) {
+            return 0;
+        }
 
         NpcPosition position = positions.get(type);
 
@@ -300,7 +321,12 @@ public class NpcManager {
     /** 지금 월드에 실제로 서 있는지 (청크가 닫혀 있으면 열어서 확인한다). */
     public boolean isPresent(NpcType type) {
 
-        ServerLevel level = server.overworld();
+        ServerLevel level = level(type);
+
+        if (level == null) {
+            return false;
+        }
+
         NpcPosition position = positions.get(type);
 
         if (position != null) {

@@ -88,7 +88,11 @@ public final class NpcCommand {
 
         ServerPlayer player = source.getPlayerOrException();
 
-        npcs.placeAt(player, type);
+        if (!npcs.placeAt(player, type)) {
+            source.sendFailure(Component.literal(type.displayName() + " NPC 는 "
+                    + type.dimension().identifier() + " 월드에서만 세울 수 있습니다."));
+            return 0;
+        }
 
         source.sendSuccess(() -> Component.empty()
                 .append(type.colored())

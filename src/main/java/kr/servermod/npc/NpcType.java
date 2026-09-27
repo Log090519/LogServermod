@@ -3,7 +3,9 @@ package kr.servermod.npc;
 import kr.servermod.ServerMod;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import kr.servermod.plotworld.PlotWorld;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 
 /**
@@ -26,23 +28,40 @@ public enum NpcType {
             VillagerProfession.LIBRARIAN, -106.5, 74.0, 115.5, 25.0F),
 
     PLOT("plot", "부지", ChatFormatting.DARK_GREEN,
-            VillagerProfession.CARTOGRAPHER, -145.5, 70.0, 156.5, -72.5F);
+            VillagerProfession.CARTOGRAPHER, -145.5, 70.0, 156.5, -72.5F),
+
+    /** 2차 부지 월드 광장. 넘어오면 바로 앞에 서게 된다(도착 자리 (10.5, 65, 10.5), 북쪽을 봄). */
+    PLOT_WORLD("plot_world", "부지 관리인", ChatFormatting.GREEN,
+            VillagerProfession.CARTOGRAPHER, 10.5, 65.0, 6.5, 0.0F, PlotWorld.KEY);
 
     private final String id;
     private final String displayName;
     private final ChatFormatting color;
     private final ResourceKey<VillagerProfession> profession;
     private final NpcPosition defaultPosition;
+    private final ResourceKey<Level> dimension;
 
     NpcType(String id, String displayName, ChatFormatting color,
             ResourceKey<VillagerProfession> profession,
             double x, double y, double z, float yaw) {
+        this(id, displayName, color, profession, x, y, z, yaw, Level.OVERWORLD);
+    }
+
+    NpcType(String id, String displayName, ChatFormatting color,
+            ResourceKey<VillagerProfession> profession,
+            double x, double y, double z, float yaw, ResourceKey<Level> dimension) {
 
         this.id = id;
         this.displayName = displayName;
         this.color = color;
         this.profession = profession;
         this.defaultPosition = new NpcPosition(x, y, z, yaw);
+        this.dimension = dimension;
+    }
+
+    /** 이 NPC 가 서는 월드. 부지 관리인만 부지 월드고 나머지는 본 월드다. */
+    public ResourceKey<Level> dimension() {
+        return dimension;
     }
 
     public String id() {

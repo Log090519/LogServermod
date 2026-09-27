@@ -6,6 +6,7 @@
   "mixins": [
     "AnvilKeepLevelMixin",
     "FireworkNoDamageMixin",
+    "FluidSpreadMixin",
     "ItemEntityPickupMixin",
     "ItemStackCorrectToolMixin",
     "LivingEntityDamageMixin",

@@ -41,14 +41,15 @@ public final class PlotProtection {
 
     public void register() {
 
+        // 1차 부지는 본 월드에만 있다. 네더·부지 월드의 같은 좌표까지 막으면 안 된다
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) ->
-                allowed(player, pos,
+                level.dimension() != Level.OVERWORLD || allowed(player, pos,
                         "이 부지에서는 블록을 파괴할 수 없습니다.",
                         "부지의 경계는 파괴할 수 없습니다."));
 
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
 
-            if (level.isClientSide()) {
+            if (level.isClientSide() || level.dimension() != Level.OVERWORLD) {
                 return InteractionResult.PASS;
             }
 

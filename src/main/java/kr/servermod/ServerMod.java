@@ -18,6 +18,8 @@ import kr.servermod.plot.PlotAuctionManager;
 import kr.servermod.plot.PlotCommand;
 import kr.servermod.plot.PlotManager;
 import kr.servermod.plot.PlotProtection;
+import kr.servermod.plotworld.PlotWorldGenerator;
+import kr.servermod.plotworld.PlotWorldManager;
 import kr.servermod.quest.QuestCommand;
 import kr.servermod.quest.QuestManager;
 import kr.servermod.reinforce.ReinforceManager;
@@ -53,6 +55,7 @@ public class ServerMod implements ModInitializer {
     private final ReinforceManager reinforceManager = new ReinforceManager();
     private final WandManager wandManager = new WandManager();
     private final ReturnScrollManager returnScrolls = new ReturnScrollManager();
+    private final PlotWorldManager plotWorld = new PlotWorldManager(database, coinManager);
 
     @Override
     public void onInitialize() {
@@ -63,6 +66,8 @@ public class ServerMod implements ModInitializer {
         ModItems.init();
         // 파티클 종류도 양쪽이 알아야 한다 — 서버가 보낸 "비눗방울"을 클라이언트가 알아듣게
         ModParticles.init();
+        // 2차 부지 월드(평지 + 도로)의 생성기. 차원 파일이 이름으로 부르므로 데이터팩보다 먼저
+        PlotWorldGenerator.register();
 
         // 나머지는 전용 서버에서만 켠다.
         //
@@ -78,7 +83,7 @@ public class ServerMod implements ModInitializer {
         plotManager = new PlotManager(database, coinManager);
         auctionManager = new PlotAuctionManager(database, coinManager, plotManager);
         questManager = new QuestManager(database, coinManager);
-        npcManager = new NpcManager(shopManager, plotManager, auctionManager, questManager);
+        npcManager = new NpcManager(shopManager, plotManager, auctionManager, questManager, plotWorld);
 
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             // 가격표는 FD 아이템을 찾으므로 모든 모드가 초기화된 뒤에 읽는다 (이유는 loadConfig 주석)
@@ -92,6 +97,7 @@ public class ServerMod implements ModInitializer {
         // 부지는 월드가 준비된 뒤에야 경계 블록을 놓을 수 있다
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             plotManager.onServerStarted(server);
+            plotWorld.onServerStarted(server);
             auctionManager.onServerStarted(server);
             questManager.onServerStarted(server);
             sellLedger.onServerStarted();
@@ -115,6 +121,7 @@ public class ServerMod implements ModInitializer {
             questManager.tick();
             footstepManager.tick();
             returnScrolls.tick();
+            plotWorld.tick();
         });
 
         new PlotProtection(plotManager).register();
@@ -126,6 +133,7 @@ public class ServerMod implements ModInitializer {
         wandManager.register();
         nameStyles.register();
         returnScrolls.register();
+        plotWorld.register();
 
         // 업적 칭호 — 해낸 순간 저절로 들어온다. 새 퀘스트가 생기면 여기에 더 건다.
         reinforceManager.onMaxed(player -> nameStyles.grant(player.getUUID(), TitleCatalog.BLACKSMITH));
