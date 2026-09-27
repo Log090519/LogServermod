@@ -40,12 +40,18 @@ public final class PlotWorldGui {
     // 첫 화면
     // =========================
 
+    /**
+     * 부지 관리인 창은 전부 여섯 줄이다. 첫 화면만 세 줄이었더니 지도(여섯 줄)로 넘어갈 때마다
+     * 창을 새로 열어 커서가 가운데로 튀었다(사용자 지적). 줄 수가 같으면 창 하나로 넘어간다.
+     */
+    private static final int ROWS = 6;
+
     private static final class Main implements GuiPage {
 
-        private static final int SLOT_MAP = 11;
-        private static final int SLOT_MINE = 13;
-        private static final int SLOT_LEAVE = 15;
-        private static final int SLOT_CLOSE = 22;
+        private static final int SLOT_MAP = 20;
+        private static final int SLOT_MINE = 22;
+        private static final int SLOT_LEAVE = 24;
+        private static final int SLOT_CLOSE = 49;
 
         private final PlotWorldManager manager;
 
@@ -59,9 +65,14 @@ public final class PlotWorldGui {
         }
 
         @Override
+        public int rows() {
+            return ROWS;
+        }
+
+        @Override
         public void build(ServerPlayer player, ChestGui gui) {
 
-            gui.set(SLOT_MAP, GuiItems.of(Items.FILLED_MAP, GuiItems.text("부지 지도", ChatFormatting.AQUA)));
+            gui.set(SLOT_MAP, GuiItems.of(Items.MAP, GuiItems.text("부지 지도", ChatFormatting.AQUA)));
             gui.set(SLOT_MINE, GuiItems.of(Items.NAME_TAG, GuiItems.text("내 부지", ChatFormatting.GREEN)));
             gui.set(SLOT_LEAVE, GuiItems.of(Items.COMPASS, GuiItems.text("돌아가기", ChatFormatting.YELLOW)));
             gui.set(SLOT_CLOSE, GuiItems.of(Items.BARRIER, GuiItems.text("닫기", ChatFormatting.RED)));
@@ -91,7 +102,7 @@ public final class PlotWorldGui {
     /**
      * 위 다섯 줄이 지도(9×5 칸), 맨 아랫줄이 조작. 가운데 칸이 {@code (centerX, centerZ)}.
      *
-     * <p>연두 = 빈 칸, 노랑 = 내 칸, 빨강 = 남의 칸, 흰 = 광장, 검정 = 바둑판 밖.
+     * <p>연두 = 빈 칸, 파랑 = 내 칸, 빨강 = 남의 칸, 흰 = 광장, 검정 = 바둑판 밖.
      */
     private static final class MapPage implements GuiPage {
 
@@ -130,7 +141,7 @@ public final class PlotWorldGui {
 
         @Override
         public int rows() {
-            return 6;
+            return ROWS;
         }
 
         private PlotWorld.Cell cellAt(int slot) {
@@ -181,8 +192,8 @@ public final class PlotWorldGui {
             }
 
             if (owner.equals(player.getUUID())) {
-                return GuiItems.of(Items.STAINED_GLASS_PANE.pick(DyeColor.YELLOW),
-                        GuiItems.text(cell.label() + " 내 부지", ChatFormatting.YELLOW), List.of(
+                return GuiItems.of(Items.STAINED_GLASS_PANE.pick(DyeColor.BLUE),
+                        GuiItems.text(cell.label() + " 내 부지", ChatFormatting.AQUA), List.of(
                                 GuiItems.blank(),
                                 GuiItems.text("클릭 ", ChatFormatting.GREEN).copy()
                                         .append(GuiItems.gray("- 이동"))));
@@ -256,7 +267,7 @@ public final class PlotWorldGui {
 
         @Override
         public int rows() {
-            return 6;
+            return ROWS;
         }
 
         @Override
@@ -273,7 +284,8 @@ public final class PlotWorldGui {
 
                 PlotWorld.Cell cell = cells.get(i);
 
-                gui.set(i, GuiItems.of(Items.GRASS_BLOCK, GuiItems.text(cell.label(), ChatFormatting.YELLOW), List.of(
+                gui.set(i, GuiItems.of(Items.STAINED_GLASS_PANE.pick(DyeColor.BLUE),
+                        GuiItems.text(cell.label() + " 내 부지", ChatFormatting.AQUA), List.of(
                         GuiItems.blank(),
                         GuiItems.text("좌클릭 ", ChatFormatting.GREEN).copy().append(GuiItems.gray("- 이동")),
                         GuiItems.text("우클릭 ", ChatFormatting.RED).copy().append(GuiItems.gray("- 반납 ("
@@ -332,7 +344,7 @@ public final class PlotWorldGui {
 
         @Override
         public int rows() {
-            return 6;
+            return ROWS;
         }
 
         @Override
@@ -410,7 +422,7 @@ public final class PlotWorldGui {
 
         @Override
         public int rows() {
-            return 6;
+            return ROWS;
         }
 
         @Override

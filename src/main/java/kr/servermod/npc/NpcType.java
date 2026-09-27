@@ -37,9 +37,9 @@ public enum NpcType {
     PLOT_TRAVEL("plot_travel", "부지 이동", ChatFormatting.GREEN,
             VillagerProfession.CLERIC, -111.5, 72.0, 158.5, -142.5F),
 
-    /** 부지 월드 쪽 문 겸 관리 창. "돌아가기"는 부지 이동 주민 앞으로. 자리는 게임에서 정해 /npc create 로 옮긴다. */
+    /** 부지 월드 쪽 문 겸 관리 창. "돌아가기"는 부지 이동 주민 앞으로. 자리는 사용자 지정(09-27, 광장 북서쪽 모서리). */
     PLOT_WORLD("plot_world", "부지 관리인", ChatFormatting.GREEN,
-            VillagerProfession.CARTOGRAPHER, 10.5, 65.0, 6.5, 0.0F, PlotWorld.KEY);
+            VillagerProfession.CARTOGRAPHER, 1.5, 65.0, 1.5, -45.0F, PlotWorld.KEY);
 
     private final String id;
     private final String displayName;

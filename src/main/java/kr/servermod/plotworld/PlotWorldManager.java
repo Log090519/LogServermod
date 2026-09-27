@@ -48,11 +48,14 @@ import java.util.function.Supplier;
  */
 public class PlotWorldManager {
 
-    /** 1차(8×8, 2만)의 네 배 넓이. 개수 제한이 없어서 값이 곧 제한이다. */
-    public static final long PRICE = 50_000L;
+    /**
+     * 1차(본 월드 8×8, 2만)보다 조금 싸다. 넓이는 네 배지만 본 월드에서 안 보이는 땅이라
+     * 값어치가 덜하다(사용자 판단, 09-27). 처음엔 5만이었다.
+     */
+    public static final long PRICE = 15_000L;
 
     /** 반납 환급 — 1차와 같이 25%. 함부로 사고팔지 못하게. */
-    public static final long REFUND = 12_500L;
+    public static final long REFUND = 3_750L;
 
     private static final int RESET_COLUMNS_PER_TICK = 8;
     private static final int ACTIONBAR_INTERVAL_TICKS = 10;
