@@ -72,6 +72,27 @@ public class NpcManager {
         this.plotWorld = plotWorld;
     }
 
+    /**
+     * 본 월드 밖의 NPC(부지 관리인)는 그 청크를 늘 열어둔다.
+     *
+     * <p>부지 월드엔 보통 아무도 없어서 청크가 닫혀 있다. 닫혀 있으면 자리 점검이 건너뛰어져
+     * 관리인이 첫 방문자가 온 뒤 10초쯤 지나서야 서고, {@code /npc list} 도 "없음"이라 했다.
+     * 한 청크라 부담은 없다. 본 월드 NPC 는 마을이라 사람이 늘 오가서 그대로 둔다.
+     */
+    private void keepLoaded(NpcType type, NpcPosition position, boolean forced) {
+
+        if (type.dimension() == net.minecraft.world.level.Level.OVERWORLD || position == null) {
+            return;
+        }
+
+        ServerLevel level = level(type);
+
+        if (level != null) {
+            BlockPos pos = position.blockPos();
+            level.setChunkForced(pos.getX() >> 4, pos.getZ() >> 4, forced);
+        }
+    }
+
     /** NPC 가 서는 월드. 부지 월드가 안 읽혔으면 null. */
     private ServerLevel level(NpcType type) {
         return server.getLevel(type.dimension());
@@ -85,6 +106,13 @@ public class NpcManager {
 
         this.server = server;
         this.positions = NpcConfig.load();
+
+        // 두 문(부지 이동 주민 ↔ 부지 관리인)이 서로의 앞자리로 보낸다. 옮겨도 따라가게 매번 지금 좌표를 읽는다
+        plotWorld.setAnchors(() -> positions.get(NpcType.PLOT_TRAVEL), () -> positions.get(NpcType.PLOT_WORLD));
+
+        for (NpcType type : NpcType.values()) {
+            keepLoaded(type, positions.get(type), true);
+        }
 
         for (NpcType type : NpcType.values()) {
             // 서버가 막 떴을 땐 청크가 안 열려 있으므로 직접 연다 (레거시도 그랬다).
@@ -141,6 +169,7 @@ public class NpcManager {
             case SHOP -> ShopGui.open(player, shop);
             case QUEST -> QuestGui.open(player, quests);
             case PLOT -> PlotGui.open(player, plots, auctions);
+            case PLOT_TRAVEL -> plotWorld.enter(player);
             case PLOT_WORLD -> PlotWorldGui.open(player, plotWorld);
         }
     }
@@ -281,6 +310,9 @@ public class NpcManager {
 
         remove(type);
 
+        keepLoaded(type, positions.get(type), false);
+        keepLoaded(type, position, true);
+
         missingStreak.put(type, 0);
         positions.put(type, position);
         NpcConfig.save(positions);
@@ -339,7 +371,15 @@ public class NpcManager {
     /** 설정 파일을 다시 읽고 세 명을 전부 맞춘다. */
     public void reload() {
 
+        for (NpcType type : NpcType.values()) {
+            keepLoaded(type, positions.get(type), false);
+        }
+
         positions = NpcConfig.load();
+
+        for (NpcType type : NpcType.values()) {
+            keepLoaded(type, positions.get(type), true);
+        }
 
         for (NpcType type : NpcType.values()) {
             ensure(type, true);

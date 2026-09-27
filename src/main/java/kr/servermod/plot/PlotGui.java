@@ -3,7 +3,6 @@ package kr.servermod.plot;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.gui.GuiPage;
-import kr.servermod.plotworld.PlotWorldManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -51,7 +50,6 @@ public final class PlotGui {
         private static final int SLOT_MINE = 13;
         private static final int SLOT_AUCTION = 15;
         private static final int SLOT_ADMIN = 17;
-        private static final int SLOT_PLOT_WORLD = 22;
         private static final int SLOT_CLOSE = 31;
 
         private final PlotManager plots;
@@ -90,12 +88,6 @@ public final class PlotGui {
                         List.of(GuiItems.blank(), GuiItems.gray("관리자 전용"))));
             }
 
-            // 2차 부지(평지 월드, 16×16, 개수 제한 없음)로 가는 유일한 길 — NPC 로만 오간다(사용자 결정)
-            if (PlotWorldManager.instance() != null) {
-                gui.set(SLOT_PLOT_WORLD, GuiItems.of(Items.GRASS_BLOCK,
-                        GuiItems.text("부지 월드로 이동", ChatFormatting.GREEN)));
-            }
-
             gui.set(SLOT_CLOSE, GuiItems.of(Items.BARRIER,
                     GuiItems.text("닫기", ChatFormatting.RED)));
         }
@@ -110,12 +102,6 @@ public final class PlotGui {
                 case SLOT_ADMIN -> {
                     if (player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
                         gui.setPage(new PlotAuctionGui.AdminPending(plots, auctions));
-                    }
-                }
-                case SLOT_PLOT_WORLD -> {
-                    if (PlotWorldManager.instance() != null) {
-                        player.closeContainer();
-                        PlotWorldManager.instance().enter(player);
                     }
                 }
                 case SLOT_CLOSE -> player.closeContainer();

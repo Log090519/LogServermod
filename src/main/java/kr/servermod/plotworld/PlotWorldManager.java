@@ -3,6 +3,7 @@ package kr.servermod.plotworld;
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.database.Database;
+import kr.servermod.npc.NpcPosition;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -32,6 +33,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * 2차 부지 월드 — 평지에 16×16 부지를 원하는 만큼 산다(1차와 달리 개수 제한 없음, 사용자 결정).
@@ -40,8 +42,9 @@ import java.util.UUID;
  * 얽혀 있고 이미 게임에서 검증됐다. 칸이 넉넉한 2차에는 경매가 필요 없어서, 1차를 뜯어고치는
  * 대신 새로 만들었다.
  *
- * <p>드나드는 길은 NPC 뿐이다(사용자 결정). 본 월드 부지 NPC → "부지 월드로", 부지 월드
- * 광장의 부지 관리인 → "돌아가기". 돌아갈 때는 넘어오기 전 자리로 보낸다.
+ * <p>드나드는 길은 NPC 뿐이다(사용자 결정). 본 월드의 부지 이동 주민을 우클릭하면 부지 관리인
+ * 앞으로, 부지 관리인의 "돌아가기"는 부지 이동 주민 앞으로. 두 NPC 를 어디로 옮기든 도착 자리가
+ * 따라간다 — 좌표를 따로 적어둘 곳이 없다.
  */
 public class PlotWorldManager {
 
@@ -60,9 +63,6 @@ public class PlotWorldManager {
     /** 칸 → 주인. 산 칸만 들어 있다. */
     private final Map<Long, UUID> owners = new HashMap<>();
 
-    /** 넘어오기 전 자리. 돌아가기가 여기로 보낸다. 서버가 꺼지면 날아가고, 그땐 스폰으로. */
-    private final Map<UUID, Departure> departures = new HashMap<>();
-
     /** 플레이어가 마지막으로 서 있던 칸. 칸이 바뀔 때만 액션바를 띄운다. */
     private final Map<UUID, Long> lastCell = new HashMap<>();
 
@@ -73,18 +73,9 @@ public class PlotWorldManager {
     private MinecraftServer server;
     private int ticks;
 
-    /**
-     * 1차 부지 창의 "부지 월드로" 버튼이 꺼내 쓴다. 그 창은 페이지를 오갈 때마다 새로 만들어져서
-     * 생성자로 넘기려면 경매 화면까지 전부 고쳐야 했다. 모드 초기화 때 한 번만 정해진다.
-     */
-    private static PlotWorldManager instance;
-
-    public static PlotWorldManager instance() {
-        return instance;
-    }
-
-    private record Departure(ServerLevel level, Vec3 position, float yRot, float xRot) {
-    }
+    /** 본 월드의 부지 이동 주민 / 부지 월드의 부지 관리인 자리. NpcManager 가 넣어준다. */
+    private Supplier<NpcPosition> worldAnchor = () -> null;
+    private Supplier<NpcPosition> plotAnchor = () -> null;
 
     public enum BuyResult {
         SUCCESS, TAKEN, NOT_PLOT, NOT_ENOUGH_COINS, FAILED
@@ -96,7 +87,6 @@ public class PlotWorldManager {
     }
 
     public void register() {
-        instance = this;
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             lastCell.remove(handler.getPlayer().getUUID());
         });
@@ -111,6 +101,11 @@ public class PlotWorldManager {
         if (level() == null) {
             ServerMod.LOGGER.error("부지 월드({})가 없습니다. 차원 파일이 읽히지 않았습니다.", PlotWorld.KEY.identifier());
         }
+    }
+
+    public void setAnchors(Supplier<NpcPosition> worldAnchor, Supplier<NpcPosition> plotAnchor) {
+        this.worldAnchor = worldAnchor;
+        this.plotAnchor = plotAnchor;
     }
 
     public ServerLevel level() {
@@ -238,7 +233,7 @@ public class PlotWorldManager {
     // 오가기
     // =========================
 
-    /** 본 월드에서 넘어온다. 지금 자리를 기억해 뒀다가 돌아갈 때 쓴다. */
+    /** 부지 이동 주민을 우클릭하면 — 부지 관리인 앞으로. */
     public void enter(ServerPlayer player) {
 
         ServerLevel level = level();
@@ -248,43 +243,45 @@ public class PlotWorldManager {
             return;
         }
 
-        departures.put(player.getUUID(), new Departure(player.level(), player.position(),
-                player.getYRot(), player.getXRot()));
+        NpcPosition anchor = plotAnchor.get();
 
-        BlockPos arrival = PlotWorld.arrival();
-        teleport(player, level, Vec3.atBottomCenterOf(arrival), 180.0F);
+        if (anchor == null) {
+            teleport(player, level, Vec3.atBottomCenterOf(PlotWorld.arrival()), 180.0F);
+        } else {
+            teleport(player, level, front(anchor), anchor.yaw() + 180.0F);
+        }
 
-        player.sendSystemMessage(Component.literal("부지 월드에 왔습니다. 광장의 부지 관리인에게 말을 거세요.")
+        player.sendSystemMessage(Component.literal("부지 월드에 왔습니다. 부지 관리인에게 말을 거세요.")
                 .withStyle(ChatFormatting.GREEN));
     }
 
-    /** 넘어오기 전 자리로. 기억이 없으면(서버 재시작 등) 스폰으로. */
+    /** 부지 관리인의 "돌아가기" — 본 월드의 부지 이동 주민 앞으로. */
     public void leave(ServerPlayer player) {
 
-        Departure departure = departures.remove(player.getUUID());
+        NpcPosition anchor = worldAnchor.get();
 
-        TeleportTransition transition = departure == null
-                ? TeleportTransition.createDefault(player, TeleportTransition.DO_NOTHING)
-                : new TeleportTransition(departure.level(), departure.position(), Vec3.ZERO,
-                        departure.yRot(), departure.xRot(), TeleportTransition.DO_NOTHING);
+        if (anchor == null || server == null) {
+            player.teleport(TeleportTransition.createDefault(player, TeleportTransition.DO_NOTHING));
+            playTeleportSound(player);
+            return;
+        }
 
-        player.teleport(transition);
-        playTeleportSound(player);
+        teleport(player, server.overworld(), front(anchor), anchor.yaw() + 180.0F);
     }
 
-    /** 칸 앞 도로로 데려다준다. 부지 월드 안에서만 쓴다(창에서 고른 칸으로 이동). */
+    /** NPC 가 바라보는 쪽으로 두 칸 앞 — 도착하면 NPC 를 마주 보고 선다. */
+    private static Vec3 front(NpcPosition npc) {
+        double rad = Math.toRadians(npc.yaw());
+        return new Vec3(npc.x() - Math.sin(rad) * 2.0, npc.y(), npc.z() + Math.cos(rad) * 2.0);
+    }
+
+    /** 칸 앞 도로로 데려다준다. 부지 관리인 창에서 고른 칸으로 이동할 때. */
     public void goTo(ServerPlayer player, PlotWorld.Cell cell) {
 
         ServerLevel level = level();
 
         if (level == null) {
             return;
-        }
-
-        // 부지 월드 밖에서 바로 칸으로 가는 길은 없다 — 들어올 때의 자리를 기억해야 돌아갈 수 있다
-        if (!isPlotWorld(player.level())) {
-            departures.put(player.getUUID(), new Departure(player.level(), player.position(),
-                    player.getYRot(), player.getXRot()));
         }
 
         // 도로 위, 부지를 바라보게(북쪽)
@@ -350,7 +347,7 @@ public class PlotWorldManager {
         Component text;
 
         if (owner == null) {
-            text = Component.literal(cell.label() + " 빈 부지 · " + PRICE + " 코인 — 광장의 부지 관리인에게서 삽니다")
+            text = Component.literal(cell.label() + " 빈 부지 · " + PRICE + " 코인 — 부지 관리인에게서 삽니다")
                     .withStyle(ChatFormatting.GRAY);
         } else if (owner.equals(player.getUUID())) {
             text = Component.literal(cell.label() + " 내 부지").withStyle(ChatFormatting.GREEN);

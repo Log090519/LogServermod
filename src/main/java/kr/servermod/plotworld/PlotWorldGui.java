@@ -166,7 +166,7 @@ public final class PlotWorldGui {
 
             if (cell.isPlaza()) {
                 return GuiItems.of(Items.LODESTONE, GuiItems.text(cell.label() + " 광장", ChatFormatting.WHITE),
-                        List.of(GuiItems.gray("부지 관리인이 있는 곳")));
+                        List.of(GuiItems.gray("가운데 광장 — 부지가 아닙니다")));
             }
 
             UUID owner = manager.owner(cell);

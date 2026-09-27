@@ -30,7 +30,14 @@ public enum NpcType {
     PLOT("plot", "부지", ChatFormatting.DARK_GREEN,
             VillagerProfession.CARTOGRAPHER, -145.5, 70.0, 156.5, -72.5F),
 
-    /** 2차 부지 월드 광장. 넘어오면 바로 앞에 서게 된다(도착 자리 (10.5, 65, 10.5), 북쪽을 봄). */
+    /**
+     * 본 월드 쪽 문 — 우클릭하면 부지 월드의 부지 관리인 앞으로 간다. 자리는 사용자 지정(09-27).
+     * 1차 부지 NPC 와 따로 둔 이유: 1차(본 월드 32칸)와 2차(부지 월드)를 나눠 보이게(사용자 결정).
+     */
+    PLOT_TRAVEL("plot_travel", "부지 이동", ChatFormatting.GREEN,
+            VillagerProfession.CLERIC, -111.5, 72.0, 158.5, -142.5F),
+
+    /** 부지 월드 쪽 문 겸 관리 창. "돌아가기"는 부지 이동 주민 앞으로. 자리는 게임에서 정해 /npc create 로 옮긴다. */
     PLOT_WORLD("plot_world", "부지 관리인", ChatFormatting.GREEN,
             VillagerProfession.CARTOGRAPHER, 10.5, 65.0, 6.5, 0.0F, PlotWorld.KEY);
 
@@ -57,6 +64,11 @@ public enum NpcType {
         this.profession = profession;
         this.defaultPosition = new NpcPosition(x, y, z, yaw);
         this.dimension = dimension;
+    }
+
+    /** 목록에 보이는 월드 이름. */
+    public String worldName() {
+        return dimension == Level.OVERWORLD ? "본 월드" : "부지 월드";
     }
 
     /** 이 NPC 가 서는 월드. 부지 관리인만 부지 월드고 나머지는 본 월드다. */

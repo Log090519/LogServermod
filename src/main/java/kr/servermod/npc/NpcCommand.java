@@ -70,6 +70,7 @@ public final class NpcCommand {
 
             Component line = Component.empty()
                     .append(type.colored())
+                    .append(Component.literal(" [" + type.worldName() + "]").withStyle(ChatFormatting.DARK_GRAY))
                     .append(Component.literal(" " + (position == null
                                     ? "좌표 없음"
                                     : position.describe()))
@@ -90,7 +91,7 @@ public final class NpcCommand {
 
         if (!npcs.placeAt(player, type)) {
             source.sendFailure(Component.literal(type.displayName() + " NPC 는 "
-                    + type.dimension().identifier() + " 월드에서만 세울 수 있습니다."));
+                    + type.worldName() + "에서만 세울 수 있습니다."));
             return 0;
         }
 
