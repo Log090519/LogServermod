@@ -129,6 +129,80 @@ public final class ShopCatalog {
     );
 
     // =========================
+    // 요리 — FD 요리솥 (0.20.0)
+    // =========================
+
+    /**
+     * 파는 요리 하나. 값은 <b>가장 싼 재료로 만들 때의 재료값 × 1.8</b>(잔치 요리만 ×2.2) —
+     * 사용자가 승인한 초안(2026-09-27). 재료값은 상점 판매가를 쓰고, 상점에 없는 재료는
+     * 추정했다(날고기 12 · 달걀 5 · 우유병 3 · 설탕 3 · 버섯 5 · 비트 8 · 빵 24 · 토마토 소스 30).
+     *
+     * <p>가장 싼 재료가 기준인 이유: 양배추 롤은 고기를 넣든 버섯을 넣든 같은 요리다. 비싼 재료로
+     * 값을 매기면 싼 재료로 만들어 차익을 남기는 길이 생긴다.
+     *
+     * <p>팔지 않는 요리솥 레시피 여섯: 밥·토마토 소스(다른 요리의 재료), 비트 수프·버섯 스튜·
+     * 토끼 스튜(바닐라 음식이라 요리솥 없이도 만든다), 개 사료.
+     *
+     * @param ingredients 판매 창에 보여줄 재료 안내. 레시피북에도 나오지만 팔러 온 사람이 바로 보게
+     */
+    private record Dish(Item item, long price, String ingredients) {
+    }
+
+    /** 스튜·수프·파스타·밥 — 비싼 순. 열여섯이라 판매 창에서 두 줄(9 + 7)이다. */
+    private static final List<Dish> MEAL_DISHES = List.of(
+            new Dish(fd("stuffed_pumpkin_block"), 150, "쌀 · 양파 2 · 버섯 · 감자 · 달콤한 열매 · 호박"),
+            new Dish(fd("fish_stew"), 100, "생선 · 토마토 소스 · 양파"),
+            new Dish(fd("onion_soup"), 90, "양파 2 · 빵 · 우유병"),
+            new Dish(fd("ratatouille"), 85, "토마토 · 양파 · 비트 · 양파나 토마토"),
+            new Dish(fd("squid_ink_pasta"), 85, "생선 · 파스타 · 토마토 · 먹물"),
+            new Dish(fd("pasta_with_meatballs"), 80, "다진 소고기 · 파스타 · 토마토 소스"),
+            new Dish(fd("pasta_with_mutton_chop"), 80, "양고기 · 파스타 · 토마토 소스"),
+            new Dish(fd("baked_cod_stew"), 75, "대구 · 감자 · 달걀 · 토마토"),
+            new Dish(fd("mushroom_rice"), 75, "갈색 버섯 · 빨간 버섯 · 쌀 · 당근 · 감자"),
+            new Dish(fd("vegetable_noodles"), 75, "당근 · 버섯 · 파스타 · 양배추 · 양파나 토마토"),
+            new Dish(fd("fried_rice"), 70, "쌀 · 달걀 · 당근 · 양파"),
+            new Dish(fd("chicken_soup"), 65, "닭고기 · 당근 · 양배추 · 양파나 토마토"),
+            new Dish(fd("vegetable_soup"), 60, "당근 · 감자 · 비트 · 양배추"),
+            new Dish(fd("beef_stew"), 40, "소고기 · 당근 · 감자"),
+            new Dish(fd("noodle_soup"), 40, "파스타 · 달걀 · 말린 켈프 · 돼지고기"),
+            new Dish(fd("pumpkin_soup"), 40, "호박 조각 · 양배추 · 돼지고기 · 우유병")
+    );
+
+    /** 음료·디저트·가벼운 것 — 비싼 순. 한 줄. */
+    private static final List<Dish> TREAT_DISHES = List.of(
+            new Dish(fd("dumplings"), 30, "반죽 · 양배추 · 양파 · 고기나 갈색 버섯 (한 번에 2개)"),
+            new Dish(fd("glow_berry_custard"), 30, "발광 열매 · 우유병 · 달걀 · 설탕"),
+            new Dish(fd("apple_cider"), 25, "사과 2 · 설탕"),
+            new Dish(fd("cabbage_rolls"), 25, "양배추 · 고기·생선·채소·버섯 중 하나"),
+            new Dish(fd("hot_cocoa"), 25, "우유병 · 설탕 · 코코아 콩 2"),
+            new Dish(fd("bone_broth"), 15, "뼈 · 버섯이나 발광 열매")
+    );
+
+    public static final List<Item> MEALS = MEAL_DISHES.stream().map(Dish::item).toList();
+    public static final List<Item> TREATS = TREAT_DISHES.stream().map(Dish::item).toList();
+
+    /** 판매 카테고리 아이콘. */
+    public static final Item MEALS_ICON = fd("beef_stew");
+    public static final Item TREATS_ICON = fd("hot_cocoa");
+
+    /** 판매 창에 보여줄 재료 안내. 요리가 아니면 null. */
+    public static String ingredients(Item item) {
+        return Stream.concat(MEAL_DISHES.stream(), TREAT_DISHES.stream())
+                .filter(dish -> dish.item() == item)
+                .map(Dish::ingredients)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * 요리의 제값 구간 — 다른 품목처럼 구간 하나가 800~1,300 코인쯤 되게. 요리마다 따로 센다
+     * (사용자 승인). 22종을 전부 구간까지 팔면 하루 최대 약 2.2만이다.
+     */
+    private static int dishQuota(long price) {
+        return price <= 40 ? 32 : price <= 80 ? 16 : 8;
+    }
+
+    // =========================
     // 구매 카테고리 (레거시 buy.seeds)
     // =========================
 
@@ -156,7 +230,7 @@ public final class ShopCatalog {
      * 조용히 빠졌다.
      */
     public static final List<Item> SELLABLE =
-            Stream.of(ORES, CROPS, WILD, FISH).flatMap(List::stream).toList();
+            Stream.of(ORES, CROPS, WILD, FISH, MEALS, TREATS).flatMap(List::stream).toList();
 
     /**
      * 색·종류가 여럿인 특수 아이템 묶음. 구매 화면에서 한 칸으로 접혀 있다가 누르면 펼쳐진다
@@ -510,6 +584,10 @@ public final class ShopCatalog {
         prices.put(Items.EMERALD, 35L);
         prices.put(Items.DIAMOND, 60L);
 
+        // 요리 — 값은 Dish 주석(가장 싼 재료값 × 1.8)
+        Stream.concat(MEAL_DISHES.stream(), TREAT_DISHES.stream())
+                .forEach(dish -> prices.put(dish.item(), dish.price()));
+
         return prices;
     }
 
@@ -559,6 +637,10 @@ public final class ShopCatalog {
         quotas.put(Items.GOLD_INGOT, 32);
         quotas.put(Items.EMERALD, 32);
         quotas.put(Items.DIAMOND, 16);
+
+        // 요리는 요리마다 따로 센다 — 8 · 16 · 32 (값이 쌀수록 넓게)
+        Stream.concat(MEAL_DISHES.stream(), TREAT_DISHES.stream())
+                .forEach(dish -> quotas.put(dish.item(), dishQuota(dish.price())));
 
         return quotas;
     }

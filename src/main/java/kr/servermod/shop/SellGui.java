@@ -11,7 +11,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** 판매 화면 3단계: 카테고리 → 품목 → 수량. 레거시 SellGUI 배치를 그대로 옮겼다. */
 public final class SellGui {
@@ -24,19 +26,29 @@ public final class SellGui {
     private SellGui() {
     }
 
-    /** 판매 카테고리. 품목 목록과 화면 제목을 함께 들고 다닌다. */
+    /**
+     * 판매 카테고리. 품목 목록과 화면 제목을 함께 들고 다닌다.
+     *
+     * <p>한 줄은 아홉 칸이라 요리(열여섯)만 두 줄로 나눠 깐다.
+     */
     private enum Category {
         ORES("판매 - 광물", ShopCatalog.ORES),
         CROPS("판매 - 농작물", ShopCatalog.CROPS),
         WILD("판매 - 야생 작물", ShopCatalog.WILD),
-        FISH("판매 - 어류", ShopCatalog.FISH);
+        FISH("판매 - 어류", ShopCatalog.FISH),
+        MEALS("판매 - 요리", ShopCatalog.MEALS),
+        TREATS("판매 - 음료·간식", ShopCatalog.TREATS);
 
         private final String title;
         private final List<Item> items;
+        private final List<List<Item>> rows;
 
         Category(String title, List<Item> items) {
             this.title = title;
             this.items = items;
+            this.rows = items.size() <= 9
+                    ? List.of(items)
+                    : List.of(items.subList(0, 9), items.subList(9, items.size()));
         }
 
         static Category of(Item item) {
@@ -53,12 +65,15 @@ public final class SellGui {
     // 1단계 — 카테고리
     // =========================
 
+    /** 윗줄은 캐고 기른 것 넷, 가운데 줄은 요리한 것 둘. */
     static final class Categories implements GuiPage {
 
-        private static final int SLOT_ORES = 10;
-        private static final int SLOT_CROPS = 12;
-        private static final int SLOT_WILD = 14;
-        private static final int SLOT_FISH = 16;
+        private static final int SLOT_ORES = 1;
+        private static final int SLOT_CROPS = 3;
+        private static final int SLOT_WILD = 5;
+        private static final int SLOT_FISH = 7;
+        private static final int SLOT_MEALS = 12;
+        private static final int SLOT_TREATS = 14;
 
         private final ShopManager shop;
 
@@ -79,6 +94,9 @@ public final class SellGui {
             gui.set(SLOT_WILD, GuiItems.of(ShopCatalog.WILD_CABBAGES,
                     GuiItems.text("야생 작물", ChatFormatting.DARK_GREEN)));
             gui.set(SLOT_FISH, GuiItems.of(Items.COD, GuiItems.text("어류", ChatFormatting.BLUE)));
+            gui.set(SLOT_MEALS, GuiItems.of(ShopCatalog.MEALS_ICON, GuiItems.text("요리", ChatFormatting.GOLD)));
+            gui.set(SLOT_TREATS, GuiItems.of(ShopCatalog.TREATS_ICON,
+                    GuiItems.text("음료·간식", ChatFormatting.LIGHT_PURPLE)));
 
             gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
         }
@@ -91,6 +109,8 @@ public final class SellGui {
                 case SLOT_CROPS -> gui.setPage(new ItemList(shop, Category.CROPS));
                 case SLOT_WILD -> gui.setPage(new ItemList(shop, Category.WILD));
                 case SLOT_FISH -> gui.setPage(new ItemList(shop, Category.FISH));
+                case SLOT_MEALS -> gui.setPage(new ItemList(shop, Category.MEALS));
+                case SLOT_TREATS -> gui.setPage(new ItemList(shop, Category.TREATS));
                 case SLOT_BACK -> gui.setPage(new ShopGui(shop));
                 default -> {
                 }
@@ -120,13 +140,16 @@ public final class SellGui {
         @Override
         public void build(ServerPlayer player, ChestGui gui) {
 
-            int[] slots = ChestGui.centeredSlots(category.items.size(), ITEM_ROW);
-
-            for (int i = 0; i < slots.length; i++) {
-
-                Item item = category.items.get(i);
+            layout(category).forEach((slot, item) -> {
 
                 List<Component> lore = new ArrayList<>();
+
+                // 요리는 뭘로 만드는지부터 — 레시피북을 열어보지 않아도 되게
+                String ingredients = ShopCatalog.ingredients(item);
+
+                if (ingredients != null) {
+                    lore.add(GuiItems.gray("재료: " + ingredients));
+                }
 
                 lore.add(GuiItems.gray("보유량: ")
                         .copy().append(Component.literal(
@@ -140,10 +163,10 @@ public final class SellGui {
                 lore.add(GuiItems.text("우클릭 ", ChatFormatting.AQUA)
                         .copy().append(GuiItems.gray("- 수량 선택")));
 
-                gui.set(slots[i], GuiItems.of(item,
+                gui.set(slot, GuiItems.of(item,
                         ShopCatalog.name(item).copy().withStyle(ChatFormatting.WHITE),
                         lore));
-            }
+            });
 
             gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
         }
@@ -156,7 +179,7 @@ public final class SellGui {
                 return;
             }
 
-            Item item = itemAt(category.items, slot);
+            Item item = layout(category).get(slot);
 
             if (item == null) {
                 return;
@@ -278,17 +301,26 @@ public final class SellGui {
     // 공통
     // =========================
 
-    private static Item itemAt(List<Item> items, int slot) {
+    /**
+     * 칸 번호 → 품목. 한 줄이면 가운데 줄에, 두 줄이면 위 두 줄에 줄마다 가운데 정렬로 깐다
+     * (마지막 줄엔 뒤로가기가 있다). 그리기와 클릭이 같은 배치를 쓴다.
+     */
+    private static Map<Integer, Item> layout(Category category) {
 
-        int[] slots = ChestGui.centeredSlots(items.size(), ITEM_ROW);
+        Map<Integer, Item> slots = new LinkedHashMap<>();
+        int firstRow = category.rows.size() == 1 ? ITEM_ROW : 0;
 
-        for (int i = 0; i < slots.length; i++) {
-            if (slots[i] == slot) {
-                return items.get(i);
+        for (int row = 0; row < category.rows.size(); row++) {
+
+            List<Item> items = category.rows.get(row);
+            int[] positions = ChestGui.centeredSlots(items.size(), firstRow + row);
+
+            for (int i = 0; i < positions.length; i++) {
+                slots.put(positions[i], items.get(i));
             }
         }
 
-        return null;
+        return slots;
     }
 
     /**
