@@ -14,6 +14,7 @@ import kr.servermod.name.NameStyleManager;
 import kr.servermod.name.TitleCatalog;
 import kr.servermod.npc.NpcCommand;
 import kr.servermod.npc.NpcManager;
+import kr.servermod.perf.PerfReports;
 import kr.servermod.plot.PlotAuctionManager;
 import kr.servermod.plot.PlotCommand;
 import kr.servermod.plot.PlotManager;
@@ -125,6 +126,8 @@ public class ServerMod implements ModInitializer {
         });
 
         new PlotProtection(plotManager).register();
+        // Log Perf(클라 최적화 모드)의 프레임 측정 결과 받기 — 알파 테스트용
+        new PerfReports().register();
         questManager.register();
         enchantManager.register();
         npcManager.register();
