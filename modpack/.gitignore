@@ -1,6 +1,8 @@
 # 빌드 산출물을 팩에 복사한 것 — 원본은 build/libs 에 있다.
 # 호스팅에 올릴 때만 있으면 되므로 소스 저장소에는 담지 않는다(판올림마다 14MB).
 pack/mods/Log_ServerMod-*.jar
+# Log Perf(클라 최적화 모드)도 같은 이유로 — 원본은 IdeaProjects/LogPerf/build/libs, LogPerf 의 tools/to_pack.py 가 넣는다
+pack/mods/Log_Perf-*.jar
 
 # 파이썬 캐시
 tools/__pycache__/
