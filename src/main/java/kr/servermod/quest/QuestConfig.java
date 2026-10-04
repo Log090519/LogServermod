@@ -2,6 +2,7 @@ package kr.servermod.quest;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import kr.servermod.ServerMod;
@@ -29,11 +30,15 @@ import java.util.Map;
  * <pre>
  * {
  *   "easy": {
- *     "wheat": { "title": "밀 수확", "target": "...", "type": "COLLECT",
- *                "item": "minecraft:wheat", "amount": 32, "reward": 150 }
+ *     "wheat": { "title": "밀 수확", "target": "...", "type": "DELIVER",
+ *                "item": "minecraft:wheat", "amount": 32, "reward": 540 },
+ *     "wood":  { ..., "items": ["minecraft:oak_log", "minecraft:spruce_log"], ... }
  *   }
  * }
  * </pre>
+ *
+ * <p>대상이 여럿이면 {@code items} 배열에 적는다 — 그중 아무거나 인정한다. 예전 유형 이름
+ * {@code COLLECT} 는 {@code DELIVER} 로 읽는다(옛 설정 파일을 지우지 않았을 때를 위해).
  */
 public final class QuestConfig {
 
@@ -142,7 +147,8 @@ public final class QuestConfig {
         Quest.Type type;
 
         try {
-            type = Quest.Type.valueOf(typeName.toUpperCase());
+            String normalized = typeName.toUpperCase();
+            type = Quest.Type.valueOf(normalized.equals("COLLECT") ? "DELIVER" : normalized);
         } catch (IllegalArgumentException e) {
             ServerMod.LOGGER.warn("알 수 없는 퀘스트 유형: {} / {}", where, typeName);
             return null;
@@ -161,23 +167,28 @@ public final class QuestConfig {
             return null;
         }
 
-        Item item = null;
+        List<Item> items = new ArrayList<>();
         EntityType<?> entityType = null;
 
-        if (type == Quest.Type.COLLECT || type == Quest.Type.BREAK) {
+        if (type == Quest.Type.DELIVER || type == Quest.Type.BREAK) {
 
-            String itemId = string(object, "item");
+            List<String> itemIds = itemIds(object);
 
-            if (itemId == null) {
+            if (itemIds.isEmpty()) {
                 ServerMod.LOGGER.warn("item 이 없습니다: {}", where);
                 return null;
             }
 
-            item = itemById(itemId);
+            for (String itemId : itemIds) {
 
-            if (item == null) {
-                ServerMod.LOGGER.warn("알 수 없는 아이템: {} / {}", where, itemId);
-                return null;
+                Item item = itemById(itemId);
+
+                if (item == null) {
+                    ServerMod.LOGGER.warn("알 수 없는 아이템: {} / {}", where, itemId);
+                    return null;
+                }
+
+                items.add(item);
             }
         }
 
@@ -198,7 +209,28 @@ public final class QuestConfig {
             }
         }
 
-        return new Quest(key, difficulty, title, target, type, item, entityType, amount, reward);
+        return new Quest(key, difficulty, title, target, type, List.copyOf(items), entityType, amount, reward);
+    }
+
+    /** {@code "item": "..."} 하나, 또는 {@code "items": [...]} 여럿. */
+    private static List<String> itemIds(JsonObject object) {
+
+        List<String> ids = new ArrayList<>();
+        String single = string(object, "item");
+
+        if (single != null) {
+            ids.add(single);
+        }
+
+        if (object.has("items") && object.get("items").isJsonArray()) {
+            for (JsonElement element : object.getAsJsonArray("items")) {
+                if (element.isJsonPrimitive()) {
+                    ids.add(element.getAsString());
+                }
+            }
+        }
+
+        return ids;
     }
 
     // =========================
@@ -221,8 +253,13 @@ public final class QuestConfig {
             object.addProperty("target", quest.target());
             object.addProperty("type", quest.type().name());
 
-            if (quest.item() != null) {
-                object.addProperty("item", BuiltInRegistries.ITEM.getKey(quest.item()).toString());
+            if (quest.items().size() == 1) {
+                object.addProperty("item", BuiltInRegistries.ITEM.getKey(quest.items().getFirst()).toString());
+            } else if (!quest.items().isEmpty()) {
+
+                JsonArray array = new JsonArray();
+                quest.items().forEach(item -> array.add(BuiltInRegistries.ITEM.getKey(item).toString()));
+                object.add("items", array);
             }
 
             if (quest.entityType() != null) {

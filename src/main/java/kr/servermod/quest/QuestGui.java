@@ -117,7 +117,7 @@ public final class QuestGui {
     }
 
     // =========================
-    // 상세 — 수락 / 보상 수령
+    // 상세 — 수락 / 납품 / 보상 수령
     // =========================
 
     private static final class Detail implements GuiPage {
@@ -147,13 +147,13 @@ public final class QuestGui {
                         List.of(GuiItems.blank(),
                                 GuiItems.gray("설정에 이 난이도의 퀘스트가 없을 수 있습니다"))));
             } else {
-                gui.set(SLOT_QUEST, questIcon(data, quest));
+                gui.set(SLOT_QUEST, questIcon(player, data, quest));
             }
 
             gui.set(SLOT_BOTTOM, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
         }
 
-        private net.minecraft.world.item.ItemStack questIcon(QuestData data, Quest quest) {
+        private net.minecraft.world.item.ItemStack questIcon(ServerPlayer player, QuestData data, Quest quest) {
 
             List<Component> lore = new ArrayList<>();
 
@@ -161,9 +161,15 @@ public final class QuestGui {
             lore.add(GuiItems.gray("난이도: ").copy().append(GuiItems.text(
                     difficulty.displayName(), difficulty.color())));
             lore.add(GuiItems.blank());
-            lore.add(GuiItems.gray("진행도: ").copy().append(Component
-                    .literal(data.progress(difficulty) + " / " + quest.amount())
-                    .withStyle(ChatFormatting.WHITE)));
+            lore.add(GuiItems.gray(quest.type() == Quest.Type.DELIVER ? "낸 개수: " : "진행도: ").copy()
+                    .append(Component.literal(data.progress(difficulty) + " / " + quest.amount())
+                            .withStyle(ChatFormatting.WHITE)));
+
+            if (quest.type() == Quest.Type.DELIVER) {
+                lore.add(GuiItems.gray("가방에 있는 수: ").copy().append(Component
+                        .literal(quests.countInBag(player, quest) + "개").withStyle(ChatFormatting.WHITE)));
+            }
+
             lore.add(GuiItems.blank());
             lore.add(GuiItems.gray("목표: ").copy().append(Component
                     .literal(quest.target()).withStyle(ChatFormatting.WHITE)));
@@ -172,24 +178,21 @@ public final class QuestGui {
             lore.add(GuiItems.gray("보상: ").copy().append(Component
                     .literal(quest.reward() + " 코인").withStyle(ChatFormatting.YELLOW)));
             lore.add(GuiItems.blank());
-            lore.add(stateLine(data.state(difficulty)));
+            lore.add(data.state(difficulty) == QuestState.ACTIVE && quest.type() == Quest.Type.DELIVER
+                    ? GuiItems.text("클릭하여 납품 (가방에서 가져갑니다)", ChatFormatting.GREEN)
+                    : stateLine(data.state(difficulty)));
 
             return GuiItems.of(quest.icon(),
                     Component.literal(quest.title()).withStyle(ChatFormatting.WHITE),
                     lore);
         }
 
-        /**
-         * 무엇을 해야 진행도가 오르는지 못박아둔다.
-         *
-         * "수집"이 상자에서 꺼내거나 크리에이티브로 집는 것도 되는 줄 알기 쉬운데,
-         * 땅에 떨어진 것을 주울 때만 잡힌다 (레거시도 마찬가지였다).
-         */
+        /** 무엇을 해야 진행도가 오르는지 못박아둔다. */
         private static Component countingRule(Quest.Type type) {
 
             return switch (type) {
-                case COLLECT -> GuiItems.gray("(땅에 떨어진 것을 주워야 인정됩니다)");
-                case BREAK -> GuiItems.gray("(직접 부숴야 인정됩니다)");
+                case DELIVER -> GuiItems.gray("(모아 와서 여기서 누르면 낸 만큼 오릅니다)");
+                case BREAK -> GuiItems.gray("(직접 캐야 인정됩니다 · 놓았던 블록은 제외)");
                 case KILL -> GuiItems.gray("(직접 처치해야 인정됩니다)");
             };
         }
@@ -212,7 +215,7 @@ public final class QuestGui {
 
                 case NONE -> accept(player, gui);
 
-                case ACTIVE -> tell(player, "이미 진행 중인 퀘스트입니다.", ChatFormatting.YELLOW);
+                case ACTIVE -> deliver(player, gui);
 
                 case COMPLETABLE -> claim(player, gui);
 
@@ -246,6 +249,37 @@ public final class QuestGui {
                 case NO_QUEST -> tell(player,
                         "오늘 배정된 퀘스트가 없습니다.", ChatFormatting.RED);
             }
+        }
+
+        /** 납품 퀘스트면 가방에서 낸다. 다 채우면 바로 보상까지 받는다. */
+        private void deliver(ServerPlayer player, ChestGui gui) {
+
+            Quest quest = quests.getQuest(quests.getData(player.getUUID()), difficulty);
+
+            if (quest == null || quest.type() != Quest.Type.DELIVER) {
+                tell(player, "이미 진행 중인 퀘스트입니다.", ChatFormatting.YELLOW);
+                return;
+            }
+
+            int taken = quests.deliver(player, difficulty);
+
+            if (taken == 0) {
+                tell(player, "가방에 낼 물건이 없습니다. (" + quest.target() + ")", ChatFormatting.RED);
+                return;
+            }
+
+            QuestData after = quests.getData(player.getUUID());
+
+            if (after.state(difficulty) == QuestState.COMPLETABLE) {
+                claim(player, gui);
+                return;
+            }
+
+            Sounds.sell(player);
+            player.sendSystemMessage(Component.literal("[퀘스트] ").withStyle(ChatFormatting.AQUA)
+                    .append(Component.literal(taken + "개를 냈습니다. ").withStyle(ChatFormatting.GREEN))
+                    .append(GuiItems.gray("(" + after.progress(difficulty) + " / " + quest.amount() + ")")));
+            gui.refresh();
         }
 
         private void claim(ServerPlayer player, ChestGui gui) {

@@ -5,10 +5,10 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "AnvilKeepLevelMixin",
+    "BlockPlaceQuestMixin",
     "DispenserStayInPlotMixin",
     "FireworkNoDamageMixin",
     "FluidSpreadMixin",
-    "ItemEntityPickupMixin",
     "ItemStackCorrectToolMixin",
     "LivingEntityDamageMixin",
     "PistonStayInPlotMixin",

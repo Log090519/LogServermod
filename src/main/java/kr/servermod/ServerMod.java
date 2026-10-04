@@ -83,7 +83,7 @@ public class ServerMod implements ModInitializer {
         shopManager = new ShopManager(coinManager, sellLedger, nameStyles);
         plotManager = new PlotManager(database, coinManager);
         auctionManager = new PlotAuctionManager(database, coinManager, plotManager);
-        questManager = new QuestManager(database, coinManager);
+        questManager = new QuestManager(database, coinManager, shopManager::buyPrice);
         npcManager = new NpcManager(shopManager, plotManager, auctionManager, questManager, plotWorld);
 
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {

@@ -16,7 +16,6 @@ import net.minecraft.world.entity.EntityType;
  * <pre>
  * /quest reload         설정 파일 다시 읽기            (관리자)
  * /quest debug          내 퀘스트 상태 전부 출력        (관리자)
- * /quest debug pickup   아이템 주울 때마다 채팅 표시     (관리자)
  * </pre>
  *
  * {@code /quest grace} 는 자정 연장 안내의 버튼이 누르는 자리라 누구나 쓸 수 있다.
@@ -44,9 +43,7 @@ public final class QuestCommand {
                                 .executes(ctx -> reload(ctx.getSource(), quests)))
                         .then(Commands.literal("debug")
                                 .requires(QuestCommand::isAdmin)
-                                .executes(ctx -> debug(ctx.getSource(), quests))
-                                .then(Commands.literal("pickup")
-                                        .executes(ctx -> togglePickup(ctx.getSource(), quests))))
+                                .executes(ctx -> debug(ctx.getSource(), quests)))
         );
     }
 
@@ -101,7 +98,7 @@ public final class QuestCommand {
 
     /**
      * 진행이 안 될 때 어디가 막혔는지 보려고 만들었다.
-     * "수락이 안 된 것"과 "획득이 안 잡히는 것"은 증상이 같아서 구분할 수단이 필요하다.
+     * "수락이 안 된 것"과 "부수기·처치가 안 잡히는 것"은 증상이 같아서 구분할 수단이 필요하다.
      */
     private static int debug(CommandSourceStack source, QuestManager quests)
             throws CommandSyntaxException {
@@ -155,16 +152,14 @@ public final class QuestCommand {
                     .append(GuiItems.gray(" / " + targetText)), false);
         }
 
-        source.sendSuccess(() -> GuiItems.gray(
-                "획득이 안 잡히면 /quest debug pickup 을 켜고 아이템을 주워보세요."), false);
-
         return 1;
     }
 
     private static String describeTarget(Quest quest) {
 
-        if (quest.item() != null) {
-            return quest.type() + " " + BuiltInRegistries.ITEM.getKey(quest.item());
+        if (!quest.items().isEmpty()) {
+            return quest.type() + " " + BuiltInRegistries.ITEM.getKey(quest.items().getFirst())
+                    + (quest.items().size() > 1 ? " 외 " + (quest.items().size() - 1) + "종" : "");
         }
 
         if (quest.entityType() != null) {
@@ -172,21 +167,5 @@ public final class QuestCommand {
         }
 
         return quest.type().name();
-    }
-
-    private static int togglePickup(CommandSourceStack source, QuestManager quests)
-            throws CommandSyntaxException {
-
-        ServerPlayer player = source.getPlayerOrException();
-
-        boolean on = quests.togglePickupDebug(player.getUUID());
-
-        source.sendSuccess(() -> on
-                ? GuiItems.text("획득 추적을 켰습니다. 아이템을 주우면 채팅에 표시됩니다. "
-                        + "아무것도 안 뜨면 그건 '줍기'로 잡히지 않는 경로입니다 "
-                        + "(크리에이티브 인벤토리, 상자에서 꺼내기, 제작 등).", ChatFormatting.GREEN)
-                : GuiItems.gray("획득 추적을 껐습니다."), false);
-
-        return on ? 1 : 0;
     }
 }

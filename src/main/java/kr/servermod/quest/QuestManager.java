@@ -16,9 +16,14 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.BossEvent;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -34,6 +39,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.ToLongFunction;
 
 /**
  * 일일 퀘스트. 난이도별로 하루 한 개씩 무작위로 배정되고, 한 번에 하나만 진행할 수 있다.
@@ -59,10 +65,13 @@ public class QuestManager {
     /** 자정 감지 주기. 1분이면 충분하고 부담도 없다. */
     private static final int SWEEP_INTERVAL_TICKS = 1200;
 
+    /** 납품 퀘스트 표시줄의 "가방 N개"를 고치는 주기. 제작·화로로 생긴 것은 이벤트가 없어서 센다. */
+    private static final int BAG_REFRESH_TICKS = 20;
+
     /**
      * 믹스인에서 꺼내 쓰기 위한 정적 참조.
      *
-     * 아이템 획득은 Fabric API 에 이벤트가 없어 믹스인으로 잡는데, 믹스인 클래스는
+     * 블록 놓기는 Fabric API 에 이벤트가 없어 믹스인으로 잡는데, 믹스인 클래스는
      * 모드 인스턴스를 들고 있을 수 없어서 여기를 거친다. 모드 초기화 때 한 번만 설정된다.
      */
     private static QuestManager instance;
@@ -73,6 +82,11 @@ public class QuestManager {
 
     private final Database database;
     private final CoinManager coinManager;
+
+    /** 상점 구매가. 상점에서 사서 내는 게 보상보다 싼 납품 퀘스트를 걸러낸다. */
+    private final ToLongFunction<Item> buyPrice;
+
+    private final PlacedBlocks placedBlocks = new PlacedBlocks();
 
     /** 퀘스트 ID → 정의. 설정에서 읽어 만든다. */
     private final Map<String, Quest> quests = new LinkedHashMap<>();
@@ -88,9 +102,6 @@ public class QuestManager {
     /** 플레이어별 진행도 표시줄. 접속 중인 사람만 들어 있다. */
     private final Map<UUID, ServerBossEvent> bossBars = new HashMap<>();
 
-    /** {@code /quest debug pickup} 으로 켠 사람. 획득할 때마다 채팅으로 알려준다. */
-    private final Set<UUID> pickupDebug = new HashSet<>();
-
     /** 연장 여부를 아직 안 물어본 사람. 접속 중이 아니면 다음 접속 때 묻는다. */
     private final Set<UUID> gracePrompt = new HashSet<>();
 
@@ -101,9 +112,12 @@ public class QuestManager {
 
     private int sinceLastSweep;
 
-    public QuestManager(Database database, CoinManager coinManager) {
+    private int sinceBagRefresh;
+
+    public QuestManager(Database database, CoinManager coinManager, ToLongFunction<Item> buyPrice) {
         this.database = database;
         this.coinManager = coinManager;
+        this.buyPrice = buyPrice;
 
         instance = this;
     }
@@ -120,9 +134,46 @@ public class QuestManager {
 
         quests.clear();
 
+        Set<Item> breakTargets = new HashSet<>();
+
         for (Quest quest : QuestConfig.load()) {
+
+            if (isShopArbitrage(quest)) {
+                continue;
+            }
+
             quests.put(quest.id(), quest);
+
+            if (quest.type() == Quest.Type.BREAK) {
+                breakTargets.addAll(quest.items());
+            }
         }
+
+        placedBlocks.track(breakTargets);
+    }
+
+    /**
+     * 상점에서 사서 그대로 내면 보상이 더 큰 납품 퀘스트. 매일 코인이 그냥 생긴다.
+     * 상점 품목·가격은 바뀔 수 있어서 읽을 때마다 본다 (양털 15원 · 16개 납품 600 같은 것).
+     */
+    private boolean isShopArbitrage(Quest quest) {
+
+        if (quest.type() != Quest.Type.DELIVER) {
+            return false;
+        }
+
+        for (Item item : quest.items()) {
+
+            long price = buyPrice.applyAsLong(item);
+
+            if (price > 0 && price * quest.amount() < quest.reward()) {
+                ServerMod.LOGGER.error("퀘스트 {} 를 건너뜁니다: 상점에서 {} 를 {}원에 사서 내면 보상({})보다 쌉니다.",
+                        quest.id(), BuiltInRegistries.ITEM.getKey(item), price * quest.amount(), quest.reward());
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // =========================
@@ -456,7 +507,7 @@ public class QuestManager {
         data.setActiveDifficulty(difficulty);
         data.setAcceptedCount(data.acceptedCount() + 1);
 
-        // 수락 전에 가지고 있던 것은 진행도에 넣지 않는다 (레거시와 동일)
+        // 납품은 수락 전에 모아 둔 것도 낼 수 있다 — 진행도는 "낸 개수"라 0 에서 시작한다
         data.setProgress(difficulty, 0);
 
         saveData(player.getUUID(), data);
@@ -469,30 +520,9 @@ public class QuestManager {
     // 진행도
     // =========================
 
-    /** 아이템 획득. Fabric API 에 이벤트가 없어 믹스인이 호출한다. */
-    public void onItemPickup(ServerPlayer player, Item item, int amount) {
-
-        // 상태 검사보다 먼저 찍는다 — 훅이 아예 안 도는 경우와 구분하기 위해서
-        if (pickupDebug.contains(player.getUUID())) {
-
-            player.sendSystemMessage(Component
-                    .literal("[획득] ").withStyle(ChatFormatting.DARK_GRAY)
-                    .append(Component.literal(BuiltInRegistries.ITEM.getKey(item) + " x" + amount)
-                            .withStyle(ChatFormatting.GRAY)));
-        }
-
-        addProgress(player, Quest.Type.COLLECT, item, null, amount);
-    }
-
-    /** 켜면 무엇을 몇 개 주웠는지 채팅으로 보여준다. 켜진 뒤 상태를 반환. */
-    public boolean togglePickupDebug(UUID uuid) {
-
-        if (pickupDebug.remove(uuid)) {
-            return false;
-        }
-
-        pickupDebug.add(uuid);
-        return true;
+    /** 플레이어가 블록을 놓았다. Fabric API 에 이벤트가 없어 믹스인이 호출한다. */
+    public void onBlockPlaced(Level level, BlockPos pos, BlockState state) {
+        placedBlocks.onPlaced(level, pos, state);
     }
 
     /** 진단용 - 등록된 퀘스트 전체. */
@@ -503,6 +533,76 @@ public class QuestManager {
     /** 진단용 - 서버가 보는 오늘 날짜(KST). */
     public static String todayKst() {
         return today();
+    }
+
+    // =========================
+    // 납품
+    // =========================
+
+    /**
+     * 진행 중인 납품 퀘스트에 가방의 물건을 낸다. 남은 수만큼만 가져간다.
+     *
+     * @return 이번에 낸 개수. 0 이면 낼 게 없었다
+     */
+    public int deliver(ServerPlayer player, Difficulty difficulty) {
+
+        QuestData data = getData(player.getUUID());
+        Quest quest = getQuest(data, difficulty);
+
+        if (quest == null || quest.type() != Quest.Type.DELIVER || data.state(difficulty) != QuestState.ACTIVE) {
+            return 0;
+        }
+
+        int remaining = quest.amount() - data.progress(difficulty);
+        Inventory inventory = player.getInventory();
+        int taken = 0;
+
+        for (int slot = 0; slot < inventory.getContainerSize() && taken < remaining; slot++) {
+
+            ItemStack stack = inventory.getItem(slot);
+
+            if (!quest.accepts(stack)) {
+                continue;
+            }
+
+            int take = Math.min(remaining - taken, stack.getCount());
+            stack.shrink(take);
+            taken += take;
+        }
+
+        if (taken == 0) {
+            return 0;
+        }
+
+        int progress = data.progress(difficulty) + taken;
+        data.setProgress(difficulty, progress);
+
+        if (progress >= quest.amount()) {
+            data.setState(difficulty, QuestState.COMPLETABLE);
+        }
+
+        saveData(player.getUUID(), data);
+        updateHud(player);
+
+        return taken;
+    }
+
+    /** 가방(보조 손·갑옷 칸 포함)에 이 납품 퀘스트가 받는 물건이 몇 개 있는지. */
+    public int countInBag(ServerPlayer player, Quest quest) {
+
+        Inventory inventory = player.getInventory();
+        int count = 0;
+
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+
+            ItemStack stack = inventory.getItem(slot);
+
+            if (quest.accepts(stack)) {
+                count += stack.getCount();
+            }
+        }
+
+        return count;
     }
 
     private void addProgress(ServerPlayer player, Quest.Type type,
@@ -614,13 +714,13 @@ public class QuestManager {
             }
 
             cache.remove(uuid);
-            pickupDebug.remove(uuid);
         });
 
         // 레거시 BlockBreakEvent. 부순 블록의 아이템 형태로 비교한다(돌 → minecraft:stone).
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
 
-            if (!(player instanceof ServerPlayer serverPlayer)) {
+            // 놓은 블록이었으면 기록만 지우고 세지 않는다. 퀘스트가 없어도 지워야 기록이 안 쌓인다
+            if (placedBlocks.consume(level, pos) || !(player instanceof ServerPlayer serverPlayer)) {
                 return;
             }
 
@@ -671,7 +771,22 @@ public class QuestManager {
      */
     public void tick() {
 
-        if (server == null || ++sinceLastSweep < SWEEP_INTERVAL_TICKS) {
+        if (server == null) {
+            return;
+        }
+
+        if (++sinceBagRefresh >= BAG_REFRESH_TICKS) {
+
+            sinceBagRefresh = 0;
+
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (isDelivering(player)) {
+                    updateHud(player);
+                }
+            }
+        }
+
+        if (++sinceLastSweep < SWEEP_INTERVAL_TICKS) {
             return;
         }
 
@@ -824,6 +939,15 @@ public class QuestManager {
         return Math.max(0, (until - System.currentTimeMillis() + 59_999) / 60_000);
     }
 
+    private boolean isDelivering(ServerPlayer player) {
+
+        QuestData data = cache.get(player.getUUID());
+        Difficulty difficulty = data == null ? null : data.activeDifficulty();
+        Quest quest = difficulty == null ? null : getQuest(data, difficulty);
+
+        return quest != null && quest.type() == Quest.Type.DELIVER && data.state(difficulty) == QuestState.ACTIVE;
+    }
+
     public void updateHud(ServerPlayer player) {
 
         QuestData data = getData(player.getUUID());
@@ -857,12 +981,20 @@ public class QuestManager {
 
         bar.setColor(done ? BossEvent.BossBarColor.GREEN : difficulty.barColor());
 
-        bar.setName(Component.literal(quest.title() + " ")
+        Component name = Component.literal(quest.title() + " ")
                 .withStyle(ChatFormatting.WHITE)
                 .append(done
                         ? Component.literal("✔ 완료").withStyle(ChatFormatting.GREEN)
                         : Component.literal(progress + " / " + quest.amount())
-                                .withStyle(ChatFormatting.YELLOW)));
+                                .withStyle(ChatFormatting.YELLOW));
+
+        // 납품은 낸 개수만 진행도라, 모으는 동안 막대가 안 움직인다. 가방에 든 수를 옆에 보여준다
+        if (!done && quest.type() == Quest.Type.DELIVER) {
+            name = name.copy().append(Component.literal("  가방 " + countInBag(player, quest) + "개")
+                    .withStyle(ChatFormatting.GRAY));
+        }
+
+        bar.setName(name);
 
         bar.setProgress(done ? 1.0F : Math.min(1.0F, (float) progress / quest.amount()));
         bar.setVisible(true);
