@@ -7,6 +7,7 @@ import kr.servermod.cosmetic.FootstepManager;
 import kr.servermod.cosmetic.ModParticles;
 import kr.servermod.cosmetic.WandManager;
 import kr.servermod.database.Database;
+import kr.servermod.dev.SelfTest;
 import kr.servermod.enchant.EnchantManager;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.name.NameStyleCommand;
@@ -158,6 +159,11 @@ public class ServerMod implements ModInitializer {
             QuestCommand.register(dispatcher, questManager);
             NpcCommand.register(dispatcher, npcManager);
             NameStyleCommand.register(dispatcher, nameStyles);
+
+            // 개발 서버 전용 — 가짜 플레이어로 창·블록·부지 경로를 시험한다
+            if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
+                SelfTest.register(dispatcher, questManager, plotWorld, coinManager);
+            }
         });
 
         LOGGER.info("ServerMod 초기화 완료");
