@@ -102,7 +102,7 @@ public final class BuyGui {
             gui.set(SLOT_BUILDING, GuiItems.of(Items.BRICKS,
                     GuiItems.text("건축자재", ChatFormatting.GOLD)));
 
-            gui.set(SLOT_SPECIAL, GuiItems.of(ModItems.PINWHEEL_RAINBOW,
+            gui.set(SLOT_SPECIAL, GuiItems.icon(ModItems.PINWHEEL_RAINBOW,
                     GuiItems.text("특수 아이템", ChatFormatting.LIGHT_PURPLE)));
 
             gui.set(SLOT_NAME, GuiItems.of(Items.NAME_TAG,

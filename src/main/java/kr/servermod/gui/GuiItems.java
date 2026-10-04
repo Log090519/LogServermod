@@ -3,8 +3,10 @@ package kr.servermod.gui;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 
 import java.util.List;
@@ -26,12 +28,30 @@ public final class GuiItems {
         // 기본 기울임꼴을 끄지 않으면 이름이 이탤릭으로 나온다 (바닐라 동작)
         stack.set(DataComponents.CUSTOM_NAME, name.copy().withStyle(style -> style.withItalic(false)));
 
-        if (!lore.isEmpty()) {
-            stack.set(DataComponents.LORE, new ItemLore(
-                    lore.stream()
-                            .map(line -> (Component) line.copy().withStyle(style -> style.withItalic(false)))
-                            .toList()
-            ));
+        // 넘겨받은 줄이 없어도 설명을 비운다. 모드 아이템(바람개비 등)은 자기 설명을 달고 나와서,
+        // 그대로 두면 카테고리 칸에 "들고 있으면 돌아갑니다" 같은 줄이 따라붙었다(10-04 사용자 지적).
+        stack.set(DataComponents.LORE, lore.isEmpty() ? ItemLore.EMPTY : new ItemLore(
+                lore.stream()
+                        .map(line -> (Component) line.copy().withStyle(style -> style.withItalic(false)))
+                        .toList()
+        ));
+
+        return stack;
+    }
+
+    /**
+     * 생김새만 빌린 칸 — 카테고리 버튼처럼 이름만 보여야 할 때 쓴다.
+     *
+     * <p>FD 음식은 아이템 자신이 "배부름 (03:00)", "해로운 효과를 1개 제거합니다" 같은 줄을 툴팁에
+     * 덧붙여서 설명을 비워도 남는다. 그래서 아무 줄도 안 붙는 종이에 그 아이템의 모델만 입힌다.
+     */
+    public static ItemStack icon(Item look, Component name) {
+
+        ItemStack stack = of(Items.PAPER, name);
+        Identifier model = look.components().get(DataComponents.ITEM_MODEL);
+
+        if (model != null) {
+            stack.set(DataComponents.ITEM_MODEL, model);
         }
 
         return stack;

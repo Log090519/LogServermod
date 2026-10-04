@@ -91,11 +91,11 @@ public final class SellGui {
 
             gui.set(SLOT_ORES, GuiItems.of(Items.DIAMOND, GuiItems.text("광물", ChatFormatting.AQUA)));
             gui.set(SLOT_CROPS, GuiItems.of(Items.WHEAT, GuiItems.text("농작물", ChatFormatting.GREEN)));
-            gui.set(SLOT_WILD, GuiItems.of(ShopCatalog.WILD_CABBAGES,
+            gui.set(SLOT_WILD, GuiItems.icon(ShopCatalog.WILD_CABBAGES,
                     GuiItems.text("야생 작물", ChatFormatting.DARK_GREEN)));
-            gui.set(SLOT_FISH, GuiItems.of(Items.COD, GuiItems.text("어류", ChatFormatting.BLUE)));
-            gui.set(SLOT_MEALS, GuiItems.of(ShopCatalog.MEALS_ICON, GuiItems.text("요리", ChatFormatting.GOLD)));
-            gui.set(SLOT_TREATS, GuiItems.of(ShopCatalog.TREATS_ICON,
+            gui.set(SLOT_FISH, GuiItems.icon(Items.COD, GuiItems.text("어류", ChatFormatting.BLUE)));
+            gui.set(SLOT_MEALS, GuiItems.icon(ShopCatalog.MEALS_ICON, GuiItems.text("요리", ChatFormatting.GOLD)));
+            gui.set(SLOT_TREATS, GuiItems.icon(ShopCatalog.TREATS_ICON,
                     GuiItems.text("음료·간식", ChatFormatting.LIGHT_PURPLE)));
 
             gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
