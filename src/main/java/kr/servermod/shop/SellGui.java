@@ -3,6 +3,7 @@ package kr.servermod.shop;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.gui.GuiPage;
+import kr.servermod.gui.Sounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -403,6 +404,7 @@ public final class SellGui {
         if (result == null) {
             player.sendSystemMessage(
                     GuiItems.text("해당 아이템이 부족합니다.", ChatFormatting.RED));
+            Sounds.deny(player);
             return false;
         }
 
@@ -418,6 +420,7 @@ public final class SellGui {
         }
 
         player.sendSystemMessage(message);
+        Sounds.sell(player);
 
         // 구간을 넘긴 순간에만 알린다. 매번 띄우면 한 개씩 파는 사람이 도배를 당한다.
         if (result.percent() != before) {

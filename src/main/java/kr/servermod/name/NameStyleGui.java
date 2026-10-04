@@ -3,6 +3,7 @@ package kr.servermod.name;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.gui.GuiPage;
+import kr.servermod.gui.Sounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -213,6 +214,7 @@ public final class NameStyleGui {
             }
 
             styles.setColor(player, color);
+            Sounds.select(player);
             player.sendSystemMessage(GuiItems.text("이름 색을 바꿨습니다: ", ChatFormatting.GREEN)
                     .copy().append(white(styles.currentName(player))));
             gui.refresh();
@@ -336,6 +338,7 @@ public final class NameStyleGui {
             }
 
             styles.setTitle(player, title);
+            Sounds.select(player);
             player.sendSystemMessage(GuiItems.text(title == null ? "칭호를 뗐습니다: " : "칭호를 바꿨습니다: ",
                     ChatFormatting.GREEN).copy().append(white(styles.currentName(player))));
             gui.refresh();
@@ -484,7 +487,15 @@ public final class NameStyleGui {
 
         private void buy(ServerPlayer player) {
 
-            switch (product.buy(styles, player)) {
+            NameStyleManager.Result result = product.buy(styles, player);
+
+            if (result == NameStyleManager.Result.SUCCESS) {
+                Sounds.bigBuy(player);
+            } else {
+                Sounds.deny(player);
+            }
+
+            switch (result) {
 
                 case SUCCESS -> player.sendSystemMessage(Component.empty().withStyle(ChatFormatting.GREEN)
                         .append(product.name())

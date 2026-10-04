@@ -3,6 +3,7 @@ package kr.servermod.quest;
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.database.Database;
+import kr.servermod.gui.Sounds;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -541,6 +542,7 @@ public class QuestManager {
                     .literal("[퀘스트] ").withStyle(ChatFormatting.AQUA)
                     .append(Component.literal(quest.title() + " 목표를 달성했습니다! 보상을 받아가세요.")
                             .withStyle(ChatFormatting.GREEN)));
+            Sounds.ding(player);
         }
 
         saveData(player.getUUID(), data);

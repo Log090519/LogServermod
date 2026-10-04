@@ -3,6 +3,7 @@ package kr.servermod.plot;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.gui.GuiPage;
+import kr.servermod.gui.Sounds;
 import kr.servermod.plot.PlotAuctionManager.AuctionState;
 import kr.servermod.plot.PlotAuctionManager.PlotAuction;
 import net.minecraft.ChatFormatting;
@@ -35,6 +36,13 @@ public final class PlotAuctionGui {
 
     private static void tell(ServerPlayer player, String message, ChatFormatting color) {
         player.sendSystemMessage(Component.literal(message).withStyle(color));
+
+        // 경매 창의 초록 안내는 전부 성공(입찰·등록 신청·승인)이다
+        if (color == ChatFormatting.GREEN) {
+            Sounds.select(player);
+        } else {
+            Sounds.forMessage(player, color);
+        }
     }
 
     // =========================

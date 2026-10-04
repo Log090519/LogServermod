@@ -69,6 +69,8 @@ public final class ChestGui {
      */
     public void setPage(GuiPage next) {
 
+        Sounds.click(player);
+
         boolean sameSize = clampRows(next.rows()) == rows;
         boolean stillOpen = menu != null && player.containerMenu == menu;
 

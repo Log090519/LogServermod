@@ -3,6 +3,7 @@ package kr.servermod.consumable;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.gui.GuiPage;
+import kr.servermod.gui.Sounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -71,6 +72,7 @@ final class ReturnScrollGui implements GuiPage {
         if (destination == ReturnScrollManager.Destination.BED && !manager.hasBed(player)) {
             player.sendSystemMessage(GuiItems.text("저장된 침대가 없습니다. 침대에서 한 번 자면 저장됩니다.",
                     ChatFormatting.RED));
+            Sounds.deny(player);
             return;
         }
 

@@ -3,6 +3,7 @@ package kr.servermod.name;
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.database.Database;
+import kr.servermod.gui.Sounds;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -315,6 +316,13 @@ public class NameStyleManager {
             player.sendSystemMessage(Component.empty()
                     .append(title.tag())
                     .append(Component.literal(" 칭호를 받았습니다.").withStyle(ChatFormatting.GREEN)));
+        }
+
+        // 업적은 축하 팡파르, 운영자가 준 칭호는 가볍게
+        if (title.achievement()) {
+            Sounds.achievement(player);
+        } else {
+            Sounds.select(player);
         }
 
         if (profile.title != title) {

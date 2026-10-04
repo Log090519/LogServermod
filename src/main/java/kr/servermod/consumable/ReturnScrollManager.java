@@ -3,6 +3,7 @@ package kr.servermod.consumable;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
+import kr.servermod.gui.Sounds;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -90,6 +91,7 @@ public class ReturnScrollManager {
             if (damageTaken > 0 && entity instanceof ServerPlayer player && casts.remove(player.getUUID()) != null) {
                 player.sendSystemMessage(GuiItems.text("공격을 받아 귀환이 취소됐습니다. 주문서는 그대로입니다.",
                         ChatFormatting.RED));
+                Sounds.cancel(player);
             }
         });
 
@@ -107,12 +109,14 @@ public class ReturnScrollManager {
 
         if (countScrolls(player) < 1) {
             player.sendSystemMessage(GuiItems.text("귀환 주문서가 없습니다.", ChatFormatting.RED));
+            Sounds.deny(player);
             return;
         }
 
         if (destination == Destination.BED && !hasBed(player)) {
             player.sendSystemMessage(GuiItems.text("저장된 침대가 없습니다. 침대에서 한 번 자면 저장됩니다.",
                     ChatFormatting.RED));
+            Sounds.deny(player);
             return;
         }
 
@@ -148,6 +152,7 @@ public class ReturnScrollManager {
                 it.remove();
                 player.sendSystemMessage(GuiItems.text("움직여서 귀환이 취소됐습니다. 주문서는 그대로입니다.",
                         ChatFormatting.RED));
+                Sounds.cancel(player);
                 continue;
             }
 
@@ -178,11 +183,13 @@ public class ReturnScrollManager {
         if (destination == Destination.BED && (!hasBed(player) || transition.missingRespawnBlock())) {
             player.sendSystemMessage(GuiItems.text("침대가 없어져서 이동하지 못했습니다. 주문서는 그대로입니다.",
                     ChatFormatting.RED));
+            Sounds.deny(player);
             return;
         }
 
         if (!removeScroll(player)) {
             player.sendSystemMessage(GuiItems.text("귀환 주문서가 없어서 이동하지 못했습니다.", ChatFormatting.RED));
+            Sounds.deny(player);
             return;
         }
 

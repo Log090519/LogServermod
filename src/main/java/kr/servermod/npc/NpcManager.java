@@ -1,6 +1,7 @@
 package kr.servermod.npc;
 
 import kr.servermod.ServerMod;
+import kr.servermod.gui.Sounds;
 import kr.servermod.plot.PlotAuctionManager;
 import kr.servermod.plot.PlotGui;
 import kr.servermod.plot.PlotManager;
@@ -164,6 +165,8 @@ public class NpcManager {
     }
 
     private void open(ServerPlayer player, NpcType type) {
+
+        Sounds.greet(player);
 
         switch (type) {
             case SHOP -> ShopGui.open(player, shop);

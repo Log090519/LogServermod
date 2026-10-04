@@ -3,6 +3,7 @@ package kr.servermod.reinforce;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.gui.GuiPage;
+import kr.servermod.gui.Sounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -292,13 +293,20 @@ final class ReinforceGui implements GuiPage {
                     gui.refresh();
                 }
 
-                case NO_HAMMERS -> player.sendSystemMessage(GuiItems.text(
-                        "강화 망치가 부족합니다. (" + step.hammers() + "개 필요)", ChatFormatting.RED));
+                case NO_HAMMERS -> {
+                    player.sendSystemMessage(GuiItems.text(
+                            "강화 망치가 부족합니다. (" + step.hammers() + "개 필요)", ChatFormatting.RED));
+                    Sounds.deny(player);
+                }
 
-                case NO_LEVELS -> player.sendSystemMessage(GuiItems.text(
-                        "경험치 레벨이 부족합니다. (" + step.levels() + "레벨 필요)", ChatFormatting.RED));
+                case NO_LEVELS -> {
+                    player.sendSystemMessage(GuiItems.text(
+                            "경험치 레벨이 부족합니다. (" + step.levels() + "레벨 필요)", ChatFormatting.RED));
+                    Sounds.deny(player);
+                }
 
                 case CHANGED -> {
+                    Sounds.deny(player);
                     player.sendSystemMessage(GuiItems.text("도구가 바뀌었습니다. 다시 골라주세요.", ChatFormatting.RED));
                     gui.setPage(new ReinforceGui(manager));
                 }

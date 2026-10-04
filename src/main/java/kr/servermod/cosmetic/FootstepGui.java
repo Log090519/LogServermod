@@ -3,6 +3,7 @@ package kr.servermod.cosmetic;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.gui.GuiPage;
+import kr.servermod.gui.Sounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -104,6 +105,7 @@ final class FootstepGui implements GuiPage {
 
         if (charm == null) {
             player.sendSystemMessage(GuiItems.text("부적을 손에 들고 다시 열어주세요.", ChatFormatting.RED));
+            Sounds.deny(player);
             player.closeContainer();
             return;
         }
@@ -112,6 +114,12 @@ final class FootstepGui implements GuiPage {
 
             boolean on = !FootstepCharm.enabled(charm);
             FootstepCharm.setEnabled(charm, on);
+
+            if (on) {
+                Sounds.select(player);
+            } else {
+                Sounds.click(player);
+            }
 
             player.sendSystemMessage(on
                     ? GuiItems.text("발자국 부적을 켰습니다.", ChatFormatting.GREEN)
@@ -136,6 +144,7 @@ final class FootstepGui implements GuiPage {
 
         // 고르자마자 발밑에 한 움큼 보여준다. 이름만으로는 어떤 모양인지 모른다.
         chosen.burst(player.level(), player.position());
+        Sounds.select(player);
 
         gui.refresh();
     }

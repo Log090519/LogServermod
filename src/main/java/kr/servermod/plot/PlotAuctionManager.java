@@ -3,6 +3,7 @@ package kr.servermod.plot;
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.database.Database;
+import kr.servermod.gui.Sounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -630,6 +631,12 @@ public class PlotAuctionManager {
             notify(winner, auction.plotId + "번 부지 경매에 낙찰되었습니다! (-" + amount + " 코인)",
                     ChatFormatting.GREEN);
 
+            ServerPlayer winnerPlayer = server == null ? null : server.getPlayerList().getPlayer(winner);
+
+            if (winnerPlayer != null) {
+                Sounds.achievement(winnerPlayer);
+            }
+
             notify(auction.sellerUuid,
                     auction.plotId + "번 부지가 " + amount + " 코인에 낙찰되었습니다. (+" + payout
                             + " 코인, 수수료 3% 제외)", ChatFormatting.GREEN);
@@ -656,6 +663,7 @@ public class PlotAuctionManager {
 
         if (player != null) {
             player.sendSystemMessage(Component.literal(message).withStyle(color));
+            Sounds.ding(player);
         }
     }
 

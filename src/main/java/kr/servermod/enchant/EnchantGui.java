@@ -3,6 +3,7 @@ package kr.servermod.enchant;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.gui.GuiPage;
+import kr.servermod.gui.Sounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -35,6 +36,7 @@ public final class EnchantGui {
 
     private static void tell(ServerPlayer player, String message, ChatFormatting color) {
         player.sendSystemMessage(Component.literal(message).withStyle(color));
+        Sounds.forMessage(player, color);
     }
 
     // =========================
@@ -135,6 +137,7 @@ public final class EnchantGui {
             switch (manager.attempt(player)) {
 
                 case SUCCESS -> {
+                    Sounds.enchant(player);
                     tell(player, "알 수 없는 힘이 도구에 깃들었습니다...!",
                             ChatFormatting.LIGHT_PURPLE);
                     player.closeContainer();

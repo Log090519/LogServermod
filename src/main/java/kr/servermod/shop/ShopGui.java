@@ -1,9 +1,10 @@
 package kr.servermod.shop;
 
+import kr.servermod.enchant.ModItems;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
-import kr.servermod.enchant.ModItems;
 import kr.servermod.gui.GuiPage;
+import kr.servermod.gui.Sounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -134,7 +135,21 @@ public final class ShopGui implements GuiPage {
                 return;
             }
 
-            switch (shop.processEnchantStone(player)) {
+            ShopManager.ProcessResult result = shop.processEnchantStone(player);
+
+
+            if (result == ShopManager.ProcessResult.SUCCESS) {
+
+                Sounds.craft(player);
+
+            } else {
+
+                Sounds.deny(player);
+
+            }
+
+
+            switch (result) {
 
                 case SUCCESS -> player.sendSystemMessage(Component
                         .literal("강화석을 가공했습니다. ").withStyle(ChatFormatting.LIGHT_PURPLE)

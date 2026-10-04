@@ -3,6 +3,7 @@ package kr.servermod.quest;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.gui.GuiPage;
+import kr.servermod.gui.Sounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -37,6 +38,7 @@ public final class QuestGui {
 
     private static void tell(ServerPlayer player, String message, ChatFormatting color) {
         player.sendSystemMessage(Component.literal(message).withStyle(color));
+        Sounds.forMessage(player, color);
     }
 
     // =========================
@@ -223,6 +225,7 @@ public final class QuestGui {
             switch (quests.acceptQuest(player, difficulty)) {
 
                 case SUCCESS -> {
+                    Sounds.select(player);
                     tell(player, difficulty.displayName() + " 퀘스트를 수락했습니다.",
                             ChatFormatting.GREEN);
                     gui.refresh();
@@ -259,6 +262,8 @@ public final class QuestGui {
                     .append(Component.literal("보상을 받았습니다! ").withStyle(ChatFormatting.GREEN))
                     .append(Component.literal("+" + (quest == null ? 0 : quest.reward()) + " 코인")
                             .withStyle(ChatFormatting.YELLOW)));
+
+            Sounds.achievement(player);
 
             if (quests.getData(player.getUUID()).allCompleted()) {
                 tell(player, "오늘 퀘스트를 모두 완료했습니다. 내일 다시 오세요!",

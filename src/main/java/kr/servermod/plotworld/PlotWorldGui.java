@@ -3,6 +3,7 @@ package kr.servermod.plotworld;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.gui.GuiPage;
+import kr.servermod.gui.Sounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -381,7 +382,15 @@ public final class PlotWorldGui {
                 return;
             }
 
-            switch (manager.buy(player, cell)) {
+            PlotWorldManager.BuyResult result = manager.buy(player, cell);
+
+            if (result == PlotWorldManager.BuyResult.SUCCESS) {
+                Sounds.bigBuy(player);
+            } else {
+                Sounds.deny(player);
+            }
+
+            switch (result) {
                 case SUCCESS -> {
                     player.closeContainer();
                     player.sendSystemMessage(Component.literal(cell.label() + " 부지를 샀습니다. ")
@@ -451,12 +460,14 @@ public final class PlotWorldGui {
             }
 
             if (manager.sell(player, cell)) {
+                Sounds.sell(player);
                 player.sendSystemMessage(Component.literal(cell.label() + " 부지를 반납했습니다. ")
                         .withStyle(ChatFormatting.YELLOW)
                         .append(Component.literal("+" + PlotWorldManager.REFUND + " 코인")
                                 .withStyle(ChatFormatting.GREEN)));
             } else {
                 player.sendSystemMessage(GuiItems.text("반납하지 못했습니다.", ChatFormatting.RED));
+                Sounds.deny(player);
             }
 
             gui.setPage(back);

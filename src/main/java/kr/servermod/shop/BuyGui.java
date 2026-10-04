@@ -4,6 +4,7 @@ import kr.servermod.enchant.ModItems;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.gui.GuiPage;
+import kr.servermod.gui.Sounds;
 import kr.servermod.name.NameStyleGui;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
@@ -855,7 +856,15 @@ public final class BuyGui {
 
         if (cost < 0) {
             player.sendSystemMessage(GuiItems.text("코인이 부족합니다.", ChatFormatting.RED));
+            Sounds.deny(player);
             return;
+        }
+
+        // 한 개에 1만이 넘는 것(코스메틱·망치)은 큰 구매라 소리도 크게
+        if (cost / amount >= 10_000) {
+            Sounds.bigBuy(player);
+        } else {
+            Sounds.buy(player);
         }
 
         // 초록은 바탕에만 깐다. 이름에 제 색이 있으면(바람개비) 그 색이 이긴다.

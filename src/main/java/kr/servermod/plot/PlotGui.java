@@ -3,6 +3,7 @@ package kr.servermod.plot;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.gui.GuiPage;
+import kr.servermod.gui.Sounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -205,6 +206,7 @@ public final class PlotGui {
                         ? GuiItems.text("이미 당신이 소유한 부지입니다. '내 부지'에서 반납할 수 있습니다.",
                                 ChatFormatting.YELLOW)
                         : GuiItems.text("이미 다른 플레이어가 소유한 부지입니다.", ChatFormatting.RED));
+                Sounds.deny(player);
 
                 return;
             }
@@ -214,6 +216,7 @@ public final class PlotGui {
                 player.sendSystemMessage(GuiItems.text(
                         "부지는 한 사람당 " + PlotManager.MAX_PLOTS_PER_PLAYER
                                 + "칸까지만 가질 수 있습니다.", ChatFormatting.RED));
+                Sounds.deny(player);
 
                 return;
             }
@@ -223,6 +226,7 @@ public final class PlotGui {
                 player.sendSystemMessage(GuiItems.text(
                         "부지 구매에 실패했습니다. 필요 코인: " + PlotManager.PLOT_PRICE,
                         ChatFormatting.RED));
+                Sounds.deny(player);
 
                 return;
             }
@@ -232,6 +236,7 @@ public final class PlotGui {
                             .withStyle(ChatFormatting.GREEN)
                             .append(Component.literal("-" + PlotManager.PLOT_PRICE + " 코인")
                                     .withStyle(ChatFormatting.YELLOW)));
+            Sounds.bigBuy(player);
 
             gui.refresh();
         }
@@ -344,6 +349,7 @@ public final class PlotGui {
 
                 player.sendSystemMessage(GuiItems.text(
                         "경매가 진행 중인 부지는 반납할 수 없습니다.", ChatFormatting.RED));
+                Sounds.deny(player);
 
                 return;
             }
@@ -418,6 +424,7 @@ public final class PlotGui {
 
                 player.sendSystemMessage(GuiItems.text(
                         "경매가 진행 중인 부지는 반납할 수 없습니다.", ChatFormatting.RED));
+                Sounds.deny(player);
 
                 gui.setPage(new MyPlots(plots, auctions));
                 return;
@@ -425,6 +432,7 @@ public final class PlotGui {
 
             if (!plots.sellPlot(player.getUUID(), plotId)) {
                 player.sendSystemMessage(GuiItems.text("부지 반납에 실패했습니다.", ChatFormatting.RED));
+                Sounds.deny(player);
                 player.closeContainer();
                 return;
             }
@@ -437,6 +445,7 @@ public final class PlotGui {
                             .withStyle(ChatFormatting.GREEN)
                             .append(Component.literal("+" + PlotManager.SELL_REFUND + " 코인")
                                     .withStyle(ChatFormatting.YELLOW)));
+            Sounds.sell(player);
 
             gui.setPage(new MyPlots(plots, auctions));
         }
