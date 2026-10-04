@@ -32,6 +32,7 @@ import net.minecraft.world.phys.HitResult;
  *   <li>양동이 — 내 부지 안에서만. 물·용암이 부지 밖으로 흐르는 건 {@code FluidSpreadMixin} 이 막는다</li>
  *   <li>액자·갑옷 거치대 같은 엔티티 — 내 부지 안의 것만</li>
  *   <li>TNT·엔드 수정·리스폰 정박기·TNT 광산 수레 — 아예 못 쓴다. 폭발은 폭 4 도로를 넘어 이웃 부지를 깬다</li>
+ *   <li>피스톤·발사기 — 부지 밖 블록을 밀거나 끌어오거나 부지 밖으로 쏘지 못한다 ({@code PistonStayInPlotMixin}·{@code DispenserStayInPlotMixin})</li>
  * </ul>
  *
  * <p>1차 부지(본 월드)는 레거시 규칙 그대로 블록 설치·파괴만 막는다 — 거기는 건드리지 않았다.
