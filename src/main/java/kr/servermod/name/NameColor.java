@@ -34,7 +34,11 @@ public enum NameColor {
     PINK("pink", "분홍", 0xFFA0C8, DyeColor.PINK),
 
     /** 글자마다 색이 다르다. 값이 다섯 배인 대신 가장 눈에 띈다. */
-    RAINBOW("rainbow", "무지개", 0, null);
+    RAINBOW("rainbow", "무지개", 0, null),
+
+    // 시즌패스 유료 줄 보상 — 살 수 없다. 앞 글자에서 끝 글자로 색이 번진다(10-04)
+    SUNSET("sunset", "노을", Items.TORCHFLOWER, 0xFFC24A, 0xFF7A6B, 0xE86AAE),
+    AURORA("aurora", "오로라", Items.PRISMARINE_CRYSTALS, 0x6CFFC4, 0x6CB8FF, 0xC48CFF);
 
     /** 무지개가 도는 폭. 한 바퀴(1.0)를 다 돌면 끝 글자가 다시 빨강이 돼서 조금 덜 돈다. */
     private static final float RAINBOW_SPAN = 0.8f;
@@ -47,11 +51,26 @@ public enum NameColor {
     private final int rgb;
     private final DyeColor dye;
 
+    /** 시즌패스 색의 아이콘과 번지는 색들. 상점 색이면 null. */
+    private final Item passIcon;
+    private final int[] gradient;
+
     NameColor(String id, String displayName, int rgb, DyeColor dye) {
         this.id = id;
         this.displayName = displayName;
         this.rgb = rgb;
         this.dye = dye;
+        this.passIcon = null;
+        this.gradient = null;
+    }
+
+    NameColor(String id, String displayName, Item passIcon, int... gradient) {
+        this.id = id;
+        this.displayName = displayName;
+        this.rgb = gradient[0];
+        this.dye = null;
+        this.passIcon = passIcon;
+        this.gradient = gradient;
     }
 
     public String id() {
@@ -62,13 +81,27 @@ public enum NameColor {
         return displayName;
     }
 
-    /** 창에 놓을 아이콘. 무지개만 염료가 없어서 이름표를 쓴다. */
+    /** 시즌패스로만 얻는 색인지. 상점에서 팔지 않는다. */
+    public boolean passOnly() {
+        return gradient != null;
+    }
+
+    /** 창에 놓을 아이콘. 무지개는 염료가 없어서 이름표, 시즌패스 색은 따로 고른 것. */
     public Item icon() {
+
+        if (passIcon != null) {
+            return passIcon;
+        }
+
         return dye == null ? Items.NAME_TAG : Items.DYE.pick(dye);
     }
 
     /** {@code text} 를 이 색으로 칠한다. */
     public MutableComponent paint(String text) {
+
+        if (gradient != null) {
+            return paintGradient(text);
+        }
 
         if (this != RAINBOW) {
             return Component.literal(text).withColor(rgb);
@@ -87,6 +120,33 @@ public enum NameColor {
         }
 
         return out;
+    }
+
+    /** 첫 글자는 첫 색, 끝 글자는 끝 색. 사이는 이웃한 두 색을 섞는다. */
+    private MutableComponent paintGradient(String text) {
+
+        MutableComponent out = Component.empty();
+        int length = text.length();
+        int stops = gradient.length - 1;
+
+        for (int i = 0; i < length; i++) {
+
+            float at = length == 1 ? 0 : (float) stops * i / (length - 1);
+            int from = Math.min((int) at, stops - 1);
+            float t = at - from;
+
+            out.append(Component.literal(String.valueOf(text.charAt(i)))
+                    .withColor(mix(gradient[from], gradient[from + 1], t)));
+        }
+
+        return out;
+    }
+
+    private static int mix(int a, int b, float t) {
+        int r = Math.round(Mth.lerp(t, (a >> 16) & 0xFF, (b >> 16) & 0xFF));
+        int g = Math.round(Mth.lerp(t, (a >> 8) & 0xFF, (b >> 8) & 0xFF));
+        int bl = Math.round(Mth.lerp(t, a & 0xFF, b & 0xFF));
+        return (r << 16) | (g << 8) | bl;
     }
 
     public static NameColor byId(String id) {

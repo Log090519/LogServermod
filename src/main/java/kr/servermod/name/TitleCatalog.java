@@ -14,6 +14,7 @@ import java.util.List;
  *   <li><b>업적</b> — 무언가를 해내면 저절로 들어온다. 살 수 없어서 자랑거리가 된다.
  *       새 퀘스트를 만들 때 여기에 엮을 예정이다(사용자 구상, 2026-09-24)</li>
  *   <li><b>특별</b> — 운영자가 명령어로만 준다. 가진 사람 창에만 보인다</li>
+ *   <li><b>시즌패스</b> — 패스 단계 보상. 업적처럼 얻는 법이 창에 보인다</li>
  * </ul>
  *
  * <p>업적 칭호를 주는 코드는 각 시스템에 있고, 여기 적힌 id 로 찾는다
@@ -52,6 +53,19 @@ public final class TitleCatalog {
                     "부지 네 칸(한 사람 최대)을 한꺼번에 갖기")
     );
 
+    /**
+     * 시즌패스 보상. [서버 개척자]는 무료 줄 30단계(첫 시즌 완주 기념, 사용자가 이름 지음 10-04),
+     * 나머지는 유료 줄. 칭호 창 아랫줄에 업적과 같이 놓이므로 업적 + 이것 + 특별이 아홉을 넘으면 안 된다.
+     */
+    public static final List<Title> PASS = List.of(
+            new Title("pioneer", "서버 개척자", 0x8BC34A, Items.FILLED_MAP, 0, "시즌패스 30단계 (무료)"),
+            new Title("vanguard", "선구자", 0x4FC3F7, Items.SPYGLASS, 0, "시즌패스 3단계 (유료)"),
+            new Title("stargazer", "별지기", 0xB39DDB, Items.AMETHYST_SHARD, 0, "시즌패스 12단계 (유료)"),
+            new Title("dawn", "여명", 0xFFAB91, Items.SUNFLOWER, 0, "시즌패스 17단계 (유료)"),
+            new Title("voyager", "항해자", 0x4DB6AC, Items.HEART_OF_THE_SEA, 0, "시즌패스 24단계 (유료)"),
+            new Title("legend", "전설", 0xFFD54F, Items.NETHER_STAR, 0, "시즌패스 30단계 (유료)")
+    );
+
     public static final List<Title> SPECIAL = List.of(
             new Title("staff", "운영자", 0xFF5252, Items.COMMAND_BLOCK, 0, null)
     );
@@ -61,6 +75,7 @@ public final class TitleCatalog {
     static {
         List<Title> all = new ArrayList<>(SHOP);
         all.addAll(ACHIEVEMENTS);
+        all.addAll(PASS);
         all.addAll(SPECIAL);
         ALL = List.copyOf(all);
     }

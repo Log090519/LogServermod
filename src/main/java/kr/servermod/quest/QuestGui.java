@@ -12,6 +12,7 @@ import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * 퀘스트 화면. 레거시 QuestGUI 배치(3줄, 난이도 10/13/16)를 그대로 옮겼다.
@@ -25,6 +26,14 @@ public final class QuestGui {
     private static final int SLOT_NORMAL = 13;
     private static final int SLOT_HARD = 16;
     private static final int SLOT_BOTTOM = 22;
+    private static final int SLOT_PASS = 26;
+
+    /** 시즌패스 창 열기. 퀘스트가 패스 점수의 대부분이라 여기서도 열게 했다. 없으면 단추를 안 놓는다. */
+    private static Consumer<ServerPlayer> passOpener;
+
+    public static void setPassOpener(Consumer<ServerPlayer> opener) {
+        passOpener = opener;
+    }
 
     /** 상세 화면에서 퀘스트가 놓이는 칸. */
     private static final int SLOT_QUEST = 13;
@@ -69,6 +78,12 @@ public final class QuestGui {
 
             gui.set(SLOT_BOTTOM, GuiItems.of(Items.BARRIER,
                     GuiItems.text("닫기", ChatFormatting.RED)));
+
+            if (passOpener != null) {
+                gui.set(SLOT_PASS, GuiItems.of(Items.NETHER_STAR, GuiItems.text("시즌패스", ChatFormatting.GOLD),
+                        List.of(GuiItems.blank(), GuiItems.gray("퀘스트를 끝내면 패스 점수가 쌓입니다"),
+                                GuiItems.gray("쉬움 +10 · 보통 +20 · 어려움 +30"))));
+            }
         }
 
         private net.minecraft.world.item.ItemStack difficultyIcon(
@@ -110,6 +125,11 @@ public final class QuestGui {
                 case SLOT_NORMAL -> gui.setPage(new Detail(quests, Difficulty.NORMAL));
                 case SLOT_HARD -> gui.setPage(new Detail(quests, Difficulty.HARD));
                 case SLOT_BOTTOM -> player.closeContainer();
+                case SLOT_PASS -> {
+                    if (passOpener != null) {
+                        passOpener.accept(player);
+                    }
+                }
                 default -> {
                 }
             }

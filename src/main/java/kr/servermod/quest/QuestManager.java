@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.ToLongFunction;
 
 /**
@@ -87,6 +88,10 @@ public class QuestManager {
     private final ToLongFunction<Item> buyPrice;
 
     private final PlacedBlocks placedBlocks = new PlacedBlocks();
+
+    /** 보상을 받은 뒤(시즌패스 점수). 퀘스트는 패스를 몰라도 된다. */
+    private BiConsumer<ServerPlayer, Difficulty> onCompleted = (player, difficulty) -> {
+    };
 
     /** 퀘스트 ID → 정의. 설정에서 읽어 만든다. */
     private final Map<String, Quest> quests = new LinkedHashMap<>();
@@ -520,6 +525,10 @@ public class QuestManager {
     // 진행도
     // =========================
 
+    public void onCompleted(BiConsumer<ServerPlayer, Difficulty> listener) {
+        this.onCompleted = listener;
+    }
+
     /** 플레이어가 블록을 놓았다. Fabric API 에 이벤트가 없어 믹스인이 호출한다. */
     public void onBlockPlaced(Level level, BlockPos pos, BlockState state) {
         placedBlocks.onPlaced(level, pos, state);
@@ -668,6 +677,7 @@ public class QuestManager {
         }
 
         coinManager.addCoins(player.getUUID(), quest.reward());
+        onCompleted.accept(player, difficulty);
 
         data.setState(difficulty, QuestState.COMPLETED);
 

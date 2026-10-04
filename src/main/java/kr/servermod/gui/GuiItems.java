@@ -46,8 +46,12 @@ public final class GuiItems {
      * 덧붙여서 설명을 비워도 남는다. 그래서 아무 줄도 안 붙는 종이에 그 아이템의 모델만 입힌다.
      */
     public static ItemStack icon(Item look, Component name) {
+        return icon(look, name, List.of());
+    }
 
-        ItemStack stack = of(Items.PAPER, name);
+    public static ItemStack icon(Item look, Component name, List<Component> lore) {
+
+        ItemStack stack = of(Items.PAPER, name, lore);
         Identifier model = look.components().get(DataComponents.ITEM_MODEL);
 
         if (model != null) {

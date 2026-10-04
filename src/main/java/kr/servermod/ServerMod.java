@@ -15,6 +15,9 @@ import kr.servermod.name.NameStyleManager;
 import kr.servermod.name.TitleCatalog;
 import kr.servermod.npc.NpcCommand;
 import kr.servermod.npc.NpcManager;
+import kr.servermod.pass.SeasonPassCommand;
+import kr.servermod.pass.SeasonPassGui;
+import kr.servermod.pass.SeasonPassManager;
 import kr.servermod.perf.PerfReports;
 import kr.servermod.plot.PlotAuctionManager;
 import kr.servermod.plot.PlotCommand;
@@ -23,6 +26,7 @@ import kr.servermod.plot.PlotProtection;
 import kr.servermod.plotworld.PlotWorldGenerator;
 import kr.servermod.plotworld.PlotWorldManager;
 import kr.servermod.quest.QuestCommand;
+import kr.servermod.quest.QuestGui;
 import kr.servermod.quest.QuestManager;
 import kr.servermod.reinforce.ReinforceManager;
 import kr.servermod.shop.SellLedger;
@@ -51,6 +55,7 @@ public class ServerMod implements ModInitializer {
     private PlotManager plotManager;
     private PlotAuctionManager auctionManager;
     private QuestManager questManager;
+    private SeasonPassManager seasonPass;
     private NpcManager npcManager;
     private final EnchantManager enchantManager = new EnchantManager();
     private final FootstepManager footstepManager = new FootstepManager();
@@ -85,6 +90,7 @@ public class ServerMod implements ModInitializer {
         plotManager = new PlotManager(database, coinManager);
         auctionManager = new PlotAuctionManager(database, coinManager, plotManager);
         questManager = new QuestManager(database, coinManager, shopManager::buyPrice);
+        seasonPass = new SeasonPassManager(database, coinManager, nameStyles);
         npcManager = new NpcManager(shopManager, plotManager, auctionManager, questManager, plotWorld);
 
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
@@ -102,6 +108,7 @@ public class ServerMod implements ModInitializer {
             plotWorld.onServerStarted(server);
             auctionManager.onServerStarted(server);
             questManager.onServerStarted(server);
+            seasonPass.onServerStarted(server);
             sellLedger.onServerStarted();
             // 인챈트는 데이터팩 레지스트리라 서버가 뜬 뒤에야 조회할 수 있다
             enchantManager.onServerStarted(server);
@@ -121,6 +128,7 @@ public class ServerMod implements ModInitializer {
             auctionManager.tick();
             npcManager.tick();
             questManager.tick();
+            seasonPass.tick();
             footstepManager.tick();
             returnScrolls.tick();
             plotWorld.tick();
@@ -130,6 +138,7 @@ public class ServerMod implements ModInitializer {
         // Log Perf(클라 최적화 모드)의 프레임 측정 결과 받기 — 알파 테스트용
         new PerfReports().register();
         questManager.register();
+        seasonPass.register();
         enchantManager.register();
         npcManager.register();
         footstepManager.register();
@@ -138,6 +147,10 @@ public class ServerMod implements ModInitializer {
         nameStyles.register();
         returnScrolls.register();
         plotWorld.register();
+
+        // 시즌패스 점수 — 퀘스트 보상을 받을 때마다. 퀘스트 창에도 패스 단추를 단다
+        questManager.onCompleted(seasonPass::onQuestCompleted);
+        QuestGui.setPassOpener(player -> SeasonPassGui.open(player, seasonPass));
 
         // 업적 칭호 — 해낸 순간 저절로 들어온다. 새 퀘스트가 생기면 여기에 더 건다.
         reinforceManager.onMaxed(player -> nameStyles.grant(player.getUUID(), TitleCatalog.BLACKSMITH));
@@ -159,10 +172,11 @@ public class ServerMod implements ModInitializer {
             QuestCommand.register(dispatcher, questManager);
             NpcCommand.register(dispatcher, npcManager);
             NameStyleCommand.register(dispatcher, nameStyles);
+            SeasonPassCommand.register(dispatcher, seasonPass);
 
             // 개발 서버 전용 — 가짜 플레이어로 창·블록·부지 경로를 시험한다
             if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
-                SelfTest.register(dispatcher, questManager, plotWorld, coinManager);
+                SelfTest.register(dispatcher, questManager, plotWorld, coinManager, seasonPass, nameStyles);
             }
         });
 

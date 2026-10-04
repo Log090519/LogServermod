@@ -157,7 +157,13 @@ public class NameStyleManager {
         return profile(player.getUUID()).titles.size();
     }
 
+    /** 0 이면 살 수 없다(시즌패스 색). */
     public static long price(NameColor color) {
+
+        if (color.passOnly()) {
+            return 0;
+        }
+
         return color == NameColor.RAINBOW ? RAINBOW_PRICE : COLOR_PRICE;
     }
 
@@ -176,6 +182,10 @@ public class NameStyleManager {
 
         if (profile.colors.contains(color)) {
             return Result.ALREADY_OWNED;
+        }
+
+        if (price(color) <= 0) {
+            return Result.FAILED;
         }
 
         Result paid = pay(player, price(color), KIND_COLOR, color.id());
@@ -330,6 +340,30 @@ public class NameStyleManager {
                     .withStyle(ChatFormatting.GRAY));
         }
 
+        return true;
+    }
+
+    /**
+     * 이름 색을 준다(시즌패스). 이미 가졌으면 false. 기본색을 쓰고 있었으면 바로 칠해 준다.
+     * 접속하지 않은 사람에게도 줄 수 있다.
+     */
+    public boolean grantColor(UUID uuid, NameColor color) {
+
+        Profile profile = profile(uuid);
+
+        if (profile.colors.contains(color) || !unlock(uuid, KIND_COLOR, color.id())) {
+            return false;
+        }
+
+        profile.colors.add(color);
+
+        if (profile.color == null) {
+            profile.color = color;
+            saveStyle(uuid, profile);
+            broadcastName(uuid);
+        }
+
+        ServerMod.LOGGER.info("이름 색 지급: {} / {}", uuid, color.id());
         return true;
     }
 

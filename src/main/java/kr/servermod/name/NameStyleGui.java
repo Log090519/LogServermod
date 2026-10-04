@@ -119,7 +119,7 @@ public final class NameStyleGui {
     // 이름 색
     // =========================
 
-    /** 기본 + 15가지 = 16칸이라 아홉·일곱 두 줄. 색 블록 고르기 창과 같은 모양이다. */
+    /** 기본 + 상점 15가지 + 시즌패스 2가지 = 18칸이라 아홉·아홉 두 줄. 색을 더 늘리면 줄이 넘친다. */
     private static final class Colors implements GuiPage {
 
         private final NameStyleManager styles;
@@ -169,6 +169,9 @@ public final class NameStyleGui {
                 } else if (owned) {
                     lore.add(GuiItems.text("클릭 ", ChatFormatting.GREEN)
                             .copy().append(GuiItems.gray("- 이 색으로")));
+                } else if (color.passOnly()) {
+                    lore.add(GuiItems.text("시즌패스 보상", ChatFormatting.GOLD));
+                    lore.add(GuiItems.gray("/시즌패스 유료 줄에서 받습니다"));
                 } else {
                     lore.add(priceLine(NameStyleManager.price(color), coins));
                     lore.add(GuiItems.text("클릭 ", ChatFormatting.GREEN)
@@ -209,7 +212,9 @@ public final class NameStyleGui {
             }
 
             if (color != null && !styles.owns(player, color)) {
-                gui.setPage(new Confirm(styles, new ColorProduct(color), this));
+                if (!color.passOnly()) {
+                    gui.setPage(new Confirm(styles, new ColorProduct(color), this));
+                }
                 return;
             }
 
@@ -226,7 +231,7 @@ public final class NameStyleGui {
     // =========================
 
     /**
-     * 윗줄은 "없음" + 살 수 있는 칭호, 아랫줄은 업적 칭호. 운영자만 주는 칭호는 가진
+     * 윗줄은 "없음" + 살 수 있는 칭호, 아랫줄은 업적 · 시즌패스 칭호. 운영자만 주는 칭호는 가진
      * 사람에게만 아랫줄 끝에 나온다 — 못 얻는 걸 늘어놓으면 목록만 길어진다.
      */
     private static final class Titles implements GuiPage {
@@ -252,6 +257,7 @@ public final class NameStyleGui {
             top.addAll(TitleCatalog.SHOP);
 
             List<Title> bottom = new ArrayList<>(TitleCatalog.ACHIEVEMENTS);
+            bottom.addAll(TitleCatalog.PASS);
 
             for (Title special : TitleCatalog.SPECIAL) {
                 if (styles.owns(player, special)) {
@@ -291,8 +297,9 @@ public final class NameStyleGui {
                     lore.add(GuiItems.text("클릭 ", ChatFormatting.GREEN)
                             .copy().append(GuiItems.gray("- 구매")));
                 } else {
-                    // 업적 칭호 — 살 수 없고 얻는 법만 알려준다
-                    lore.add(GuiItems.text("업적 칭호", ChatFormatting.GOLD));
+                    // 업적 · 시즌패스 칭호 — 살 수 없고 얻는 법만 알려준다
+                    lore.add(GuiItems.text(TitleCatalog.PASS.contains(title) ? "시즌패스 칭호" : "업적 칭호",
+                            ChatFormatting.GOLD));
                     lore.add(GuiItems.gray("얻는 법: " + title.hint()));
                 }
 

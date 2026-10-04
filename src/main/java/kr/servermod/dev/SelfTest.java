@@ -4,6 +4,13 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.CommandDispatcher;
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
+import kr.servermod.enchant.ModItems;
+import kr.servermod.name.NameColor;
+import kr.servermod.name.NameStyleManager;
+import kr.servermod.name.TitleCatalog;
+import kr.servermod.pass.SeasonPass;
+import kr.servermod.pass.SeasonPassGui;
+import kr.servermod.pass.SeasonPassManager;
 import kr.servermod.plotworld.PlotWorld;
 import kr.servermod.plotworld.PlotWorldManager;
 import kr.servermod.quest.Difficulty;
@@ -42,6 +49,7 @@ import java.util.UUID;
  * /selftest quest          납품(창 클릭) · 채굴에서 놓은 블록 제외
  * /selftest plot           붙은 내 부지 사이 도로에 짓기·부수기, 남의 도로는 막힘, 한 칸 반납
  * /selftest plot cleanup   남은 칸 반납
+ * /selftest pass           시즌패스 — 점수, 단계, 무료·유료 받기(창 클릭), 모두 받기, 준비 중 칸 잠김
  * </pre>
  *
  * 결과는 채팅과 로그에 {@code [selftest] PASS/FAIL} 로 찍힌다. 반납한 도로가 되돌아오는 건
@@ -60,13 +68,16 @@ public final class SelfTest {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, QuestManager quests,
-                                PlotWorldManager plotWorld, CoinManager coins) {
+                                PlotWorldManager plotWorld, CoinManager coins, SeasonPassManager pass,
+                                NameStyleManager styles) {
 
         dispatcher.register(Commands.literal("selftest")
                 .requires(source -> source.permissions().hasPermission(
                         net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
                 .then(Commands.literal("quest")
-                        .executes(ctx -> quest(ctx.getSource(), quests, coins)))
+                        .executes(ctx -> quest(ctx.getSource(), quests, coins, pass)))
+                .then(Commands.literal("pass")
+                        .executes(ctx -> pass(ctx.getSource(), pass, coins, styles)))
                 .then(Commands.literal("plot")
                         .executes(ctx -> plot(ctx.getSource(), plotWorld, coins))
                         .then(Commands.literal("cleanup")
@@ -77,7 +88,8 @@ public final class SelfTest {
     // 퀘스트
     // =========================
 
-    private static int quest(CommandSourceStack source, QuestManager quests, CoinManager coins) {
+    private static int quest(CommandSourceStack source, QuestManager quests, CoinManager coins,
+                             SeasonPassManager pass) {
 
         ServerLevel level = source.getServer().overworld();
         Bot bot = new Bot(level);
@@ -100,6 +112,7 @@ public final class SelfTest {
         quests.saveData(BOT_ID, data);
 
         long before = coins.getCoins(BOT_ID);
+        int passBefore = pass.points(bot);
         Report report = new Report(source);
 
         // ---- 납품: 창을 열고 쉬움 → 수락 ----
@@ -121,6 +134,8 @@ public final class SelfTest {
         report.check("40개 중 12개만 가져감", count(bot, Items.WHEAT) == 28);
         report.check("다 채우면 바로 완료", state(quests, Difficulty.EASY) == QuestState.COMPLETED);
         report.check("보상 540 들어옴", coins.getCoins(BOT_ID) == before + 540);
+        report.check("시즌패스 점수 +10 (가득 찼으면 그대로)", pass.points(bot) == Math.min(SeasonPass.MAX_POINTS,
+                passBefore + 10));
 
         // ---- 채굴: 보통 → 수락, 놓은 돌은 안 세고 원래 있던 돌은 센다 ----
         click(bot, 13);
@@ -148,6 +163,70 @@ public final class SelfTest {
 
         bot.closeContainer();
         return report.finish("퀘스트");
+    }
+
+    // =========================
+    // 시즌패스
+    // =========================
+
+    /** 매번 새 사람으로 한다 — 받은 기록이 DB 에 남아서 같은 사람이면 두 번째부터 못 받는다. */
+    private static int pass(CommandSourceStack source, SeasonPassManager pass, CoinManager coins,
+                            NameStyleManager styles) {
+
+        UUID id = UUID.randomUUID();
+        Bot bot = new Bot(source.getServer().overworld(), id);
+        coins.createPlayer(id, BOT_NAME);
+        Report report = new Report(source);
+
+        pass.onQuestCompleted(bot, Difficulty.HARD);
+        report.check("어려움 퀘스트 +30점, 아직 0단계", pass.points(bot) == 30 && pass.tier(bot) == 0);
+
+        pass.adjustPoints(id, 170);
+        report.check("200점이면 2단계", pass.tier(bot) == 2);
+
+        SeasonPassGui.open(bot, pass);
+        long coinsBefore = coins.getCoins(id);
+
+        click(bot, 19);
+        report.check("무료 2단계 코인 5,000", coins.getCoins(id) == coinsBefore + 5_000);
+
+        click(bot, 19);
+        report.check("두 번 눌러도 한 번만", coins.getCoins(id) == coinsBefore + 5_000);
+
+        click(bot, 27);
+        report.check("유료 줄은 잠김", count(bot, ModItems.RETURN_SCROLL) == 0);
+
+        pass.setPremium(id, true);
+        click(bot, 27);
+        report.check("유료 열면 1단계 귀환 주문서 2장", count(bot, ModItems.RETURN_SCROLL) == 2);
+
+        click(bot, 28);
+        report.check("준비 중 칸(2단계 발자국)은 못 받음",
+                !pass.claimed(bot, 2, SeasonPassManager.Track.PAID));
+
+        click(bot, 29);
+        report.check("아직 안 닿은 3단계는 못 받음", !pass.claimed(bot, 3, SeasonPassManager.Track.PAID));
+
+        pass.adjustPoints(id, SeasonPass.MAX_POINTS);
+        report.check("가득 채우면 30단계", pass.tier(bot) == SeasonPass.TIERS);
+
+        // 남은 것: 무료 4~30 짝수 14 + 유료 준비된 15 중 1단계 뺀 14 = 28
+        int expected = pass.claimable(bot);
+        click(bot, 48);
+        report.check("모두 받기 " + expected + "개 (28 예상)", expected == 28 && pass.claimable(bot) == 0);
+        report.check("칭호 [서버 개척자]·[전설]", styles.owns(bot, TitleCatalog.byId("pioneer"))
+                && styles.owns(bot, TitleCatalog.byId("legend")));
+        report.check("이름 색 노을·오로라", styles.owns(bot, NameColor.SUNSET) && styles.owns(bot, NameColor.AURORA));
+        report.check("귀환 주문서 2 + 3 + 14 = 19장", count(bot, ModItems.RETURN_SCROLL) == 19);
+        report.check("경험치 병 3·강화 망치 1", count(bot, ModItems.EXP_BOTTLE) == 3
+                && count(bot, ModItems.REINFORCE_HAMMER) == 1);
+
+        click(bot, 53);
+        click(bot, 45);
+        report.check("쪽 넘기기 후에도 창 그대로", bot.containerMenu != bot.inventoryMenu);
+
+        bot.closeContainer();
+        return report.finish("시즌패스");
     }
 
     // =========================
@@ -257,7 +336,11 @@ public final class SelfTest {
         private int menuCounter;
 
         private Bot(ServerLevel level) {
-            super(level, new GameProfile(BOT_ID, BOT_NAME));
+            this(level, BOT_ID);
+        }
+
+        private Bot(ServerLevel level, UUID id) {
+            super(level, new GameProfile(id, BOT_NAME));
         }
 
         @Override
