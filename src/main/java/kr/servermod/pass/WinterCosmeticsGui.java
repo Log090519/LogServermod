@@ -174,7 +174,7 @@ final class WinterCosmeticsGui implements GuiPage {
 
         if (cosmetics.choose(player, kind, cosmetic)) {
             Sounds.select(player);
-            cosmetic.preview(player.level(), player.position());
+            cosmetics.preview(player, cosmetic);
             gui.refresh();
         }
     }

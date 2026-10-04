@@ -6,13 +6,16 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Iterator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -82,6 +85,22 @@ public class WinterCosmetics {
     private final Map<UUID, Profile> profiles = new HashMap<>();
     private final Map<UUID, Vec3> lastPositions = new HashMap<>();
 
+    /** 여러 틱에 걸쳐 그리는 입장 연출. */
+    private static final class Running {
+        final WinterEntrance entrance;
+        final ServerLevel level;
+        final Vec3 feet;
+        int age;
+
+        Running(WinterEntrance entrance, ServerLevel level, Vec3 feet) {
+            this.entrance = entrance;
+            this.level = level;
+            this.feet = feet;
+        }
+    }
+
+    private final List<Running> running = new ArrayList<>();
+
     private MinecraftServer server;
     private int ticks;
 
@@ -106,7 +125,7 @@ public class WinterCosmetics {
 
             if (chosen(player, Kind.ENTRANCE) instanceof WinterEntrance entrance) {
                 server.getPlayerList().broadcastSystemMessage(entrance.message(player.getDisplayName()), false);
-                entrance.preview(player.level(), player.position());
+                play(entrance, player.level(), player.position());
             }
         });
 
@@ -121,6 +140,26 @@ public class WinterCosmetics {
         createTables();
     }
 
+    /** 입장 연출을 그 자리에서 튼다. 여러 틱짜리는 다음 틱부터 이어 그린다. */
+    public void play(WinterEntrance entrance, ServerLevel level, Vec3 feet) {
+
+        entrance.frame(level, feet, 0);
+
+        if (entrance.frames() > 1) {
+            running.add(new Running(entrance, level, feet));
+        }
+    }
+
+    /** 설정 창에서 골랐을 때 보여 주기 — 입장 연출은 틱을 나눠 그려야 해서 여기를 거친다. */
+    public void preview(ServerPlayer player, WinterCosmetic cosmetic) {
+
+        if (cosmetic instanceof WinterEntrance entrance) {
+            play(entrance, player.level(), player.position());
+        } else {
+            cosmetic.preview(player.level(), player.position());
+        }
+    }
+
     public void tick() {
 
         if (server == null) {
@@ -128,6 +167,14 @@ public class WinterCosmetics {
         }
 
         ticks++;
+
+        for (Iterator<Running> it = running.iterator(); it.hasNext(); ) {
+            Running run = it.next();
+            run.entrance.frame(run.level, run.feet, ++run.age);
+            if (run.age >= run.entrance.frames() - 1) {
+                it.remove();
+            }
+        }
 
         boolean stepTick = ticks % STEP_TICKS == 0;
         boolean auraTick = ticks % AURA_TICKS == 0;
@@ -276,6 +323,17 @@ public class WinterCosmetics {
 
         } catch (SQLException e) {
             ServerMod.LOGGER.error("겨울 꾸미기 표 생성에 실패했습니다.", e);
+        }
+
+        // 0.26.2: 16단계 발자국 "오로라 빛"(aurora)을 "모닥불 불씨"(ember)로 바꿨다. 이미 받은 사람은
+        // 16단계가 "받음"으로 남아 새 것을 못 받으니, 가진 것과 켠 것을 그대로 옮겨 준다.
+        for (String table : new String[]{"pass_cosmetics", "pass_cosmetic_choice"}) {
+            try (PreparedStatement rename = database.getConnection().prepareStatement(
+                    "UPDATE OR IGNORE " + table + " SET id = 'ember' WHERE kind = 'footstep' AND id = 'aurora'")) {
+                rename.executeUpdate();
+            } catch (SQLException e) {
+                ServerMod.LOGGER.error("겨울 꾸미기 이름 옮기기 실패: {}", table, e);
+            }
         }
     }
 

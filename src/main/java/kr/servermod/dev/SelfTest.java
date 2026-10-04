@@ -14,6 +14,7 @@ import kr.servermod.pass.SeasonPassManager;
 import kr.servermod.pass.WinterAura;
 import kr.servermod.pass.WinterCosmetic;
 import kr.servermod.pass.WinterCosmetics;
+import kr.servermod.pass.WinterEntrance;
 import kr.servermod.pass.WinterFootstep;
 import kr.servermod.plotworld.PlotWorld;
 import kr.servermod.plotworld.PlotWorldManager;
@@ -245,6 +246,10 @@ public final class SelfTest {
         report.check("창에서 오라를 별빛 고리로", cosmetics.chosen(bot, WinterCosmetics.Kind.AURA) == WinterAura.STAR_RING);
         click(bot, 18 + 3);
         report.check("창에서 오라 끄기", cosmetics.chosen(bot, WinterCosmetics.Kind.AURA) == null);
+        // 입장 줄(넷째 줄) 셋째 칸 = 오로라 — 고르면 30틱짜리 연출이 돈다(틱 중에 터지면 로그에 남는다)
+        click(bot, 27 + 4 + 2);
+        report.check("창에서 입장 연출을 오로라로",
+                cosmetics.chosen(bot, WinterCosmetics.Kind.ENTRANCE) == WinterEntrance.AURORA);
         click(bot, 49);
 
         click(bot, 53);

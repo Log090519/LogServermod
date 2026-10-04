@@ -46,7 +46,10 @@ public enum WinterAura implements WinterCosmetic {
         }
     },
 
-    /** 어깨 높이에 오로라 빛 세 알이 천천히 돈다. */
+    /**
+     * 허리 아래에서 오로라 빛 세 알이 천천히 돈다. 처음엔 어깨 높이(1.6)였는데 1인칭에서 눈앞을
+     * 지나가 시야를 가렸다(10-04 사용자 지적).
+     */
     AURORA_BAND("aurora_band", "오로라 띠", Items.PRISMARINE_SHARD) {
         @Override
         void tick(ServerLevel level, Vec3 feet, int age) {
@@ -55,7 +58,7 @@ public enum WinterAura implements WinterCosmetic {
             for (int i = 0; i < 3; i++) {
                 float a = angle + i * Mth.TWO_PI / 3;
                 level.sendParticles(new DustColorTransitionOptions(0x6CFFC4, 0xC48CFF, 1.0f),
-                        feet.x + Mth.cos(a) * 0.7, feet.y + 1.6, feet.z + Mth.sin(a) * 0.7, 1, 0, 0.05, 0, 0);
+                        feet.x + Mth.cos(a) * 0.8, feet.y + 0.6, feet.z + Mth.sin(a) * 0.8, 1, 0, 0.05, 0, 0);
             }
         }
     },

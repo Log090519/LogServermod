@@ -17,17 +17,23 @@ import net.minecraft.world.phys.Vec3;
  */
 public enum WinterFootstep implements WinterCosmetic {
 
+    /** 처음엔 크기 0.6 이었는데 너무 작다는 말을 듣고 키웠다(10-04). */
     STARDUST("stardust", "별가루", Items.GLOWSTONE_DUST) {
         @Override
         ParticleOptions particle(RandomSource random) {
-            return new DustParticleOptions(random.nextBoolean() ? 0xFFF2A8 : 0xFFFFFF, 0.6f);
+            int[] colors = {0xFFF2A8, 0xFFFFFF, 0xFFD966};
+            return new DustParticleOptions(colors[random.nextInt(colors.length)], 1.2f);
         }
     },
 
-    AURORA("aurora", "오로라 빛", Items.PRISMARINE_CRYSTALS) {
+    /**
+     * 주황·노랑 불티. 원래 이 자리는 "오로라 빛"이었는데 오로라가 이름 색·오라·입장 연출에 이미 있어서
+     * 재탕이라는 말을 듣고 바꿨다(10-04). 상점 부적의 "불꽃"(FLAME)과 겹치지 않게 색 먼지로만.
+     */
+    EMBER("ember", "모닥불 불씨", Items.CAMPFIRE) {
         @Override
         ParticleOptions particle(RandomSource random) {
-            return new DustColorTransitionOptions(0x6CFFC4, 0xC48CFF, 0.9f);
+            return new DustParticleOptions(random.nextBoolean() ? 0xFF8A3D : 0xFFC94D, 0.8f);
         }
     },
 
@@ -72,9 +78,9 @@ public enum WinterFootstep implements WinterCosmetic {
         return icon;
     }
 
-    /** 걸음 한 번 — 발목 높이에 서너 알. */
+    /** 걸음 한 번 — 발목 높이에 네 알. */
     void step(ServerLevel level, Vec3 feet) {
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             level.sendParticles(particle(level.getRandom()), feet.x, feet.y + 0.15, feet.z, 1, 0.15, 0.05, 0.15, 0);
         }
     }

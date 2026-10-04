@@ -82,7 +82,7 @@ public final class SeasonPass {
             entrance(WinterEntrance.SLEIGH_BELLS),                 // 13
             soon("방울 털모자", Items.WOOL.pick(DyeColor.WHITE)),                    // 14
             soon("눈보라 지팡이 (무한 사용)", Items.BLAZE_ROD),         // 15
-            step(WinterFootstep.AURORA),                           // 16
+            step(WinterFootstep.EMBER),                            // 16
             new PassReward.TitleReward("dawn"),                    // 17
             aura(WinterAura.SNOW_SWIRL),                           // 18
             soon("귀마개", Items.WOOL.pick(DyeColor.PINK)),                         // 19
