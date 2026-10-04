@@ -98,8 +98,27 @@ public final class Sounds {
         play(player, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), volume, pitch);
     }
 
+    /**
+     * 머리 위 이만큼에서 낸다.
+     *
+     * <p>처음엔 눈 위치에서 냈는데 소리가 한쪽 귀로만 들렸다(10-04 사용자 지적). 소리 패킷은 자리를
+     * 1/8 블록 단위로 잘라 보내서, 귀와 같은 높이에 0.1 블록쯤 옆으로 밀린 소리가 되고 — 그만큼 가까우면
+     * 방향이 완전히 옆이라 한쪽으로 쏠린다. 바닐라 창 소리는 클라이언트가 "위치 없는 소리"로 내지만
+     * 서버는 그렇게 보낼 수 없다. 위로 띄우면 잘린 오차가 있어도 거의 정면(위)에서 오는 소리가 된다.
+     */
+    private static final double ABOVE = 2.0;
+
+    /** 위로 띄운 만큼 작아지는 걸 메운다 — 소리는 16 블록에 걸쳐 고르게 줄어든다. */
+    private static final float DISTANCE_GAIN = 16.0f / (16.0f - (float) ABOVE);
+
     private static void play(ServerPlayer player, Holder<SoundEvent> sound, float volume, float pitch) {
         player.connection.send(new ClientboundSoundPacket(sound, SoundSource.UI,
-                player.getX(), player.getEyeY(), player.getZ(), volume, pitch, player.getRandom().nextLong()));
+                eighth(player.getX()), player.getEyeY() + ABOVE, eighth(player.getZ()),
+                volume * DISTANCE_GAIN, pitch, player.getRandom().nextLong()));
+    }
+
+    /** 패킷이 자르는 단위(1/8)에 미리 맞춘다 — 버림 대신 반올림이라 오차가 절반이 된다. */
+    private static double eighth(double value) {
+        return Math.round(value * 8.0) / 8.0;
     }
 }
