@@ -19,8 +19,8 @@ import java.util.List;
  *
  * <p>막지 않으면 가장자리 피스톤으로 블록을 도로에 밀어 놓거나(부술 수 없는 쓰레기가 된다),
  * 끈끈이 피스톤으로 도로 블록을 끌어와 도로에 구멍을 낼 수 있다. 밀릴 블록·도착 자리·부서질
- * 블록·내밀 머리 자리가 모두 피스톤과 같은 부지 안일 때만 움직인다. 하나라도 벗어나면 피스톤이
- * 막힌 것처럼 그대로 있는다(바닐라에서 밀 블록이 너무 많을 때와 같다).
+ * 블록·내밀 머리 자리가 모두 피스톤과 같은 부지(붙은 내 칸 사이 도로 포함) 안일 때만 움직인다.
+ * 하나라도 벗어나면 피스톤이 막힌 것처럼 그대로 있는다(바닐라에서 밀 블록이 너무 많을 때와 같다).
  *
  * <p>높이는 보지 않는다 — 부지는 기둥째 내 것이라 위아래로 미는 건 괜찮다.
  */
@@ -43,15 +43,15 @@ public abstract class PistonStayInPlotMixin {
         }
 
         // 머리는 밀 게 없어도 앞 칸으로 나온다
-        boolean inside = !extending || PlotWorld.sameInterior(pistonPos, startPos);
+        boolean inside = !extending || PlotWorld.sameArea(pistonPos, startPos);
 
         for (BlockPos pos : toPush) {
-            inside &= PlotWorld.sameInterior(pistonPos, pos)
-                    && PlotWorld.sameInterior(pistonPos, pos.relative(pushDirection));
+            inside &= PlotWorld.sameArea(pistonPos, pos)
+                    && PlotWorld.sameArea(pistonPos, pos.relative(pushDirection));
         }
 
         for (BlockPos pos : toDestroy) {
-            inside &= PlotWorld.sameInterior(pistonPos, pos);
+            inside &= PlotWorld.sameArea(pistonPos, pos);
         }
 
         if (!inside) {

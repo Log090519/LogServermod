@@ -30,8 +30,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -60,6 +62,9 @@ public class PlotWorldManager {
     private static final int RESET_COLUMNS_PER_TICK = 8;
     private static final int ACTIONBAR_INTERVAL_TICKS = 10;
 
+    /** 부지 사이 도로 폭. 칸 둘레로 이만큼이 이 칸과 맞닿은 도로다. */
+    private static final int ROAD_WIDTH = PlotWorld.PITCH - PlotWorld.PLOT_SIZE;
+
     private final Database database;
     private final CoinManager coinManager;
 
@@ -71,7 +76,11 @@ public class PlotWorldManager {
 
     private final Map<UUID, String> nameCache = new HashMap<>();
 
-    private final Deque<int[]> resetQueue = new ArrayDeque<>();
+    /** 되돌릴 기둥 하나. 도로면 맨 위를 풀 대신 도로 블록으로 깐다. */
+    private record Column(int x, int z, boolean road) {
+    }
+
+    private final Deque<Column> resetQueue = new ArrayDeque<>();
 
     private MinecraftServer server;
     private int ticks;
@@ -87,13 +96,14 @@ public class PlotWorldManager {
     public PlotWorldManager(Database database, CoinManager coinManager) {
         this.database = database;
         this.coinManager = coinManager;
+        PlotWorld.setOwnerLookup(cell -> owners.get(cell.key()));
     }
 
     public void register() {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             lastCell.remove(handler.getPlayer().getUUID());
         });
-        new PlotWorldProtection(this).register();
+        new PlotWorldProtection().register();
     }
 
     public void onServerStarted(MinecraftServer server) {
@@ -224,9 +234,12 @@ public class PlotWorldManager {
             return false;
         }
 
+        // 이 칸 덕분에 내 땅이던 도로 — 주인이 빠지면 아무도 못 쓰는 도로로 돌아가니 같이 치운다
+        List<Column> mergedRoads = mergedRoads(cell, uuid);
+
         owners.remove(cell.key());
         coinManager.addCoins(uuid, REFUND);
-        reset(cell);
+        reset(cell, mergedRoads);
 
         ServerMod.LOGGER.info("부지 월드 반납: {} / {}", cell.label(), player.getName().getString());
         return true;
@@ -361,8 +374,11 @@ public class PlotWorldManager {
         player.sendOverlayMessage(text);
     }
 
-    /** 반납한 칸의 블록을 기둥 단위로 큐에 넣는다. 한 번에 다 하면 서버가 멈칫한다. */
-    private void reset(PlotWorld.Cell cell) {
+    /**
+     * 반납한 칸(과 그 칸 덕분에 합쳐져 있던 도로)의 블록을 기둥 단위로 큐에 넣는다.
+     * 한 번에 다 하면 서버가 멈칫한다.
+     */
+    private void reset(PlotWorld.Cell cell, List<Column> mergedRoads) {
 
         ServerLevel level = level();
 
@@ -370,19 +386,50 @@ public class PlotWorldManager {
             return;
         }
 
-        // 액자·갑옷 거치대·떨어진 아이템 같은 것부터 치운다
-        AABB box = new AABB(cell.minX(), PlotWorld.BEDROCK_Y, cell.minZ(),
-                cell.maxX() + 1, level.getMaxY() + 1, cell.maxZ() + 1);
+        Set<Long> roadColumns = new HashSet<>();
+        mergedRoads.forEach(column -> roadColumns.add(BlockPos.asLong(column.x(), 0, column.z())));
+
+        // 액자·갑옷 거치대·떨어진 아이템 같은 것부터 치운다. 둘레 도로는 합쳐져 있던 곳만
+        AABB box = new AABB(cell.minX() - ROAD_WIDTH, PlotWorld.BEDROCK_Y, cell.minZ() - ROAD_WIDTH,
+                cell.maxX() + 1 + ROAD_WIDTH, level.getMaxY() + 1, cell.maxZ() + 1 + ROAD_WIDTH);
 
         for (Entity entity : level.getEntities((Entity) null, box, e -> !(e instanceof Player))) {
-            entity.discard();
+
+            BlockPos at = entity.blockPosition();
+
+            if (cell.equals(PlotWorld.plotAt(at)) || roadColumns.contains(BlockPos.asLong(at.getX(), 0, at.getZ()))) {
+                entity.discard();
+            }
         }
 
         for (int x = cell.minX(); x <= cell.maxX(); x++) {
             for (int z = cell.minZ(); z <= cell.maxZ(); z++) {
-                resetQueue.add(new int[]{x, z});
+                resetQueue.add(new Column(x, z, false));
             }
         }
+
+        resetQueue.addAll(mergedRoads);
+    }
+
+    /** 반납 확인 창에서 "붙은 도로에 지은 것도 사라진다"를 띄울지. */
+    public boolean hasMergedRoads(PlotWorld.Cell cell, UUID owner) {
+        return !mergedRoads(cell, owner).isEmpty();
+    }
+
+    /** 이 칸 둘레 도로 중 지금 owner 땅인 기둥 — 이웃 내 칸과 합쳐진 도로·교차로. */
+    private static List<Column> mergedRoads(PlotWorld.Cell cell, UUID owner) {
+
+        List<Column> columns = new ArrayList<>();
+
+        for (int x = cell.minX() - ROAD_WIDTH; x <= cell.maxX() + ROAD_WIDTH; x++) {
+            for (int z = cell.minZ() - ROAD_WIDTH; z <= cell.maxZ() + ROAD_WIDTH; z++) {
+                if (!PlotWorld.isInsideCell(x, z) && owner.equals(PlotWorld.ownerAt(x, z))) {
+                    columns.add(new Column(x, z, true));
+                }
+            }
+        }
+
+        return columns;
     }
 
     private void processReset() {
@@ -398,12 +445,19 @@ public class PlotWorldManager {
 
         for (int done = 0; done < RESET_COLUMNS_PER_TICK && !resetQueue.isEmpty(); done++) {
 
-            int[] column = resetQueue.poll();
+            Column column = resetQueue.poll();
+
+            // 그 사이 이웃 칸을 다시 사서 또 합쳐졌으면 손대지 않는다
+            if (column.road() && PlotWorld.ownerAt(column.x(), column.z()) != null) {
+                continue;
+            }
 
             for (int y = PlotWorld.BEDROCK_Y + 1; y <= maxY; y++) {
 
-                BlockState want = groundAt(y);
-                pos.set(column[0], y, column[1]);
+                BlockState want = y == PlotWorld.SURFACE_Y && column.road()
+                        ? PlotWorld.roadAt(column.x(), column.z())
+                        : groundAt(y);
+                pos.set(column.x(), y, column.z());
 
                 if (level.getBlockState(pos) != want) {
                     level.setBlock(pos, want, Block.UPDATE_CLIENTS);

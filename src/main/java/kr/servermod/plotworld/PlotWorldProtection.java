@@ -35,16 +35,12 @@ import net.minecraft.world.phys.HitResult;
  *   <li>피스톤·발사기 — 부지 밖 블록을 밀거나 끌어오거나 부지 밖으로 쏘지 못한다 ({@code PistonStayInPlotMixin}·{@code DispenserStayInPlotMixin})</li>
  * </ul>
  *
+ * <p>"내 부지"에는 붙은 내 칸 사이 도로도 들어간다 ({@link PlotWorld#ownerAt}).
+ *
  * <p>1차 부지(본 월드)는 레거시 규칙 그대로 블록 설치·파괴만 막는다 — 거기는 건드리지 않았다.
  * 관리자(OP)는 전부 우회한다.
  */
 final class PlotWorldProtection {
-
-    private final PlotWorldManager manager;
-
-    PlotWorldProtection(PlotWorldManager manager) {
-        this.manager = manager;
-    }
 
     void register() {
 
@@ -150,9 +146,9 @@ final class PlotWorldProtection {
         return false;
     }
 
-    private boolean isInOwnPlot(Player player, BlockPos pos) {
-        PlotWorld.Cell cell = PlotWorld.plotAt(pos);
-        return cell != null && manager.isOwner(player.getUUID(), cell);
+    /** 내 칸 안이거나, 붙은 내 칸 사이 도로(합쳐진 도로)인지. */
+    private static boolean isInOwnPlot(Player player, BlockPos pos) {
+        return player.getUUID().equals(PlotWorld.ownerAt(pos));
     }
 
     private static boolean isAdmin(Player player) {

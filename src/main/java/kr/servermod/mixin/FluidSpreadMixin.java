@@ -18,7 +18,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *
  * <p>부지 사이 도로는 폭 4 인데 물은 7 칸을 흐른다. 막지 않으면 가장자리에 부은 물이 도로를
  * 덮고 이웃 부지까지 번진다 — 일부러 하면 테러가 된다. 흘러갈 자리와 흘러온 자리가 같은 부지
- * 안일 때만 흐르게 둔다(아래로 떨어지는 것도 같은 기둥이라 그대로 된다).
+ * 안일 때만 흐르게 둔다(아래로 떨어지는 것도 같은 기둥이라 그대로 된다). 붙은 내 칸끼리는
+ * 사이 도로까지 한 땅이라 그 안에서는 흐른다.
  */
 @Mixin(FlowingFluid.class)
 public abstract class FluidSpreadMixin {
@@ -28,7 +29,7 @@ public abstract class FluidSpreadMixin {
                                       Direction direction, FluidState fluid, CallbackInfo info) {
 
         if (level instanceof Level world && world.dimension() == PlotWorld.KEY
-                && !PlotWorld.sameInterior(pos.relative(direction.getOpposite()), pos)) {
+                && !PlotWorld.sameArea(pos.relative(direction.getOpposite()), pos)) {
             info.cancel();
         }
     }

@@ -363,6 +363,7 @@ public final class PlotWorldGui {
                             .withStyle(ChatFormatting.WHITE))
                     : GuiItems.text((price - coins) + " 코인이 부족합니다", ChatFormatting.RED));
             info.add(GuiItems.blank());
+            info.add(GuiItems.gray("붙은 내 부지와는 사이 도로도 내 땅이 됩니다"));
             info.add(GuiItems.gray("사면 그 부지 앞으로 데려다줍니다"));
 
             gui.set(22, GuiItems.of(Items.GRASS_BLOCK, GuiItems.text(cell.label() + " 빈 부지", ChatFormatting.GREEN), info));
@@ -437,12 +438,19 @@ public final class PlotWorldGui {
         @Override
         public void build(ServerPlayer player, ChestGui gui) {
 
-            gui.set(22, GuiItems.of(Items.GRASS_BLOCK, GuiItems.text(cell.label() + " 반납", ChatFormatting.RED), List.of(
+            List<Component> info = new ArrayList<>(List.of(
                     GuiItems.blank(),
                     GuiItems.gray("환급: ").copy().append(Component.literal(PlotWorldManager.REFUND + " 코인")
                             .withStyle(ChatFormatting.YELLOW)),
-                    GuiItems.text("지은 것은 전부 사라지고 처음 풀밭으로 돌아갑니다", ChatFormatting.RED),
-                    GuiItems.text("되돌릴 수 없습니다", ChatFormatting.RED))));
+                    GuiItems.text("지은 것은 전부 사라지고 처음 풀밭으로 돌아갑니다", ChatFormatting.RED)));
+
+            if (manager.hasMergedRoads(cell, player.getUUID())) {
+                info.add(GuiItems.text("붙은 내 부지 사이 도로에 지은 것도 사라집니다", ChatFormatting.RED));
+            }
+
+            info.add(GuiItems.text("되돌릴 수 없습니다", ChatFormatting.RED));
+
+            gui.set(22, GuiItems.of(Items.GRASS_BLOCK, GuiItems.text(cell.label() + " 반납", ChatFormatting.RED), info));
             gui.set(20, GuiItems.of(Items.WOOL.pick(DyeColor.RED), GuiItems.text("반납", ChatFormatting.RED)));
             gui.set(24, GuiItems.of(Items.WOOL.pick(DyeColor.LIGHT_GRAY), GuiItems.text("취소", ChatFormatting.GRAY)));
         }

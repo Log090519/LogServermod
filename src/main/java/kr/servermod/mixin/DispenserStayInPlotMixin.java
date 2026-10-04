@@ -16,7 +16,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *
  * <p>가장자리 발사기로 용암·물 양동이를 쏘면 도로에 원천이 생긴다. 흐르지는 않지만
  * ({@code FluidSpreadMixin}) 도로는 아무도 못 건드려서 지나가는 사람이 용암에 빠진다.
- * 앞 칸이 발사기와 같은 부지일 때만 평소대로 동작하고, 아니면 빈 발사기처럼 딸깍 소리만 난다.
+ * 앞 칸이 발사기와 같은 부지(붙은 내 칸 사이 도로 포함)일 때만 평소대로 동작하고, 아니면 빈
+ * 발사기처럼 딸깍 소리만 난다.
  *
  * <p>공급기(dropper)는 이 메서드를 따로 덮어써서 해당 없다 — 아이템만 떨어뜨리니 괜찮다.
  */
@@ -27,7 +28,7 @@ public abstract class DispenserStayInPlotMixin {
     private void servermod$stayInPlot(ServerLevel level, BlockState state, BlockPos pos, CallbackInfo info) {
 
         if (level.dimension() == PlotWorld.KEY
-                && !PlotWorld.sameInterior(pos, pos.relative(state.getValue(DispenserBlock.FACING)))) {
+                && !PlotWorld.sameArea(pos, pos.relative(state.getValue(DispenserBlock.FACING)))) {
             level.levelEvent(LevelEvent.SOUND_DISPENSER_FAIL, pos, 0);
             info.cancel();
         }

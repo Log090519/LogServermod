@@ -10,6 +10,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 
+import java.util.UUID;
+import java.util.function.Function;
+
 /**
  * 2차 부지 월드의 생김새. 평지에 16×16 부지가 바둑판처럼 깔리고, 부지 사이는 폭 4 도로다.
  *
@@ -23,6 +26,10 @@ import net.minecraft.world.level.chunk.ChunkAccess;
  * 부지 관리인이 서 있고 NPC 로 넘어오면 여기 도착한다.
  *
  * <p>좌표 계산은 여기 한 곳에만 둔다. 월드 생성(도로 칠하기), 보호, 구매 창이 모두 이걸 본다.
+ *
+ * <p><b>붙은 내 칸 사이 도로는 내 땅이다.</b> 이웃한 두 칸이 같은 사람 것이면 그 사이 도로(4 × 16)를,
+ * 교차로를 둘러싼 네 칸이 모두 같은 사람 것이면 교차로(4 × 4)도 그 사람이 쓴다. 큰 건물을 지을 수
+ * 있게 하려는 것 — 칸끼리 붙어 있어도 도로에 막혀 이어 짓지 못했다.
  */
 public final class PlotWorld {
 
@@ -47,7 +54,14 @@ public final class PlotWorld {
     private static final BlockState ROAD_EDGE = Blocks.STONE_BRICKS.defaultBlockState();
     private static final BlockState ROAD_MIDDLE = Blocks.SMOOTH_STONE.defaultBlockState();
 
+    /** 칸 → 주인. 물·피스톤 믹스인도 주인을 알아야 해서 부지 월드 관리자가 여기 넣어 준다. */
+    private static Function<Cell, UUID> ownerLookup = cell -> null;
+
     private PlotWorld() {
+    }
+
+    static void setOwnerLookup(Function<Cell, UUID> lookup) {
+        ownerLookup = lookup;
     }
 
     /** 부지 한 칸의 자리. 광장 (0, 0) 도 좌표는 있지만 부지가 아니다. */
@@ -118,10 +132,69 @@ public final class PlotWorld {
         return cell.isPlot() ? cell : null;
     }
 
-    /** 두 자리가 같은 칸의 안쪽(도로 제외)인지. 물·용암이 칸 밖으로 못 흐르게 할 때 쓴다. */
+    /** 두 자리가 같은 칸의 안쪽(도로 제외)인지. */
     public static boolean sameInterior(BlockPos a, BlockPos b) {
         return isInsideCell(a.getX(), a.getZ()) && isInsideCell(b.getX(), b.getZ())
                 && cellAt(a.getX(), a.getZ()).equals(cellAt(b.getX(), b.getZ()));
+    }
+
+    /**
+     * 이 자리의 주인. 부지 안이면 그 칸 주인, 도로면 맞닿은 칸(사이 도로는 둘, 교차로는 넷)이
+     * 모두 같은 사람 것일 때만 그 사람. 그 밖엔 null.
+     */
+    public static UUID ownerAt(int blockX, int blockZ) {
+
+        UUID owner = null;
+
+        for (int cx : touching(blockX)) {
+            for (int cz : touching(blockZ)) {
+
+                UUID next = ownerLookup.apply(new Cell(cx, cz));
+
+                if (next == null || (owner != null && !owner.equals(next))) {
+                    return null;
+                }
+
+                owner = next;
+            }
+        }
+
+        return owner;
+    }
+
+    public static UUID ownerAt(BlockPos pos) {
+        return ownerAt(pos.getX(), pos.getZ());
+    }
+
+    /**
+     * 물·피스톤·발사기가 a 에서 b 로 넘어가도 되는지 — 같은 칸 안이거나, 둘 다 같은 사람 땅
+     * (합쳐진 도로 포함). 주인 없는 칸·광장은 그 칸 안에서만.
+     */
+    public static boolean sameArea(BlockPos a, BlockPos b) {
+
+        if (sameInterior(a, b)) {
+            return true;
+        }
+
+        UUID owner = ownerAt(a);
+        return owner != null && owner.equals(ownerAt(b));
+    }
+
+    /** 한 축에서 이 블록이 닿는 칸 번호 — 부지 안이면 하나, 도로면 양옆 둘. */
+    private static int[] touching(int block) {
+
+        int cell = Math.floorDiv(block, PITCH);
+        int local = Math.floorMod(block, PITCH);
+
+        if (local < PLOT_START) {
+            return new int[]{cell - 1, cell};
+        }
+
+        if (local >= PLOT_START + PLOT_SIZE) {
+            return new int[]{cell, cell + 1};
+        }
+
+        return new int[]{cell};
     }
 
     /** NPC 로 넘어오면 서는 곳 — 광장 한가운데. */
@@ -156,13 +229,17 @@ public final class PlotWorld {
                     continue;
                 }
 
-                // 도로 폭 4 중 가운데 두 줄(나머지 19·0)은 매끄러운 돌, 바깥 두 줄과 광장은 석재 벽돌.
-                // 교차로에서는 두 방향의 가운데 줄이 십자로 이어진다.
-                boolean middle = road && (isMiddle(Math.floorMod(x, PITCH)) || isMiddle(Math.floorMod(z, PITCH)));
-
-                chunk.setBlockState(pos.set(x, SURFACE_Y, z), middle ? ROAD_MIDDLE : ROAD_EDGE);
+                chunk.setBlockState(pos.set(x, SURFACE_Y, z), road ? roadAt(x, z) : ROAD_EDGE);
             }
         }
+    }
+
+    /**
+     * 도로 바닥 블록. 폭 4 중 가운데 두 줄(나머지 19·0)은 매끄러운 돌, 바깥 두 줄은 석재 벽돌.
+     * 교차로에서는 두 방향의 가운데 줄이 십자로 이어진다. 광장은 전부 석재 벽돌이다.
+     */
+    static BlockState roadAt(int x, int z) {
+        return isMiddle(Math.floorMod(x, PITCH)) || isMiddle(Math.floorMod(z, PITCH)) ? ROAD_MIDDLE : ROAD_EDGE;
     }
 
     private static boolean isMiddle(int local) {
