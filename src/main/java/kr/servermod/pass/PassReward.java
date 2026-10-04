@@ -82,7 +82,26 @@ public sealed interface PassReward {
         }
     }
 
-    /** 그림을 그려야 하는 한정 꾸미기(발자국·바람개비·모자·지팡이) — 다음 패치에서 채운다. */
+    /** 겨울 꾸미기 — 발자국 · 오라 · 입장 연출. 패스 창의 "겨울 꾸미기"에서 켠다. */
+    record Effect(WinterCosmetics.Kind kind, String id) implements PassReward {
+
+        public WinterCosmetic cosmetic() {
+            return kind.byId(id);
+        }
+
+        @Override
+        public Component label() {
+            return Component.literal(kind.displayName() + " ").withStyle(ChatFormatting.WHITE)
+                    .append(GuiItems.text(cosmetic().displayName(), ChatFormatting.AQUA));
+        }
+
+        @Override
+        public Item icon() {
+            return cosmetic().icon();
+        }
+    }
+
+    /** 그림을 그려야 하는 한정 꾸미기(손에 드는 것·머리 장식) — 다음 패치에서 채운다. */
     record Soon(String name, Item icon) implements PassReward {
 
         @Override

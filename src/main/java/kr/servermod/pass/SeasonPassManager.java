@@ -66,16 +66,23 @@ public class SeasonPassManager {
     private final Database database;
     private final CoinManager coinManager;
     private final NameStyleManager nameStyles;
+    private final WinterCosmetics cosmetics;
 
     private final Map<UUID, State> cache = new HashMap<>();
 
     private MinecraftServer server;
     private int sinceSweep;
 
-    public SeasonPassManager(Database database, CoinManager coinManager, NameStyleManager nameStyles) {
+    public SeasonPassManager(Database database, CoinManager coinManager, NameStyleManager nameStyles,
+                             WinterCosmetics cosmetics) {
         this.database = database;
         this.coinManager = coinManager;
         this.nameStyles = nameStyles;
+        this.cosmetics = cosmetics;
+    }
+
+    public WinterCosmetics cosmetics() {
+        return cosmetics;
     }
 
     public void register() {
@@ -327,6 +334,8 @@ public class SeasonPassManager {
                                     .withStyle(ChatFormatting.GREEN)));
                 }
             }
+
+            case PassReward.Effect effect -> cosmetics.unlock(player, effect.kind(), effect.id());
 
             case PassReward.Soon soon -> ServerMod.LOGGER.warn("준비 중인 보상을 주려 했습니다: {}", soon.name());
         }

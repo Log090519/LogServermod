@@ -40,6 +40,7 @@ public final class SeasonPassGui implements GuiPage {
     private static final int ROW_FREE = 18;
     private static final int ROW_PAID = 27;
     private static final int SLOT_PREV = 45;
+    private static final int SLOT_COSMETICS = 46;
     private static final int SLOT_CLAIM_ALL = 48;
     private static final int SLOT_CLOSE = 50;
     private static final int SLOT_NEXT = 53;
@@ -112,6 +113,10 @@ public final class SeasonPassGui implements GuiPage {
                 : GuiItems.of(Items.CHEST, GuiItems.gray("받을 보상이 없습니다")));
 
         gui.set(SLOT_CLOSE, GuiItems.of(Items.BARRIER, GuiItems.text("닫기", ChatFormatting.RED)));
+
+        gui.set(SLOT_COSMETICS, GuiItems.of(Items.SNOWBALL, GuiItems.text("겨울 꾸미기", ChatFormatting.AQUA),
+                List.of(GuiItems.blank(), GuiItems.gray("유료 줄에서 받은 발자국 · 오라 · 입장 연출을"),
+                        GuiItems.gray("켜고 끕니다"))));
     }
 
     private ItemStack status(ServerPlayer player) {
@@ -205,6 +210,11 @@ public final class SeasonPassGui implements GuiPage {
 
         if (slot == SLOT_CLOSE) {
             player.closeContainer();
+            return;
+        }
+
+        if (slot == SLOT_COSMETICS) {
+            gui.setPage(new WinterCosmeticsGui(pass.cosmetics(), this));
             return;
         }
 

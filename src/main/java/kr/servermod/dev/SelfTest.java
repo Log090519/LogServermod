@@ -11,6 +11,10 @@ import kr.servermod.name.TitleCatalog;
 import kr.servermod.pass.SeasonPass;
 import kr.servermod.pass.SeasonPassGui;
 import kr.servermod.pass.SeasonPassManager;
+import kr.servermod.pass.WinterAura;
+import kr.servermod.pass.WinterCosmetic;
+import kr.servermod.pass.WinterCosmetics;
+import kr.servermod.pass.WinterFootstep;
 import kr.servermod.plotworld.PlotWorld;
 import kr.servermod.plotworld.PlotWorldManager;
 import kr.servermod.quest.Difficulty;
@@ -49,7 +53,8 @@ import java.util.UUID;
  * /selftest quest          납품(창 클릭) · 채굴에서 놓은 블록 제외
  * /selftest plot           붙은 내 부지 사이 도로에 짓기·부수기, 남의 도로는 막힘, 한 칸 반납
  * /selftest plot cleanup   남은 칸 반납
- * /selftest pass           시즌패스 — 점수, 단계, 무료·유료 받기(창 클릭), 모두 받기, 준비 중 칸 잠김
+ * /selftest pass           시즌패스 — 점수, 단계, 무료·유료 받기(창 클릭), 모두 받기, 준비 중 칸 잠김,
+ *                          겨울 꾸미기(받으면 바로 켜짐, 창에서 바꾸기·끄기, 입장 문구 바꿔치기)
  * </pre>
  *
  * 결과는 채팅과 로그에 {@code [selftest] PASS/FAIL} 로 찍힌다. 반납한 도로가 되돌아오는 건
@@ -194,14 +199,18 @@ public final class SelfTest {
         report.check("두 번 눌러도 한 번만", coins.getCoins(id) == coinsBefore + 5_000);
 
         click(bot, 27);
-        report.check("유료 줄은 잠김", count(bot, ModItems.RETURN_SCROLL) == 0);
+        report.check("유료 줄은 잠김", !pass.claimed(bot, 1, SeasonPassManager.Track.PAID));
+
+        WinterCosmetics cosmetics = pass.cosmetics();
 
         pass.setPremium(id, true);
         click(bot, 27);
-        report.check("유료 열면 1단계 귀환 주문서 2장", count(bot, ModItems.RETURN_SCROLL) == 2);
+        report.check("유료 열면 1단계 별가루 발자국, 받자마자 켜짐",
+                cosmetics.owns(bot, WinterCosmetics.Kind.FOOTSTEP, WinterFootstep.STARDUST)
+                        && cosmetics.chosen(bot, WinterCosmetics.Kind.FOOTSTEP) == WinterFootstep.STARDUST);
 
         click(bot, 28);
-        report.check("준비 중 칸(2단계 발자국)은 못 받음",
+        report.check("준비 중 칸(2단계 사탕 지팡이)은 못 받음",
                 !pass.claimed(bot, 2, SeasonPassManager.Track.PAID));
 
         click(bot, 29);
@@ -210,16 +219,33 @@ public final class SelfTest {
         pass.adjustPoints(id, SeasonPass.MAX_POINTS);
         report.check("가득 채우면 30단계", pass.tier(bot) == SeasonPass.TIERS);
 
-        // 남은 것: 무료 4~30 짝수 14 + 유료 준비된 15 중 1단계 뺀 14 = 28
+        // 남은 것: 무료 4~30 짝수 14 + 유료 준비된 19(칭호 5 · 색 2 · 효과 12) 중 1단계 뺀 18 = 32
         int expected = pass.claimable(bot);
         click(bot, 48);
-        report.check("모두 받기 " + expected + "개 (28 예상)", expected == 28 && pass.claimable(bot) == 0);
+        report.check("모두 받기 " + expected + "개 (32 예상)", expected == 32 && pass.claimable(bot) == 0);
         report.check("칭호 [서버 개척자]·[전설]", styles.owns(bot, TitleCatalog.byId("pioneer"))
                 && styles.owns(bot, TitleCatalog.byId("legend")));
         report.check("이름 색 노을·오로라", styles.owns(bot, NameColor.SUNSET) && styles.owns(bot, NameColor.AURORA));
-        report.check("귀환 주문서 2 + 3 + 14 = 19장", count(bot, ModItems.RETURN_SCROLL) == 19);
+        report.check("유료 줄에 상점 물건 없음 — 귀환 주문서는 무료 3장뿐", count(bot, ModItems.RETURN_SCROLL) == 3);
         report.check("경험치 병 3·강화 망치 1", count(bot, ModItems.EXP_BOTTLE) == 3
                 && count(bot, ModItems.REINFORCE_HAMMER) == 1);
+
+        boolean allEffects = true;
+        for (WinterCosmetics.Kind kind : WinterCosmetics.Kind.values()) {
+            for (WinterCosmetic cosmetic : kind.all()) {
+                allEffects &= cosmetics.owns(bot, kind, cosmetic);
+            }
+        }
+        report.check("겨울 꾸미기 12개 전부 받음", allEffects);
+        report.check("입장 연출을 켜면 바닐라 입장 문구를 건너뜀", WinterCosmetics.replacesJoinMessage(bot));
+
+        // 겨울 꾸미기 창: 오라 줄(셋째 줄) 둘째 칸 = 별빛 고리, 그 줄 "끄기"
+        click(bot, 46);
+        click(bot, 18 + 4 + 1);
+        report.check("창에서 오라를 별빛 고리로", cosmetics.chosen(bot, WinterCosmetics.Kind.AURA) == WinterAura.STAR_RING);
+        click(bot, 18 + 3);
+        report.check("창에서 오라 끄기", cosmetics.chosen(bot, WinterCosmetics.Kind.AURA) == null);
+        click(bot, 49);
 
         click(bot, 53);
         click(bot, 45);

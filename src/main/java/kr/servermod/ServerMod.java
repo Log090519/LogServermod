@@ -18,6 +18,7 @@ import kr.servermod.npc.NpcManager;
 import kr.servermod.pass.SeasonPassCommand;
 import kr.servermod.pass.SeasonPassGui;
 import kr.servermod.pass.SeasonPassManager;
+import kr.servermod.pass.WinterCosmetics;
 import kr.servermod.perf.PerfReports;
 import kr.servermod.plot.PlotAuctionManager;
 import kr.servermod.plot.PlotCommand;
@@ -56,6 +57,7 @@ public class ServerMod implements ModInitializer {
     private PlotAuctionManager auctionManager;
     private QuestManager questManager;
     private SeasonPassManager seasonPass;
+    private WinterCosmetics winterCosmetics;
     private NpcManager npcManager;
     private final EnchantManager enchantManager = new EnchantManager();
     private final FootstepManager footstepManager = new FootstepManager();
@@ -90,7 +92,8 @@ public class ServerMod implements ModInitializer {
         plotManager = new PlotManager(database, coinManager);
         auctionManager = new PlotAuctionManager(database, coinManager, plotManager);
         questManager = new QuestManager(database, coinManager, shopManager::buyPrice);
-        seasonPass = new SeasonPassManager(database, coinManager, nameStyles);
+        winterCosmetics = new WinterCosmetics(database);
+        seasonPass = new SeasonPassManager(database, coinManager, nameStyles, winterCosmetics);
         npcManager = new NpcManager(shopManager, plotManager, auctionManager, questManager, plotWorld);
 
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
@@ -109,6 +112,7 @@ public class ServerMod implements ModInitializer {
             auctionManager.onServerStarted(server);
             questManager.onServerStarted(server);
             seasonPass.onServerStarted(server);
+            winterCosmetics.onServerStarted(server);
             sellLedger.onServerStarted();
             // 인챈트는 데이터팩 레지스트리라 서버가 뜬 뒤에야 조회할 수 있다
             enchantManager.onServerStarted(server);
@@ -129,6 +133,7 @@ public class ServerMod implements ModInitializer {
             npcManager.tick();
             questManager.tick();
             seasonPass.tick();
+            winterCosmetics.tick();
             footstepManager.tick();
             returnScrolls.tick();
             plotWorld.tick();
@@ -139,6 +144,7 @@ public class ServerMod implements ModInitializer {
         new PerfReports().register();
         questManager.register();
         seasonPass.register();
+        winterCosmetics.register();
         enchantManager.register();
         npcManager.register();
         footstepManager.register();

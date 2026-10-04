@@ -1,0 +1,181 @@
+package kr.servermod.pass;
+
+import kr.servermod.gui.ChestGui;
+import kr.servermod.gui.GuiItems;
+import kr.servermod.gui.GuiPage;
+import kr.servermod.gui.Sounds;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 겨울 꾸미기 설정 — 시즌패스 창에서 들어온다(같은 6줄이라 커서가 튀지 않는다).
+ *
+ * <pre>
+ *   [            겨울 꾸미기            ]
+ *   [ 발자국   끄기  별가루 얼음 오로라 크리스마스 ]
+ *   [ 오라     끄기  …                           ]
+ *   [ 입장     끄기  …                           ]
+ *
+ *   [               뒤로                 ]
+ * </pre>
+ *
+ * <p>종류마다 하나만 켠다. 안 가진 것은 몇 단계에서 얻는지 보여 준다.
+ */
+final class WinterCosmeticsGui implements GuiPage {
+
+    private static final int SLOT_HEADER = 4;
+    private static final int SLOT_BACK = 49;
+    private static final int COL_LABEL = 1;
+    private static final int COL_OFF = 3;
+    private static final int COL_FIRST = 4;
+
+    private static final WinterCosmetics.Kind[] ROWS = {
+            WinterCosmetics.Kind.FOOTSTEP, WinterCosmetics.Kind.AURA, WinterCosmetics.Kind.ENTRANCE};
+
+    private static final Item[] LABELS = {Items.LEATHER_BOOTS, Items.END_ROD, Items.BELL};
+
+    private final WinterCosmetics cosmetics;
+    private final GuiPage back;
+
+    WinterCosmeticsGui(WinterCosmetics cosmetics, GuiPage back) {
+        this.cosmetics = cosmetics;
+        this.back = back;
+    }
+
+    @Override
+    public Component title() {
+        return Component.literal("겨울 꾸미기");
+    }
+
+    @Override
+    public int rows() {
+        return 6;
+    }
+
+    @Override
+    public void build(ServerPlayer player, ChestGui gui) {
+
+        gui.set(SLOT_HEADER, GuiItems.of(Items.SNOWBALL, GuiItems.text("겨울 꾸미기", ChatFormatting.AQUA), List.of(
+                GuiItems.blank(),
+                GuiItems.gray("시즌패스 유료 줄에서만 얻는 효과입니다"),
+                GuiItems.gray("종류마다 하나씩 켤 수 있습니다"),
+                GuiItems.gray("투명 상태 · 관전 중에는 보이지 않습니다"))));
+
+        for (int row = 0; row < ROWS.length; row++) {
+
+            WinterCosmetics.Kind kind = ROWS[row];
+            int base = (row + 1) * 9;
+            WinterCosmetic chosen = cosmetics.chosen(player, kind);
+
+            gui.set(base + COL_LABEL, GuiItems.of(LABELS[row], GuiItems.text(kind.displayName(), ChatFormatting.WHITE),
+                    List.of(GuiItems.gray(describe(kind)))));
+
+            gui.set(base + COL_OFF, selected(GuiItems.of(Items.DYE.pick(DyeColor.GRAY), GuiItems.gray("끄기"),
+                    List.of(chosen == null ? GuiItems.text("사용 중", ChatFormatting.GREEN)
+                            : GuiItems.text("클릭 ", ChatFormatting.GREEN).copy().append(GuiItems.gray("- 끄기")))),
+                    chosen == null));
+
+            List<WinterCosmetic> all = kind.all();
+
+            for (int i = 0; i < all.size(); i++) {
+                gui.set(base + COL_FIRST + i, icon(player, kind, all.get(i), chosen));
+            }
+        }
+
+        gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
+    }
+
+    private static String describe(WinterCosmetics.Kind kind) {
+        return switch (kind) {
+            case FOOTSTEP -> "걸을 때 발밑에 남습니다";
+            case AURA -> "늘 몸 주위에 떠 있습니다";
+            case ENTRANCE -> "접속하면 모두에게 전용 문구가 뜹니다";
+        };
+    }
+
+    private ItemStack icon(ServerPlayer player, WinterCosmetics.Kind kind, WinterCosmetic cosmetic, WinterCosmetic chosen) {
+
+        boolean owned = cosmetics.owns(player, kind, cosmetic);
+        List<Component> lore = new ArrayList<>();
+        lore.add(GuiItems.blank());
+
+        if (cosmetic == chosen) {
+            lore.add(GuiItems.text("사용 중", ChatFormatting.GREEN));
+        } else if (owned) {
+            lore.add(GuiItems.text("클릭 ", ChatFormatting.GREEN).copy().append(GuiItems.gray("- 켜기")));
+        } else {
+            lore.add(GuiItems.text("시즌패스 " + SeasonPass.tierOf(kind, cosmetic) + "단계 (유료)", ChatFormatting.GOLD));
+        }
+
+        ItemStack stack = owned
+                ? GuiItems.icon(cosmetic.icon(), GuiItems.text(cosmetic.displayName(), ChatFormatting.AQUA), lore)
+                : GuiItems.of(Items.STAINED_GLASS_PANE.pick(DyeColor.GRAY),
+                        GuiItems.gray(cosmetic.displayName() + " (잠김)"), lore);
+
+        return selected(stack, cosmetic == chosen);
+    }
+
+    private static ItemStack selected(ItemStack stack, boolean on) {
+        if (on) {
+            stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        }
+        return stack;
+    }
+
+    @Override
+    public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
+
+        if (slot == SLOT_BACK) {
+            gui.setPage(back);
+            return;
+        }
+
+        int row = slot / 9 - 1;
+        int column = slot % 9;
+
+        if (row < 0 || row >= ROWS.length) {
+            return;
+        }
+
+        WinterCosmetics.Kind kind = ROWS[row];
+
+        if (column == COL_OFF) {
+            if (cosmetics.chosen(player, kind) != null) {
+                cosmetics.choose(player, kind, null);
+                Sounds.select(player);
+                gui.refresh();
+            }
+            return;
+        }
+
+        int index = column - COL_FIRST;
+
+        if (index < 0 || index >= kind.all().size()) {
+            return;
+        }
+
+        WinterCosmetic cosmetic = kind.all().get(index);
+
+        if (!cosmetics.owns(player, kind, cosmetic)) {
+            player.sendSystemMessage(GuiItems.text("시즌패스 " + SeasonPass.tierOf(kind, cosmetic)
+                    + "단계(유료)에서 얻을 수 있습니다.", ChatFormatting.RED));
+            Sounds.deny(player);
+            return;
+        }
+
+        if (cosmetics.choose(player, kind, cosmetic)) {
+            Sounds.select(player);
+            cosmetic.preview(player.level(), player.position());
+            gui.refresh();
+        }
+    }
+}
