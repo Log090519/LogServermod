@@ -1,6 +1,7 @@
 package kr.servermod.cosmetic;
 
 import kr.servermod.gui.ChestGui;
+import kr.servermod.pass.WinterCosmetics;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.server.MinecraftServer;
@@ -93,7 +94,8 @@ public class FootstepManager {
                 continue;
             }
 
-            if (!canLeaveFootsteps(player)) {
+            // 시즌패스 발도장을 켠 사람은 발도장만 — 두 겹으로 나오면 지저분하다
+            if (!canLeaveFootsteps(player) || WinterCosmetics.hidesShopFootsteps(player)) {
                 continue;
             }
 

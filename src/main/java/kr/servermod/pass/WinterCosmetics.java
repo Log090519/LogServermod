@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.phys.Vec3;
 
 import java.sql.PreparedStatement;
@@ -25,7 +26,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * 시즌패스(겨울) 꾸미기 — 발자국 · 오라 · 입장 연출. 유료 줄에서만 얻는다(상점에 없는 것만,
+ * 시즌패스(겨울) 꾸미기 — 발도장 · 오라 · 입장 연출 · 등 날개. 유료 줄에서만 얻는다(상점에 없는 것만,
  * 10-04 사용자: "재활용하면 값어치가 떨어진다").
  *
  * <p>상점 발자국 부적과 달리 아이템이 없다. 사람에게 붙어서 잃어버리거나 남에게 넘어갈 일이 없고,
@@ -34,9 +35,10 @@ import java.util.UUID;
 public class WinterCosmetics {
 
     public enum Kind {
-        FOOTSTEP("footstep", "발자국", WinterFootstep.values()),
+        FOOTSTEP("footstep", "발도장", WinterFootstep.values()),
         AURA("aura", "오라", WinterAura.values()),
-        ENTRANCE("entrance", "입장 연출", WinterEntrance.values());
+        ENTRANCE("entrance", "입장 연출", WinterEntrance.values()),
+        WINGS("wings", "등 날개", WinterWings.values());
 
         final String key;
         final String displayName;
@@ -73,6 +75,9 @@ public class WinterCosmetics {
     /** 오라는 2틱마다 — 도는 것들이 끊겨 보이지 않을 만큼. */
     private static final int AURA_TICKS = 2;
 
+    /** 날개는 한 번에 서른 알이 넘어서 4틱마다. 먼지가 그 사이를 이어 준다. */
+    private static final int WING_TICKS = 4;
+
     private static final class Profile {
         final Map<Kind, Set<String>> owned = new EnumMap<>(Kind.class);
         final Map<Kind, String> chosen = new EnumMap<>(Kind.class);
@@ -84,6 +89,9 @@ public class WinterCosmetics {
     private final Database database;
     private final Map<UUID, Profile> profiles = new HashMap<>();
     private final Map<UUID, Vec3> lastPositions = new HashMap<>();
+
+    /** 다음에 찍을 발이 왼발인지. 번갈아 찍는다. */
+    private final Map<UUID, Boolean> leftFoot = new HashMap<>();
 
     /** 여러 틱에 걸쳐 그리는 입장 연출. */
     private static final class Running {
@@ -117,6 +125,11 @@ public class WinterCosmetics {
         return instance != null && instance.chosen(player, Kind.ENTRANCE) != null;
     }
 
+    /** 발도장을 켠 사람이면 상점 발자국 부적은 쉰다 — 두 겹으로 나오지 않게(10-05 사용자). */
+    public static boolean hidesShopFootsteps(ServerPlayer player) {
+        return instance != null && instance.chosen(player, Kind.FOOTSTEP) != null;
+    }
+
     public void register() {
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -132,6 +145,7 @@ public class WinterCosmetics {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             profiles.remove(handler.getPlayer().getUUID());
             lastPositions.remove(handler.getPlayer().getUUID());
+            leftFoot.remove(handler.getPlayer().getUUID());
         });
     }
 
@@ -155,6 +169,8 @@ public class WinterCosmetics {
 
         if (cosmetic instanceof WinterEntrance entrance) {
             play(entrance, player.level(), player.position());
+        } else if (cosmetic instanceof WinterWings wings) {
+            wings.draw(player.level(), player.position(), player.yBodyRot, shoulder(player), 0);
         } else {
             cosmetic.preview(player.level(), player.position());
         }
@@ -202,7 +218,23 @@ public class WinterCosmetics {
             if (auraTick && Kind.AURA.byId(profile.chosen.get(Kind.AURA)) instanceof WinterAura aura) {
                 aura.tick(player.level(), player.position(), ticks / AURA_TICKS);
             }
+
+            if (ticks % WING_TICKS == 0 && showsWings(player)
+                    && Kind.WINGS.byId(profile.chosen.get(Kind.WINGS)) instanceof WinterWings wings) {
+                wings.draw(player.level(), player.position(), player.yBodyRot, shoulder(player), ticks / WING_TICKS);
+            }
         }
+    }
+
+    /** 서 있거나 웅크렸을 때만. 누워 자기·헤엄·기어가기·겉날개 비행 중에는 날개가 엉뚱한 데 뜬다. */
+    private static boolean showsWings(ServerPlayer player) {
+        Pose pose = player.getPose();
+        return pose == Pose.STANDING || pose == Pose.CROUCHING;
+    }
+
+    /** 발에서 어깨까지 — 키의 3/4. 웅크리면 같이 낮아진다. */
+    private static double shoulder(ServerPlayer player) {
+        return player.getBbHeight() * 0.75;
     }
 
     private void footstep(ServerPlayer player, Profile profile) {
@@ -216,10 +248,14 @@ public class WinterCosmetics {
 
         double dx = now.x - before.x;
         double dz = now.z - before.z;
+        double length = Math.sqrt(dx * dx + dz * dz);
 
-        if (dx * dx + dz * dz >= MIN_STEP * MIN_STEP
+        if (length >= MIN_STEP
                 && Kind.FOOTSTEP.byId(profile.chosen.get(Kind.FOOTSTEP)) instanceof WinterFootstep step) {
-            step.step(player.level(), now);
+
+            boolean left = leftFoot.getOrDefault(player.getUUID(), true);
+            leftFoot.put(player.getUUID(), !left);
+            step.stamp(player.level(), now, dx / length, dz / length, left);
         }
     }
 
@@ -325,14 +361,22 @@ public class WinterCosmetics {
             ServerMod.LOGGER.error("겨울 꾸미기 표 생성에 실패했습니다.", e);
         }
 
-        // 0.26.2: 16단계 발자국 "오로라 빛"(aurora)을 "모닥불 불씨"(ember)로 바꿨다. 이미 받은 사람은
-        // 16단계가 "받음"으로 남아 새 것을 못 받으니, 가진 것과 켠 것을 그대로 옮겨 준다.
-        for (String table : new String[]{"pass_cosmetics", "pass_cosmetic_choice"}) {
-            try (PreparedStatement rename = database.getConnection().prepareStatement(
-                    "UPDATE OR IGNORE " + table + " SET id = 'ember' WHERE kind = 'footstep' AND id = 'aurora'")) {
-                rename.executeUpdate();
-            } catch (SQLException e) {
-                ServerMod.LOGGER.error("겨울 꾸미기 이름 옮기기 실패: {}", table, e);
+        // 발자국을 두 번 바꿨다 — 0.26.2 오로라 빛 → 모닥불 불씨, 0.27.0 퐁퐁 발자국 넷 → 발도장 넷(같은 단계끼리).
+        // 이미 받은 사람은 그 단계가 "받음"으로 남아 새 것을 못 받으니, 가진 것과 켠 것을 그대로 옮겨 준다.
+        String[][] renames = {
+                {"aurora", "ember"},
+                {"stardust", "snow_boot"}, {"ice", "fox_paw"}, {"ember", "penguin"}, {"christmas", "reindeer"}};
+
+        for (String[] rename : renames) {
+            for (String table : new String[]{"pass_cosmetics", "pass_cosmetic_choice"}) {
+                try (PreparedStatement statement = database.getConnection().prepareStatement(
+                        "UPDATE OR IGNORE " + table + " SET id = ? WHERE kind = 'footstep' AND id = ?")) {
+                    statement.setString(1, rename[1]);
+                    statement.setString(2, rename[0]);
+                    statement.executeUpdate();
+                } catch (SQLException e) {
+                    ServerMod.LOGGER.error("겨울 꾸미기 이름 옮기기 실패: {} {}", table, rename[0], e);
+                }
             }
         }
     }

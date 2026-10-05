@@ -58,42 +58,49 @@ public final class SeasonPass {
         return new PassReward.Effect(WinterCosmetics.Kind.ENTRANCE, effect.id());
     }
 
+    private static PassReward wings(WinterWings effect) {
+        return new PassReward.Effect(WinterCosmetics.Kind.WINGS, effect.id());
+    }
+
     private static PassReward soon(String name, Item icon) {
         return new PassReward.Soon(name + " (준비 중)", icon);
     }
 
     /**
-     * 1단계부터 30단계까지 하나씩. 종류가 몰리지 않게 섞었다 — 칭호 5 · 이름 색 2 · 발자국 4 · 오라 4 ·
-     * 입장 연출 4 · 손에 드는 것 5 · 머리 장식 6. 손에 드는 것과 머리 장식은 그림을 그려 다음 패치에 채운다.
+     * 1단계부터 30단계까지 하나씩. 종류가 몰리지 않게 섞었다 — 칭호 5 · 이름 색 2 · 발도장 4 · 오라 4 ·
+     * 입장 연출 4 · 등 날개 4 · 손에 드는 것 3 · 머리 장식 4.
+     *
+     * <p>등 날개는 10-05 에 들어왔다. 자리는 손에 드는 것(5 → 3: 오로라 지팡이는 오로라 재탕이라, 겨울 등불)과
+     * 머리 장식(6 → 4: 귀마개, 눈사람 모자)에서 둘씩 뺐다(사용자 선택). 손 · 머리는 그림을 그려 다음 패치에 채운다.
      */
     private static final List<PassReward> PAID = List.of(
-            step(WinterFootstep.STARDUST),                         // 1
+            step(WinterFootstep.SNOW_BOOT),                        // 1
             soon("사탕 지팡이", Items.STICK),                        // 2
             new PassReward.TitleReward("vanguard"),                // 3
             aura(WinterAura.SNOW_CLOUD),                           // 4
-            soon("산타 모자", Items.WOOL.pick(DyeColor.RED)),                       // 5
+            soon("산타 모자", Items.WOOL.pick(DyeColor.RED)),         // 5
             new PassReward.ColorReward(NameColor.SUNSET),          // 6
             entrance(WinterEntrance.BLIZZARD),                     // 7
-            step(WinterFootstep.ICE),                              // 8
+            step(WinterFootstep.FOX_PAW),                          // 8
             soon("눈꽃 바람개비", Items.SNOWBALL),                    // 9
-            soon("루돌프 머리띠", Items.DEAD_BUSH),                   // 10
+            wings(WinterWings.FROST),                              // 10
             aura(WinterAura.STAR_RING),                            // 11
             new PassReward.TitleReward("stargazer"),               // 12
             entrance(WinterEntrance.SLEIGH_BELLS),                 // 13
-            soon("방울 털모자", Items.WOOL.pick(DyeColor.WHITE)),                    // 14
+            soon("방울 털모자", Items.WOOL.pick(DyeColor.WHITE)),     // 14
             soon("눈보라 지팡이 (무한 사용)", Items.BLAZE_ROD),         // 15
-            step(WinterFootstep.EMBER),                            // 16
+            step(WinterFootstep.PENGUIN),                          // 16
             new PassReward.TitleReward("dawn"),                    // 17
             aura(WinterAura.SNOW_SWIRL),                           // 18
-            soon("귀마개", Items.WOOL.pick(DyeColor.PINK)),                         // 19
+            soon("루돌프 머리띠", Items.DEAD_BUSH),                   // 19
             new PassReward.ColorReward(NameColor.AURORA),          // 20
             entrance(WinterEntrance.AURORA),                       // 21
-            soon("겨울 등불", Items.LANTERN),                         // 22
-            step(WinterFootstep.CHRISTMAS),                        // 23
+            wings(WinterWings.OWL),                                // 22
+            step(WinterFootstep.REINDEER),                         // 23
             new PassReward.TitleReward("voyager"),                 // 24
-            soon("눈사람 모자", Items.CARVED_PUMPKIN),                 // 25
+            wings(WinterWings.ICE),                                // 25
             aura(WinterAura.AURORA_BAND),                          // 26
-            soon("오로라 지팡이 (무한 사용)", Items.END_ROD),          // 27
+            wings(WinterWings.NIGHT_SKY),                          // 27
             entrance(WinterEntrance.SHOOTING_STAR),                // 28
             soon("눈꽃 왕관", Items.DIAMOND),                         // 29
             new PassReward.TitleReward("legend"));                 // 30

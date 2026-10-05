@@ -16,6 +16,7 @@ import kr.servermod.pass.WinterCosmetic;
 import kr.servermod.pass.WinterCosmetics;
 import kr.servermod.pass.WinterEntrance;
 import kr.servermod.pass.WinterFootstep;
+import kr.servermod.pass.WinterWings;
 import kr.servermod.plotworld.PlotWorld;
 import kr.servermod.plotworld.PlotWorldManager;
 import kr.servermod.quest.Difficulty;
@@ -206,9 +207,10 @@ public final class SelfTest {
 
         pass.setPremium(id, true);
         click(bot, 27);
-        report.check("유료 열면 1단계 별가루 발자국, 받자마자 켜짐",
-                cosmetics.owns(bot, WinterCosmetics.Kind.FOOTSTEP, WinterFootstep.STARDUST)
-                        && cosmetics.chosen(bot, WinterCosmetics.Kind.FOOTSTEP) == WinterFootstep.STARDUST);
+        report.check("유료 열면 1단계 눈 장화 발도장, 받자마자 켜짐",
+                cosmetics.owns(bot, WinterCosmetics.Kind.FOOTSTEP, WinterFootstep.SNOW_BOOT)
+                        && cosmetics.chosen(bot, WinterCosmetics.Kind.FOOTSTEP) == WinterFootstep.SNOW_BOOT);
+        report.check("발도장을 켜면 상점 발자국 부적은 쉼", WinterCosmetics.hidesShopFootsteps(bot));
 
         click(bot, 28);
         report.check("준비 중 칸(2단계 사탕 지팡이)은 못 받음",
@@ -220,10 +222,10 @@ public final class SelfTest {
         pass.adjustPoints(id, SeasonPass.MAX_POINTS);
         report.check("가득 채우면 30단계", pass.tier(bot) == SeasonPass.TIERS);
 
-        // 남은 것: 무료 4~30 짝수 14 + 유료 준비된 19(칭호 5 · 색 2 · 효과 12) 중 1단계 뺀 18 = 32
+        // 남은 것: 무료 4~30 짝수 14 + 유료 준비된 23(칭호 5 · 색 2 · 효과 16) 중 1단계 뺀 22 = 36
         int expected = pass.claimable(bot);
         click(bot, 48);
-        report.check("모두 받기 " + expected + "개 (32 예상)", expected == 32 && pass.claimable(bot) == 0);
+        report.check("모두 받기 " + expected + "개 (36 예상)", expected == 36 && pass.claimable(bot) == 0);
         report.check("칭호 [서버 개척자]·[전설]", styles.owns(bot, TitleCatalog.byId("pioneer"))
                 && styles.owns(bot, TitleCatalog.byId("legend")));
         report.check("이름 색 노을·오로라", styles.owns(bot, NameColor.SUNSET) && styles.owns(bot, NameColor.AURORA));
@@ -237,7 +239,7 @@ public final class SelfTest {
                 allEffects &= cosmetics.owns(bot, kind, cosmetic);
             }
         }
-        report.check("겨울 꾸미기 12개 전부 받음", allEffects);
+        report.check("겨울 꾸미기 16개 전부 받음", allEffects);
         report.check("입장 연출을 켜면 바닐라 입장 문구를 건너뜀", WinterCosmetics.replacesJoinMessage(bot));
 
         // 겨울 꾸미기 창: 오라 줄(셋째 줄) 둘째 칸 = 별빛 고리, 그 줄 "끄기"
@@ -250,6 +252,13 @@ public final class SelfTest {
         click(bot, 27 + 4 + 2);
         report.check("창에서 입장 연출을 오로라로",
                 cosmetics.chosen(bot, WinterCosmetics.Kind.ENTRANCE) == WinterEntrance.AURORA);
+        // 날개 줄(다섯째 줄) 둘째 칸 = 흰올빼미 — 고르면 그 자리에 한 번 그린다
+        click(bot, 36 + 4 + 1);
+        report.check("창에서 날개를 흰올빼미로", cosmetics.chosen(bot, WinterCosmetics.Kind.WINGS) == WinterWings.OWL);
+        // 발도장 줄 넷째 칸 = 순록 — 미리보기로 네 걸음을 찍는다
+        click(bot, 9 + 4 + 3);
+        report.check("창에서 발도장을 순록으로",
+                cosmetics.chosen(bot, WinterCosmetics.Kind.FOOTSTEP) == WinterFootstep.REINDEER);
         click(bot, 49);
 
         click(bot, 53);

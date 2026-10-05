@@ -39,9 +39,10 @@ final class WinterCosmeticsGui implements GuiPage {
     private static final int COL_FIRST = 4;
 
     private static final WinterCosmetics.Kind[] ROWS = {
-            WinterCosmetics.Kind.FOOTSTEP, WinterCosmetics.Kind.AURA, WinterCosmetics.Kind.ENTRANCE};
+            WinterCosmetics.Kind.FOOTSTEP, WinterCosmetics.Kind.AURA, WinterCosmetics.Kind.ENTRANCE,
+            WinterCosmetics.Kind.WINGS};
 
-    private static final Item[] LABELS = {Items.LEATHER_BOOTS, Items.END_ROD, Items.BELL};
+    private static final Item[] LABELS = {Items.LEATHER_BOOTS, Items.END_ROD, Items.BELL, Items.FEATHER};
 
     private final WinterCosmetics cosmetics;
     private final GuiPage back;
@@ -96,9 +97,10 @@ final class WinterCosmeticsGui implements GuiPage {
 
     private static String describe(WinterCosmetics.Kind kind) {
         return switch (kind) {
-            case FOOTSTEP -> "걸을 때 발밑에 남습니다";
+            case FOOTSTEP -> "걸을 때 바닥에 찍힙니다 (켜 두면 상점 발자국 부적은 쉽니다)";
             case AURA -> "늘 몸 주위에 떠 있습니다";
             case ENTRANCE -> "접속하면 모두에게 전용 문구가 뜹니다";
+            case WINGS -> "등 뒤에 펼쳐져 천천히 퍼덕입니다";
         };
     }
 
