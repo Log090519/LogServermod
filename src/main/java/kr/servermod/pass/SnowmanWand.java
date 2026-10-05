@@ -3,14 +3,12 @@ package kr.servermod.pass;
 import com.mojang.math.Transformation;
 import kr.servermod.ServerMod;
 import kr.servermod.enchant.ModItems;
-import kr.servermod.gui.GuiItems;
 import kr.servermod.gui.Sounds;
 import kr.servermod.mixin.DisplayAccessor;
 import kr.servermod.mixin.ItemDisplayAccessor;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -196,10 +194,6 @@ public class SnowmanWand {
 
         level.sendParticles(ParticleTypes.ITEM_SNOWBALL, x, ground + 0.3, z, 14, 0.25, 0.2, 0.25, 0.05);
         level.playSound(null, x, ground, z, SoundEvents.SNOW_PLACE, SoundSource.PLAYERS, 1.0f, 1.1f);
-
-        player.sendOverlayMessage(onSnow
-                ? GuiItems.text("눈 위라 녹지 않습니다", ChatFormatting.AQUA)
-                : GuiItems.text("10초 뒤 녹습니다 · 눈 위에 세우면 녹지 않습니다", ChatFormatting.GRAY));
 
         return true;
     }
