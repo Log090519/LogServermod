@@ -6,9 +6,11 @@
   "mixins": [
     "AnvilKeepLevelMixin",
     "BlockPlaceQuestMixin",
+    "DisplayAccessor",
     "DispenserStayInPlotMixin",
     "FireworkNoDamageMixin",
     "FluidSpreadMixin",
+    "ItemDisplayAccessor",
     "ItemStackCorrectToolMixin",
     "JoinMessageMixin",
     "LivingEntityDamageMixin",

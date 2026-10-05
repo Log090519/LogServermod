@@ -41,7 +41,7 @@ public class ServerModClient implements ClientModInitializer {
             }
         });
         WingsClient.register();
-        WingsPreview.register();
+        DevPreview.register();
 
         // 머리 위 이름표에 칭호·이름 색. 서버가 탭 목록 이름으로 보내준 걸 그대로 쓴다
         // (서버에서 꾸미는 법은 NameStyleManager, 왜 탭 목록인지는 NameStyles 주석).

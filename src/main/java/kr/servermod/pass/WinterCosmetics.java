@@ -9,6 +9,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 import java.sql.PreparedStatement;
@@ -26,11 +28,14 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * 시즌패스(겨울) 꾸미기 — 발도장 · 오라 · 입장 연출 · 등 날개. 유료 줄에서만 얻는다(상점에 없는 것만,
+ * 시즌패스(겨울) 꾸미기 — 발도장 · 오라 · 입장 연출 · 등 날개 · 손에 드는 것. 유료 줄에서만 얻는다(상점에 없는 것만,
  * 10-04 사용자: "재활용하면 값어치가 떨어진다").
  *
  * <p>상점 발자국 부적과 달리 아이템이 없다. 사람에게 붙어서 잃어버리거나 남에게 넘어갈 일이 없고,
  * 패스 창의 "겨울 꾸미기"에서 종류마다 하나씩 켠다. 가진 것과 켠 것은 DB 에 남는다.
+ *
+ * <p>손에 드는 것만은 진짜 아이템이라 "켜기" 대신 "꺼내기"다. 받은 사람에게 귀속되고({@link WinterHeld}),
+ * 남의 가방에 들어간 것은 {@link #checkHeld} 가 지운다.
  */
 public class WinterCosmetics {
 
@@ -38,7 +43,8 @@ public class WinterCosmetics {
         FOOTSTEP("footstep", "발도장", WinterFootstep.values()),
         AURA("aura", "오라", WinterAura.values()),
         ENTRANCE("entrance", "입장 연출", WinterEntrance.values()),
-        WINGS("wings", "등 날개", WinterWings.values());
+        WINGS("wings", "등 날개", WinterWings.values()),
+        HELD("held", "손에 드는 것", WinterHeld.values());
 
         final String key;
         final String displayName;
@@ -74,6 +80,9 @@ public class WinterCosmetics {
 
     /** 오라는 2틱마다 — 도는 것들이 끊겨 보이지 않을 만큼. */
     private static final int AURA_TICKS = 2;
+
+    /** 남의 손에 드는 꾸미기 확인은 1초마다. */
+    private static final int HELD_CHECK_TICKS = 20;
 
     private static final class Profile {
         final Map<Kind, Set<String>> owned = new EnumMap<>(Kind.class);
@@ -198,6 +207,12 @@ public class WinterCosmetics {
             run.entrance.frame(run.level, run.feet, ++run.age);
             if (run.age >= run.entrance.frames() - 1) {
                 it.remove();
+            }
+        }
+
+        if (ticks % HELD_CHECK_TICKS == 0) {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                checkHeld(player);
             }
         }
 
@@ -329,6 +344,17 @@ public class WinterCosmetics {
 
         owned.add(id);
 
+        // 손에 드는 것은 켜는 게 아니라 아이템을 바로 쥐여 준다
+        if (kind == Kind.HELD) {
+            WinterHeld held = (WinterHeld) kind.byId(id);
+            giveHeld(player, held);
+            player.sendSystemMessage(Component.literal("[겨울 꾸미기] ").withStyle(ChatFormatting.AQUA)
+                    .append(Component.literal(held.displayName() + "을(를) 받았습니다. ").withStyle(ChatFormatting.WHITE))
+                    .append(Component.literal("잃어버려도 시즌패스 창의 \"겨울 꾸미기\"에서 다시 꺼낼 수 있습니다.")
+                            .withStyle(ChatFormatting.GRAY)));
+            return true;
+        }
+
         if (!profile.chosen.containsKey(kind)) {
             profile.chosen.put(kind, id);
             saveChoice(uuid, kind, id);
@@ -348,6 +374,95 @@ public class WinterCosmetics {
     }
 
     // =========================
+    // 손에 드는 것 — 꺼내기 · 귀속
+    // =========================
+
+    public enum TakeOut { SUCCESS, NOT_OWNED, ALREADY_HAVE, FULL }
+
+    /** 겨울 꾸미기 창에서 다시 꺼내기. 가방에 이미 있으면 또 주지 않는다(창고에 쌓아 둘 이유가 없다). */
+    public TakeOut takeOut(ServerPlayer player, WinterHeld held) {
+
+        if (!owns(player, Kind.HELD, held)) {
+            return TakeOut.NOT_OWNED;
+        }
+
+        if (countHeld(player, held) > 0) {
+            return TakeOut.ALREADY_HAVE;
+        }
+
+        ItemStack stack = held.stackFor(player);
+
+        if (!player.getInventory().add(stack)) {
+            return TakeOut.FULL;
+        }
+
+        return TakeOut.SUCCESS;
+    }
+
+    /** 가방에 가진 내 것 개수. */
+    public static int countHeld(ServerPlayer player, WinterHeld held) {
+
+        int count = 0;
+        Inventory inventory = player.getInventory();
+
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack.is(held.item()) && player.getUUID().equals(WinterHeld.owner(stack))) {
+                count += stack.getCount();
+            }
+        }
+
+        return count;
+    }
+
+    /** 받을 때 — 가방이 차 있으면 발밑에 떨군다(주워도 주인 것이고, 잃어버려도 다시 꺼내면 된다). */
+    private static void giveHeld(ServerPlayer player, WinterHeld held) {
+
+        ItemStack stack = held.stackFor(player);
+
+        if (!player.getInventory().add(stack) && !stack.isEmpty()) {
+            player.drop(stack, false);
+        }
+    }
+
+    /**
+     * 남에게 귀속된 손에 드는 꾸미기를 가방에서 지운다. 지운 개수.
+     *
+     * <p>떨군 것을 줍거나 상자에서 꺼내거나 죽은 자리에서 주워도 결국 가방에 들어오니 여기 한 곳만 지키면 된다.
+     * 주인은 언제든 다시 꺼낼 수 있어서 지워도 잃는 사람이 없다. 귀속 표시가 없는 것(관리자가 만든 것)은 둔다.
+     */
+    public int checkHeld(ServerPlayer player) {
+
+        int removed = 0;
+        Inventory inventory = player.getInventory();
+
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+
+            ItemStack stack = inventory.getItem(slot);
+
+            if (stack.isEmpty() || WinterHeld.of(stack) == null) {
+                continue;
+            }
+
+            UUID owner = WinterHeld.owner(stack);
+
+            if (owner != null && !owner.equals(player.getUUID())) {
+                removed += stack.getCount();
+                inventory.setItem(slot, ItemStack.EMPTY);
+            }
+        }
+
+        if (removed > 0) {
+            player.sendSystemMessage(Component.literal("다른 사람의 시즌패스 물건이라 사라졌습니다. ")
+                    .withStyle(ChatFormatting.GRAY)
+                    .append(Component.literal("(주인은 겨울 꾸미기에서 다시 꺼낼 수 있습니다)")
+                            .withStyle(ChatFormatting.DARK_GRAY)));
+        }
+
+        return removed;
+    }
+
+    // =========================
     // DB
     // =========================
 
@@ -360,7 +475,7 @@ public class WinterCosmetics {
         String owned = """
                 CREATE TABLE IF NOT EXISTS pass_cosmetics (
                     uuid TEXT NOT NULL,
-                    -- 'footstep' / 'aura' / 'entrance'
+                    -- 'footstep' / 'aura' / 'entrance' / 'wings' / 'held'
                     kind TEXT NOT NULL,
                     id TEXT NOT NULL,
                     unlocked_at INTEGER NOT NULL,

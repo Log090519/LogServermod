@@ -1,0 +1,30 @@
+package kr.servermod.mixin;
+
+import com.mojang.math.Transformation;
+import net.minecraft.world.entity.Display;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.gen.Invoker;
+
+/**
+ * 표시 엔티티(Display)의 설정 함수들은 전부 private 이다 — 바닐라는 /summon 의 NBT 로만 바꾼다.
+ * 눈사람 지팡이({@code kr.servermod.pass.SnowmanWand})가 크기를 부드럽게 키우고 줄이려고 연다.
+ */
+@Mixin(Display.class)
+public interface DisplayAccessor {
+
+    @Invoker("setTransformation")
+    void servermod$setTransformation(Transformation transformation);
+
+    @Invoker("setTransformationInterpolationDuration")
+    void servermod$setInterpolationDuration(int ticks);
+
+    /** 0 이면 다음 틱부터 바뀐다. 같은 값이어도 매번 다시 보내진다(바닐라가 강제로 보냄). */
+    @Invoker("setTransformationInterpolationDelay")
+    void servermod$setInterpolationDelay(int ticks);
+
+    @Invoker("setShadowRadius")
+    void servermod$setShadowRadius(float radius);
+
+    @Invoker("setShadowStrength")
+    void servermod$setShadowStrength(float strength);
+}

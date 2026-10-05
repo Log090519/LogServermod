@@ -1,0 +1,209 @@
+package kr.servermod.client;
+
+import kr.servermod.enchant.ModItems;
+import kr.servermod.pass.SnowmanWand;
+import kr.servermod.pass.WinterWings;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+/**
+ * 개발용 — 꾸미기가 실제로 어떻게 보이는지 사람 손 없이 찍어 본다.
+ *
+ * <pre>
+ * JAVA_TOOL_OPTIONS=-Dservermod.preview=wings ./gradlew runClient --args="--quickPlaySingleplayer wingtest"
+ * </pre>
+ *
+ * <ul>
+ *   <li>{@code wings} — 날개 넷을 차례로 달고 3인칭 뒷모습·앞모습({@code wings_<id>_back/front.png})</li>
+ *   <li>{@code held} — 하늘 위 눈 발판으로 옮겨 손에 드는 것 셋을 앞모습·1인칭으로, 눈사람 지팡이로 눈사람을
+ *       세워 솟은 모습·녹는 모습, 마지막에 가방 화면({@code held_*.png}, {@code snowman_*.png})</li>
+ * </ul>
+ *
+ * 스크린샷은 {@code run/screenshots/} 에 쌓이고, 다 찍으면 게임을 끈다. 혼자 하는 월드라 서버 기능(날개 알림·
+ * 지팡이)은 꺼져 있다 — 날개는 {@link WingsClient#of} 가 여기 값을 대신 쓰고, 눈사람은 여기서 직접 세운다.
+ * 이 속성이 없으면(평소) 아무 일도 없다.
+ */
+final class DevPreview {
+
+    static final String MODE = System.getProperty("servermod.preview");
+
+    /** 지금 모두에게 씌울 날개 id. 날개 미리보기 중이 아니면 null. */
+    static String wings;
+
+    /** 한 장면: 시작할 때 할 일, 길이, 끝나기 10틱 전에 찍을 파일(없으면 안 찍음). */
+    private record Step(int ticks, CameraType camera, float pitch, String shot, Consumer<Minecraft> start) {
+    }
+
+    private static final List<Step> STEPS = new ArrayList<>();
+    private static final SnowmanWand SNOWMEN = new SnowmanWand();
+
+    private static int step;
+    private static int ticks;
+
+    private DevPreview() {
+    }
+
+    static void register() {
+
+        if (MODE == null) {
+            return;
+        }
+
+        if (MODE.equals("wings")) {
+            wingSteps();
+        } else if (MODE.equals("held")) {
+            heldSteps();
+            ServerTickEvents.END_SERVER_TICK.register(server -> SNOWMEN.tick());
+        }
+
+        ClientTickEvents.END_CLIENT_TICK.register(DevPreview::tick);
+    }
+
+    private static void tick(Minecraft minecraft) {
+
+        if (minecraft.player == null || minecraft.level == null) {
+            return;
+        }
+
+        // 튜토리얼 안내(WASD) 말풍선이 사진을 가린다
+        minecraft.getTutorial().setStep(TutorialSteps.NONE);
+        minecraft.gui.toastManager().clear();
+
+        if (step >= STEPS.size()) {
+            wings = null;
+            minecraft.stop();
+            return;
+        }
+
+        Step now = STEPS.get(step);
+
+        if (ticks == 0 && now.start() != null) {
+            now.start().accept(minecraft);
+        }
+
+        minecraft.options.setCameraType(now.camera());
+        minecraft.player.setXRot(now.pitch());
+
+        if (now.shot() != null && ticks == now.ticks() - 10) {
+            Screenshot.grab(minecraft.gameDirectory, now.shot(), minecraft.gameRenderer.mainRenderTarget(), 1,
+                    message -> {
+                    });
+        }
+
+        if (++ticks >= now.ticks()) {
+            ticks = 0;
+            step++;
+        }
+    }
+
+    // =========================
+    // 날개
+    // =========================
+
+    private static void wingSteps() {
+        for (WinterWings each : WinterWings.values()) {
+            // 시선은 수평으로 — 내려다보면 날개가 판 옆면만 보인다
+            STEPS.add(new Step(40, CameraType.THIRD_PERSON_BACK, 0, "wings_" + each.id() + "_back.png",
+                    minecraft -> wings = each.id()));
+            STEPS.add(new Step(40, CameraType.THIRD_PERSON_FRONT, 0, "wings_" + each.id() + "_front.png", null));
+        }
+    }
+
+    // =========================
+    // 손에 드는 것
+    // =========================
+
+    private static void heldSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+
+        Item[] items = {ModItems.CANDY_CANE, ModItems.SNOWFLAKE_PINWHEEL, ModItems.SNOWMAN_WAND};
+        String[] names = {"candy_cane", "snowflake_pinwheel", "snowman_wand"};
+
+        for (int i = 0; i < items.length; i++) {
+            Item item = items[i];
+            STEPS.add(new Step(40, CameraType.THIRD_PERSON_FRONT, 0, "held_" + names[i] + "_front.png",
+                    minecraft -> onServer(minecraft, player -> player.setItemInHand(InteractionHand.MAIN_HAND,
+                            new ItemStack(item)))));
+            STEPS.add(new Step(30, CameraType.THIRD_PERSON_BACK, 0, "held_" + names[i] + "_back.png", null));
+            STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "held_" + names[i] + "_first.png", null));
+        }
+
+        // 눈사람: 앞 2칸 바닥을 내려다보고(서버가 시선을 받을 시간) → 세운다 → 고개를 들어 본다 → 녹을 때까지
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 39, null, null));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 39, null,
+                minecraft -> onServer(minecraft, SNOWMEN::summon)));
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 20, "snowman_grown.png", null));
+        STEPS.add(new Step(40, CameraType.THIRD_PERSON_FRONT, 10, "snowman_side.png", null));
+        // 세운 지 200틱에 다 녹는다(녹기 시작 184) — 192 쯤 한 장
+        STEPS.add(new Step(97, CameraType.FIRST_PERSON, 20, null, null));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 20, "snowman_melting.png", null));
+
+        // 가방 화면 — 칸에 놓인 아이콘
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "held_gui.png", minecraft -> {
+            onServer(minecraft, player -> {
+                for (int i = 0; i < items.length; i++) {
+                    player.getInventory().setItem(i, new ItemStack(items[i]));
+                }
+            });
+            minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
+        }));
+    }
+
+    /** 하늘(지금 자리 위 y 200)에 눈 발판을 깔고 옮긴다 — 뒤가 하늘이라 사진이 깔끔하다. */
+    private static void buildStage(Minecraft minecraft) {
+        onServer(minecraft, player -> {
+            ServerLevel level = player.level();
+            BlockPos center = BlockPos.containing(player.getX(), 200, player.getZ());
+            for (int dx = -4; dx <= 4; dx++) {
+                for (int dz = -4; dz <= 6; dz++) {
+                    level.setBlockAndUpdate(center.offset(dx, 0, dz), Blocks.SNOW_BLOCK.defaultBlockState());
+                    for (int dy = 1; dy <= 4; dy++) {
+                        level.setBlockAndUpdate(center.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                    }
+                }
+            }
+            player.teleportTo(center.getX() + 0.5, center.getY() + 1, center.getZ() + 0.5);
+            player.setYRot(0);
+            player.setYHeadRot(0);
+            // 해 질 녘이면 색이 어둡게 찍힌다
+            var server = level.getServer();
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                    "time set noon");
+        });
+        minecraft.player.setYRot(0);
+    }
+
+    private static void onServer(Minecraft minecraft, Consumer<ServerPlayer> action) {
+
+        IntegratedServer server = minecraft.getSingleplayerServer();
+
+        if (server == null || minecraft.player == null) {
+            return;
+        }
+
+        server.execute(() -> {
+            ServerPlayer player = server.getPlayerList().getPlayer(minecraft.player.getUUID());
+            if (player != null) {
+                action.accept(player);
+            }
+        });
+    }
+}

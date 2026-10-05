@@ -37,8 +37,8 @@ final class WingsClient {
     static String of(UUID player) {
 
         // 개발용 미리보기 중이면 모두에게 그 날개를
-        if (WingsPreview.current != null) {
-            return WingsPreview.current;
+        if (DevPreview.wings != null) {
+            return DevPreview.wings;
         }
 
         return WINGS.get(player);

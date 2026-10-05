@@ -62,6 +62,10 @@ public final class SeasonPass {
         return new PassReward.Effect(WinterCosmetics.Kind.WINGS, effect.id());
     }
 
+    private static PassReward held(WinterHeld held) {
+        return new PassReward.Effect(WinterCosmetics.Kind.HELD, held.id());
+    }
+
     private static PassReward soon(String name, Item icon) {
         return new PassReward.Soon(name + " (준비 중)", icon);
     }
@@ -71,24 +75,25 @@ public final class SeasonPass {
      * 입장 연출 4 · 등 날개 4 · 손에 드는 것 3 · 머리 장식 4.
      *
      * <p>등 날개는 10-05 에 들어왔다. 자리는 손에 드는 것(5 → 3: 오로라 지팡이는 오로라 재탕이라, 겨울 등불)과
-     * 머리 장식(6 → 4: 귀마개, 눈사람 모자)에서 둘씩 뺐다(사용자 선택). 손 · 머리는 그림을 그려 다음 패치에 채운다.
+     * 머리 장식(6 → 4: 귀마개, 눈사람 모자)에서 둘씩 뺐다(사용자 선택). 손에 드는 것은 같은 날 채웠고
+     * (눈보라 지팡이 → 눈사람 지팡이, {@link WinterHeld} 주석), 머리 장식은 그림을 그려 다음 패치에 채운다.
      */
     private static final List<PassReward> PAID = List.of(
             step(WinterFootstep.SNOW_BOOT),                        // 1
-            soon("사탕 지팡이", Items.STICK),                        // 2
+            held(WinterHeld.CANDY_CANE),                           // 2
             new PassReward.TitleReward("vanguard"),                // 3
             aura(WinterAura.SNOW_CLOUD),                           // 4
             soon("산타 모자", Items.WOOL.pick(DyeColor.RED)),         // 5
             new PassReward.ColorReward(NameColor.SUNSET),          // 6
             entrance(WinterEntrance.BLIZZARD),                     // 7
             step(WinterFootstep.FOX_PAW),                          // 8
-            soon("눈꽃 바람개비", Items.SNOWBALL),                    // 9
+            held(WinterHeld.SNOWFLAKE_PINWHEEL),                   // 9
             wings(WinterWings.FROST),                              // 10
             aura(WinterAura.STAR_RING),                            // 11
             new PassReward.TitleReward("stargazer"),               // 12
             entrance(WinterEntrance.SLEIGH_BELLS),                 // 13
             soon("방울 털모자", Items.WOOL.pick(DyeColor.WHITE)),     // 14
-            soon("눈보라 지팡이 (무한 사용)", Items.BLAZE_ROD),         // 15
+            held(WinterHeld.SNOWMAN_WAND),                         // 15
             step(WinterFootstep.PENGUIN),                          // 16
             new PassReward.TitleReward("dawn"),                    // 17
             aura(WinterAura.SNOW_SWIRL),                           // 18

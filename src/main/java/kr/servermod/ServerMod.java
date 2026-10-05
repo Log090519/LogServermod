@@ -18,6 +18,7 @@ import kr.servermod.npc.NpcManager;
 import kr.servermod.pass.SeasonPassCommand;
 import kr.servermod.pass.SeasonPassGui;
 import kr.servermod.pass.SeasonPassManager;
+import kr.servermod.pass.SnowmanWand;
 import kr.servermod.pass.WinterCosmetics;
 import kr.servermod.pass.WingsPayload;
 import kr.servermod.perf.PerfReports;
@@ -65,6 +66,7 @@ public class ServerMod implements ModInitializer {
     private final FootstepManager footstepManager = new FootstepManager();
     private final ReinforceManager reinforceManager = new ReinforceManager();
     private final WandManager wandManager = new WandManager();
+    private final SnowmanWand snowmanWand = new SnowmanWand();
     private final ReturnScrollManager returnScrolls = new ReturnScrollManager();
     private final PlotWorldManager plotWorld = new PlotWorldManager(database, coinManager);
 
@@ -138,6 +140,7 @@ public class ServerMod implements ModInitializer {
             questManager.tick();
             seasonPass.tick();
             winterCosmetics.tick();
+            snowmanWand.tick();
             footstepManager.tick();
             returnScrolls.tick();
             plotWorld.tick();
@@ -154,6 +157,7 @@ public class ServerMod implements ModInitializer {
         footstepManager.register();
         reinforceManager.register();
         wandManager.register();
+        snowmanWand.register();
         nameStyles.register();
         returnScrolls.register();
         plotWorld.register();
@@ -186,7 +190,7 @@ public class ServerMod implements ModInitializer {
 
             // 개발 서버 전용 — 가짜 플레이어로 창·블록·부지 경로를 시험한다
             if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
-                SelfTest.register(dispatcher, questManager, plotWorld, coinManager, seasonPass, nameStyles);
+                SelfTest.register(dispatcher, questManager, plotWorld, coinManager, seasonPass, nameStyles, snowmanWand);
             }
         });
 

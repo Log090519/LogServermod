@@ -139,6 +139,25 @@ public final class ModItems {
             List.of("우클릭 - 비눗방울을 붑니다", "100번 쓰면 사라집니다."));
 
     // =========================
+    // 시즌패스 손에 드는 것 — 유료 줄에서만 얻고, 받은 사람에게 귀속된다
+    //
+    // 귀속(남이 가지면 사라짐)과 다시 꺼내기는 kr.servermod.pass.WinterHeld, 눈사람 지팡이 기능은
+    // kr.servermod.pass.SnowmanWand. 그림은 tools/held — 사탕 지팡이·눈사람 지팡이는 두께가 있는 입체다.
+    // =========================
+
+    public static final Item CANDY_CANE = register(
+            "candy_cane", multicolor("사탕 지팡이", 0xFF6A6A, 0xFFFFFF), 1,
+            List.of("빨강·하양 줄무늬 겨울 지팡이."));
+
+    public static final Item SNOWFLAKE_PINWHEEL = register(
+            "snowflake_pinwheel", Component.literal("눈꽃 바람개비").withStyle(style -> style.withColor(0xBFE6FF)), 1,
+            List.of("들고 있으면 눈꽃이 천천히 돌아갑니다."));
+
+    public static final Item SNOWMAN_WAND = register(
+            "snowman_wand", Component.literal("눈사람 지팡이").withStyle(style -> style.withColor(0xE8F4FF)), 1,
+            List.of("우클릭 - 바라본 곳에 작은 눈사람", "10초 뒤 녹아 사라집니다.", "몇 번이든 쓸 수 있습니다."));
+
+    // =========================
     // 발자국 부적 — 걸을 때 발밑에 파티클
     //
     // 설정(무슨 파티클인지, 켜졌는지)은 부적 자체에 담는다(CUSTOM_DATA). 그래서 남에게
@@ -201,7 +220,8 @@ public final class ModItems {
         registerCreativeTab();
 
         ServerMod.LOGGER.info("아이템을 등록했습니다: 강화석 3종, 바람개비 {}종, 머리 코스메틱 {}종, "
-                + "지팡이 2종, 발자국 부적, 강화 망치, 귀환 주문서, 경험치 병.", PINWHEELS.size(), 3 + ANIMAL_EARS.size());
+                + "지팡이 2종, 시즌패스 손에 드는 것 3종, 발자국 부적, 강화 망치, 귀환 주문서, 경험치 병.",
+                PINWHEELS.size(), 3 + ANIMAL_EARS.size());
     }
 
     /**
