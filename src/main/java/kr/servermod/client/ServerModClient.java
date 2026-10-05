@@ -43,6 +43,9 @@ public class ServerModClient implements ClientModInitializer {
         WingsClient.register();
         DevPreview.register();
 
+        // 인벤토리 화면 레시피북 단추 옆의 시즌패스 단추(우리 서버에서만)
+        PassButton.register();
+
         // 머리 위 이름표에 칭호·이름 색. 서버가 탭 목록 이름으로 보내준 걸 그대로 쓴다
         // (서버에서 꾸미는 법은 NameStyleManager, 왜 탭 목록인지는 NameStyles 주석).
         NameStyles.setClientLookup(uuid -> {

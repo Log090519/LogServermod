@@ -4,11 +4,16 @@ import kr.servermod.enchant.ModItems;
 import kr.servermod.pass.SnowmanWand;
 import kr.servermod.pass.WinterWings;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
@@ -34,7 +39,7 @@ import java.util.function.Consumer;
  *   <li>{@code wings} — 날개 넷을 차례로 달고 3인칭 뒷모습·앞모습({@code wings_<id>_back/front.png})</li>
  *   <li>{@code held} — 하늘 위 눈 발판으로 옮겨 손에 드는 것 셋을 앞·뒤·1인칭·왼손으로, 눈사람 지팡이로 돌 위에
  *       눈사람을 세워 솟은 모습·녹는 모습, 눈 위에 세워 안 녹는 모습, 마지막에 가방 화면
- *       ({@code held_*.png}, {@code snowman_*.png})</li>
+ *       ({@code held_*.png}, {@code snowman_*.png}), 생존 인벤토리의 시즌패스 단추와 레시피북을 연 모습({@code pass_button*.png})</li>
  * </ul>
  *
  * 스크린샷은 {@code run/screenshots/} 에 쌓이고, 다 찍으면 게임을 끈다. 혼자 하는 월드라 서버 기능(날개 알림·
@@ -202,6 +207,24 @@ final class DevPreview {
                 player -> player.level().setBlockAndUpdate(player.blockPosition().below().offset(-2, 0, 0),
                         Blocks.AIR.defaultBlockState()))));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 60, "snowman_squashed.png", 8, null));
+
+        // 시즌패스 단추 — 생존 인벤토리에서(창작 모드면 창작 화면으로 바뀌어 레시피북 단추가 없다).
+        // 레시피북을 열어 인벤토리가 옆으로 밀려도 단추가 따라붙는지까지
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            var server = player.level().getServer();
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                    "gamemode survival " + player.getName().getString());
+        })));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_button.png",
+                minecraft -> minecraft.gui.setScreen(new InventoryScreen(minecraft.player))));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_button_book.png", minecraft -> {
+            for (AbstractWidget widget : Screens.getWidgets(minecraft.gui.screen())) {
+                if (widget instanceof ImageButton recipeBook) {
+                    recipeBook.onPress(new MouseButtonEvent(recipeBook.getX(), recipeBook.getY(), new MouseButtonInfo(0, 0)));
+                    break;
+                }
+            }
+        }));
 
         // 가방 화면 — 칸에 놓인 아이콘
         STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "held_gui.png", minecraft -> {

@@ -15,6 +15,7 @@ import kr.servermod.name.NameStyleManager;
 import kr.servermod.name.TitleCatalog;
 import kr.servermod.npc.NpcCommand;
 import kr.servermod.npc.NpcManager;
+import kr.servermod.pass.OpenPassPayload;
 import kr.servermod.pass.SeasonPassCommand;
 import kr.servermod.pass.SeasonPassGui;
 import kr.servermod.pass.SeasonPassManager;
@@ -41,6 +42,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -83,6 +85,8 @@ public class ServerMod implements ModInitializer {
         PlotWorldGenerator.register();
         // 서버 → 클라 "이 사람 날개" 알림. 양쪽이 같은 이름표를 알아야 해서 여기서 등록한다
         PayloadTypeRegistry.clientboundPlay().register(WingsPayload.TYPE, WingsPayload.CODEC);
+        // 클라 → 서버 "시즌패스 창 열어 줘"(인벤토리 단추). 받는 쪽은 아래 서버 전용 부분에서 건다
+        PayloadTypeRegistry.serverboundPlay().register(OpenPassPayload.TYPE, OpenPassPayload.CODEC);
 
         // 나머지는 전용 서버에서만 켠다.
         //
@@ -165,6 +169,10 @@ public class ServerMod implements ModInitializer {
         // 시즌패스 점수 — 퀘스트 보상을 받을 때마다. 퀘스트 창에도 패스 단추를 단다
         questManager.onCompleted(seasonPass::onQuestCompleted);
         QuestGui.setPassOpener(player -> SeasonPassGui.open(player, seasonPass));
+        // 인벤토리 화면의 시즌패스 단추(클라이언트 PassButton)가 보낸 신호 — 받는 것만으로 클라이언트가
+        // "이 서버엔 단추를 띄워도 된다"를 안다. 처리는 서버 스레드에서 돈다
+        ServerPlayNetworking.registerGlobalReceiver(OpenPassPayload.TYPE,
+                (payload, context) -> SeasonPassGui.open(context.player(), seasonPass));
 
         // 업적 칭호 — 해낸 순간 저절로 들어온다. 새 퀘스트가 생기면 여기에 더 건다.
         reinforceManager.onMaxed(player -> nameStyles.grant(player.getUUID(), TitleCatalog.BLACKSMITH));
