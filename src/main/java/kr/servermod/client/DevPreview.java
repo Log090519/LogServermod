@@ -32,8 +32,9 @@ import java.util.function.Consumer;
  *
  * <ul>
  *   <li>{@code wings} — 날개 넷을 차례로 달고 3인칭 뒷모습·앞모습({@code wings_<id>_back/front.png})</li>
- *   <li>{@code held} — 하늘 위 눈 발판으로 옮겨 손에 드는 것 셋을 앞모습·1인칭으로, 눈사람 지팡이로 눈사람을
- *       세워 솟은 모습·녹는 모습, 마지막에 가방 화면({@code held_*.png}, {@code snowman_*.png})</li>
+ *   <li>{@code held} — 하늘 위 눈 발판으로 옮겨 손에 드는 것 셋을 앞·뒤·1인칭·왼손으로, 눈사람 지팡이로 돌 위에
+ *       눈사람을 세워 솟은 모습·녹는 모습, 눈 위에 세워 안 녹는 모습, 마지막에 가방 화면
+ *       ({@code held_*.png}, {@code snowman_*.png})</li>
  * </ul>
  *
  * 스크린샷은 {@code run/screenshots/} 에 쌓이고, 다 찍으면 게임을 끈다. 혼자 하는 월드라 서버 기능(날개 알림·
@@ -140,14 +141,25 @@ final class DevPreview {
         for (int i = 0; i < items.length; i++) {
             Item item = items[i];
             STEPS.add(new Step(40, CameraType.THIRD_PERSON_FRONT, 0, "held_" + names[i] + "_front.png",
-                    minecraft -> onServer(minecraft, player -> player.setItemInHand(InteractionHand.MAIN_HAND,
-                            new ItemStack(item)))));
+                    minecraft -> onServer(minecraft, player -> {
+                        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+                        player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                    })));
             STEPS.add(new Step(30, CameraType.THIRD_PERSON_BACK, 0, "held_" + names[i] + "_back.png", null));
             STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "held_" + names[i] + "_first.png", null));
+            // 왼손 — 오른손의 거울상이어야 한다(10-05 왼손 바람개비가 화면 가운데를 가렸다)
+            STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "held_" + names[i] + "_offhand.png",
+                    minecraft -> onServer(minecraft, player -> {
+                        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(item));
+                    })));
         }
 
-        // 눈사람: 앞 2칸 바닥을 내려다보고(서버가 시선을 받을 시간) → 세운다 → 고개를 들어 본다 → 녹을 때까지
-        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 39, null, null));
+        // 눈사람: 앞(남쪽) 2칸 돌 바닥을 내려다보고(서버가 시선을 받을 시간) → 세운다 → 고개를 들어 본다 → 녹을 때까지
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 39, null, minecraft -> onServer(minecraft, player -> {
+            player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.SNOWMAN_WAND));
+        })));
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 39, null,
                 minecraft -> onServer(minecraft, SNOWMEN::summon)));
         STEPS.add(new Step(40, CameraType.FIRST_PERSON, 20, "snowman_grown.png", null));
@@ -155,6 +167,12 @@ final class DevPreview {
         // 세운 지 200틱에 다 녹는다(녹기 시작 184) — 192 쯤 한 장
         STEPS.add(new Step(97, CameraType.FIRST_PERSON, 20, null, null));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 20, "snowman_melting.png", null));
+
+        // 눈 위(서쪽 2칸, 눈 블록) — 같은 200틱이 지나도 서 있어야 한다
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 39, null, minecraft -> minecraft.player.setYRot(90)));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 39, null,
+                minecraft -> onServer(minecraft, SNOWMEN::summon)));
+        STEPS.add(new Step(230, CameraType.FIRST_PERSON, 20, "snowman_on_snow.png", null));
 
         // 가방 화면 — 칸에 놓인 아이콘
         STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "held_gui.png", minecraft -> {
@@ -180,6 +198,8 @@ final class DevPreview {
                     }
                 }
             }
+            // 남쪽 2칸만 돌 — 거기 세운 눈사람은 녹고, 나머지(눈)에 세운 건 안 녹는다
+            level.setBlockAndUpdate(center.offset(0, 0, 2), Blocks.STONE.defaultBlockState());
             player.teleportTo(center.getX() + 0.5, center.getY() + 1, center.getZ() + 0.5);
             player.setYRot(0);
             player.setYHeadRot(0);

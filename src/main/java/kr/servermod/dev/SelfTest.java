@@ -318,6 +318,25 @@ public final class SelfTest {
         }
         report.check("10초 뒤 녹아 사라짐", snowmen.count() == before && made != null && made.isRemoved());
 
+        // 눈 블록 위 — 녹지 않다가, 눈을 치우면 그때부터 10초 뒤 녹는다(재사용 대기를 피해 직접 부른다)
+        level.setBlockAndUpdate(floor, Blocks.SNOW_BLOCK.defaultBlockState());
+        snowmen.summon(bot);
+        Display.ItemDisplay snowy = snowmen.of(bot.getUUID());
+        for (int i = 0; i < 400; i++) {
+            snowmen.tick();
+        }
+        report.check("눈 위 눈사람은 20초가 지나도 그대로", snowy != null && !snowy.isRemoved());
+
+        level.setBlockAndUpdate(floor, Blocks.BEDROCK.defaultBlockState());
+        for (int i = 0; i < 100; i++) {
+            snowmen.tick();
+        }
+        report.check("눈을 치우면 곧바로는 안 녹음", snowy != null && !snowy.isRemoved());
+        for (int i = 0; i < 160; i++) {
+            snowmen.tick();
+        }
+        report.check("눈을 치우고 10초 남짓 뒤 녹아 사라짐", snowy != null && snowy.isRemoved() && snowmen.count() == before);
+
         click(bot, 53);
         click(bot, 45);
         report.check("쪽 넘기기 후에도 창 그대로", bot.containerMenu != bot.inventoryMenu);

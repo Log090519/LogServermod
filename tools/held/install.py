@@ -38,10 +38,14 @@ HANDHELD = {
 PINWHEEL_SCALE = 1.25
 
 # 1인칭에서 바닐라(칼처럼 옆으로 세움)대로 들면 눈꽃이 옆면만 보여 회색 덩어리가 된다(10-05 스크린샷).
-# 눈꽃이 나를 보도록 돌려 든다.
+# 눈꽃이 나를 보도록 돌려 든다. 크기는 바닐라 1인칭(0.68) 그대로 — 정면을 보면 옆으로 세운 것보다 커 보인다.
+#
+# 왼손(firstperson_lefthand)은 적지 않는다. 게임이 왼손일 때 위치 x · 회전 y · z 를 뒤집어 쓰는데
+# (ItemTransform.apply), 왼손 값을 따로 주면 그 값을 또 뒤집는다. 직접 거울상을 적었더니 두 번 뒤집혀
+# 눈꽃이 화면 가운데를 가렸다(10-05 사용자 스크린샷). 안 적으면 오른손 값을 한 번만 뒤집어 정확한 거울상이 된다.
 PINWHEEL_FIRST = {
-    'firstperson_righthand': {'rotation': [0, -25, 15], 'translation': [-0.6, 4.2, 1.13]},
-    'firstperson_lefthand': {'rotation': [0, 25, -15], 'translation': [-0.6, 4.2, 1.13]},
+    'firstperson_righthand': {'rotation': [0, -25, 15], 'translation': [-0.6, 4.2, 1.13],
+                              'scale': [0.68, 0.68, 0.68]},
 }
 
 
@@ -213,6 +217,7 @@ def main():
                                    'firstperson_righthand', 'firstperson_lefthand'])
     for context, change in PINWHEEL_FIRST.items():
         held[context].update(change)
+    del held['firstperson_lefthand']
     dump(models / 'snowflake_pinwheel_spin.json', {
         'parent': 'minecraft:item/handheld', 'textures': {'layer0': spin}, 'display': held})
     dump(items / 'snowflake_pinwheel.json', {'model': {

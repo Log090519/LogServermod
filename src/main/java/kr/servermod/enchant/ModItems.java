@@ -155,7 +155,8 @@ public final class ModItems {
 
     public static final Item SNOWMAN_WAND = register(
             "snowman_wand", Component.literal("눈사람 지팡이").withStyle(style -> style.withColor(0xE8F4FF)), 1,
-            List.of("우클릭 - 바라본 곳에 작은 눈사람", "10초 뒤 녹아 사라집니다.", "몇 번이든 쓸 수 있습니다."));
+            List.of("우클릭 - 바라본 곳에 작은 눈사람", "10초 뒤 녹습니다. 눈 위에서는 녹지 않습니다.",
+                    "몇 번이든 쓸 수 있습니다."));
 
     // =========================
     // 발자국 부적 — 걸을 때 발밑에 파티클

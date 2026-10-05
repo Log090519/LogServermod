@@ -3,12 +3,14 @@ package kr.servermod.pass;
 import com.mojang.math.Transformation;
 import kr.servermod.ServerMod;
 import kr.servermod.enchant.ModItems;
+import kr.servermod.gui.GuiItems;
 import kr.servermod.gui.Sounds;
 import kr.servermod.mixin.DisplayAccessor;
 import kr.servermod.mixin.ItemDisplayAccessor;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -18,6 +20,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -46,8 +49,12 @@ import java.util.UUID;
  * (tools/held/install.py)이고, 클라이언트가 그린다. 그래서 땅을 건드리지 않고(부지 보호와 상관없음),
  * 부딪히지도 않고, 몹처럼 움직이지도 않는다. 크기를 보간으로 바꿔 솟고 녹는 모습을 낸다.
  *
+ * <p><b>눈 위(눈 블록 · 눈 층 · 가루눈)에 세우면 녹지 않는다</b>(10-05 사용자 요청). 1초마다 발밑을 보고,
+ * 누가 눈을 치우면 그때부터 10초 뒤 녹는다.
+ *
  * <p>한 사람에 하나 — 새로 부르면 앞의 것이 바로 녹는다. 상점 지팡이(100번)와 달리 무한이다.
  * 서버가 꺼지면 남은 눈사람을 지우고, 혹시 저장된 채 남았다면 다시 불러올 때 지운다({@link #TAG}).
+ * 녹지 않는 눈사람도 주변에 아무도 없어 그 땅이 내려가면 그때 사라진다.
  */
 public class SnowmanWand {
 
@@ -68,15 +75,23 @@ public class SnowmanWand {
     /** 공중을 겨눴을 때 아래로 찾아 내려가는 칸 수. */
     private static final int MAX_DROP = 3;
 
+    /** 눈 위 눈사람이 아직 눈 위에 있는지 보는 간격. */
+    private static final int SNOW_CHECK_TICKS = 20;
+
     private static final class Snowman {
         final Display.ItemDisplay entity;
         final UUID owner;
+        final BlockPos cell;
         int age;
+        /** 이 나이가 되면 녹기 시작. -1 이면 녹지 않음(눈 위). */
+        int meltAt;
         int meltEnd = -1;
 
-        Snowman(Display.ItemDisplay entity, UUID owner) {
+        Snowman(Display.ItemDisplay entity, UUID owner, BlockPos cell, boolean onSnow) {
             this.entity = entity;
             this.owner = owner;
+            this.cell = cell;
+            this.meltAt = onSnow ? -1 : LIFE_TICKS - MELT_TICKS;
         }
     }
 
@@ -172,7 +187,8 @@ public class SnowmanWand {
         DisplayAccessor accessor = (DisplayAccessor) display;
         accessor.servermod$setTransformation(transform(0.05f, 0.05f));
 
-        Snowman snowman = new Snowman(display, player.getUUID());
+        boolean onSnow = onSnow(level, spot);
+        Snowman snowman = new Snowman(display, player.getUUID(), spot, onSnow);
         live.add(display.getUUID());
         snowmen.add(snowman);
         byOwner.put(player.getUUID(), snowman);
@@ -180,6 +196,10 @@ public class SnowmanWand {
 
         level.sendParticles(ParticleTypes.ITEM_SNOWBALL, x, ground + 0.3, z, 14, 0.25, 0.2, 0.25, 0.05);
         level.playSound(null, x, ground, z, SoundEvents.SNOW_PLACE, SoundSource.PLAYERS, 1.0f, 1.1f);
+
+        player.sendOverlayMessage(onSnow
+                ? GuiItems.text("눈 위라 녹지 않습니다", ChatFormatting.AQUA)
+                : GuiItems.text("10초 뒤 녹습니다 · 눈 위에 세우면 녹지 않습니다", ChatFormatting.GRAY));
 
         return true;
     }
@@ -206,7 +226,13 @@ public class SnowmanWand {
                 accessor.servermod$setInterpolationDelay(0);
             }
 
-            if (snowman.meltEnd < 0 && snowman.age >= LIFE_TICKS - MELT_TICKS) {
+            // 눈 위 눈사람 — 발밑 눈이 치워지면 지금부터 10초
+            if (snowman.meltAt < 0 && snowman.age % SNOW_CHECK_TICKS == 0
+                    && snowman.entity.level() instanceof ServerLevel level && !onSnow(level, snowman.cell)) {
+                snowman.meltAt = snowman.age + LIFE_TICKS - MELT_TICKS;
+            }
+
+            if (snowman.meltEnd < 0 && snowman.meltAt >= 0 && snowman.age >= snowman.meltAt) {
                 melt(snowman);
             }
 
@@ -294,6 +320,11 @@ public class SnowmanWand {
         VoxelShape shape = level.getBlockState(below).getCollisionShape(level, below);
 
         return shape.isEmpty() ? null : below.getY() + shape.max(Direction.Axis.Y);
+    }
+
+    /** 발밑이 눈인지 — 그 칸의 눈 층이나 아래 블록(눈 블록 · 가루눈). 바닐라 #snow 태그. */
+    private static boolean onSnow(ServerLevel level, BlockPos cell) {
+        return level.getBlockState(cell).is(BlockTags.SNOW) || level.getBlockState(cell.below()).is(BlockTags.SNOW);
     }
 
     /** 몸이 들어갈 수 있는 칸인지(공기·풀·눈 한 겹처럼 부딪히지 않는 것). */
