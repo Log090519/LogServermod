@@ -37,16 +37,9 @@ HANDHELD = {
 # 바람개비와 같은 크기 키움(상점 것 HELD_SCALE) — 막대 크기로는 머리가 작아 보인다
 PINWHEEL_SCALE = 1.25
 
-# 1인칭에서 바닐라(칼처럼 옆으로 세움)대로 들면 눈꽃이 옆면만 보여 회색 덩어리가 된다(10-05 스크린샷).
-# 눈꽃이 나를 보도록 돌려 든다. 크기는 바닐라 1인칭(0.68) 그대로 — 정면을 보면 옆으로 세운 것보다 커 보인다.
-#
-# 왼손(firstperson_lefthand)은 적지 않는다. 게임이 왼손일 때 위치 x · 회전 y · z 를 뒤집어 쓰는데
-# (ItemTransform.apply), 왼손 값을 따로 주면 그 값을 또 뒤집는다. 직접 거울상을 적었더니 두 번 뒤집혀
-# 눈꽃이 화면 가운데를 가렸다(10-05 사용자 스크린샷). 안 적으면 오른손 값을 한 번만 뒤집어 정확한 거울상이 된다.
-PINWHEEL_FIRST = {
-    'firstperson_righthand': {'rotation': [0, -25, 15], 'translation': [-0.6, 4.2, 1.13],
-                              'scale': [0.68, 0.68, 0.68]},
-}
+# 눈꽃 바람개비를 손에 든 모습은 상점 바람개비(tools/pinwheel)와 똑같은 값 — 바닐라 handheld 의 1.25 배.
+# 한때 1인칭에서 눈꽃이 나를 보도록 돌려 들었는데(옆면만 보여 회색 덩어리라서), 오른손·왼손이 좌우 대칭으로
+# 안 보인다고 해서(10-05 사용자: "이전 바람개비처럼 좌우 대칭") 상점 것과 같게 되돌렸다.
 
 
 def dump(path, obj):
@@ -208,26 +201,20 @@ def main():
     dump(models / 'snowman_wand.json', thick('snowman_wand', wand_depth))
     dump(items / 'snowman_wand.json', {'model': model(NS + ':item/snowman_wand')})
 
-    # 눈꽃 바람개비 — 상점 바람개비와 같은 고르기(손·선택 칸·커서에서만 돈다)
+    # 눈꽃 바람개비 — 상점 바람개비와 같은 장치: 바닥·액자에선 멈추고 손·화면 속에선 돈다
+    # (화면 속에서 늘 도는 이유는 tools/pinwheel/install.py — 왼손 칸이 멈춰 있었다)
     still = NS + ':item/snowflake_pinwheel'
     spin = NS + ':item/snowflake_pinwheel_spin'
     dump(models / 'snowflake_pinwheel.json', {'parent': 'minecraft:item/handheld', 'textures': {'layer0': still}})
     held = scaled({k: v for k, v in HANDHELD.items() if k.startswith(('third', 'first'))},
                   PINWHEEL_SCALE, ['thirdperson_righthand', 'thirdperson_lefthand',
                                    'firstperson_righthand', 'firstperson_lefthand'])
-    for context, change in PINWHEEL_FIRST.items():
-        held[context].update(change)
-    del held['firstperson_lefthand']
     dump(models / 'snowflake_pinwheel_spin.json', {
         'parent': 'minecraft:item/handheld', 'textures': {'layer0': spin}, 'display': held})
     dump(items / 'snowflake_pinwheel.json', {'model': {
         'type': 'minecraft:select', 'property': 'minecraft:display_context',
         'cases': [
-            {'when': ['gui'], 'model': {
-                'type': 'minecraft:condition', 'property': 'minecraft:selected',
-                'on_true': model(spin),
-                'on_false': {'type': 'minecraft:condition', 'property': 'minecraft:carried',
-                             'on_true': model(spin), 'on_false': model(still)}}},
+            {'when': ['gui'], 'model': model(spin)},
             {'when': ['ground', 'fixed', 'on_shelf'], 'model': model(still)},
         ],
         'fallback': model(spin),

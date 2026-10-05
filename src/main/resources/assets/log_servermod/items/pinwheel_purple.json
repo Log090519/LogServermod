@@ -8,24 +8,8 @@
           "gui"
         ],
         "model": {
-          "type": "minecraft:condition",
-          "property": "minecraft:selected",
-          "on_true": {
-            "type": "minecraft:model",
-            "model": "log_servermod:item/pinwheel_purple_spin"
-          },
-          "on_false": {
-            "type": "minecraft:condition",
-            "property": "minecraft:carried",
-            "on_true": {
-              "type": "minecraft:model",
-              "model": "log_servermod:item/pinwheel_purple_spin"
-            },
-            "on_false": {
-              "type": "minecraft:model",
-              "model": "log_servermod:item/pinwheel_purple"
-            }
-          }
+          "type": "minecraft:model",
+          "model": "log_servermod:item/pinwheel_purple_spin"
         }
       },
       {

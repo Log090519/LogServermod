@@ -22,6 +22,10 @@ public interface DisplayAccessor {
     @Invoker("setTransformationInterpolationDelay")
     void servermod$setInterpolationDelay(int ticks);
 
+    /** 위치가 바뀌면 클라이언트가 이만큼(틱)에 걸쳐 옮긴다 — 떨어지는 눈사람이 뚝뚝 끊기지 않게. */
+    @Invoker("setPosRotInterpolationDuration")
+    void servermod$setPosRotInterpolationDuration(int ticks);
+
     @Invoker("setShadowRadius")
     void servermod$setShadowRadius(float radius);
 

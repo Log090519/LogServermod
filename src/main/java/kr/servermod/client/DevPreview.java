@@ -48,8 +48,13 @@ final class DevPreview {
     /** 지금 모두에게 씌울 날개 id. 날개 미리보기 중이 아니면 null. */
     static String wings;
 
-    /** 한 장면: 시작할 때 할 일, 길이, 끝나기 10틱 전에 찍을 파일(없으면 안 찍음). */
-    private record Step(int ticks, CameraType camera, float pitch, String shot, Consumer<Minecraft> start) {
+    /** 한 장면: 시작할 때 할 일, 길이, {@code shotAt} 틱째에 찍을 파일(없으면 안 찍음). */
+    private record Step(int ticks, CameraType camera, float pitch, String shot, int shotAt, Consumer<Minecraft> start) {
+
+        /** 보통은 끝나기 10틱 전에 찍는다 — 보간·애니메이션이 자리 잡을 시간. */
+        Step(int ticks, CameraType camera, float pitch, String shot, Consumer<Minecraft> start) {
+            this(ticks, camera, pitch, shot, ticks - 10, start);
+        }
     }
 
     private static final List<Step> STEPS = new ArrayList<>();
@@ -71,6 +76,9 @@ final class DevPreview {
             wingSteps();
         } else if (MODE.equals("held")) {
             heldSteps();
+            // 진짜 서버처럼 등록한다 — 안 그러면 지난 미리보기가 남긴 눈사람이 월드에 저장된 채 다시 나와
+            // 새 눈사람과 겹쳐 찍힌다(10-05, 떨어진 눈사람 위에 옛 눈사람이 떠 있는 것처럼 보였다)
+            SNOWMEN.register();
             ServerTickEvents.END_SERVER_TICK.register(server -> SNOWMEN.tick());
         }
 
@@ -102,7 +110,7 @@ final class DevPreview {
         minecraft.options.setCameraType(now.camera());
         minecraft.player.setXRot(now.pitch());
 
-        if (now.shot() != null && ticks == now.ticks() - 10) {
+        if (now.shot() != null && ticks == now.shotAt()) {
             Screenshot.grab(minecraft.gameDirectory, now.shot(), minecraft.gameRenderer.mainRenderTarget(), 1,
                     message -> {
                     });
@@ -173,6 +181,27 @@ final class DevPreview {
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 39, null,
                 minecraft -> onServer(minecraft, SNOWMEN::summon)));
         STEPS.add(new Step(230, CameraType.FIRST_PERSON, 20, "snowman_on_snow.png", null));
+
+        // 떨어지기: 그 눈사람 둘레를 3칸 깊이 구덩이로 파고(바닥 돌) 눈사람 밑 눈 블록만 남긴 뒤, 그것마저 치운다.
+        // 공중에 뜨지 않고 떨어져, 돌에 닿으면 찌그러져야 한다(10-05 사용자)
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 60, null, minecraft -> onServer(minecraft, player -> {
+            BlockPos center = player.blockPosition().below();
+            for (int dx = -3; dx <= -1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (dx != -2 || dz != 0) {
+                        player.level().setBlockAndUpdate(center.offset(dx, 0, dz), Blocks.AIR.defaultBlockState());
+                    }
+                    player.level().setBlockAndUpdate(center.offset(dx, -1, dz), Blocks.AIR.defaultBlockState());
+                    player.level().setBlockAndUpdate(center.offset(dx, -2, dz), Blocks.AIR.defaultBlockState());
+                    player.level().setBlockAndUpdate(center.offset(dx, -3, dz), Blocks.STONE.defaultBlockState());
+                }
+            }
+        })));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 60, "snowman_pit.png", null));
+        STEPS.add(new Step(6, CameraType.FIRST_PERSON, 60, "snowman_falling.png", 5, minecraft -> onServer(minecraft,
+                player -> player.level().setBlockAndUpdate(player.blockPosition().below().offset(-2, 0, 0),
+                        Blocks.AIR.defaultBlockState()))));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 60, "snowman_squashed.png", 8, null));
 
         // 가방 화면 — 칸에 놓인 아이콘
         STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "held_gui.png", minecraft -> {

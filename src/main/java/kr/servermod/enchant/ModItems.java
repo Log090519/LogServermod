@@ -12,6 +12,9 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -21,6 +24,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.component.Consumable;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.Level;
 
@@ -145,9 +149,10 @@ public final class ModItems {
     // kr.servermod.pass.SnowmanWand. 그림은 tools/held — 사탕 지팡이·눈사람 지팡이는 두께가 있는 입체다.
     // =========================
 
+    /** 갈고리를 쥐고 뾰족한 끝으로 찌르는 무기 — 공격력·속도는 나무 검과 같다(10-05 사용자: 기능이 없다). */
     public static final Item CANDY_CANE = register(
-            "candy_cane", multicolor("사탕 지팡이", 0xFF6A6A, 0xFFFFFF), 1,
-            List.of("빨강·하양 줄무늬 겨울 지팡이."));
+            "candy_cane", multicolor("사탕 지팡이", 0xFF6A6A, 0xFFFFFF), candyCaneProperties(), 1,
+            List.of("뾰족한 끝으로 찌르는 겨울 무기.", "공격력과 공격 속도는 나무 검과 같습니다."));
 
     public static final Item SNOWFLAKE_PINWHEEL = register(
             "snowflake_pinwheel", Component.literal("눈꽃 바람개비").withStyle(style -> style.withColor(0xBFE6FF)), 1,
@@ -155,7 +160,8 @@ public final class ModItems {
 
     public static final Item SNOWMAN_WAND = register(
             "snowman_wand", Component.literal("눈사람 지팡이").withStyle(style -> style.withColor(0xE8F4FF)), 1,
-            List.of("우클릭 - 바라본 곳에 작은 눈사람", "10초 뒤 녹습니다. 눈 위에서는 녹지 않습니다.",
+            List.of("우클릭 - 바라본 곳에 작은 눈사람", "10초 뒤 녹습니다. 눈·얼음 위에서는 녹지 않습니다.",
+                    "받침이 사라지면 떨어지고, 눈·얼음이 아닌 곳에 떨어지면 찌그러집니다.",
                     "몇 번이든 쓸 수 있습니다."));
 
     // =========================
@@ -211,6 +217,23 @@ public final class ModItems {
                     .component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true),
             64, List.of("마시면 레벨이 " + EXP_BOTTLE_LEVELS + " 오릅니다."),
             ExpBottleItem::new);
+
+    /**
+     * 사탕 지팡이 손에 쥐었을 때 — 나무 검과 같은 공격력 4 · 공격 속도 1.6(기본 1 · 4 에서 더하고 뺀다).
+     * 유료 아이템이라 나무 검보다 세면 돈 주고 앞서는 셈이 된다. 내구도·쓸어 베기·막기는 없다.
+     */
+    private static Item.Properties candyCaneProperties() {
+        return new Item.Properties().attributes(ItemAttributeModifiers.builder()
+                .add(Attributes.ATTACK_DAMAGE, new AttributeModifier(
+                                Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "candy_cane_attack_damage"),
+                                3.0, AttributeModifier.Operation.ADD_VALUE),
+                        EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.ATTACK_SPEED, new AttributeModifier(
+                                Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "candy_cane_attack_speed"),
+                                -2.4, AttributeModifier.Operation.ADD_VALUE),
+                        EquipmentSlotGroup.MAINHAND)
+                .build());
+    }
 
     private ModItems() {
     }

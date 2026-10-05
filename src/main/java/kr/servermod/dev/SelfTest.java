@@ -60,7 +60,8 @@ import java.util.UUID;
  * /selftest plot cleanup   남은 칸 반납
  * /selftest pass           시즌패스 — 점수, 단계, 무료·유료 받기(창 클릭), 모두 받기, 준비 중 칸 잠김,
  *                          겨울 꾸미기(받으면 바로 켜짐, 창에서 바꾸기·끄기, 입장 문구 바꿔치기),
- *                          손에 드는 것(귀속, 남의 가방에선 사라짐, 다시 꺼내기, 눈사람 세우고 녹이기)
+ *                          손에 드는 것(귀속, 남의 가방에선 사라짐, 다시 꺼내기, 눈사람 세우고 녹이기 ·
+ *                          눈 위에선 안 녹음 · 받침이 사라지면 떨어짐 · 눈 아닌 곳에 떨어지거나 칸이 막히면 찌그러짐)
  * </pre>
  *
  * 결과는 채팅과 로그에 {@code [selftest] PASS/FAIL} 로 찍힌다. 반납한 도로가 되돌아오는 건
@@ -313,29 +314,40 @@ public final class SelfTest {
         report.check("쓴 뒤 2초 대기", bot.getCooldowns().isOnCooldown(bot.getMainHandItem()));
         report.check("무한 사용 — 내구도 없음", !bot.getMainHandItem().isDamageableItem());
 
-        for (int i = 0; i < 220; i++) {
-            snowmen.tick();
-        }
+        tick(snowmen, 220);
         report.check("10초 뒤 녹아 사라짐", snowmen.count() == before && made != null && made.isRemoved());
 
-        // 눈 블록 위 — 녹지 않다가, 눈을 치우면 그때부터 10초 뒤 녹는다(재사용 대기를 피해 직접 부른다)
+        // 눈 블록 두 층(그 밑 기반암) 위 — 녹지 않는다(재사용 대기를 피해 직접 부른다)
         level.setBlockAndUpdate(floor, Blocks.SNOW_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(floor.below(), Blocks.SNOW_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(floor.below(2), Blocks.BEDROCK.defaultBlockState());
         snowmen.summon(bot);
         Display.ItemDisplay snowy = snowmen.of(bot.getUUID());
-        for (int i = 0; i < 400; i++) {
-            snowmen.tick();
-        }
+        tick(snowmen, 400);
         report.check("눈 위 눈사람은 20초가 지나도 그대로", snowy != null && !snowy.isRemoved());
 
+        // 받침 눈을 치우면 공중에 뜨지 않고 한 칸 아래 눈 위로 떨어져, 거기서도 녹지 않는다(10-05 사용자)
+        level.setBlockAndUpdate(floor, Blocks.AIR.defaultBlockState());
+        tick(snowmen, 30);
+        report.check("받침 눈을 치우면 아래 눈 위로 떨어짐", snowy != null && !snowy.isRemoved()
+                && Math.abs(snowy.getY() - floor.getY()) < 1.0E-3);
+        tick(snowmen, 400);
+        report.check("떨어진 눈 위에서도 녹지 않음", snowy != null && !snowy.isRemoved());
+
+        // 그 눈도 치우면 기반암에 떨어져 찌그러진다 — 10초를 기다리지 않는다
+        level.setBlockAndUpdate(floor.below(), Blocks.AIR.defaultBlockState());
+        tick(snowmen, 30);
+        report.check("눈·얼음이 아닌 곳에 떨어지면 찌그러져 바로 사라짐",
+                snowy != null && snowy.isRemoved() && snowmen.count() == before);
+
+        // 서 있는 칸에 블록을 놓아도 찌그러진다
         level.setBlockAndUpdate(floor, Blocks.BEDROCK.defaultBlockState());
-        for (int i = 0; i < 100; i++) {
-            snowmen.tick();
-        }
-        report.check("눈을 치우면 곧바로는 안 녹음", snowy != null && !snowy.isRemoved());
-        for (int i = 0; i < 160; i++) {
-            snowmen.tick();
-        }
-        report.check("눈을 치우고 10초 남짓 뒤 녹아 사라짐", snowy != null && snowy.isRemoved() && snowmen.count() == before);
+        snowmen.summon(bot);
+        Display.ItemDisplay boxed = snowmen.of(bot.getUUID());
+        level.setBlockAndUpdate(floor.above(), Blocks.STONE.defaultBlockState());
+        tick(snowmen, 10);
+        report.check("서 있는 칸에 블록을 놓으면 찌그러짐", boxed != null && boxed.isRemoved() && snowmen.count() == before);
+        level.setBlockAndUpdate(floor.above(), Blocks.AIR.defaultBlockState());
 
         click(bot, 53);
         click(bot, 45);
@@ -441,6 +453,13 @@ public final class SelfTest {
 
     private static int count(Bot bot, Item item) {
         return bot.getInventory().countItem(item);
+    }
+
+    /** 눈사람을 몇 틱 돌린다 — 가짜 플레이어는 서버 틱을 기다리지 않고 바로 확인한다. */
+    private static void tick(SnowmanWand snowmen, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            snowmen.tick();
+        }
     }
 
     /** 가방에서 이 아이템을 전부 꺼내 하나로 돌려준다(손에 쥐여 주거나 남에게 넘기기용). */

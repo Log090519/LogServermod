@@ -82,28 +82,15 @@ for color in COLORS:
     # 아이템 모델 정의
     #   손·머리 등(fallback) → 돈다
     #   바닥·액자·선반        → 멈춘다
-    #   화면 속(gui)          → 핫바에서 선택된 칸이거나(selected) 마우스로 집어 들었으면
-    #                           (carried) 돈다. 인벤토리에 그냥 놓여 있으면 멈춘다.
-    #   selected 는 LocalPlayer 의 선택 칸 아이템과 같은지, carried 는 커서에 든 아이템인지 본다.
+    #   화면 속(gui)          → 늘 돈다. 처음엔 핫바에서 고른 칸(selected)·커서에 든 것(carried)만 돌렸는데,
+    #                           보조 손(왼손)에 든 것은 둘 다 아니라 인벤토리에서 멈춰 있었다(10-05 사용자).
+    #                           아이템 모델 조건에 "보조 손" 이 없어서 화면 속에선 늘 돌린다.
     dump(ASSETS / 'items' / (name + '.json'), {
         'model': {
             'type': 'minecraft:select',
             'property': 'minecraft:display_context',
             'cases': [
-                {
-                    'when': ['gui'],
-                    'model': {
-                        'type': 'minecraft:condition',
-                        'property': 'minecraft:selected',
-                        'on_true': spin,
-                        'on_false': {
-                            'type': 'minecraft:condition',
-                            'property': 'minecraft:carried',
-                            'on_true': spin,
-                            'on_false': static,
-                        },
-                    },
-                },
+                {'when': ['gui'], 'model': spin},
                 {'when': ['ground', 'fixed', 'on_shelf'], 'model': static},
             ],
             'fallback': spin,
