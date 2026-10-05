@@ -7,10 +7,13 @@ import kr.servermod.name.NameStyles;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
@@ -18,7 +21,7 @@ import java.util.List;
 /**
  * 클라이언트에서만 도는 것들.
  *
- * <p>비눗방울 파티클 그리기, 머리 위 이름표의 칭호·이름 색, 그리고 특별 인챈트 툴팁. 특별 인챈트를 진짜 인챈트로 등록하면서 바닐라가 이름만
+ * <p>비눗방울 파티클 그리기, 시즌패스 등 날개, 머리 위 이름표의 칭호·이름 색, 그리고 특별 인챈트 툴팁. 특별 인챈트를 진짜 인챈트로 등록하면서 바닐라가 이름만
  * 그리게 됐는데(바닐라는 인챈트 설명이라는 개념이 없다), 무슨 효과인지 알 방법이
  * 부여 화면의 목록밖에 없어서 툴팁에 설명 줄을 끼워 넣는다.
  */
@@ -29,6 +32,16 @@ public class ServerModClient implements ClientModInitializer {
 
         // 비눗방울 막대가 뿌리는 파티클을 어떻게 그릴지
         ParticleProviderRegistry.getInstance().register(ModParticles.SOAP_BUBBLE, SoapBubbleParticle.Provider::new);
+
+        // 시즌패스 등 날개 — 플레이어를 그릴 때 등에 얹는다. 누가 무슨 날개인지는 서버가 알려 준다
+        ModelLayerRegistry.registerModelLayer(WingsModel.LAYER, WingsModel::createLayer);
+        LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
+            if (renderer instanceof AvatarRenderer<?> avatar) {
+                helper.register(new WingsLayer(avatar, context.getModelSet()));
+            }
+        });
+        WingsClient.register();
+        WingsPreview.register();
 
         // 머리 위 이름표에 칭호·이름 색. 서버가 탭 목록 이름으로 보내준 걸 그대로 쓴다
         // (서버에서 꾸미는 법은 NameStyleManager, 왜 탭 목록인지는 NameStyles 주석).

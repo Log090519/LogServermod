@@ -19,6 +19,7 @@ import kr.servermod.pass.SeasonPassCommand;
 import kr.servermod.pass.SeasonPassGui;
 import kr.servermod.pass.SeasonPassManager;
 import kr.servermod.pass.WinterCosmetics;
+import kr.servermod.pass.WingsPayload;
 import kr.servermod.perf.PerfReports;
 import kr.servermod.plot.PlotAuctionManager;
 import kr.servermod.plot.PlotCommand;
@@ -37,6 +38,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
@@ -77,6 +79,8 @@ public class ServerMod implements ModInitializer {
         ModParticles.init();
         // 2차 부지 월드(평지 + 도로)의 생성기. 차원 파일이 이름으로 부르므로 데이터팩보다 먼저
         PlotWorldGenerator.register();
+        // 서버 → 클라 "이 사람 날개" 알림. 양쪽이 같은 이름표를 알아야 해서 여기서 등록한다
+        PayloadTypeRegistry.clientboundPlay().register(WingsPayload.TYPE, WingsPayload.CODEC);
 
         // 나머지는 전용 서버에서만 켠다.
         //

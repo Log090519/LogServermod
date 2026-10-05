@@ -3,12 +3,12 @@ package kr.servermod.pass;
 import kr.servermod.ServerMod;
 import kr.servermod.database.Database;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Pose;
 import net.minecraft.world.phys.Vec3;
 
 import java.sql.PreparedStatement;
@@ -75,9 +75,6 @@ public class WinterCosmetics {
     /** 오라는 2틱마다 — 도는 것들이 끊겨 보이지 않을 만큼. */
     private static final int AURA_TICKS = 2;
 
-    /** 날개는 한 번에 서른 알이 넘어서 4틱마다. 먼지가 그 사이를 이어 준다. */
-    private static final int WING_TICKS = 4;
-
     private static final class Profile {
         final Map<Kind, Set<String>> owned = new EnumMap<>(Kind.class);
         final Map<Kind, String> chosen = new EnumMap<>(Kind.class);
@@ -136,6 +133,14 @@ public class WinterCosmetics {
 
             ServerPlayer player = handler.getPlayer();
 
+            // 날개는 클라이언트가 그린다 — 들어온 사람에게 모두의 날개를, 모두에게 들어온 사람의 날개를
+            for (ServerPlayer other : server.getPlayerList().getPlayers()) {
+                if (other != player) {
+                    send(player, other.getUUID(), chosen(other, Kind.WINGS));
+                }
+            }
+            broadcastWings(player);
+
             if (chosen(player, Kind.ENTRANCE) instanceof WinterEntrance entrance) {
                 server.getPlayerList().broadcastSystemMessage(entrance.message(player.getDisplayName()), false);
                 play(entrance, player.level(), player.position());
@@ -143,6 +148,12 @@ public class WinterCosmetics {
         });
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            // 나간 사람 날개를 지우라고 알린다 — 다시 들어오면 새로 받는다
+            for (ServerPlayer other : server.getPlayerList().getPlayers()) {
+                if (other != handler.getPlayer()) {
+                    send(other, handler.getPlayer().getUUID(), null);
+                }
+            }
             profiles.remove(handler.getPlayer().getUUID());
             lastPositions.remove(handler.getPlayer().getUUID());
             leftFoot.remove(handler.getPlayer().getUUID());
@@ -169,8 +180,6 @@ public class WinterCosmetics {
 
         if (cosmetic instanceof WinterEntrance entrance) {
             play(entrance, player.level(), player.position());
-        } else if (cosmetic instanceof WinterWings wings) {
-            wings.draw(player.level(), player.position(), player.yBodyRot, shoulder(player), 0);
         } else {
             cosmetic.preview(player.level(), player.position());
         }
@@ -218,23 +227,31 @@ public class WinterCosmetics {
             if (auraTick && Kind.AURA.byId(profile.chosen.get(Kind.AURA)) instanceof WinterAura aura) {
                 aura.tick(player.level(), player.position(), ticks / AURA_TICKS);
             }
-
-            if (ticks % WING_TICKS == 0 && showsWings(player)
-                    && Kind.WINGS.byId(profile.chosen.get(Kind.WINGS)) instanceof WinterWings wings) {
-                wings.draw(player.level(), player.position(), player.yBodyRot, shoulder(player), ticks / WING_TICKS);
-            }
         }
     }
 
-    /** 서 있거나 웅크렸을 때만. 누워 자기·헤엄·기어가기·겉날개 비행 중에는 날개가 엉뚱한 데 뜬다. */
-    private static boolean showsWings(ServerPlayer player) {
-        Pose pose = player.getPose();
-        return pose == Pose.STANDING || pose == Pose.CROUCHING;
+    // =========================
+    // 날개 알리기
+    // =========================
+
+    /** 이 사람의 지금 날개를 접속한 모두에게(본인 포함 — 3인칭에서 자기 날개도 보인다). */
+    private void broadcastWings(ServerPlayer player) {
+
+        if (server == null) {
+            return;
+        }
+
+        WinterCosmetic wings = chosen(player, Kind.WINGS);
+
+        for (ServerPlayer other : server.getPlayerList().getPlayers()) {
+            send(other, player.getUUID(), wings);
+        }
     }
 
-    /** 발에서 어깨까지 — 키의 3/4. 웅크리면 같이 낮아진다. */
-    private static double shoulder(ServerPlayer player) {
-        return player.getBbHeight() * 0.75;
+    private static void send(ServerPlayer to, UUID who, WinterCosmetic wings) {
+        if (ServerPlayNetworking.canSend(to, WingsPayload.TYPE)) {
+            ServerPlayNetworking.send(to, new WingsPayload(who, wings == null ? "" : wings.id()));
+        }
     }
 
     private void footstep(ServerPlayer player, Profile profile) {
@@ -288,6 +305,11 @@ public class WinterCosmetics {
         }
 
         saveChoice(player.getUUID(), kind, cosmetic == null ? null : cosmetic.id());
+
+        if (kind == Kind.WINGS) {
+            broadcastWings(player);
+        }
+
         return true;
     }
 
@@ -310,6 +332,10 @@ public class WinterCosmetics {
         if (!profile.chosen.containsKey(kind)) {
             profile.chosen.put(kind, id);
             saveChoice(uuid, kind, id);
+
+            if (kind == Kind.WINGS) {
+                broadcastWings(player);
+            }
         }
 
         player.sendSystemMessage(Component.literal("[겨울 꾸미기] ").withStyle(ChatFormatting.AQUA)
