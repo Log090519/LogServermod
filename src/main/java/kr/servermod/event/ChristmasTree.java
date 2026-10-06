@@ -1,0 +1,526 @@
+package kr.servermod.event;
+
+import com.mojang.math.Transformation;
+import kr.servermod.ServerMod;
+import kr.servermod.coin.CoinManager;
+import kr.servermod.database.Database;
+import kr.servermod.gui.Sounds;
+import kr.servermod.mixin.DisplayAccessor;
+import kr.servermod.mixin.InteractionAccessor;
+import kr.servermod.mixin.ItemDisplayAccessor;
+import kr.servermod.name.NameStyleManager;
+import kr.servermod.name.TitleCatalog;
+import kr.servermod.npc.NpcPosition;
+import kr.servermod.npc.PlaceConfig;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Interaction;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * 크리스마스 트리 기부(아이디어 7) — 잎을 기부하면 <b>모두의 기부</b>로 마을 트리가 단계별로 꾸며지고(서버 목표),
+ * <b>내 기부</b>가 쌓이면 칭호를 받는다(개인 누적). 10-06 사용자 "둘 다", 10-07 "모드가 만든 3D 트리" ·
+ * "오픈부터 12월 25일까지" · "3D 트리 모델은 손 좀 많이 봐 줘".
+ *
+ * <ul>
+ *   <li>트리는 아이템 표시 엔티티에 씌운 모델 6단계({@code christmas_tree_0~5}, 그림·모양은 {@code tools/tree}) —
+ *       월드 블록은 건드리지 않는다. 표시 엔티티는 누를 수 없어 아래쪽을 보이지 않는 상호작용 상자로 덮어 우클릭을 받는다.</li>
+ *   <li>자리는 관리자가 {@code /트리 설치} 로 정한다(아직 받은 좌표가 없다). 방향·크기는 따로 바꾸는 명령이 있다
+ *       (하나를 바꾸려다 다른 것까지 바뀌지 않게 — 10-07 순위판에서 배움). 설정 파일이라 DB 를 새로 만들어도 남는다.</li>
+ *   <li>기부는 {@link #END} 전까지. 그 뒤엔 마지막 모습 그대로 서 있고 기부만 닫힌다(시즌이 끝나면 {@code /트리 제거}).</li>
+ *   <li>기부 기록은 DB — 오픈 날 DB 를 새로 만들면 0 부터. 잎을 태우는 곳이라 경제에는 좋은 쪽이다.</li>
+ * </ul>
+ */
+public final class ChristmasTree {
+
+    public static final String TAG = "log_servermod_tree";
+    public static final String CLICK_TAG = "log_servermod_tree_click";
+
+    /** 단계마다 필요한 모두의 기부(잎). 0단계는 그냥 트리. */
+    public static final long[] STAGES = {0, 50_000, 150_000, 300_000, 500_000, 1_000_000};
+    public static final String[] STAGE_NAMES = {"트리", "전구", "방울", "구슬 줄", "선물 상자", "별"};
+    private static final String[] STAGE_NEWS = {
+            "", "트리에 전구가 켜졌습니다!", "트리에 방울이 달렸습니다!", "트리에 금빛 구슬 줄이 걸렸습니다!",
+            "트리 아래에 선물 상자가 놓였습니다!", "트리 꼭대기에 별이 떴습니다!"};
+
+    /** 내 기부가 이만큼 쌓이면 칭호 — {@link TitleCatalog#EVENT} 와 같은 순서. */
+    public static final long[] TITLE_STEPS = {10_000, 50_000, 200_000};
+
+    /** 창의 기부 단추. */
+    public static final long[] DONATE_STEPS = {1_000, 10_000, 50_000};
+
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    /** 기부 마감 — 12월 25일이 끝날 때(KST). 시즌 1 기준, 다음 시즌에 바꾼다. */
+    public static final long END = LocalDate.of(2026, 12, 26).atStartOfDay(KST).toInstant().toEpochMilli();
+
+    public static final double DEFAULT_SCALE = 1.5;
+    public static final double MIN_SCALE = 0.5;
+    public static final double MAX_SCALE = 2.5;
+
+    private static final int ENSURE_TICKS = 100;
+    private static final int PREVIEW_TICKS = 1200;
+
+    /** 모델 바닥(y -16)이 땅에 닿게 — 크기 1 일 때 가운데가 땅에서 1.5칸 위(모델 16 단위 = 1칸). */
+    private static final double MODEL_UP = 1.5;
+    /** 모델 앞(+z)이 엔티티가 보는 반대쪽으로 나온다(순위판 받침대와 같다) — 앞이 방향 각도 쪽을 보게. */
+    private static final float YAW_OFFSET = 180;
+
+    public enum DonateResult { DONATED, CLOSED, NOT_ENOUGH, INVALID, FAILED }
+
+    private final Database database;
+    private final CoinManager coins;
+    private final NameStyleManager nameStyles;
+
+    private MinecraftServer server;
+    /** null 이면 아직 안 세움. */
+    private NpcPosition place;
+    private double scale = DEFAULT_SCALE;
+    private boolean off;
+
+    private long total;
+    /** 관리자 미리보기 — 이 단계를 잠깐 보여 준다. -1 이면 없음. */
+    private int previewStage = -1;
+    private int previewLeft;
+
+    private final Set<Display.ItemDisplay> trees = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Set<Interaction> clicks = Collections.newSetFromMap(new IdentityHashMap<>());
+    private int sinceEnsure;
+
+    public ChristmasTree(Database database, CoinManager coins, NameStyleManager nameStyles) {
+        this.database = database;
+        this.coins = coins;
+        this.nameStyles = nameStyles;
+    }
+
+    public void register() {
+
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            if (level.isClientSide() || !(player instanceof ServerPlayer serverPlayer)
+                    || !(entity instanceof Interaction click) || !click.entityTags().contains(CLICK_TAG)) {
+                return InteractionResult.PASS;
+            }
+            if (hand == InteractionHand.MAIN_HAND) {
+                Sounds.greet(serverPlayer);
+                ChristmasTreeGui.open(serverPlayer, this);
+            }
+            return InteractionResult.SUCCESS;
+        });
+
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (entity instanceof Display.ItemDisplay tree && tree.entityTags().contains(TAG)) {
+                adopt(tree, trees, treePos(place, scale));
+            } else if (entity instanceof Interaction click && click.entityTags().contains(CLICK_TAG)) {
+                adopt(click, clicks, place == null ? null : new Vec3(place.x(), place.y(), place.z()));
+            }
+        });
+
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+            trees.remove(entity);
+            clicks.remove(entity);
+        });
+    }
+
+    public void onServerStarted(MinecraftServer server) {
+        this.server = server;
+        place = PlaceConfig.get("tree", null);
+        scale = clamp(PlaceConfig.number("tree_scale", DEFAULT_SCALE));
+        off = PlaceConfig.number("tree_off", 0) == 1;
+        createTable();
+        total = loadTotal();
+    }
+
+    public void tick() {
+
+        if (server == null) {
+            return;
+        }
+
+        if (previewStage >= 0 && --previewLeft <= 0) {
+            previewStage = -1;
+            showStage();
+        }
+
+        if (++sinceEnsure >= ENSURE_TICKS) {
+            sinceEnsure = 0;
+            ensure();
+        }
+    }
+
+    // =========================
+    // 기부
+    // =========================
+
+    public long total() {
+        return total;
+    }
+
+    /** 모두의 기부로 닿은 단계(0~5). */
+    public int stage() {
+        return stageOf(total);
+    }
+
+    public static int stageOf(long total) {
+        int stage = 0;
+        for (int i = 1; i < STAGES.length; i++) {
+            if (total >= STAGES[i]) {
+                stage = i;
+            }
+        }
+        return stage;
+    }
+
+    public boolean open() {
+        return open(System.currentTimeMillis());
+    }
+
+    public static boolean open(long now) {
+        return now < END;
+    }
+
+    public DonateResult donate(ServerPlayer player, long amount) {
+        return donate(player, amount, System.currentTimeMillis());
+    }
+
+    /** 시험은 시각을 넣어 마감 뒤를 본다. */
+    public DonateResult donate(ServerPlayer player, long amount, long now) {
+
+        if (!open(now)) {
+            return DonateResult.CLOSED;
+        }
+
+        if (amount <= 0) {
+            return DonateResult.INVALID;
+        }
+
+        UUID uuid = player.getUUID();
+
+        if (!coins.removeCoins(uuid, amount)) {
+            return DonateResult.NOT_ENOUGH;
+        }
+
+        long mineBefore = donated(uuid);
+
+        if (!addDonation(uuid, player.getName().getString(), amount)) {
+            // 기록을 못 남겼으면 잎을 돌려준다
+            coins.addCoins(uuid, amount);
+            return DonateResult.FAILED;
+        }
+
+        int stageBefore = stage();
+        total += amount;
+        long mine = mineBefore + amount;
+
+        Sounds.buy(player);
+        player.sendSystemMessage(Component.literal("[트리] ").withStyle(ChatFormatting.GREEN)
+                .append(Component.literal(String.format("%,d", amount) + " 잎을 기부했습니다. ").withStyle(ChatFormatting.WHITE))
+                .append(Component.literal("내 기부 " + String.format("%,d", mine) + " 잎 · 모두 "
+                        + String.format("%,d", total) + " 잎").withStyle(ChatFormatting.GRAY)));
+
+        for (int i = 0; i < TITLE_STEPS.length; i++) {
+            if (mineBefore < TITLE_STEPS[i] && mine >= TITLE_STEPS[i]) {
+                nameStyles.grant(uuid, TitleCatalog.EVENT.get(i).id());
+            }
+        }
+
+        int stageAfter = stage();
+
+        if (stageAfter > stageBefore) {
+            server.getPlayerList().broadcastSystemMessage(Component.literal("[트리] ").withStyle(ChatFormatting.GREEN)
+                    .append(Component.literal("모두의 기부로 " + STAGE_NEWS[stageAfter]).withStyle(ChatFormatting.YELLOW))
+                    .append(Component.literal(" (" + stageAfter + "/" + (STAGES.length - 1) + "단계)")
+                            .withStyle(ChatFormatting.GRAY)), false);
+            for (ServerPlayer each : server.getPlayerList().getPlayers()) {
+                Sounds.achievement(each);
+            }
+            showStage();
+            ServerMod.LOGGER.info("크리스마스 트리 {}단계 (모두 {})", stageAfter, total);
+        }
+
+        return DonateResult.DONATED;
+    }
+
+    /** 창에 보여 줄 내 잎. */
+    public long coins(ServerPlayer player) {
+        return coins.getCoins(player.getUUID());
+    }
+
+    /** 그 사람이 지금까지 기부한 잎. */
+    public long donated(UUID uuid) {
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "SELECT amount FROM tree_donations WHERE uuid = ?")) {
+            statement.setString(1, uuid.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? result.getLong("amount") : 0;
+            }
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("트리 기부 기록을 읽지 못했습니다: {}", uuid, e);
+            return 0;
+        }
+    }
+
+    // =========================
+    // 트리 엔티티
+    // =========================
+
+    /** 지금 보여 줄 단계 — 미리보기 중이면 그것. */
+    private int shownStage() {
+        return previewStage >= 0 ? previewStage : stage();
+    }
+
+    private void showStage() {
+        trees.removeIf(Entity::isRemoved);
+        ItemStack model = model(shownStage());
+        for (Display.ItemDisplay tree : trees) {
+            ((ItemDisplayAccessor) tree).servermod$setItemStack(model);
+        }
+    }
+
+    /** 시험 — 가짜 플레이어 옆 청크는 ENTITY_LOAD 가 안 와서 직접 맡긴다. 맡은 트리는 단계가 오르면 모델이 바뀐다. */
+    public void watch(Display.ItemDisplay tree) {
+        trees.add(tree);
+    }
+
+    /** 관리자 미리보기 — 그 단계를 1분 동안 보여 준다. */
+    public void preview(int stage) {
+        previewStage = Math.max(0, Math.min(STAGES.length - 1, stage));
+        previewLeft = PREVIEW_TICKS;
+        showStage();
+    }
+
+    /** 그 근처가 열려 있으면 트리·클릭 상자가 다 있는지 보고 없는 것을 세운다. 청크를 억지로 열지는 않는다. */
+    private void ensure() {
+
+        if (off || place == null) {
+            return;
+        }
+
+        ServerLevel level = server.overworld();
+        BlockPos at = place.blockPos();
+
+        if (!level.isLoaded(at) || !level.areEntitiesLoaded(ChunkPos.pack(at))) {
+            return;
+        }
+
+        trees.removeIf(Entity::isRemoved);
+        clicks.removeIf(Entity::isRemoved);
+
+        if (trees.isEmpty()) {
+            trees.add(spawnTree(level, place, scale, shownStage()));
+        }
+
+        if (clicks.isEmpty()) {
+            clicks.add(spawnClick(level, place, scale));
+        }
+    }
+
+    /** 청크가 열려 나타난 것 — 꺼 뒀거나 자리에서 벗어났거나 이미 하나 있으면 지우고, 아니면 맡는다. */
+    private <T extends Entity> void adopt(T entity, Set<T> tracked, Vec3 expected) {
+
+        tracked.removeIf(Entity::isRemoved);
+
+        if (off || expected == null || entity.position().distanceTo(expected) > 0.05 || !tracked.isEmpty()) {
+            entity.discard();
+            return;
+        }
+
+        tracked.add(entity);
+
+        if (entity instanceof Display.ItemDisplay tree) {
+            ((ItemDisplayAccessor) tree).servermod$setItemStack(model(shownStage()));
+        }
+    }
+
+    private void rebuild() {
+        trees.forEach(Entity::discard);
+        clicks.forEach(Entity::discard);
+        trees.clear();
+        clicks.clear();
+        ensure();
+    }
+
+    /** 선 자리(블록 한가운데)에 세운다. 방향은 보던 쪽을 블록 결(0·90·180·270)에 맞춘다 — 따로 바꾸려면 {@link #turn}. */
+    public void move(NpcPosition at) {
+        float yaw = ((Math.round(at.yaw() / 90F) * 90F) % 360 + 360) % 360;
+        place = new NpcPosition(Math.floor(at.x()) + 0.5, at.y(), Math.floor(at.z()) + 0.5, yaw);
+        PlaceConfig.set("tree", place);
+        setOff(false);
+        rebuild();
+    }
+
+    /** 자리는 그대로, 방향만. 준 각도는 그대로 쓴다. */
+    public boolean turn(float yaw) {
+        if (place == null) {
+            return false;
+        }
+        place = new NpcPosition(place.x(), place.y(), place.z(), ((yaw % 360) + 360) % 360);
+        PlaceConfig.set("tree", place);
+        rebuild();
+        return true;
+    }
+
+    public double resize(double wanted) {
+        scale = clamp(wanted);
+        PlaceConfig.setNumber("tree_scale", scale);
+        rebuild();
+        return scale;
+    }
+
+    /** 끈다 — 지금 열린 것은 바로, 나머지는 청크가 열릴 때 지운다. 기부는 그대로 받는다. */
+    public void remove() {
+        setOff(true);
+        trees.forEach(Entity::discard);
+        clicks.forEach(Entity::discard);
+        trees.clear();
+        clicks.clear();
+    }
+
+    private void setOff(boolean value) {
+        off = value;
+        PlaceConfig.setNumber("tree_off", value ? 1 : 0);
+    }
+
+    public NpcPosition place() {
+        return place;
+    }
+
+    public double scale() {
+        return scale;
+    }
+
+    public boolean isOff() {
+        return off;
+    }
+
+    private static double clamp(double value) {
+        return Math.max(MIN_SCALE, Math.min(MAX_SCALE, value));
+    }
+
+    private static Vec3 treePos(NpcPosition at, double scale) {
+        return at == null ? null : new Vec3(at.x(), at.y() + MODEL_UP * scale, at.z());
+    }
+
+    public static ItemStack model(int stage) {
+        ItemStack stack = new ItemStack(Items.SPRUCE_SAPLING);
+        stack.set(DataComponents.ITEM_MODEL, Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "christmas_tree_" + stage));
+        return stack;
+    }
+
+    /** 트리 하나 — 미리보기({@code DevPreview})도 같은 모양으로 세우려고 따로 뺐다. */
+    public static Display.ItemDisplay spawnTree(ServerLevel level, NpcPosition at, double scale, int stage) {
+
+        Display.ItemDisplay tree = EntityTypes.ITEM_DISPLAY.create(level, EntitySpawnReason.COMMAND);
+
+        tree.setPos(treePos(at, scale));
+        tree.setYRot(at.yaw() + YAW_OFFSET);
+        tree.addTag(TAG);
+        ((ItemDisplayAccessor) tree).servermod$setItemStack(model(stage));
+
+        float size = (float) scale;
+        DisplayAccessor display = (DisplayAccessor) tree;
+        display.servermod$setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
+                new Vector3f(size, size, size), new Quaternionf()));
+        // 모델이 크다 — 멀리서도 보이게(기본 1배는 64칸쯤에서 사라진다)
+        display.servermod$setViewRange(2.0F);
+        display.servermod$setShadowRadius(1.2F * size);
+        display.servermod$setShadowStrength(0.6F);
+
+        level.addFreshEntity(tree);
+        return tree;
+    }
+
+    /** 트리 아래쪽을 덮는 클릭 상자 — 줄기와 첫째 층 정도. */
+    public static Interaction spawnClick(ServerLevel level, NpcPosition at, double scale) {
+
+        Interaction click = EntityTypes.INTERACTION.create(level, EntitySpawnReason.COMMAND);
+
+        click.setPos(at.x(), at.y(), at.z());
+        click.addTag(CLICK_TAG);
+
+        InteractionAccessor accessor = (InteractionAccessor) click;
+        accessor.servermod$setWidth((float) (2.4 * scale));
+        accessor.servermod$setHeight((float) (2.6 * scale));
+        accessor.servermod$setResponse(true);
+
+        level.addFreshEntity(click);
+        return click;
+    }
+
+    // =========================
+    // DB
+    // =========================
+
+    private void createTable() {
+
+        String sql = """
+                CREATE TABLE IF NOT EXISTS tree_donations (
+                    uuid TEXT PRIMARY KEY,
+                    name TEXT,
+                    -- 지금까지 기부한 잎
+                    amount INTEGER NOT NULL DEFAULT 0
+                )
+                """;
+
+        try (Statement statement = database.getConnection().createStatement()) {
+            statement.executeUpdate(sql);
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("트리 기부 표 생성에 실패했습니다.", e);
+        }
+    }
+
+    private long loadTotal() {
+        try (Statement statement = database.getConnection().createStatement();
+             ResultSet result = statement.executeQuery("SELECT COALESCE(SUM(amount), 0) FROM tree_donations")) {
+            return result.next() ? result.getLong(1) : 0;
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("트리 기부 합계를 읽지 못했습니다.", e);
+            return 0;
+        }
+    }
+
+    private boolean addDonation(UUID uuid, String name, long amount) {
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "INSERT INTO tree_donations (uuid, name, amount) VALUES (?, ?, ?) "
+                        + "ON CONFLICT (uuid) DO UPDATE SET amount = amount + excluded.amount, name = excluded.name")) {
+            statement.setString(1, uuid.toString());
+            statement.setString(2, name);
+            statement.setLong(3, amount);
+            statement.executeUpdate();
+            return true;
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("트리 기부 기록 실패: {} ({})", uuid, amount, e);
+            return false;
+        }
+    }
+}

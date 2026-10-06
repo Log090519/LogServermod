@@ -3,6 +3,8 @@ package kr.servermod;
 import kr.servermod.coin.CoinCommand;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.coin.LeafBoard;
+import kr.servermod.event.ChristmasTree;
+import kr.servermod.event.ChristmasTreeCommand;
 import kr.servermod.event.TraderEvent;
 import kr.servermod.event.TraderEventCommand;
 import kr.servermod.consumable.ReturnScrollManager;
@@ -66,6 +68,7 @@ public class ServerMod implements ModInitializer {
     private QuestManager questManager;
     private SeasonPassManager seasonPass;
     private TraderEvent traderEvent;
+    private ChristmasTree christmasTree;
     private WinterCosmetics winterCosmetics;
     private NpcManager npcManager;
     private final EnchantManager enchantManager = new EnchantManager();
@@ -110,6 +113,7 @@ public class ServerMod implements ModInitializer {
         winterCosmetics = new WinterCosmetics(database);
         seasonPass = new SeasonPassManager(database, coinManager, nameStyles, winterCosmetics);
         traderEvent = new TraderEvent(database, coinManager, seasonPass);
+        christmasTree = new ChristmasTree(database, coinManager, nameStyles);
         npcManager = new NpcManager(shopManager, plotManager, auctionManager, questManager, plotWorld);
 
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
@@ -129,6 +133,7 @@ public class ServerMod implements ModInitializer {
             questManager.onServerStarted(server);
             seasonPass.onServerStarted(server);
             traderEvent.onServerStarted(server);
+            christmasTree.onServerStarted(server);
             leafBoard.onServerStarted(server);
             winterCosmetics.onServerStarted(server);
             sellLedger.onServerStarted();
@@ -159,6 +164,7 @@ public class ServerMod implements ModInitializer {
             snowmanWand.tick();
             leafBoard.tick();
             traderEvent.tick();
+            christmasTree.tick();
             footstepManager.tick();
             returnScrolls.tick();
             plotWorld.tick();
@@ -178,6 +184,7 @@ public class ServerMod implements ModInitializer {
         snowmanWand.register();
         leafBoard.register();
         traderEvent.register();
+        christmasTree.register();
         nameStyles.register();
         returnScrolls.register();
         plotWorld.register();
@@ -213,11 +220,12 @@ public class ServerMod implements ModInitializer {
             SeasonPassCommand.register(dispatcher, seasonPass);
             LeafBoard.register(dispatcher, leafBoard);
             TraderEventCommand.register(dispatcher, traderEvent);
+            ChristmasTreeCommand.register(dispatcher, christmasTree);
 
             // 개발 서버 전용 — 가짜 플레이어로 창·블록·부지 경로를 시험한다
             if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
                 SelfTest.register(dispatcher, questManager, plotWorld, coinManager, seasonPass, nameStyles, snowmanWand,
-                        leafBoard, traderEvent);
+                        leafBoard, traderEvent, christmasTree);
             }
         });
 

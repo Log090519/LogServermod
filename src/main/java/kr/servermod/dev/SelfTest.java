@@ -5,13 +5,16 @@ import com.mojang.brigadier.CommandDispatcher;
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.coin.LeafBoard;
+import kr.servermod.event.ChristmasTree;
 import kr.servermod.event.TraderEvent;
 import kr.servermod.event.TraderEventGui;
 import kr.servermod.npc.NpcPosition;
+import kr.servermod.mixin.ItemDisplayAccessor;
 import kr.servermod.mixin.TextDisplayAccessor;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.name.NameColor;
 import kr.servermod.name.NameStyleManager;
+import kr.servermod.name.Title;
 import kr.servermod.name.TitleCatalog;
 import kr.servermod.pass.SeasonPass;
 import kr.servermod.pass.SeasonPassGui;
@@ -86,6 +89,7 @@ import java.util.UUID;
  *                          플레이 시간 점수(잠수면 멈춤, 나갔다 와도 이어짐)
  * /selftest board          잎 순위판 — 받침대와 함께 세우기, 순위가 바뀌면 글자도 바뀜, [황금 잎] 넘기기
  * /selftest event          떠돌이 상인 — 부탁 후보(바닐라 도전 과제), 그날 깨면 보상, 한 번만, 하루 한 번, 5% 확률
+ * /selftest tree           크리스마스 트리 기부 — 잎 빠짐·합계, 모자람·마감, 칭호, 단계 오르면 모델 바뀜, 미리보기
  * </pre>
  *
  * 결과는 채팅과 로그에 {@code [selftest] PASS/FAIL} 로 찍힌다. 반납한 도로가 되돌아오는 건
@@ -106,7 +110,7 @@ public final class SelfTest {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, QuestManager quests,
                                 PlotWorldManager plotWorld, CoinManager coins, SeasonPassManager pass,
                                 NameStyleManager styles, SnowmanWand snowmen, LeafBoard boards,
-                                TraderEvent trader) {
+                                TraderEvent trader, ChristmasTree christmasTree) {
 
         dispatcher.register(Commands.literal("selftest")
                 .requires(source -> source.permissions().hasPermission(
@@ -119,6 +123,8 @@ public final class SelfTest {
                         .executes(ctx -> board(ctx.getSource(), boards, coins, styles)))
                 .then(Commands.literal("event")
                         .executes(ctx -> event(ctx.getSource(), trader, coins, pass)))
+                .then(Commands.literal("tree")
+                        .executes(ctx -> tree(ctx.getSource(), christmasTree, coins, styles)))
                 .then(Commands.literal("plot")
                         .executes(ctx -> plot(ctx.getSource(), plotWorld, coins))
                         .then(Commands.literal("cleanup")
@@ -639,6 +645,69 @@ public final class SelfTest {
         event.end();
 
         return report.finish("떠돌이 상인");
+    }
+
+    // =========================
+    // 크리스마스 트리
+    // =========================
+
+    private static int tree(CommandSourceStack source, ChristmasTree tree, CoinManager coins, NameStyleManager styles) {
+
+        Report report = new Report(source);
+        ServerLevel level = source.getServer().overworld();
+
+        Bot bot = new Bot(level, UUID.randomUUID());
+        UUID id = bot.getUUID();
+        coins.createPlayer(id, BOT_NAME);
+        coins.setCoins(id, 5_000_000L);
+        long totalBefore = tree.total();
+
+        report.check("1,000 잎 기부 — 잎이 빠지고 모두의 기부·내 기부가 오름",
+                tree.donate(bot, 1_000) == ChristmasTree.DonateResult.DONATED
+                        && coins.getCoins(id) == 5_000_000L - 1_000
+                        && tree.total() == totalBefore + 1_000 && tree.donated(id) == 1_000);
+        report.check("가진 것보다 많이는 못 냄(잎 그대로)",
+                tree.donate(bot, 10_000_000) == ChristmasTree.DonateResult.NOT_ENOUGH && coins.getCoins(id) == 5_000_000L - 1_000);
+        report.check("마감(12월 26일 0시) 뒤엔 못 냄",
+                tree.donate(bot, 1_000, ChristmasTree.END) == ChristmasTree.DonateResult.CLOSED && tree.donated(id) == 1_000);
+
+        tree.donate(bot, 9_000);
+        report.check("내 기부 누적 1만이면 [첫 장식]",
+                styles.owners(TitleCatalog.EVENT.getFirst().id()).contains(id)
+                        && !styles.owners(TitleCatalog.EVENT.get(1).id()).contains(id));
+
+        report.check("단계 경계(4만 9,999 → 0단계, 5만 → 1단계, 100만 → 5단계)",
+                ChristmasTree.stageOf(49_999) == 0 && ChristmasTree.stageOf(50_000) == 1
+                        && ChristmasTree.stageOf(999_999) == 4 && ChristmasTree.stageOf(1_000_000) == 5);
+
+        // 세워 둔 트리 — 다음 단계 금액이 모이면 모델이 바뀌어야 한다
+        Display.ItemDisplay shown = ChristmasTree.spawnTree(level, new NpcPosition(5000.5, 101, 5016.5, 0), 1.0, tree.stage());
+        tree.watch(shown);
+        int stage = tree.stage();
+
+        if (stage < ChristmasTree.STAGES.length - 1) {
+            long need = ChristmasTree.STAGES[stage + 1] - tree.total();
+            coins.setCoins(id, need);
+            tree.donate(bot, need);
+            report.check("다음 단계 금액이 모이면 단계가 오르고 세워 둔 트리 모델이 바뀜(" + stage + " → " + (stage + 1) + ")",
+                    tree.stage() == stage + 1 && treeModel(shown).equals("log_servermod:christmas_tree_" + (stage + 1)));
+        } else {
+            report.note("시험 서버의 트리가 이미 5단계라 단계 오르기는 건너뜀(시험 DB 에 기부가 쌓였다)");
+        }
+
+        tree.preview(0);
+        report.check("미리보기는 그 단계 모델을 잠깐 보여 줌", treeModel(shown).equals("log_servermod:christmas_tree_0"));
+        tree.preview(tree.stage());
+
+        shown.discard();
+        for (Title title : TitleCatalog.EVENT) {
+            styles.revoke(id, title.id());
+        }
+        return report.finish("트리");
+    }
+
+    private static String treeModel(Display.ItemDisplay tree) {
+        return String.valueOf(((ItemDisplayAccessor) tree).servermod$getItemStack().get(DataComponents.ITEM_MODEL));
     }
 
     // =========================

@@ -10,6 +10,7 @@
     "DispenserStayInPlotMixin",
     "FireworkNoDamageMixin",
     "FluidSpreadMixin",
+    "InteractionAccessor",
     "ItemDisplayAccessor",
     "ItemStackCorrectToolMixin",
     "JoinMessageMixin",

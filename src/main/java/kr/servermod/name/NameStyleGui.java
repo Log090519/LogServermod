@@ -261,6 +261,12 @@ public final class NameStyleGui {
 
             Map<Integer, Title> slots = layout(List.of(top, bottom));
 
+            // 셋째 줄 왼쪽부터 이벤트 칭호(트리 기부) — 가운데 22 는 뒤로 단추
+            int left = 18;
+            for (Title event : TitleCatalog.EVENT) {
+                slots.put(left++, event);
+            }
+
             // 둘째 줄이 업적 + 시즌패스로 꽉 차서(10-07 [황금 잎]) 특별 칭호는 셋째 줄 오른쪽 끝부터 — 뒤로 단추(22)와 안 겹친다
             int corner = 26;
             for (Title special : TitleCatalog.SPECIAL) {
@@ -302,8 +308,8 @@ public final class NameStyleGui {
                             .copy().append(GuiItems.gray("- 구매")));
                 } else {
                     // 업적 · 시즌패스 칭호 — 살 수 없고 얻는 법만 알려준다
-                    lore.add(GuiItems.text(TitleCatalog.PASS.contains(title) ? "시즌패스 칭호" : "업적 칭호",
-                            ChatFormatting.GOLD));
+                    lore.add(GuiItems.text(TitleCatalog.PASS.contains(title) ? "시즌패스 칭호"
+                            : TitleCatalog.EVENT.contains(title) ? "이벤트 칭호" : "업적 칭호", ChatFormatting.GOLD));
                     lore.add(GuiItems.gray("얻는 법: " + title.hint()));
                 }
 

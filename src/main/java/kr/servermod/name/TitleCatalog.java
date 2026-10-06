@@ -71,6 +71,16 @@ public final class TitleCatalog {
             new Title("legend", "전설", 0xFFD54F, Items.NETHER_STAR, 0, "시즌패스 30단계 (유료)")
     );
 
+    /**
+     * 크리스마스 트리 기부 누적(ChristmasTree.TITLE_STEPS 와 같은 순서). 칭호 창 셋째 줄 왼쪽에 놓는다
+     * — 둘째 줄은 업적 + 시즌패스로 꽉 찼다.
+     */
+    public static final List<Title> EVENT = List.of(
+            new Title("tree_ornament", "첫 장식", 0x66BB6A, Items.SPRUCE_SAPLING, 0, "트리 기부 누적 1만 잎 (12월 25일까지)"),
+            new Title("tree_sparkle", "반짝이 요정", 0xFFD54F, Items.GLOWSTONE_DUST, 0, "트리 기부 누적 5만 잎 (12월 25일까지)"),
+            new Title("tree_angel", "크리스마스 천사", 0xF8BBD0, Items.FEATHER, 0, "트리 기부 누적 20만 잎 (12월 25일까지)")
+    );
+
     public static final List<Title> SPECIAL = List.of(
             new Title("staff", "운영자", 0xFF5252, Items.COMMAND_BLOCK, 0, null)
     );
@@ -81,6 +91,7 @@ public final class TitleCatalog {
         List<Title> all = new ArrayList<>(SHOP);
         all.addAll(ACHIEVEMENTS);
         all.addAll(PASS);
+        all.addAll(EVENT);
         all.addAll(SPECIAL);
         ALL = List.copyOf(all);
     }

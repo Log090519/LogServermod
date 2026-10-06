@@ -3,6 +3,8 @@ package kr.servermod.client;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.coin.LeafBoard;
 import kr.servermod.enchant.ModItems;
+import kr.servermod.event.ChristmasTree;
+import kr.servermod.mixin.ItemDisplayAccessor;
 import kr.servermod.npc.NpcPosition;
 import kr.servermod.pass.SnowmanWand;
 import kr.servermod.pass.WinterWings;
@@ -47,6 +49,7 @@ import java.util.function.Consumer;
  *       눈사람을 세워 솟은 모습·녹는 모습, 눈 위에 세워 안 녹는 모습, 마지막에 가방 화면
  *       ({@code held_*.png}, {@code snowman_*.png}), 생존 인벤토리의 시즌패스 단추와 레시피북을 연 모습({@code pass_button*.png})</li>
  *   <li>{@code board} — C자 받침대에 끼운 잎 순위판(예시 10명)을 앞·비스듬히({@code board_front/side.png})</li>
+ *   <li>{@code tree} — 크리스마스 트리 0~5단계 정면, 5단계 비스듬히·가까이·밤({@code tree_*.png})</li>
  * </ul>
  *
  * 스크린샷은 {@code run/screenshots/} 에 쌓이고, 다 찍으면 게임을 끈다. 혼자 하는 월드라 서버 기능(날개 알림·
@@ -88,6 +91,8 @@ final class DevPreview {
             wingSteps();
         } else if (MODE.equals("board")) {
             boardSteps();
+        } else if (MODE.equals("tree")) {
+            treeSteps();
         } else if (MODE.equals("held")) {
             heldSteps();
             // 진짜 서버처럼 등록한다 — 안 그러면 지난 미리보기가 남긴 눈사람이 월드에 저장된 채 다시 나와
@@ -275,6 +280,88 @@ final class DevPreview {
                     board.text().discard();
                     board.stand().discard();
                 }
+            });
+        }));
+    }
+
+    // =========================
+    // 크리스마스 트리
+    // =========================
+
+    private static Display.ItemDisplay tree;
+    /** 발판 가운데(buildStage 가 옮긴 자리). 카메라는 여기서부터 발판(가로 -4~4, 앞뒤 -4~6) 안에서만 움직인다. */
+    private static double stageX;
+    private static double stageY;
+    private static double stageZ;
+
+    private static void treeSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            // 지난 촬영에서 발판 밖으로 떨어져 죽은 채 저장됐으면 사진이 전부 사망 화면이다(10-07) — 살리고 창작으로
+            if (minecraft.player.isDeadOrDying()) {
+                minecraft.player.respawn();
+            }
+            onServer(minecraft, player -> {
+                var server = player.level().getServer();
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                        "gamemode creative " + player.getName().getString());
+            });
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+
+        // 앞(남쪽) 5칸에 이쪽(북쪽, 방향 180)을 보게 세우고, 뒤로 3칸 물러나 8칸에서 본다
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, -6, null, minecraft -> {
+            hideHud(minecraft, true);
+            onServer(minecraft, player -> {
+                ServerLevel level = player.level();
+                level.getEntitiesOfClass(Display.class, player.getBoundingBox().inflate(48),
+                        each -> each.entityTags().contains(ChristmasTree.TAG)).forEach(Entity::discard);
+                stageX = player.getX();
+                stageY = player.getY();
+                stageZ = player.getZ();
+                tree = ChristmasTree.spawnTree(level, new NpcPosition(stageX, stageY, stageZ + 5, 180),
+                        ChristmasTree.DEFAULT_SCALE, 0);
+                player.teleportTo(stageX, stageY, stageZ - 3);
+            });
+            minecraft.player.setYRot(0);
+        }));
+
+        for (int stage = 0; stage < ChristmasTree.STAGES.length; stage++) {
+            int shown = stage;
+            STEPS.add(new Step(30, CameraType.FIRST_PERSON, -6, "tree_" + stage + ".png", minecraft -> onServer(minecraft,
+                    player -> ((ItemDisplayAccessor) tree).servermod$setItemStack(ChristmasTree.model(shown)))));
+        }
+
+        // 왼쪽 앞(발판 끝)에서 비스듬히 — 12갈래 가지와 구슬 줄
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, -8, "tree_side.png", minecraft -> {
+            onServer(minecraft, player -> player.teleportTo(stageX - 4, stageY, stageZ));
+            minecraft.player.setYRot(-38.7F);
+        }));
+
+        // 가까이(4칸) 올려다보기 — 장식 하나하나
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, -22, "tree_close.png", minecraft -> {
+            onServer(minecraft, player -> player.teleportTo(stageX, stageY, stageZ + 1));
+            minecraft.player.setYRot(0);
+        }));
+
+        // 밤 — 전구와 별이 스스로 빛나는지
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, -6, "tree_night.png", minecraft -> onServer(minecraft, player -> {
+            player.teleportTo(stageX, stageY, stageZ - 3);
+            var server = player.level().getServer();
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                    "time set midnight");
+        })));
+
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hideHud(minecraft, false);
+            onServer(minecraft, player -> {
+                if (tree != null) {
+                    tree.discard();
+                }
+                player.teleportTo(stageX, stageY, stageZ);
+                var server = player.level().getServer();
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                        "time set noon");
             });
         }));
     }

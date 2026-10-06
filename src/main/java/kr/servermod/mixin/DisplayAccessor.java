@@ -37,6 +37,10 @@ public interface DisplayAccessor {
     @Invoker("setBillboardConstraints")
     void servermod$setBillboardConstraints(Display.BillboardConstraints constraints);
 
+    /** 1 이면 바닐라 기본 거리. 크리스마스 트리처럼 큰 것은 더 멀리서도 보이게. */
+    @Invoker("setViewRange")
+    void servermod$setViewRange(float range);
+
     /** 잎 순위판 — 밤·그늘에서도 밝게. */
     @Invoker("setBrightnessOverride")
     void servermod$setBrightnessOverride(Brightness brightness);

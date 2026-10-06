@@ -11,4 +11,8 @@ public interface ItemDisplayAccessor {
 
     @Invoker("setItemStack")
     void servermod$setItemStack(ItemStack stack);
+
+    /** 시험용 — 지금 보여 주는 아이템(트리 단계 모델 확인). */
+    @Invoker("getItemStack")
+    ItemStack servermod$getItemStack();
 }
