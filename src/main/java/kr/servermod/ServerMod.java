@@ -134,7 +134,11 @@ public class ServerMod implements ModInitializer {
             returnScrolls.onServerStarted(server);
         });
 
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> database.disconnect());
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            // 나가기 처리(DISCONNECT)는 DB 를 닫은 뒤에 와서 여기서 먼저 쓴다
+            seasonPass.saveAll();
+            database.disconnect();
+        });
 
         // 부지 반납 시 영역 초기화(틱당 조금씩) + 경매 상태 검사(1초 주기)
         ServerTickEvents.END_SERVER_TICK.register(server -> {

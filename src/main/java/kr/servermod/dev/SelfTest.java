@@ -37,6 +37,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
@@ -359,7 +360,59 @@ public final class SelfTest {
         report.check("쪽 넘기기 후에도 창 그대로", bot.containerMenu != bot.inventoryMenu);
 
         bot.closeContainer();
+
+        playTime(source, pass, report);
         return report.finish("시즌패스");
+    }
+
+    /**
+     * 플레이 시간 점수 — 새 봇으로(위 봇은 점수가 차 있다). 봇은 접속 목록에 없어 서버 틱이 세지 않으므로
+     * 1초 처리를 직접 부른다. 하루 몫 2시간까지 다 돌려도 1만 번 남짓이라 금방이다.
+     */
+    private static void playTime(CommandSourceStack source, SeasonPassManager pass, Report report) {
+
+        Bot walker = new Bot(source.getServer().overworld(), UUID.randomUUID());
+        int hour = SeasonPass.PLAY_SECONDS;
+
+        // 시선을 계속 돌리며 1시간
+        for (int i = 0; i < hour; i++) {
+            walker.setYRot(i % 2 == 0 ? 10 : 20);
+            pass.playSecond(walker);
+        }
+        report.check("1시간 움직이면 +" + SeasonPass.PLAY_POINTS, pass.points(walker) == SeasonPass.PLAY_POINTS
+                && pass.playRewardsToday(walker) == 1 && pass.playSecondsLeft(walker) == hour);
+
+        // 물길에 실려 가듯 위치만 바뀌고 시선·키는 그대로 — 처음 3분 빼고는 세지 않는다
+        for (int i = 0; i < 600; i++) {
+            walker.setPos(walker.getX() + 0.3, walker.getY(), walker.getZ());
+            pass.playSecond(walker);
+        }
+        int counted = hour - pass.playSecondsLeft(walker);
+        report.check("시선·키가 그대로면 " + SeasonPass.IDLE_SECONDS / 60 + "분 뒤 멈춤(위치만 바뀌어도)",
+                counted == SeasonPass.IDLE_SECONDS - 1);
+
+        // 키를 누르면 다시 센다
+        walker.setLastClientInput(new Input(true, false, false, false, false, false, false));
+        pass.playSecond(walker);
+        report.check("키를 누르면 다시 셈", hour - pass.playSecondsLeft(walker) == counted + 1);
+
+        // 나갔다 들어와도 이어진다(나갈 때 쓰고, 다시 읽는다)
+        int left = pass.playSecondsLeft(walker);
+        pass.unload(walker.getUUID());
+        report.check("나갔다 와도 쌓인 시간·오늘 횟수 그대로",
+                pass.playSecondsLeft(walker) == left && pass.playRewardsToday(walker) == 1);
+
+        // 두 번째 시간을 채우고, 한 시간 더 — 하루 2번까지
+        for (int i = 0; i < left + hour; i++) {
+            walker.setYRot(i % 2 == 0 ? 10 : 20);
+            pass.playSecond(walker);
+        }
+        report.check("하루 " + SeasonPass.PLAY_REWARDS_PER_DAY + "번까지만, 넘친 시간은 쌓지 않음",
+                pass.points(walker) == SeasonPass.PLAY_POINTS * SeasonPass.PLAY_REWARDS_PER_DAY
+                        && pass.playRewardsToday(walker) == SeasonPass.PLAY_REWARDS_PER_DAY
+                        && pass.playSecondsLeft(walker) == hour);
+
+        pass.unload(walker.getUUID());
     }
 
     // =========================

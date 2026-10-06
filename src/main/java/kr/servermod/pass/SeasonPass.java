@@ -14,7 +14,9 @@ import java.util.Map;
  * 시즌패스 표 — 점수, 단계, 무료·유료 보상. 10-04 사용자와 정한 초안 그대로다.
  *
  * <p><b>점수</b>는 새 노가다를 만들지 않고 이미 하는 일에 붙였다. 출석 10, 퀘스트 쉬움 10 · 보통 20 ·
- * 어려움 30 — 하루 최대 70. 30단계 × 100점이라 매일 다 하면 6주, 주 5일이면 9주에 끝난다(시즌 10주).
+ * 어려움 30, 플레이 1시간마다 10(하루 2번, 10-06 사용자 아이디어) — 하루 최대 90. 30단계 × 100점이라
+ * 매일 다 하면 약 5주(34일), 주 5일이면 7주에 끝난다(시즌 10주). 퀘스트를 안 하는 사람도 출석 + 2시간이면
+ * 하루 30점이라 주 5일로 절반(15단계)까지는 간다.
  *
  * <p><b>무료 줄</b>은 모두가 받으니 코인·소모품도 괜찮다. 다 합쳐 약 7만 코인어치 — 시즌 수입
  * 목표(400만)의 2% 라 경제를 흔들지 않는다. <b>유료 줄</b>은 전부 <b>유료 전용 꾸미기</b> — 상점 물건도,
@@ -33,6 +35,17 @@ public final class SeasonPass {
     public static final int MAX_POINTS = TIERS * POINTS_PER_TIER;
 
     public static final int ATTENDANCE_POINTS = 10;
+
+    /** 움직이며 논 시간 {@link #PLAY_SECONDS} 마다 — 하루 {@link #PLAY_REWARDS_PER_DAY} 번까지. */
+    public static final int PLAY_POINTS = 10;
+    public static final int PLAY_SECONDS = 3600;
+    public static final int PLAY_REWARDS_PER_DAY = 2;
+
+    /**
+     * 시선도 키 입력도 그대로인 채 이만큼 지나면 잠수로 보고 플레이 시간을 멈춘다. 물길·광산 수레에 실려
+     * 가는 것은 위치만 바뀌어서 잠수다 — 바닐라 {@code getLastActionTime} 은 위치가 바뀌어도 활동으로 쳐서 안 쓴다.
+     */
+    public static final int IDLE_SECONDS = 180;
 
     private static final PassReward COINS = new PassReward.Coins(5_000);
     private static final PassReward EXP = new PassReward.Give(ModItems.EXP_BOTTLE, 1);

@@ -13,6 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
 
 import java.sql.PreparedStatement;
@@ -32,7 +33,8 @@ import java.util.UUID;
  * <p>유료 줄은 운영자가 명령어로 연다({@code /시즌패스 지급}). 후원을 어떻게 받을지는 사용자가
  * 아직 정하는 중이라(10-04), 확인 후 명령으로 열든 후원 사이트와 잇든 이 한 곳을 부르면 된다.
  *
- * <p>접속한 사람 것만 메모리에 들고, 바뀔 때마다 바로 DB 에 쓴다. 받은 기록은 DB 의 기본 키가
+ * <p>접속한 사람 것만 메모리에 들고, 바뀔 때마다 바로 DB 에 쓴다(1초마다 바뀌는 플레이 시간만 1분마다·
+ * 나갈 때·서버를 끌 때 모아 쓴다). 받은 기록은 DB 의 기본 키가
  * 막아 주므로 두 번 눌러도 두 번 받지 않는다 — 기록을 먼저 넣고, 넣어졌을 때만 준다.
  */
 public class SeasonPassManager {
@@ -56,11 +58,30 @@ public class SeasonPassManager {
         SUCCESS, NO_REWARD, NOT_REACHED, NEED_PREMIUM, NOT_READY, ALREADY, FAILED
     }
 
+    /** 플레이 시간을 1초씩 센다. */
+    private static final int PLAY_TICK = 20;
+
+    /** 플레이 시간은 1초마다 바뀌어서 바로 쓰지 않고 이 주기로 모아 쓴다(나갈 때·서버를 끌 때도 쓴다). */
+    private static final int PLAY_SAVE_TICKS = 1200;
+
     private static final class State {
         int points;
         boolean premium;
         String attended;
         final Set<String> claims = new HashSet<>();
+
+        /** 다음 플레이 점수까지 쌓인 초 — 날이 바뀌어도, 나갔다 와도 이어진다. */
+        int playSeconds;
+        /** {@link #playRewards} 를 센 날(KST). 날이 바뀌면 횟수만 0 으로. */
+        String playDay;
+        int playRewards;
+        boolean playDirty;
+
+        // 잠수 판단 — 저장하지 않는다
+        float lastYaw;
+        float lastPitch;
+        Input lastInput;
+        int idleSeconds;
     }
 
     private final Database database;
@@ -72,6 +93,8 @@ public class SeasonPassManager {
 
     private MinecraftServer server;
     private int sinceSweep;
+    private int sincePlayTick;
+    private int sincePlaySave;
 
     public SeasonPassManager(Database database, CoinManager coinManager, NameStyleManager nameStyles,
                              WinterCosmetics cosmetics) {
@@ -89,8 +112,7 @@ public class SeasonPassManager {
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> attend(handler.getPlayer()));
 
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
-                cache.remove(handler.getPlayer().getUUID()));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> unload(handler.getPlayer().getUUID()));
     }
 
     public void onServerStarted(MinecraftServer server) {
@@ -98,9 +120,38 @@ public class SeasonPassManager {
         createTables();
     }
 
+    /** 서버를 끌 때 DB 를 닫기 전에 — 접속해 있던 사람의 플레이 시간을 쓴다. */
+    public void saveAll() {
+        cache.forEach(this::savePlayIfDirty);
+    }
+
+    /** 나간 사람 — 플레이 시간을 쓰고 메모리에서 지운다. 시험에서도 부른다. */
+    public void unload(UUID uuid) {
+        State state = cache.remove(uuid);
+        if (state != null) {
+            savePlayIfDirty(uuid, state);
+        }
+    }
+
     public void tick() {
 
-        if (server == null || ++sinceSweep < ATTENDANCE_SWEEP_TICKS) {
+        if (server == null) {
+            return;
+        }
+
+        if (++sincePlayTick >= PLAY_TICK) {
+            sincePlayTick = 0;
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                playSecond(player);
+            }
+        }
+
+        if (++sincePlaySave >= PLAY_SAVE_TICKS) {
+            sincePlaySave = 0;
+            saveAll();
+        }
+
+        if (++sinceSweep < ATTENDANCE_SWEEP_TICKS) {
             return;
         }
 
@@ -168,6 +219,63 @@ public class SeasonPassManager {
     /** 퀘스트 보상을 받았을 때 QuestManager 가 부른다. */
     public void onQuestCompleted(ServerPlayer player, Difficulty difficulty) {
         addPoints(player, SeasonPass.questPoints(difficulty), difficulty.displayName() + " 퀘스트");
+    }
+
+    /**
+     * 1초에 한 번. 시선이 돌았거나 누른 키가 바뀌었으면 움직이는 중이고, 그대로인 채
+     * {@link SeasonPass#IDLE_SECONDS} 가 지나면 잠수라 세지 않는다. 시험에서도 직접 부른다.
+     */
+    public void playSecond(ServerPlayer player) {
+
+        State state = onlineState(player);
+
+        boolean active = Math.abs(player.getYRot() - state.lastYaw) + Math.abs(player.getXRot() - state.lastPitch) > 0.01f
+                || !player.getLastClientInput().equals(state.lastInput);
+
+        state.lastYaw = player.getYRot();
+        state.lastPitch = player.getXRot();
+        state.lastInput = player.getLastClientInput();
+        state.idleSeconds = active ? 0 : state.idleSeconds + 1;
+
+        if (state.idleSeconds >= SeasonPass.IDLE_SECONDS) {
+            return;
+        }
+
+        String today = LocalDate.now(KST).toString();
+
+        if (!today.equals(state.playDay)) {
+            state.playDay = today;
+            state.playRewards = 0;
+            state.playDirty = true;
+        }
+
+        // 오늘 몫을 다 받았으면 내일까지 쌓지 않는다
+        if (state.playRewards >= SeasonPass.PLAY_REWARDS_PER_DAY) {
+            return;
+        }
+
+        state.playSeconds++;
+        state.playDirty = true;
+
+        if (state.playSeconds < SeasonPass.PLAY_SECONDS) {
+            return;
+        }
+
+        state.playSeconds -= SeasonPass.PLAY_SECONDS;
+        state.playRewards++;
+        savePlayIfDirty(player.getUUID(), state);
+        addPoints(player, SeasonPass.PLAY_POINTS, "플레이 1시간");
+    }
+
+    /** 오늘 받은 플레이 점수 횟수. */
+    public int playRewardsToday(ServerPlayer player) {
+        State state = onlineState(player);
+        return LocalDate.now(KST).toString().equals(state.playDay) ? state.playRewards : 0;
+    }
+
+    /** 다음 플레이 점수까지 남은 초. */
+    public int playSecondsLeft(ServerPlayer player) {
+        return SeasonPass.PLAY_SECONDS - onlineState(player).playSeconds;
     }
 
     private void addPoints(ServerPlayer player, int amount, String reason) {
@@ -387,11 +495,27 @@ public class SeasonPassManager {
                 )
                 """;
 
+        // 따로 둔 이유: 이미 있는 season_pass 표에 칸을 더하려면 ALTER 가 필요해서(10-06 에 더함)
+        String play = """
+                CREATE TABLE IF NOT EXISTS season_pass_play (
+                    uuid TEXT NOT NULL,
+                    season INTEGER NOT NULL,
+                    -- 다음 플레이 점수까지 쌓인 초
+                    seconds INTEGER NOT NULL DEFAULT 0,
+                    -- rewards 를 센 날 (KST)
+                    day TEXT,
+                    rewards INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY (uuid, season)
+                )
+                """;
+
         try (PreparedStatement first = database.getConnection().prepareStatement(progress);
-             PreparedStatement second = database.getConnection().prepareStatement(claims)) {
+             PreparedStatement second = database.getConnection().prepareStatement(claims);
+             PreparedStatement third = database.getConnection().prepareStatement(play)) {
 
             first.executeUpdate();
             second.executeUpdate();
+            third.executeUpdate();
 
         } catch (SQLException e) {
             ServerMod.LOGGER.error("시즌패스 표 생성에 실패했습니다.", e);
@@ -437,7 +561,50 @@ public class SeasonPassManager {
             ServerMod.LOGGER.error("시즌패스 받은 기록을 읽지 못했습니다: {}", uuid, e);
         }
 
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "SELECT seconds, day, rewards FROM season_pass_play WHERE uuid = ? AND season = ?")) {
+
+            statement.setString(1, uuid.toString());
+            statement.setInt(2, SeasonPass.SEASON);
+
+            try (ResultSet result = statement.executeQuery()) {
+                if (result.next()) {
+                    state.playSeconds = result.getInt("seconds");
+                    state.playDay = result.getString("day");
+                    state.playRewards = result.getInt("rewards");
+                }
+            }
+
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("시즌패스 플레이 시간을 읽지 못했습니다: {}", uuid, e);
+        }
+
         return state;
+    }
+
+    private void savePlayIfDirty(UUID uuid, State state) {
+
+        if (!state.playDirty) {
+            return;
+        }
+
+        String sql = """
+                INSERT INTO season_pass_play (uuid, season, seconds, day, rewards) VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (uuid, season) DO UPDATE SET
+                    seconds = excluded.seconds, day = excluded.day, rewards = excluded.rewards
+                """;
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
+            statement.setString(1, uuid.toString());
+            statement.setInt(2, SeasonPass.SEASON);
+            statement.setInt(3, state.playSeconds);
+            statement.setString(4, state.playDay);
+            statement.setInt(5, state.playRewards);
+            statement.executeUpdate();
+            state.playDirty = false;
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("시즌패스 플레이 시간 저장 실패: {}", uuid, e);
+        }
     }
 
     private void save(UUID uuid, State state) {
