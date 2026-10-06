@@ -7,67 +7,72 @@ import kr.servermod.gui.Sounds;
 import kr.servermod.npc.NpcPosition;
 import kr.servermod.npc.PlaceConfig;
 import kr.servermod.pass.SeasonPassManager;
-import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.advancements.AdvancementProgress;
+import net.minecraft.advancements.AdvancementType;
+import net.minecraft.advancements.CriterionProgress;
+import net.minecraft.advancements.DisplayInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
-import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * 떠돌이 상인 이벤트 — 마을에 떠돌이 상인이 찾아와 그날 자정까지 극한 도전 하나({@link TraderChallenge})를 낸다.
- * 접속한 사람 누구나 각자 한 번씩 해낼 수 있고, 해내는 순간 보상이 들어온다.
+ * 떠돌이 상인 이벤트 — 마을에 떠돌이 상인이 찾아와 <b>바닐라 도전 과제(보라색) 하나</b>를 오늘의 부탁으로 낸다.
+ * 그 도전 과제를 <b>그날 깼으면</b> 보상을 준다. 판정은 바닐라 발전 과제 기록을 그대로 본다(10-07 사용자
+ * "이름 그대로 가져오고 그날에 깬지 안 깬지 유무만 파악하면 될 거 아니야" — 0.1.11 의 직접 만든 도전 판정을 버림).
  *
- * <p>규칙(10-07 사용자): <b>매시 정각마다 5% 확률</b>로 나타나고 <b>하루 최대 한 번</b>, 도전 마감은 <b>그날 자정</b>(KST).
+ * <p>규칙(10-07 사용자): <b>매시 정각마다 5% 확률</b>로 나타나고 <b>하루 최대 한 번</b>, 마감은 <b>그날 자정</b>(KST).
  * 나타나면 "떠돌이 상인이 마을에 찾아왔습니다!". 하루 내내 열려 있으니 나중에 들어온 사람에게도 들어올 때 같은 줄을 보여 준다.
  * 자리는 사용자가 정한 마을 좌표(기본값) — {@code /상인이벤트 위치} 로 옮기면 {@link PlaceConfig} 에 남는다.
  *
- * <p>상인은 바닐라 떠돌이 상인에 태그를 붙인 것이라 클라이언트 모드가 필요 없다. 우클릭하면 도전 내용을 보여 준다.
- * 진행 중인 이벤트·해낸 사람·이번 시각에 굴렸는지·오늘 열렸는지는 DB 라 재시작해도 이어지고, 끝난 이벤트의 상인이
- * 닫힌 청크에 남아 있으면 다시 열릴 때(ENTITY_LOAD) 지운다.
+ * <p>부탁 후보는 서버에 있는 도전 과제 전부(바닐라 25개). 이미 예전에 깬 사람은 바닐라 기록이 다시 생기지 않아 그날은 못 한다.
+ * 상인은 바닐라 떠돌이 상인에 태그를 붙인 것이라 클라이언트 모드가 필요 없다. 진행 중인 이벤트·받은 사람·이번 시각에
+ * 굴렸는지·오늘 열렸는지는 DB 라 재시작해도 이어지고, 끝난 이벤트의 상인이 닫힌 청크에 남아 있으면 다시 열릴 때 지운다.
  */
 public final class TraderEvent {
 
     public static final String TAG = "log_servermod_trader";
 
-    /** 사용자가 정한 자리(10-07) — 마을, 서쪽(방향 85)을 보며 선다. */
+    /** 사용자가 정한 자리(10-07) — 마을, 방향 85. */
     public static final NpcPosition DEFAULT_PLACE = new NpcPosition(-100.5, 70.0, 115.5, 85.0F);
 
     public static final double CHANCE = 0.05;
+
+    /** 도전 과제는 다 어렵다 — 어려움 퀘스트(3,600~4,320)의 두세 배. 하루 많아야 한 번이라 경제를 흔들지 않는다. */
+    public static final long REWARD = 10_000;
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
     private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH");
@@ -75,14 +80,10 @@ public final class TraderEvent {
     private static final int CHECK_TICKS = 20;
     private static final int ENSURE_TICKS = 1200;
 
-    /** 철퇴 도전 — 바닐라 "하늘에서 철퇴가 내린다면"과 같은 하트 50개. */
-    private static final float MACE_DAMAGE = 100;
-    private static final double SNIPER_DISTANCE = 50;
+    public enum StartResult { STARTED, ALREADY_RUNNING, NO_CHALLENGE }
 
-    public enum StartResult { STARTED, ALREADY_RUNNING }
-
-    /** 진행 중인 이벤트. */
-    public record Active(int id, TraderChallenge challenge, long endsAt) {
+    /** 진행 중인 이벤트 — 부탁은 도전 과제 id. */
+    public record Active(int id, Identifier advancement, long endsAt) {
     }
 
     private final Database database;
@@ -144,10 +145,6 @@ public final class TraderEvent {
 
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> traders.remove(entity));
 
-        ServerLivingEntityEvents.AFTER_DEATH.register(this::onDeath);
-        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damage, blocked) ->
-                onDamage(source, baseDamage));
-
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
             if (active != null && !done.contains(player.getUUID())) {
@@ -184,6 +181,10 @@ public final class TraderEvent {
         if (active != null) {
             if (System.currentTimeMillis() >= active.endsAt) {
                 end();
+                return;
+            }
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                check(player);
             }
             return;
         }
@@ -196,6 +197,106 @@ public final class TraderEvent {
             saveState();
             roll(now.toLocalDate().toString(), random.nextDouble());
         }
+    }
+
+    // =========================
+    // 부탁 — 도전 과제
+    // =========================
+
+    /** 서버에 있는 도전(보라색) 과제 전부. 데이터팩이 더하면 그것도. */
+    public List<AdvancementHolder> challenges() {
+        List<AdvancementHolder> all = new ArrayList<>();
+        for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
+            if (holder.value().display().map(display -> display.getType() == AdvancementType.CHALLENGE).orElse(false)) {
+                all.add(holder);
+            }
+        }
+        all.sort(Comparator.comparing(holder -> holder.id().toString()));
+        return all;
+    }
+
+    /** 오늘의 부탁. 진행 중이 아니거나 데이터팩이 빠져 없어졌으면 null. */
+    public AdvancementHolder challenge() {
+        return active == null ? null : server.getAdvancements().get(active.advancement);
+    }
+
+    public static DisplayInfo display(AdvancementHolder holder) {
+        return holder.value().display().orElseThrow();
+    }
+
+    /** "[전해지지 않은 러브레터]" — 바닐라 도전 알림처럼 보라색, 올리면 설명. 이름·설명은 바닐라 번역 그대로. */
+    public static Component tag(AdvancementHolder holder) {
+        DisplayInfo display = display(holder);
+        return Component.literal("[").append(display.getTitle()).append("]").withStyle(style -> style
+                .withColor(ChatFormatting.DARK_PURPLE)
+                .withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.empty()
+                        .append(display.getTitle().copy().withStyle(ChatFormatting.DARK_PURPLE))
+                        .append("\n")
+                        .append(display.getDescription().copy().withStyle(ChatFormatting.DARK_PURPLE)))));
+    }
+
+    /**
+     * 그 도전 과제를 <b>오늘(KST)</b> 깼는지 — 바닐라가 조건마다 적어 두는 시각 중 가장 늦은 것이 깬 시각이다.
+     * 예전에 깬 사람은 다시 생기지 않으니 false.
+     */
+    public static boolean doneToday(ServerPlayer player, AdvancementHolder holder) {
+        return doneToday(player.getAdvancements().getOrStartProgress(holder));
+    }
+
+    public static boolean doneToday(AdvancementProgress progress) {
+
+        if (!progress.isDone()) {
+            return false;
+        }
+
+        Instant last = null;
+        for (String criterion : progress.getCompletedCriteria()) {
+            CriterionProgress each = progress.getCriterion(criterion);
+            if (each != null && each.getObtained() != null && (last == null || each.getObtained().isAfter(last))) {
+                last = each.getObtained();
+            }
+        }
+
+        return last != null && last.atZone(KST).toLocalDate().equals(LocalDate.now(KST));
+    }
+
+    /** 예전에 이미 깨서 오늘은 못 하는지. */
+    public static boolean doneBefore(ServerPlayer player, AdvancementHolder holder) {
+        return player.getAdvancements().getOrStartProgress(holder).isDone() && !doneToday(player, holder);
+    }
+
+    /** 1초마다 접속한 사람마다. 오늘 깼고 아직 안 받았으면 준다. */
+    public boolean check(ServerPlayer player) {
+        AdvancementHolder holder = challenge();
+        return holder != null && check(player, player.getAdvancements().getOrStartProgress(holder));
+    }
+
+    /**
+     * 그 사람의 기록으로 판정한다. 시험은 기록을 직접 만들어 넣는다 — Fabric 이 가짜 플레이어에게는 발전 과제를
+     * 주지 않아서(10-07 확인) 봇으로는 도전 과제를 깰 수 없다.
+     */
+    public boolean check(ServerPlayer player, AdvancementProgress progress) {
+
+        if (active == null || done.contains(player.getUUID()) || !doneToday(progress)) {
+            return false;
+        }
+
+        // 기록을 먼저 — 기본 키가 두 번 받는 걸 막는다
+        if (!recordDone(active.id, player.getUUID())) {
+            return false;
+        }
+
+        done.add(player.getUUID());
+        coins.addCoins(player.getUUID(), REWARD);
+        pass.onTraderEvent(player);
+
+        // 도전 과제 완료는 바닐라가 모두에게 알린다 — 여기선 보상만 본인에게
+        Sounds.achievement(player);
+        player.sendSystemMessage(Component.literal("떠돌이 상인: 해냈군! 약속한 보상이네. ").withStyle(ChatFormatting.YELLOW)
+                .append(Component.literal("+" + String.format("%,d", REWARD) + " 잎").withStyle(ChatFormatting.GREEN)));
+
+        ServerMod.LOGGER.info("떠돌이 상인 이벤트 {}번: {} 해냄", active.id, player.getName().getString());
+        return true;
     }
 
     // =========================
@@ -212,34 +313,38 @@ public final class TraderEvent {
             return false;
         }
 
-        start(null);
-        return true;
+        return start(null) == StartResult.STARTED;
     }
 
-    /** 정해 둔 자리에 지금 연다. 도전이 null 이면 아무거나. 관리자가 연 것도 그날의 한 번으로 친다. */
-    public StartResult start(TraderChallenge challenge) {
+    /** 정해 둔 자리에 지금 연다. 부탁이 null 이면 아무거나. 관리자가 연 것도 그날의 한 번으로 친다. */
+    public StartResult start(AdvancementHolder challenge) {
 
         if (active != null) {
             return StartResult.ALREADY_RUNNING;
         }
 
-        TraderChallenge[] all = TraderChallenge.values();
-        startAt(server.overworld(), place, challenge != null ? challenge : all[random.nextInt(all.length)]);
+        List<AdvancementHolder> all = challenges();
+
+        if (challenge == null && all.isEmpty()) {
+            return StartResult.NO_CHALLENGE;
+        }
+
+        startAt(server.overworld(), place, challenge != null ? challenge : all.get(random.nextInt(all.size())));
         return StartResult.STARTED;
     }
 
     /** 그 자리에 연다 — 시험은 정해 둔 자리 대신 여기로 부른다. 세운 상인을 돌려준다(못 세웠으면 null). */
-    public WanderingTrader startAt(ServerLevel level, NpcPosition at, TraderChallenge challenge) {
+    public WanderingTrader startAt(ServerLevel level, NpcPosition at, AdvancementHolder challenge) {
 
         ZonedDateTime now = ZonedDateTime.now(KST);
         long endsAt = now.toLocalDate().plusDays(1).atStartOfDay(KST).toInstant().toEpochMilli();
-        int id = insertEvent(challenge, now.toInstant().toEpochMilli(), endsAt);
+        int id = insertEvent(challenge.id().toString(), now.toInstant().toEpochMilli(), endsAt);
 
         if (id < 0) {
             return null;
         }
 
-        active = new Active(id, challenge, endsAt);
+        active = new Active(id, challenge.id(), endsAt);
         done.clear();
         eventDay = now.toLocalDate().toString();
         saveState();
@@ -253,7 +358,7 @@ public final class TraderEvent {
             Sounds.ding(player);
         }
 
-        ServerMod.LOGGER.info("떠돌이 상인 이벤트 {}번 시작: {}", id, challenge.key());
+        ServerMod.LOGGER.info("떠돌이 상인 이벤트 {}번 시작: {}", id, challenge.id());
         return trader;
     }
 
@@ -278,128 +383,6 @@ public final class TraderEvent {
     /** 사용자가 정한 문구 그대로(10-07). */
     private static Component arrival() {
         return Component.literal("떠돌이 상인이 마을에 찾아왔습니다!").withStyle(ChatFormatting.GOLD);
-    }
-
-    // =========================
-    // 도전 판정
-    // =========================
-
-    /** 무엇이 죽었을 때(Fabric). 시험에서도 부른다. */
-    public void onDeath(LivingEntity victim, DamageSource source) {
-
-        if (active == null || !(victim.level() instanceof ServerLevel level)) {
-            return;
-        }
-
-        TraderChallenge challenge = active.challenge;
-        ServerPlayer killer = source.getEntity() instanceof ServerPlayer player ? player : null;
-        Entity direct = source.getDirectEntity();
-
-        boolean matched = switch (challenge) {
-            // 되받아친 화염구·돌풍구는 친 사람이 주인이 된다
-            case RETURN_LETTER -> victim.getType() == EntityTypes.GHAST && killer != null
-                    && is(direct, EntityTypes.FIREBALL);
-            case BLOWBACK -> victim.getType() == EntityTypes.BREEZE && killer != null
-                    && is(direct, EntityTypes.BREEZE_WIND_CHARGE);
-            case SNIPER -> victim.getType() == EntityTypes.SKELETON && killer != null
-                    && (is(direct, EntityTypes.ARROW) || is(direct, EntityTypes.SPECTRAL_ARROW))
-                    && horizontalDistance(killer, victim) >= SNIPER_DISTANCE;
-            case WARDEN -> victim.getType() == EntityTypes.WARDEN;
-            case WITHER -> victim.getType() == EntityTypes.WITHER;
-            case DRAGON -> victim.getType() == EntityTypes.ENDER_DRAGON;
-            case ELDER_GUARDIAN -> victim.getType() == EntityTypes.ELDER_GUARDIAN;
-            case MACE -> false;
-        };
-
-        if (!matched) {
-            return;
-        }
-
-        Set<ServerPlayer> winners = new LinkedHashSet<>();
-
-        if (killer != null) {
-            winners.add(killer);
-        }
-
-        if (challenge.shareRadius() > 0) {
-            for (ServerPlayer player : level.players()) {
-                if (!player.isSpectator() && player.distanceTo(victim) <= challenge.shareRadius()) {
-                    winners.add(player);
-                }
-            }
-        }
-
-        winners.forEach(this::complete);
-    }
-
-    /** 맞혔을 때(Fabric) — 철퇴 도전만 본다. 시험에서도 부른다. */
-    public void onDamage(DamageSource source, float baseDamage) {
-
-        if (active == null || active.challenge != TraderChallenge.MACE
-                || !(source.getDirectEntity() instanceof ServerPlayer player)) {
-            return;
-        }
-
-        ItemStack weapon = source.getWeaponItem();
-
-        if (weapon != null && weapon.is(Items.MACE) && baseDamage >= MACE_DAMAGE) {
-            complete(player);
-        }
-    }
-
-    private static boolean is(Entity entity, EntityType<?> type) {
-        return entity != null && entity.getType() == type;
-    }
-
-    private static double horizontalDistance(Entity a, Entity b) {
-        double dx = a.getX() - b.getX();
-        double dz = a.getZ() - b.getZ();
-        return Math.sqrt(dx * dx + dz * dz);
-    }
-
-    /** 해냈다 — 보상을 바로 준다. 이번 이벤트에서 이미 했으면 아무 일도 없다. 시험에서도 부른다. */
-    public boolean complete(ServerPlayer player) {
-
-        if (active == null || done.contains(player.getUUID())) {
-            return false;
-        }
-
-        // 기록을 먼저 — 기본 키가 두 번 받는 걸 막는다
-        if (!recordDone(active.id, player.getUUID())) {
-            return false;
-        }
-
-        done.add(player.getUUID());
-
-        TraderChallenge challenge = active.challenge;
-        coins.addCoins(player.getUUID(), challenge.reward());
-        pass.onTraderEvent(player);
-
-        Sounds.achievement(player);
-        player.sendSystemMessage(Component.literal("떠돌이 상인: 대단하군! 약속한 보상이네. ").withStyle(ChatFormatting.YELLOW)
-                .append(Component.literal("+" + String.format("%,d", challenge.reward()) + " 잎")
-                        .withStyle(ChatFormatting.GREEN)));
-
-        // 바닐라 도전 발전과제 알림과 같은 꼴 — "OO이(가) [..] 도전을 완료했습니다"
-        server.getPlayerList().broadcastSystemMessage(Component.empty()
-                .append(Component.literal(player.getName().getString() + "이(가) 떠돌이 상인의 ")
-                        .withStyle(ChatFormatting.WHITE))
-                .append(tag(challenge))
-                .append(Component.literal(" 도전을 완료했습니다!").withStyle(ChatFormatting.WHITE)), false);
-
-        ServerMod.LOGGER.info("떠돌이 상인 이벤트 {}번: {} 해냄", active.id, player.getName().getString());
-        return true;
-    }
-
-    /** "[반송된 러브레터]" — 바닐라 도전처럼 보라색, 올리면 설명. */
-    public static MutableComponent tag(TraderChallenge challenge) {
-
-        Component hover = Component.literal(challenge.title()).withStyle(ChatFormatting.DARK_PURPLE)
-                .append(Component.literal("\n" + challenge.description()).withStyle(ChatFormatting.DARK_PURPLE));
-
-        return Component.literal("[" + challenge.title() + "]").withStyle(style -> style
-                .withColor(ChatFormatting.DARK_PURPLE)
-                .withHoverEvent(new HoverEvent.ShowText(hover)));
     }
 
     // =========================
@@ -507,7 +490,7 @@ public final class TraderEvent {
         String events = """
                 CREATE TABLE IF NOT EXISTS trader_event (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    -- 도전 이름(TraderChallenge.key). 0.1.10 의 납품 이벤트 이름이 남아 있으면 읽을 때 닫는다
+                    -- 부탁한 도전 과제 id(minecraft:nether/return_to_sender). 옛 판(0.1.10~0.1.11)의 이름이 남아 있으면 읽을 때 닫는다
                     request TEXT NOT NULL,
                     started_at INTEGER NOT NULL,
                     ends_at INTEGER NOT NULL,
@@ -551,12 +534,13 @@ public final class TraderEvent {
              ResultSet result = statement.executeQuery()) {
 
             if (result.next()) {
-                TraderChallenge challenge = TraderChallenge.byKey(result.getString("request"));
+                Identifier advancement = Identifier.tryParse(result.getString("request"));
                 int id = result.getInt("id");
                 long endsAt = result.getLong("ends_at");
 
-                if (challenge != null && endsAt > System.currentTimeMillis()) {
-                    active = new Active(id, challenge, endsAt);
+                if (advancement != null && server.getAdvancements().get(advancement) != null
+                        && endsAt > System.currentTimeMillis()) {
+                    active = new Active(id, advancement, endsAt);
                     loadDone(id);
                     // 상인은 월드에 저장돼 있다 — 청크가 열리면 ENTITY_LOAD 가 알아본다. 없으면 ensureTrader 가 세운다
                 } else {
@@ -614,13 +598,13 @@ public final class TraderEvent {
     }
 
     /** 새 이벤트 번호. 실패하면 -1. */
-    private int insertEvent(TraderChallenge challenge, long startedAt, long endsAt) {
+    private int insertEvent(String request, long startedAt, long endsAt) {
 
         try (PreparedStatement insert = database.getConnection().prepareStatement(
                 "INSERT INTO trader_event (request, started_at, ends_at) VALUES (?, ?, ?)");
              Statement lastId = database.getConnection().createStatement()) {
 
-            insert.setString(1, challenge.key());
+            insert.setString(1, request);
             insert.setLong(2, startedAt);
             insert.setLong(3, endsAt);
             insert.executeUpdate();
@@ -646,7 +630,7 @@ public final class TraderEvent {
         }
     }
 
-    /** 기본 키에 막히면(이미 해냄) false. */
+    /** 기본 키에 막히면(이미 받음) false. */
     private boolean recordDone(int id, UUID uuid) {
 
         try (PreparedStatement statement = database.getConnection().prepareStatement(

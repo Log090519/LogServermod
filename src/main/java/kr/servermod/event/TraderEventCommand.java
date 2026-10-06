@@ -1,27 +1,26 @@
 package kr.servermod.event;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import kr.servermod.npc.NpcPosition;
 import net.minecraft.ChatFormatting;
+import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
-
-import java.util.Arrays;
 
 /**
  * 떠돌이 상인 이벤트 — 관리자 전용.
  *
  * <pre>
- * /상인이벤트              지금 상태(오늘의 도전·자정까지 남은 시간, 오늘 열렸는지, 자리)
- * /상인이벤트 위치         선 자리·보는 방향으로 상인 자리를 옮긴다(기본은 사용자가 정한 마을 좌표)
- * /상인이벤트 시작 [도전]  지금 연다(warden, wither … 없으면 아무거나). 그날의 한 번으로 친다
- * /상인이벤트 끝           지금 끝낸다
+ * /상인이벤트                    지금 상태(오늘의 도전 과제·자정까지 남은 시간, 오늘 왔는지, 자리)
+ * /상인이벤트 위치               선 자리·보는 방향으로 상인 자리를 옮긴다(기본은 사용자가 정한 마을 좌표)
+ * /상인이벤트 시작 [도전 과제]   지금 연다(minecraft:nether/return_to_sender … 없으면 아무거나). 그날의 한 번으로 친다
+ * /상인이벤트 끝                 지금 끝낸다
  * </pre>
  */
 public final class TraderEventCommand {
@@ -43,13 +42,15 @@ public final class TraderEventCommand {
                 }))
                 .then(Commands.literal("시작")
                         .executes(ctx -> start(ctx, event, null))
-                        .then(Commands.argument("도전", StringArgumentType.word())
-                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
-                                        Arrays.stream(TraderChallenge.values()).map(TraderChallenge::key), builder))
+                        .then(Commands.argument("도전과제", IdentifierArgument.id())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggestResource(
+                                        event.challenges().stream().map(AdvancementHolder::id), builder))
                                 .executes(ctx -> {
-                                    TraderChallenge challenge = TraderChallenge.byKey(StringArgumentType.getString(ctx, "도전"));
+                                    AdvancementHolder challenge = event.challenges().stream()
+                                            .filter(holder -> holder.id().equals(IdentifierArgument.getId(ctx, "도전과제")))
+                                            .findFirst().orElse(null);
                                     if (challenge == null) {
-                                        ctx.getSource().sendFailure(Component.literal("그런 도전은 없습니다."));
+                                        ctx.getSource().sendFailure(Component.literal("그런 도전 과제는 없습니다(보라색 도전만)."));
                                         return 0;
                                     }
                                     return start(ctx, event, challenge);
@@ -64,23 +65,28 @@ public final class TraderEventCommand {
                 })));
     }
 
-    private static int start(CommandContext<CommandSourceStack> ctx, TraderEvent event, TraderChallenge challenge) {
+    private static int start(CommandContext<CommandSourceStack> ctx, TraderEvent event, AdvancementHolder challenge) {
 
-        if (event.start(challenge) == TraderEvent.StartResult.ALREADY_RUNNING) {
-            ctx.getSource().sendFailure(Component.literal("이미 와 있습니다. 먼저 /상인이벤트 끝"));
-            return 0;
-        }
-
-        return 1;
+        return switch (event.start(challenge)) {
+            case STARTED -> 1;
+            case ALREADY_RUNNING -> {
+                ctx.getSource().sendFailure(Component.literal("이미 와 있습니다. 먼저 /상인이벤트 끝"));
+                yield 0;
+            }
+            case NO_CHALLENGE -> {
+                ctx.getSource().sendFailure(Component.literal("서버에 도전 과제가 하나도 없습니다."));
+                yield 0;
+            }
+        };
     }
 
     private static int status(CommandContext<CommandSourceStack> ctx, TraderEvent event) {
 
-        TraderEvent.Active active = event.active();
+        AdvancementHolder challenge = event.challenge();
 
-        if (active != null) {
+        if (challenge != null) {
             ctx.getSource().sendSuccess(() -> Component.literal("진행 중: ").withStyle(ChatFormatting.GREEN)
-                    .append(TraderEvent.tag(active.challenge()))
+                    .append(TraderEvent.tag(challenge))
                     .append(Component.literal(" · 자정까지 " + minutes(event.msLeft()) + " · 해낸 사람 "
                             + event.doneCount() + "명").withStyle(ChatFormatting.GREEN)), false);
         } else if (event.openedToday()) {
@@ -89,7 +95,8 @@ public final class TraderEventCommand {
             ok(ctx, "아직 안 왔습니다. 매시 정각에 " + (int) (TraderEvent.CHANCE * 100) + "% 확률로 옵니다(하루 한 번).");
         }
 
-        ok(ctx, "상인 자리: " + event.place().describe() + " · 방향 " + event.place().yaw());
+        ok(ctx, "부탁 후보: 도전 과제 " + event.challenges().size() + "개 · 상인 자리: " + event.place().describe()
+                + " · 방향 " + event.place().yaw());
         return 1;
     }
 
