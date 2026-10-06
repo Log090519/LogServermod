@@ -5,6 +5,10 @@ import com.mojang.brigadier.CommandDispatcher;
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.coin.LeafBoard;
+import kr.servermod.event.TraderEvent;
+import kr.servermod.event.TraderEventGui;
+import kr.servermod.event.TraderRequest;
+import kr.servermod.npc.NpcPosition;
 import kr.servermod.mixin.TextDisplayAccessor;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.name.NameColor;
@@ -39,6 +43,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -69,6 +74,7 @@ import java.util.UUID;
  *                          눈 위에선 안 녹음 · 받침이 사라지면 떨어짐 · 눈 아닌 곳에 떨어지거나 칸이 막히면 찌그러짐),
  *                          플레이 시간 점수(잠수면 멈춤, 나갔다 와도 이어짐)
  * /selftest board          잎 순위판 — 세우기, 순위가 바뀌면 글자도 바뀜, 제거
+ * /selftest event          떠돌이 상인 — 열기, 모자라면 안 받음, 한 번에 다 받고 보상, 두 번은 안 됨, 끝내기
  * </pre>
  *
  * 결과는 채팅과 로그에 {@code [selftest] PASS/FAIL} 로 찍힌다. 반납한 도로가 되돌아오는 건
@@ -88,7 +94,8 @@ public final class SelfTest {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, QuestManager quests,
                                 PlotWorldManager plotWorld, CoinManager coins, SeasonPassManager pass,
-                                NameStyleManager styles, SnowmanWand snowmen, LeafBoard boards) {
+                                NameStyleManager styles, SnowmanWand snowmen, LeafBoard boards,
+                                TraderEvent trader) {
 
         dispatcher.register(Commands.literal("selftest")
                 .requires(source -> source.permissions().hasPermission(
@@ -99,6 +106,8 @@ public final class SelfTest {
                         .executes(ctx -> pass(ctx.getSource(), pass, coins, styles, snowmen)))
                 .then(Commands.literal("board")
                         .executes(ctx -> board(ctx.getSource(), boards, coins)))
+                .then(Commands.literal("event")
+                        .executes(ctx -> event(ctx.getSource(), trader, coins, pass)))
                 .then(Commands.literal("plot")
                         .executes(ctx -> plot(ctx.getSource(), plotWorld, coins))
                         .then(Commands.literal("cleanup")
@@ -531,6 +540,60 @@ public final class SelfTest {
 
     private static String boardText(Display.TextDisplay board) {
         return ((TextDisplayAccessor) board).servermod$getText().getString();
+    }
+
+    // =========================
+    // 떠돌이 상인
+    // =========================
+
+    private static int event(CommandSourceStack source, TraderEvent event, CoinManager coins, SeasonPassManager pass) {
+
+        Report report = new Report(source);
+        ServerLevel level = source.getServer().overworld();
+
+        // 지난 시험이 남긴 게 있으면 닫고 시작한다
+        event.end();
+
+        WanderingTrader trader = event.startAt(level, new NpcPosition(5000.5, 101, 5012.5, 0),
+                TraderRequest.byKey("iron"));
+        report.check("열면 그 자리에 태그 붙은 떠돌이 상인(움직이지 않고 다치지 않음)",
+                trader != null && !trader.isRemoved() && trader.entityTags().contains(TraderEvent.TAG)
+                        && trader.isNoAi() && trader.isInvulnerable());
+        report.check("진행 중 · 남은 시간 약 30분", event.active() != null && event.msLeft() > 29 * 60_000L);
+
+        Bot bot = new Bot(level, UUID.randomUUID());
+        coins.createPlayer(bot.getUUID(), BOT_NAME);
+        long coinsBefore = coins.getCoins(bot.getUUID());
+        int pointsBefore = pass.points(bot);
+
+        bot.getInventory().add(new ItemStack(Items.IRON_INGOT, 64));
+        bot.getInventory().add(new ItemStack(Items.IRON_INGOT, 64));
+        bot.getInventory().add(new ItemStack(Items.IRON_INGOT, 63));
+
+        TraderEventGui.open(bot, event);
+        click(bot, TraderEventGui.SLOT_DELIVER);
+        report.check("모자라면(191/192) 안 받고 그대로",
+                count(bot, Items.IRON_INGOT) == 191 && coins.getCoins(bot.getUUID()) == coinsBefore && !event.hasDone(bot));
+
+        bot.getInventory().add(new ItemStack(Items.IRON_INGOT, 6));
+        click(bot, TraderEventGui.SLOT_DELIVER);
+        report.check("다 있으면 192개만 가져가고 6,000 잎 + 시즌패스 +" + SeasonPass.EVENT_POINTS,
+                count(bot, Items.IRON_INGOT) == 5 && coins.getCoins(bot.getUUID()) == coinsBefore + 6_000
+                        && pass.points(bot) == pointsBefore + SeasonPass.EVENT_POINTS && event.hasDone(bot));
+        report.check("창에 \"들어줬습니다\"", shown(bot, TraderEventGui.SLOT_DELIVER).contains("들어줬습니다"));
+
+        bot.getInventory().add(new ItemStack(Items.IRON_INGOT, 64));
+        bot.getInventory().add(new ItemStack(Items.IRON_INGOT, 64));
+        bot.getInventory().add(new ItemStack(Items.IRON_INGOT, 64));
+        click(bot, TraderEventGui.SLOT_DELIVER);
+        report.check("한 이벤트에 한 사람 한 번", count(bot, Items.IRON_INGOT) == 197
+                && coins.getCoins(bot.getUUID()) == coinsBefore + 6_000);
+
+        bot.closeContainer();
+        event.end();
+        report.check("끝내면 상인이 사라지고 진행 중인 게 없음", event.active() == null && trader != null && trader.isRemoved());
+
+        return report.finish("떠돌이 상인");
     }
 
     // =========================

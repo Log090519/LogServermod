@@ -218,6 +218,11 @@ public class SeasonPassManager {
         addPoints(player, SeasonPass.questPoints(difficulty), difficulty.displayName() + " 퀘스트");
     }
 
+    /** 떠돌이 상인의 부탁을 들어줬을 때 TraderEvent 가 부른다. */
+    public void onTraderEvent(ServerPlayer player) {
+        addPoints(player, SeasonPass.EVENT_POINTS, "떠돌이 상인의 부탁");
+    }
+
     /**
      * 1초에 한 번. 시선이 돌았거나 누른 키가 바뀌었으면 움직이는 중이고, 그대로인 채
      * {@link SeasonPass#IDLE_SECONDS} 가 지나면 잠수라 세지 않는다. 시험에서도 직접 부른다.

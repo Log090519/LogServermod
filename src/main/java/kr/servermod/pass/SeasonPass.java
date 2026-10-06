@@ -37,6 +37,9 @@ public final class SeasonPass {
 
     public static final int ATTENDANCE_POINTS = 10;
 
+    /** 떠돌이 상인의 부탁을 들어주면(이벤트 한 번에 한 사람 한 번) — 어려움 퀘스트와 같다. */
+    public static final int EVENT_POINTS = 30;
+
     /** 움직이며 논 시간 {@link #PLAY_SECONDS} 마다. */
     public static final int PLAY_POINTS = 10;
     public static final int PLAY_SECONDS = 3600;

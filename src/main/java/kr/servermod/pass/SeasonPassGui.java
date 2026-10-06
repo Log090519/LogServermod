@@ -149,6 +149,7 @@ public final class SeasonPassGui implements GuiPage {
         lore.add(GuiItems.text("   다음까지 " + Math.max(1, (pass.playSecondsLeft(player) + 59) / 60) + "분",
                 ChatFormatting.WHITE));
         lore.add(GuiItems.gray("   가만히 " + SeasonPass.IDLE_SECONDS / 60 + "분이 지나면 멈춥니다"));
+        lore.add(GuiItems.gray(" 떠돌이 상인의 부탁 +" + SeasonPass.EVENT_POINTS));
         lore.add(GuiItems.blank());
         lore.add(GuiItems.gray("둘째 줄은 무료, 셋째 줄은 유료 보상입니다"));
 
