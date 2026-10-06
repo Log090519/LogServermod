@@ -3,6 +3,7 @@ package kr.servermod.client;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.coin.LeafBoard;
 import kr.servermod.enchant.ModItems;
+import kr.servermod.npc.NpcPosition;
 import kr.servermod.pass.SnowmanWand;
 import kr.servermod.pass.WinterWings;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -45,7 +46,7 @@ import java.util.function.Consumer;
  *   <li>{@code held} — 하늘 위 눈 발판으로 옮겨 손에 드는 것 셋을 앞·뒤·1인칭·왼손으로, 눈사람 지팡이로 돌 위에
  *       눈사람을 세워 솟은 모습·녹는 모습, 눈 위에 세워 안 녹는 모습, 마지막에 가방 화면
  *       ({@code held_*.png}, {@code snowman_*.png}), 생존 인벤토리의 시즌패스 단추와 레시피북을 연 모습({@code pass_button*.png})</li>
- *   <li>{@code board} — 잎 순위판(예시 10명)을 가까이·멀리 비스듬히({@code board_near/far.png})</li>
+ *   <li>{@code board} — C자 받침대에 끼운 잎 순위판(예시 10명)을 앞·비스듬히({@code board_front/side.png})</li>
  * </ul>
  *
  * 스크린샷은 {@code run/screenshots/} 에 쌓이고, 다 찍으면 게임을 끈다. 혼자 하는 월드라 서버 기능(날개 알림·
@@ -249,29 +250,30 @@ final class DevPreview {
     // 잎 순위판
     // =========================
 
-    private static Display.TextDisplay board;
+    private static LeafBoard.Board board;
 
     private static void boardSteps() {
 
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
 
-        // 앞(남쪽) 6칸, 발판 끝에 세운다 — 지난 미리보기가 남긴 것은 먼저 치운다. 화면 아래 칸·하트가 가려서 숨긴다
-        STEPS.add(new Step(30, CameraType.FIRST_PERSON, -14, "board_near.png", minecraft -> {
+        // 앞(남쪽) 5칸에 이쪽(북쪽, 방향 180)을 보게 세운다 — 지난 미리보기가 남긴 것은 먼저 치운다. 화면 아래 칸·하트는 숨긴다
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, -10, "board_front.png", minecraft -> {
             hideHud(minecraft, true);
             onServer(minecraft, DevPreview::spawnSampleBoard);
         }));
 
-        // 왼쪽(서쪽) 4칸, 뒤로 4칸 물러나 비스듬히(약 11칸) — 어느 쪽에서 봐도 앞면이 보여야 한다
-        STEPS.add(new Step(30, CameraType.FIRST_PERSON, -6, "board_far.png", minecraft -> {
-            onServer(minecraft, player -> player.teleportTo(player.getX() - 4, player.getY(), player.getZ() - 4));
-            minecraft.player.setYRot(-21.8f);
+        // 왼쪽 앞에서 비스듬히 — 옆에서 본 C 자와 글자가 받침대 안에 들어앉았는지
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, -8, "board_side.png", minecraft -> {
+            onServer(minecraft, player -> player.teleportTo(player.getX() - 4, player.getY(), player.getZ() + 1));
+            minecraft.player.setYRot(-45);
         }));
 
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
             hideHud(minecraft, false);
             onServer(minecraft, player -> {
                 if (board != null) {
-                    board.discard();
+                    board.text().discard();
+                    board.stand().discard();
                 }
             });
         }));
@@ -287,8 +289,9 @@ final class DevPreview {
     private static void spawnSampleBoard(ServerPlayer player) {
 
         ServerLevel level = player.level();
-        level.getEntitiesOfClass(Display.TextDisplay.class, player.getBoundingBox().inflate(48),
-                each -> each.entityTags().contains(LeafBoard.TAG)).forEach(Entity::discard);
+        level.getEntitiesOfClass(Display.class, player.getBoundingBox().inflate(48),
+                each -> each.entityTags().contains(LeafBoard.TAG) || each.entityTags().contains(LeafBoard.STAND_TAG))
+                .forEach(Entity::discard);
 
         List<CoinManager.CoinEntry> sample = new ArrayList<>();
         String[] names = {"Sunny_Farmer", "Steve", "BlockBuilder", "Alex", "LongestName_1234",
@@ -297,7 +300,8 @@ final class DevPreview {
         for (int i = 0; i < names.length; i++) {
             sample.add(new CoinManager.CoinEntry(UUID.randomUUID(), names[i], amounts[i]));
         }
-        board = LeafBoard.spawn(level, player.position().add(0, 0, 6), LeafBoard.render(sample));
+        board = LeafBoard.spawnAt(level, new NpcPosition(player.getX(), player.getY(), player.getZ() + 5, 180),
+                LeafBoard.render(sample));
     }
 
     /** 하늘(지금 자리 위 y 200)에 눈 발판을 깔고 옮긴다 — 뒤가 하늘이라 사진이 깔끔하다. */

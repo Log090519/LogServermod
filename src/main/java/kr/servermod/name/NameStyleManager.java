@@ -367,6 +367,30 @@ public class NameStyleManager {
         return true;
     }
 
+    /** 이 칭호를 가진 사람들(접속 안 한 사람 포함). 한 사람만 갖는 칭호([황금 잎])를 넘길 때 쓴다. */
+    public Set<UUID> owners(String titleId) {
+
+        Set<UUID> owners = new LinkedHashSet<>();
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "SELECT uuid FROM name_unlocks WHERE kind = ? AND id = ?")) {
+
+            statement.setString(1, KIND_TITLE);
+            statement.setString(2, titleId);
+
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    owners.add(UUID.fromString(result.getString("uuid")));
+                }
+            }
+
+        } catch (SQLException | IllegalArgumentException e) {
+            ServerMod.LOGGER.error("칭호 가진 사람 조회 실패: {}", titleId, e);
+        }
+
+        return owners;
+    }
+
     /** 칭호를 뺏는다. 달고 있었으면 떼진다. 안 가졌으면 false. */
     public boolean revoke(UUID uuid, String titleId) {
 

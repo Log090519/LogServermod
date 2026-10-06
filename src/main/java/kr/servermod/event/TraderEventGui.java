@@ -3,31 +3,27 @@ package kr.servermod.event;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.gui.GuiPage;
-import kr.servermod.gui.Sounds;
 import kr.servermod.pass.SeasonPass;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 떠돌이 상인 창 — 부탁 하나와 "납품하기" 단추.
+ * 떠돌이 상인 창 — 오늘의 도전을 보여 준다. 해내는 순간 보상이 들어오니 누를 단추는 없다.
  *
  * <pre>
- * [            상인 · 남은 시간            ]   ← 4번 칸
- * [            부탁하는 물건               ]   ← 13번 칸
- * [            납품하기                    ]   ← 22번 칸
+ * [            상인 · 자정까지 남은 시간     ]   ← 4번 칸
+ * [            오늘의 도전(보라색)           ]   ← 13번 칸
  * </pre>
  */
 public final class TraderEventGui implements GuiPage {
 
     public static final int SLOT_INFO = 4;
-    public static final int SLOT_REQUEST = 13;
-    public static final int SLOT_DELIVER = 22;
+    public static final int SLOT_CHALLENGE = 13;
 
     private final TraderEvent event;
 
@@ -41,7 +37,7 @@ public final class TraderEventGui implements GuiPage {
 
     @Override
     public Component title() {
-        return Component.literal("떠돌이 상인의 부탁");
+        return Component.literal("떠돌이 상인");
     }
 
     @Override
@@ -50,63 +46,43 @@ public final class TraderEventGui implements GuiPage {
         TraderEvent.Active active = event.active();
 
         if (active == null) {
-            gui.set(SLOT_REQUEST, GuiItems.of(Items.BARRIER, GuiItems.text("상인이 떠났습니다", ChatFormatting.GRAY)));
+            gui.set(SLOT_CHALLENGE, GuiItems.of(Items.BARRIER, GuiItems.text("상인이 떠났습니다", ChatFormatting.GRAY)));
             return;
         }
 
-        TraderRequest request = active.request();
         long minutes = Math.max(1, (event.msLeft() + 59_999) / 60_000);
+        String left = minutes >= 60 ? minutes / 60 + "시간 " + minutes % 60 + "분" : minutes + "분";
 
         gui.set(SLOT_INFO, GuiItems.of(Items.EMERALD, GuiItems.text("떠돌이 상인", ChatFormatting.GOLD), List.of(
                 GuiItems.blank(),
-                GuiItems.gray("남은 시간: ").copy().append(GuiItems.text(minutes + "분", ChatFormatting.WHITE)),
-                GuiItems.gray("들어준 사람: ").copy().append(GuiItems.text(event.doneCount() + "명", ChatFormatting.WHITE)),
+                GuiItems.gray("\"자네, 이걸 해낼 수 있겠나?\""),
                 GuiItems.blank(),
-                GuiItems.gray("한 사람이 한 번씩 들어줄 수 있습니다"))));
+                GuiItems.gray("마감: ").copy().append(GuiItems.text("오늘 자정 (" + left + " 남음)", ChatFormatting.WHITE)),
+                GuiItems.gray("해낸 사람: ").copy().append(GuiItems.text(event.doneCount() + "명", ChatFormatting.WHITE)),
+                GuiItems.gray("한 사람이 한 번씩 해낼 수 있습니다"))));
 
-        int have = TraderEvent.countInBag(player, request);
+        TraderChallenge challenge = active.challenge();
 
-        ItemStack wanted = GuiItems.of(request.item(), GuiItems.text(request.describe(), ChatFormatting.YELLOW), List.of(
-                GuiItems.blank(),
-                GuiItems.gray("보상: ").copy().append(GuiItems.text(
-                        String.format("%,d", request.reward()) + " 잎", ChatFormatting.YELLOW)),
-                GuiItems.gray("        시즌패스 +" + SeasonPass.EVENT_POINTS + "점"),
-                GuiItems.blank(),
-                GuiItems.gray("가진 것: ").copy().append(GuiItems.text(
-                        Math.min(have, request.amount()) + " / " + request.amount(),
-                        have >= request.amount() ? ChatFormatting.GREEN : ChatFormatting.RED)),
-                GuiItems.gray("한 번에 다 내야 합니다")));
-        wanted.setCount(Math.min(wanted.getMaxStackSize(), request.amount()));
-        gui.set(SLOT_REQUEST, wanted);
+        List<Component> lore = new ArrayList<>();
+        lore.add(GuiItems.text(challenge.description(), ChatFormatting.DARK_PURPLE));
+        lore.add(GuiItems.blank());
+        lore.add(GuiItems.gray("보상: ").copy().append(GuiItems.text(
+                String.format("%,d", challenge.reward()) + " 잎", ChatFormatting.YELLOW)));
+        lore.add(GuiItems.gray("        시즌패스 +" + SeasonPass.EVENT_POINTS + "점"));
 
-        if (event.hasDone(player)) {
-            gui.set(SLOT_DELIVER, GuiItems.of(Items.GOLD_INGOT, GuiItems.text("들어줬습니다!", ChatFormatting.GOLD),
-                    List.of(GuiItems.blank(), GuiItems.gray("상인이 고마워합니다"))));
-        } else if (have >= request.amount()) {
-            gui.set(SLOT_DELIVER, GuiItems.of(Items.WOOL.pick(DyeColor.LIME), GuiItems.text("납품하기", ChatFormatting.GREEN),
-                    List.of(GuiItems.blank(), GuiItems.gray("누르면 " + request.describe() + "를 냅니다"))));
-        } else {
-            gui.set(SLOT_DELIVER, GuiItems.of(Items.WOOL.pick(DyeColor.GRAY), GuiItems.text("아직 모자랍니다", ChatFormatting.GRAY),
-                    List.of(GuiItems.blank(), GuiItems.gray((request.amount() - have) + "개 더 필요합니다"))));
+        if (challenge.shareRadius() > 0) {
+            lore.add(GuiItems.gray(challenge.shareRadius() + "칸 안에서 함께 싸운 사람도 인정"));
         }
+
+        lore.add(GuiItems.blank());
+        lore.add(event.hasDone(player)
+                ? GuiItems.text("해냈습니다! 보상을 받았습니다", ChatFormatting.GREEN)
+                : GuiItems.gray("해내는 순간 보상이 들어옵니다"));
+
+        gui.set(SLOT_CHALLENGE, GuiItems.of(challenge.icon(), TraderEvent.tag(challenge), lore));
     }
 
     @Override
     public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
-
-        if (slot != SLOT_DELIVER) {
-            return;
-        }
-
-        switch (event.deliver(player)) {
-            case SUCCESS -> gui.refresh();
-            case NOT_ACTIVE -> player.closeContainer();
-            case FAILED -> {
-                Sounds.deny(player);
-                player.sendSystemMessage(Component.literal("납품하지 못했습니다. 물건은 그대로입니다.")
-                        .withStyle(ChatFormatting.RED));
-            }
-            case ALREADY, NOT_ENOUGH -> Sounds.deny(player);
-        }
     }
 }

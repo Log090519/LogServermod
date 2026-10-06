@@ -20,6 +20,10 @@ public interface TextDisplayAccessor {
     @Invoker("setBackgroundColor")
     void servermod$setBackgroundColor(int argb);
 
+    /** 그림자·비쳐 보이기·기본 바탕·정렬 비트({@code TextDisplay.FLAG_*}). */
+    @Invoker("setFlags")
+    void servermod$setFlags(byte flags);
+
     /** 한 줄 최대 너비(픽셀). 넘치면 줄이 바뀐다. */
     @Invoker("setLineWidth")
     void servermod$setLineWidth(int width);

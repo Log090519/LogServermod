@@ -231,8 +231,8 @@ public final class NameStyleGui {
     // =========================
 
     /**
-     * 윗줄은 "없음" + 살 수 있는 칭호, 아랫줄은 업적 · 시즌패스 칭호. 운영자만 주는 칭호는 가진
-     * 사람에게만 아랫줄 끝에 나온다 — 못 얻는 걸 늘어놓으면 목록만 길어진다.
+     * 윗줄은 "없음" + 살 수 있는 칭호, 둘째 줄은 업적 · 시즌패스 칭호. 운영자만 주는 칭호는 가진
+     * 사람에게만 셋째 줄 오른쪽 끝에 나온다 — 못 얻는 걸 늘어놓으면 목록만 길어진다.
      */
     private static final class Titles implements GuiPage {
 
@@ -259,13 +259,17 @@ public final class NameStyleGui {
             List<Title> bottom = new ArrayList<>(TitleCatalog.ACHIEVEMENTS);
             bottom.addAll(TitleCatalog.PASS);
 
+            Map<Integer, Title> slots = layout(List.of(top, bottom));
+
+            // 둘째 줄이 업적 + 시즌패스로 꽉 차서(10-07 [황금 잎]) 특별 칭호는 셋째 줄 오른쪽 끝부터 — 뒤로 단추(22)와 안 겹친다
+            int corner = 26;
             for (Title special : TitleCatalog.SPECIAL) {
                 if (styles.owns(player, special)) {
-                    bottom.add(special);
+                    slots.put(corner--, special);
                 }
             }
 
-            return layout(List.of(top, bottom));
+            return slots;
         }
 
         @Override

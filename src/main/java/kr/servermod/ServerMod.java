@@ -73,7 +73,7 @@ public class ServerMod implements ModInitializer {
     private final ReinforceManager reinforceManager = new ReinforceManager();
     private final WandManager wandManager = new WandManager();
     private final SnowmanWand snowmanWand = new SnowmanWand();
-    private final LeafBoard leafBoard = new LeafBoard(coinManager);
+    private final LeafBoard leafBoard = new LeafBoard(coinManager, nameStyles);
     private final ReturnScrollManager returnScrolls = new ReturnScrollManager();
     private final PlotWorldManager plotWorld = new PlotWorldManager(database, coinManager);
 
@@ -129,6 +129,7 @@ public class ServerMod implements ModInitializer {
             questManager.onServerStarted(server);
             seasonPass.onServerStarted(server);
             traderEvent.onServerStarted(server);
+            leafBoard.onServerStarted(server);
             winterCosmetics.onServerStarted(server);
             sellLedger.onServerStarted();
             // 인챈트는 데이터팩 레지스트리라 서버가 뜬 뒤에야 조회할 수 있다

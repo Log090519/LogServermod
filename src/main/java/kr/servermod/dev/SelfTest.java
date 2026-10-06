@@ -7,7 +7,7 @@ import kr.servermod.coin.CoinManager;
 import kr.servermod.coin.LeafBoard;
 import kr.servermod.event.TraderEvent;
 import kr.servermod.event.TraderEventGui;
-import kr.servermod.event.TraderRequest;
+import kr.servermod.event.TraderChallenge;
 import kr.servermod.npc.NpcPosition;
 import kr.servermod.mixin.TextDisplayAccessor;
 import kr.servermod.enchant.ModItems;
@@ -43,6 +43,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.MenuProvider;
@@ -56,7 +62,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -73,8 +82,8 @@ import java.util.UUID;
  *                          손에 드는 것(귀속, 남의 가방에선 사라짐, 다시 꺼내기, 눈사람 세우고 녹이기 ·
  *                          눈 위에선 안 녹음 · 받침이 사라지면 떨어짐 · 눈 아닌 곳에 떨어지거나 칸이 막히면 찌그러짐),
  *                          플레이 시간 점수(잠수면 멈춤, 나갔다 와도 이어짐)
- * /selftest board          잎 순위판 — 세우기, 순위가 바뀌면 글자도 바뀜, 제거
- * /selftest event          떠돌이 상인 — 열기, 모자라면 안 받음, 한 번에 다 받고 보상, 두 번은 안 됨, 끝내기
+ * /selftest board          잎 순위판 — 받침대와 함께 세우기, 순위가 바뀌면 글자도 바뀜, [황금 잎] 넘기기
+ * /selftest event          떠돌이 상인 — 열기, 도전 판정(워든·되받아친 화염구·50칸 저격·철퇴 한 방), 한 번만, 하루 한 번, 5% 확률
  * </pre>
  *
  * 결과는 채팅과 로그에 {@code [selftest] PASS/FAIL} 로 찍힌다. 반납한 도로가 되돌아오는 건
@@ -105,7 +114,7 @@ public final class SelfTest {
                 .then(Commands.literal("pass")
                         .executes(ctx -> pass(ctx.getSource(), pass, coins, styles, snowmen)))
                 .then(Commands.literal("board")
-                        .executes(ctx -> board(ctx.getSource(), boards, coins)))
+                        .executes(ctx -> board(ctx.getSource(), boards, coins, styles)))
                 .then(Commands.literal("event")
                         .executes(ctx -> event(ctx.getSource(), trader, coins, pass)))
                 .then(Commands.literal("plot")
@@ -502,12 +511,17 @@ public final class SelfTest {
     // 잎 순위판
     // =========================
 
-    private static int board(CommandSourceStack source, LeafBoard boards, CoinManager coins) {
+    private static int board(CommandSourceStack source, LeafBoard boards, CoinManager coins, NameStyleManager styles) {
 
         Report report = new Report(source);
         ServerLevel level = source.getServer().overworld();
-        Vec3 pos = new Vec3(5000.5, 101, 5008.5);
-        level.getChunk(BlockPos.containing(pos));
+        NpcPosition at = new NpcPosition(5000.5, 101, 5008.5, 180);
+        level.getChunk(at.blockPos());
+
+        // 지난 시험이 남긴 [황금 잎]을 걷고 시작한다
+        for (UUID owner : styles.owners(TitleCatalog.GOLDEN_LEAF)) {
+            styles.revoke(owner, TitleCatalog.GOLDEN_LEAF);
+        }
 
         // 시험 서버 DB 의 누구보다 많게 — 끝나면 0 으로 돌려 순위에서 빠지게 한다
         UUID rich = UUID.randomUUID();
@@ -516,25 +530,40 @@ public final class SelfTest {
         coins.createPlayer(richer, "SelfTestRicher");
         coins.setCoins(rich, 4_000_000_000L);
 
-        Display.TextDisplay board = boards.place(level, pos);
-        boards.track(board);
+        LeafBoard.Board board = LeafBoard.spawnAt(level, at, Component.literal("잎 순위"));
+        boards.watch(board.text());
         boards.refresh();
-        String first = boardText(board);
-        report.check("세우면 제목과 1위(가장 많은 사람)", first.startsWith("잎 순위\n1위 SelfTestRich  4,000,000,000 잎"));
-        report.check("태그가 붙어 다시 열려도 알아봄", board.entityTags().contains(LeafBoard.TAG));
+
+        report.check("세우면 제목과 1위(가장 많은 사람)",
+                boardText(board.text()).startsWith("잎 순위\n1위 SelfTestRich  4,000,000,000 잎"));
+        report.check("받침대가 바닥에서 3칸 위(모델 바닥이 땅), 글자는 받침대 뒤판 앞(북쪽을 보면 남쪽으로 0.44칸)",
+                board.stand().entityTags().contains(LeafBoard.STAND_TAG)
+                        && Math.abs(board.stand().getY() - 104) < 1e-6
+                        && Math.abs(board.text().getY() - 101.6) < 1e-6
+                        && Math.abs(board.text().getZ() - 5008.9375) < 1e-6);
+        report.check("[황금 잎] — 아무도 없으면 바로 1위에게",
+                styles.owners(TitleCatalog.GOLDEN_LEAF).equals(Set.of(rich)));
 
         coins.setCoins(richer, 5_000_000_000L);
         boards.refresh();
-        String second = boardText(board);
+        String second = boardText(board.text());
         report.check("순위가 바뀌면 글자도 바뀜(1위 SelfTestRicher, 2위 SelfTestRich)",
                 second.startsWith("잎 순위\n1위 SelfTestRicher  5,000,000,000 잎\n2위 SelfTestRich  4,000,000,000 잎"));
         report.check("10명까지만", second.split("\n").length <= 11);
+        report.check("1위가 바뀌어도 [황금 잎]은 바로 안 넘어감",
+                styles.owners(TitleCatalog.GOLDEN_LEAF).equals(Set.of(rich)));
 
-        report.check("5칸 안의 순위판 제거", boards.removeNear(level, pos.add(3, 0, 0), 5) == 1 && board.isRemoved());
+        for (int minute = 1; minute < LeafBoard.CROWN_MINUTES; minute++) {
+            boards.refresh();
+        }
+        report.check(LeafBoard.CROWN_MINUTES + "분 내리 1위면 [황금 잎]이 넘어감(전 1위는 잃음)",
+                styles.owners(TitleCatalog.GOLDEN_LEAF).equals(Set.of(richer)));
 
+        board.text().discard();
+        board.stand().discard();
         coins.setCoins(rich, 0);
         coins.setCoins(richer, 0);
-        boards.refresh();
+        styles.revoke(richer, TitleCatalog.GOLDEN_LEAF);
         return report.finish("잎 순위판");
     }
 
@@ -554,44 +583,91 @@ public final class SelfTest {
         // 지난 시험이 남긴 게 있으면 닫고 시작한다
         event.end();
 
-        WanderingTrader trader = event.startAt(level, new NpcPosition(5000.5, 101, 5012.5, 0),
-                TraderRequest.byKey("iron"));
+        WanderingTrader trader = event.startAt(level, new NpcPosition(5000.5, 101, 5012.5, 85), TraderChallenge.WARDEN);
         report.check("열면 그 자리에 태그 붙은 떠돌이 상인(움직이지 않고 다치지 않음)",
                 trader != null && !trader.isRemoved() && trader.entityTags().contains(TraderEvent.TAG)
                         && trader.isNoAi() && trader.isInvulnerable());
-        report.check("진행 중 · 남은 시간 약 30분", event.active() != null && event.msLeft() > 29 * 60_000L);
+        report.check("마감은 오늘 자정(24시간 안)", event.active() != null && event.msLeft() > 0
+                && event.msLeft() <= 24 * 3_600_000L);
 
         Bot bot = new Bot(level, UUID.randomUUID());
+        bot.setPos(5000.5, 101, 5020.5);
         coins.createPlayer(bot.getUUID(), BOT_NAME);
         long coinsBefore = coins.getCoins(bot.getUUID());
         int pointsBefore = pass.points(bot);
 
-        bot.getInventory().add(new ItemStack(Items.IRON_INGOT, 64));
-        bot.getInventory().add(new ItemStack(Items.IRON_INGOT, 64));
-        bot.getInventory().add(new ItemStack(Items.IRON_INGOT, 63));
+        Entity zombie = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+        event.onDeath((LivingEntity) zombie, level.damageSources().playerAttack(bot));
+        report.check("다른 몹은 안 침", !event.hasDone(bot));
+
+        LivingEntity warden = EntityTypes.WARDEN.create(level, EntitySpawnReason.COMMAND);
+        warden.setPos(5000.5, 101, 5024.5);
+        event.onDeath(warden, level.damageSources().playerAttack(bot));
+        report.check("워든을 잡으면 바로 15,000 잎 + 시즌패스 +" + SeasonPass.EVENT_POINTS,
+                event.hasDone(bot) && coins.getCoins(bot.getUUID()) == coinsBefore + 15_000
+                        && pass.points(bot) == pointsBefore + SeasonPass.EVENT_POINTS);
+
+        event.onDeath(warden, level.damageSources().playerAttack(bot));
+        report.check("한 이벤트에 한 사람 한 번", coins.getCoins(bot.getUUID()) == coinsBefore + 15_000);
 
         TraderEventGui.open(bot, event);
-        click(bot, TraderEventGui.SLOT_DELIVER);
-        report.check("모자라면(191/192) 안 받고 그대로",
-                count(bot, Items.IRON_INGOT) == 191 && coins.getCoins(bot.getUUID()) == coinsBefore && !event.hasDone(bot));
-
-        bot.getInventory().add(new ItemStack(Items.IRON_INGOT, 6));
-        click(bot, TraderEventGui.SLOT_DELIVER);
-        report.check("다 있으면 192개만 가져가고 6,000 잎 + 시즌패스 +" + SeasonPass.EVENT_POINTS,
-                count(bot, Items.IRON_INGOT) == 5 && coins.getCoins(bot.getUUID()) == coinsBefore + 6_000
-                        && pass.points(bot) == pointsBefore + SeasonPass.EVENT_POINTS && event.hasDone(bot));
-        report.check("창에 \"들어줬습니다\"", shown(bot, TraderEventGui.SLOT_DELIVER).contains("들어줬습니다"));
-
-        bot.getInventory().add(new ItemStack(Items.IRON_INGOT, 64));
-        bot.getInventory().add(new ItemStack(Items.IRON_INGOT, 64));
-        bot.getInventory().add(new ItemStack(Items.IRON_INGOT, 64));
-        click(bot, TraderEventGui.SLOT_DELIVER);
-        report.check("한 이벤트에 한 사람 한 번", count(bot, Items.IRON_INGOT) == 197
-                && coins.getCoins(bot.getUUID()) == coinsBefore + 6_000);
-
+        report.check("창에 보라색 도전 이름과 \"해냈습니다\"",
+                shown(bot, TraderEventGui.SLOT_CHALLENGE).startsWith("[침묵을 깨운 대가]")
+                        && shown(bot, TraderEventGui.SLOT_CHALLENGE).contains("해냈습니다"));
         bot.closeContainer();
+
         event.end();
         report.check("끝내면 상인이 사라지고 진행 중인 게 없음", event.active() == null && trader != null && trader.isRemoved());
+        report.check("하루 한 번 — 오늘 이미 왔으면 주사위가 1%여도 안 옴",
+                !event.roll(LocalDate.now(ZoneId.of("Asia/Seoul")).toString(), 0.01) && event.active() == null);
+
+        // ---- 되받아친 화염구 ----
+        event.startAt(level, new NpcPosition(5000.5, 101, 5012.5, 85), TraderChallenge.RETURN_LETTER);
+        Bot pitcher = new Bot(level, UUID.randomUUID());
+        coins.createPlayer(pitcher.getUUID(), BOT_NAME);
+        LivingEntity ghast = EntityTypes.GHAST.create(level, EntitySpawnReason.COMMAND);
+
+        event.onDeath(ghast, level.damageSources().playerAttack(pitcher));
+        report.check("가스트를 칼로 잡으면 안 침", !event.hasDone(pitcher));
+
+        LargeFireball fireball = EntityTypes.FIREBALL.create(level, EntitySpawnReason.COMMAND);
+        event.onDeath(ghast, level.damageSources().fireball(fireball, pitcher));
+        report.check("되받아친 화염구로 잡으면 침", event.hasDone(pitcher));
+        event.end();
+
+        // ---- 50칸 저격 ----
+        event.startAt(level, new NpcPosition(5000.5, 101, 5012.5, 85), TraderChallenge.SNIPER);
+        Bot sniper = new Bot(level, UUID.randomUUID());
+        coins.createPlayer(sniper.getUUID(), BOT_NAME);
+        sniper.setPos(5000.5, 101, 5000.5);
+        LivingEntity skeleton = EntityTypes.SKELETON.create(level, EntitySpawnReason.COMMAND);
+        Arrow arrow = EntityTypes.ARROW.create(level, EntitySpawnReason.COMMAND);
+
+        skeleton.setPos(5000.5, 101, 5010.5);
+        event.onDeath(skeleton, level.damageSources().arrow(arrow, sniper));
+        report.check("10칸 저격은 안 침", !event.hasDone(sniper));
+
+        skeleton.setPos(5000.5, 101, 5060.5);
+        event.onDeath(skeleton, level.damageSources().arrow(arrow, sniper));
+        report.check("60칸 저격은 침", event.hasDone(sniper));
+        event.end();
+
+        // ---- 철퇴 한 방 ----
+        event.startAt(level, new NpcPosition(5000.5, 101, 5012.5, 85), TraderChallenge.MACE);
+        Bot smasher = new Bot(level, UUID.randomUUID());
+        coins.createPlayer(smasher.getUUID(), BOT_NAME);
+        smasher.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.MACE));
+
+        event.onDamage(level.damageSources().playerAttack(smasher), 99);
+        report.check("철퇴 하트 49.5개는 안 침", !event.hasDone(smasher));
+        event.onDamage(level.damageSources().playerAttack(smasher), 100);
+        report.check("철퇴 하트 50개는 침", event.hasDone(smasher));
+        event.end();
+
+        // ---- 확률 ----
+        report.check("다른 날 주사위 6%면 안 옴", !event.roll("2099-01-01", 0.06) && event.active() == null);
+        report.check("다른 날 주사위 4%면 옴(5% 확률)", event.roll("2099-01-01", 0.04) && event.active() != null);
+        event.end();
 
         return report.finish("떠돌이 상인");
     }

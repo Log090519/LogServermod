@@ -45,17 +45,22 @@ public final class TitleCatalog {
 
     public static final String BLACKSMITH = "blacksmith";
     public static final String LANDLORD = "landlord";
+    /** 잎 순위 1위만 갖는다 — 1위가 바뀌면 넘어간다({@code coin.LeafBoard}, 10-07 사용자). */
+    public static final String GOLDEN_LEAF = "golden_leaf";
 
     public static final List<Title> ACHIEVEMENTS = List.of(
             new Title(BLACKSMITH, "대장장이", 0xFF7043, Items.ANVIL, 0,
                     "강화 망치로 인챈트 하나를 끝까지 강화"),
             new Title(LANDLORD, "지주", 0xBA68C8, Items.GRASS_BLOCK, 0,
-                    "부지 네 칸(한 사람 최대)을 한꺼번에 갖기")
+                    "부지 네 칸(한 사람 최대)을 한꺼번에 갖기"),
+            new Title(GOLDEN_LEAF, "황금 잎", 0xFFC400, Items.OAK_LEAVES, 0,
+                    "잎 순위 1위 — 다른 사람이 10분 동안 1위면 넘어갑니다")
     );
 
     /**
      * 시즌패스 보상. [서버 개척자]는 무료 줄 30단계(첫 시즌 완주 기념, 사용자가 이름 지음 10-04),
-     * 나머지는 유료 줄. 칭호 창 아랫줄에 업적과 같이 놓이므로 업적 + 이것 + 특별이 아홉을 넘으면 안 된다.
+     * 나머지는 유료 줄. 칭호 창 둘째 줄에 업적과 같이 놓이므로 업적 + 이것이 아홉을 넘으면 안 된다
+     * (특별 칭호는 셋째 줄 오른쪽 끝에 따로).
      */
     public static final List<Title> PASS = List.of(
             new Title("pioneer", "서버 개척자", 0x8BC34A, Items.FILLED_MAP, 0, "시즌패스 30단계 (무료)"),
