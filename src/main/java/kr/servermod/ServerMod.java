@@ -2,6 +2,7 @@ package kr.servermod;
 
 import kr.servermod.coin.CoinCommand;
 import kr.servermod.coin.CoinManager;
+import kr.servermod.coin.LeafBoard;
 import kr.servermod.consumable.ReturnScrollManager;
 import kr.servermod.cosmetic.FootstepManager;
 import kr.servermod.cosmetic.ModParticles;
@@ -69,6 +70,7 @@ public class ServerMod implements ModInitializer {
     private final ReinforceManager reinforceManager = new ReinforceManager();
     private final WandManager wandManager = new WandManager();
     private final SnowmanWand snowmanWand = new SnowmanWand();
+    private final LeafBoard leafBoard = new LeafBoard(coinManager);
     private final ReturnScrollManager returnScrolls = new ReturnScrollManager();
     private final PlotWorldManager plotWorld = new PlotWorldManager(database, coinManager);
 
@@ -149,6 +151,7 @@ public class ServerMod implements ModInitializer {
             seasonPass.tick();
             winterCosmetics.tick();
             snowmanWand.tick();
+            leafBoard.tick();
             footstepManager.tick();
             returnScrolls.tick();
             plotWorld.tick();
@@ -166,6 +169,7 @@ public class ServerMod implements ModInitializer {
         reinforceManager.register();
         wandManager.register();
         snowmanWand.register();
+        leafBoard.register();
         nameStyles.register();
         returnScrolls.register();
         plotWorld.register();
@@ -199,10 +203,12 @@ public class ServerMod implements ModInitializer {
             NpcCommand.register(dispatcher, npcManager);
             NameStyleCommand.register(dispatcher, nameStyles);
             SeasonPassCommand.register(dispatcher, seasonPass);
+            LeafBoard.register(dispatcher, leafBoard);
 
             // 개발 서버 전용 — 가짜 플레이어로 창·블록·부지 경로를 시험한다
             if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
-                SelfTest.register(dispatcher, questManager, plotWorld, coinManager, seasonPass, nameStyles, snowmanWand);
+                SelfTest.register(dispatcher, questManager, plotWorld, coinManager, seasonPass, nameStyles, snowmanWand,
+                        leafBoard);
             }
         });
 

@@ -1,6 +1,7 @@
 package kr.servermod.mixin;
 
 import com.mojang.math.Transformation;
+import net.minecraft.util.Brightness;
 import net.minecraft.world.entity.Display;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
@@ -31,4 +32,12 @@ public interface DisplayAccessor {
 
     @Invoker("setShadowStrength")
     void servermod$setShadowStrength(float strength);
+
+    /** 잎 순위판 — 어느 쪽에서 봐도 앞면이 보이게. */
+    @Invoker("setBillboardConstraints")
+    void servermod$setBillboardConstraints(Display.BillboardConstraints constraints);
+
+    /** 잎 순위판 — 밤·그늘에서도 밝게. */
+    @Invoker("setBrightnessOverride")
+    void servermod$setBrightnessOverride(Brightness brightness);
 }

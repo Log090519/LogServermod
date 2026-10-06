@@ -17,7 +17,8 @@
     "PistonStayInPlotMixin",
     "PlayerDestroySpeedMixin",
     "PlayerDisplayNameMixin",
-    "ServerPlayerTabNameMixin"
+    "ServerPlayerTabNameMixin",
+    "TextDisplayAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

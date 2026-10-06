@@ -144,29 +144,15 @@ public final class SeasonPassGui implements GuiPage {
         lore.add(GuiItems.gray("점수 얻는 법"));
         lore.add(GuiItems.gray(" 출석(하루 첫 접속) +" + SeasonPass.ATTENDANCE_POINTS));
         lore.add(GuiItems.gray(" 퀘스트 쉬움 +10 · 보통 +20 · 어려움 +30"));
-        lore.add(GuiItems.gray(" 플레이 1시간마다 +" + SeasonPass.PLAY_POINTS
-                + " (하루 " + SeasonPass.PLAY_REWARDS_PER_DAY + "번)"));
-        lore.add(playToday(player));
+        lore.add(GuiItems.gray(" 플레이 1시간마다 +" + SeasonPass.PLAY_POINTS));
+        // 1분이 안 남았어도 "0분" 대신 1분으로
+        lore.add(GuiItems.text("   다음까지 " + Math.max(1, (pass.playSecondsLeft(player) + 59) / 60) + "분",
+                ChatFormatting.WHITE));
         lore.add(GuiItems.gray("   가만히 " + SeasonPass.IDLE_SECONDS / 60 + "분이 지나면 멈춥니다"));
         lore.add(GuiItems.blank());
         lore.add(GuiItems.gray("둘째 줄은 무료, 셋째 줄은 유료 보상입니다"));
 
         return GuiItems.of(Items.NETHER_STAR, GuiItems.text("시즌패스 · " + points + "점", ChatFormatting.GOLD), lore);
-    }
-
-    /** "오늘 1/2 · 다음까지 23분" — 다 받았으면 내일 다시. */
-    private Component playToday(ServerPlayer player) {
-
-        int done = pass.playRewardsToday(player);
-        String text = "   오늘 " + done + "/" + SeasonPass.PLAY_REWARDS_PER_DAY;
-
-        if (done >= SeasonPass.PLAY_REWARDS_PER_DAY) {
-            return GuiItems.text(text + " · 내일 다시", ChatFormatting.GREEN);
-        }
-
-        // 1분이 안 남았어도 "0분" 대신 1분으로
-        int minutes = Math.max(1, (pass.playSecondsLeft(player) + 59) / 60);
-        return GuiItems.text(text + " · 다음까지 " + minutes + "분", ChatFormatting.WHITE);
     }
 
     private ItemStack tierMarker(ServerPlayer player, int tier) {

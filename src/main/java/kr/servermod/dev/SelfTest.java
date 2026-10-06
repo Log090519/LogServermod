@@ -4,6 +4,8 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.CommandDispatcher;
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
+import kr.servermod.coin.LeafBoard;
+import kr.servermod.mixin.TextDisplayAccessor;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.name.NameColor;
 import kr.servermod.name.NameStyleManager;
@@ -64,7 +66,9 @@ import java.util.UUID;
  * /selftest pass           시즌패스 — 점수, 단계, 무료·유료 받기(창 클릭), 모두 받기, 준비 중 칸 잠김,
  *                          겨울 꾸미기(받으면 바로 켜짐, 창에서 바꾸기·끄기, 입장 문구 바꿔치기),
  *                          손에 드는 것(귀속, 남의 가방에선 사라짐, 다시 꺼내기, 눈사람 세우고 녹이기 ·
- *                          눈 위에선 안 녹음 · 받침이 사라지면 떨어짐 · 눈 아닌 곳에 떨어지거나 칸이 막히면 찌그러짐)
+ *                          눈 위에선 안 녹음 · 받침이 사라지면 떨어짐 · 눈 아닌 곳에 떨어지거나 칸이 막히면 찌그러짐),
+ *                          플레이 시간 점수(잠수면 멈춤, 나갔다 와도 이어짐)
+ * /selftest board          잎 순위판 — 세우기, 순위가 바뀌면 글자도 바뀜, 제거
  * </pre>
  *
  * 결과는 채팅과 로그에 {@code [selftest] PASS/FAIL} 로 찍힌다. 반납한 도로가 되돌아오는 건
@@ -84,7 +88,7 @@ public final class SelfTest {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, QuestManager quests,
                                 PlotWorldManager plotWorld, CoinManager coins, SeasonPassManager pass,
-                                NameStyleManager styles, SnowmanWand snowmen) {
+                                NameStyleManager styles, SnowmanWand snowmen, LeafBoard boards) {
 
         dispatcher.register(Commands.literal("selftest")
                 .requires(source -> source.permissions().hasPermission(
@@ -93,6 +97,8 @@ public final class SelfTest {
                         .executes(ctx -> quest(ctx.getSource(), quests, coins, pass)))
                 .then(Commands.literal("pass")
                         .executes(ctx -> pass(ctx.getSource(), pass, coins, styles, snowmen)))
+                .then(Commands.literal("board")
+                        .executes(ctx -> board(ctx.getSource(), boards, coins)))
                 .then(Commands.literal("plot")
                         .executes(ctx -> plot(ctx.getSource(), plotWorld, coins))
                         .then(Commands.literal("cleanup")
@@ -367,7 +373,7 @@ public final class SelfTest {
 
     /**
      * 플레이 시간 점수 — 새 봇으로(위 봇은 점수가 차 있다). 봇은 접속 목록에 없어 서버 틱이 세지 않으므로
-     * 1초 처리를 직접 부른다. 하루 몫 2시간까지 다 돌려도 1만 번 남짓이라 금방이다.
+     * 1초 처리를 직접 부른다. 3시간을 다 돌려도 1만 번 남짓이라 금방이다.
      */
     private static void playTime(CommandSourceStack source, SeasonPassManager pass, Report report) {
 
@@ -380,7 +386,7 @@ public final class SelfTest {
             pass.playSecond(walker);
         }
         report.check("1시간 움직이면 +" + SeasonPass.PLAY_POINTS, pass.points(walker) == SeasonPass.PLAY_POINTS
-                && pass.playRewardsToday(walker) == 1 && pass.playSecondsLeft(walker) == hour);
+                && pass.playSecondsLeft(walker) == hour);
 
         // 물길에 실려 가듯 위치만 바뀌고 시선·키는 그대로 — 처음 3분 빼고는 세지 않는다
         for (int i = 0; i < 600; i++) {
@@ -399,18 +405,16 @@ public final class SelfTest {
         // 나갔다 들어와도 이어진다(나갈 때 쓰고, 다시 읽는다)
         int left = pass.playSecondsLeft(walker);
         pass.unload(walker.getUUID());
-        report.check("나갔다 와도 쌓인 시간·오늘 횟수 그대로",
-                pass.playSecondsLeft(walker) == left && pass.playRewardsToday(walker) == 1);
+        report.check("나갔다 와도 쌓인 시간·점수 그대로",
+                pass.playSecondsLeft(walker) == left && pass.points(walker) == SeasonPass.PLAY_POINTS);
 
-        // 두 번째 시간을 채우고, 한 시간 더 — 하루 2번까지
+        // 두 번째 시간을 채우고, 한 시간 더 — 하루 제한 없음(10-06 사용자)
         for (int i = 0; i < left + hour; i++) {
             walker.setYRot(i % 2 == 0 ? 10 : 20);
             pass.playSecond(walker);
         }
-        report.check("하루 " + SeasonPass.PLAY_REWARDS_PER_DAY + "번까지만, 넘친 시간은 쌓지 않음",
-                pass.points(walker) == SeasonPass.PLAY_POINTS * SeasonPass.PLAY_REWARDS_PER_DAY
-                        && pass.playRewardsToday(walker) == SeasonPass.PLAY_REWARDS_PER_DAY
-                        && pass.playSecondsLeft(walker) == hour);
+        report.check("하루 제한 없이 3시간이면 +" + SeasonPass.PLAY_POINTS * 3,
+                pass.points(walker) == SeasonPass.PLAY_POINTS * 3 && pass.playSecondsLeft(walker) == hour);
 
         pass.unload(walker.getUUID());
     }
@@ -483,6 +487,50 @@ public final class SelfTest {
         }
 
         return report.finish("부지 정리");
+    }
+
+    // =========================
+    // 잎 순위판
+    // =========================
+
+    private static int board(CommandSourceStack source, LeafBoard boards, CoinManager coins) {
+
+        Report report = new Report(source);
+        ServerLevel level = source.getServer().overworld();
+        Vec3 pos = new Vec3(5000.5, 101, 5008.5);
+        level.getChunk(BlockPos.containing(pos));
+
+        // 시험 서버 DB 의 누구보다 많게 — 끝나면 0 으로 돌려 순위에서 빠지게 한다
+        UUID rich = UUID.randomUUID();
+        UUID richer = UUID.randomUUID();
+        coins.createPlayer(rich, "SelfTestRich");
+        coins.createPlayer(richer, "SelfTestRicher");
+        coins.setCoins(rich, 4_000_000_000L);
+
+        Display.TextDisplay board = boards.place(level, pos);
+        boards.track(board);
+        boards.refresh();
+        String first = boardText(board);
+        report.check("세우면 제목과 1위(가장 많은 사람)", first.startsWith("잎 순위\n1위 SelfTestRich  4,000,000,000 잎"));
+        report.check("태그가 붙어 다시 열려도 알아봄", board.entityTags().contains(LeafBoard.TAG));
+
+        coins.setCoins(richer, 5_000_000_000L);
+        boards.refresh();
+        String second = boardText(board);
+        report.check("순위가 바뀌면 글자도 바뀜(1위 SelfTestRicher, 2위 SelfTestRich)",
+                second.startsWith("잎 순위\n1위 SelfTestRicher  5,000,000,000 잎\n2위 SelfTestRich  4,000,000,000 잎"));
+        report.check("10명까지만", second.split("\n").length <= 11);
+
+        report.check("5칸 안의 순위판 제거", boards.removeNear(level, pos.add(3, 0, 0), 5) == 1 && board.isRemoved());
+
+        coins.setCoins(rich, 0);
+        coins.setCoins(richer, 0);
+        boards.refresh();
+        return report.finish("잎 순위판");
+    }
+
+    private static String boardText(Display.TextDisplay board) {
+        return ((TextDisplayAccessor) board).servermod$getText().getString();
     }
 
     // =========================

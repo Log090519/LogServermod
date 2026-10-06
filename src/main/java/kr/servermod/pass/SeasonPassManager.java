@@ -72,9 +72,6 @@ public class SeasonPassManager {
 
         /** 다음 플레이 점수까지 쌓인 초 — 날이 바뀌어도, 나갔다 와도 이어진다. */
         int playSeconds;
-        /** {@link #playRewards} 를 센 날(KST). 날이 바뀌면 횟수만 0 으로. */
-        String playDay;
-        int playRewards;
         boolean playDirty;
 
         // 잠수 판단 — 저장하지 않는다
@@ -241,19 +238,6 @@ public class SeasonPassManager {
             return;
         }
 
-        String today = LocalDate.now(KST).toString();
-
-        if (!today.equals(state.playDay)) {
-            state.playDay = today;
-            state.playRewards = 0;
-            state.playDirty = true;
-        }
-
-        // 오늘 몫을 다 받았으면 내일까지 쌓지 않는다
-        if (state.playRewards >= SeasonPass.PLAY_REWARDS_PER_DAY) {
-            return;
-        }
-
         state.playSeconds++;
         state.playDirty = true;
 
@@ -262,15 +246,8 @@ public class SeasonPassManager {
         }
 
         state.playSeconds -= SeasonPass.PLAY_SECONDS;
-        state.playRewards++;
         savePlayIfDirty(player.getUUID(), state);
         addPoints(player, SeasonPass.PLAY_POINTS, "플레이 1시간");
-    }
-
-    /** 오늘 받은 플레이 점수 횟수. */
-    public int playRewardsToday(ServerPlayer player) {
-        State state = onlineState(player);
-        return LocalDate.now(KST).toString().equals(state.playDay) ? state.playRewards : 0;
     }
 
     /** 다음 플레이 점수까지 남은 초. */
@@ -501,10 +478,8 @@ public class SeasonPassManager {
                     uuid TEXT NOT NULL,
                     season INTEGER NOT NULL,
                     -- 다음 플레이 점수까지 쌓인 초
+                    -- (0.1.8 에서 만든 표엔 하루 횟수 칸 day·rewards 가 더 있다 — 안 쓴다, 오픈 날 DB 를 새로 만들면 없어짐)
                     seconds INTEGER NOT NULL DEFAULT 0,
-                    -- rewards 를 센 날 (KST)
-                    day TEXT,
-                    rewards INTEGER NOT NULL DEFAULT 0,
                     PRIMARY KEY (uuid, season)
                 )
                 """;
@@ -562,7 +537,7 @@ public class SeasonPassManager {
         }
 
         try (PreparedStatement statement = database.getConnection().prepareStatement(
-                "SELECT seconds, day, rewards FROM season_pass_play WHERE uuid = ? AND season = ?")) {
+                "SELECT seconds FROM season_pass_play WHERE uuid = ? AND season = ?")) {
 
             statement.setString(1, uuid.toString());
             statement.setInt(2, SeasonPass.SEASON);
@@ -570,8 +545,6 @@ public class SeasonPassManager {
             try (ResultSet result = statement.executeQuery()) {
                 if (result.next()) {
                     state.playSeconds = result.getInt("seconds");
-                    state.playDay = result.getString("day");
-                    state.playRewards = result.getInt("rewards");
                 }
             }
 
@@ -589,17 +562,14 @@ public class SeasonPassManager {
         }
 
         String sql = """
-                INSERT INTO season_pass_play (uuid, season, seconds, day, rewards) VALUES (?, ?, ?, ?, ?)
-                ON CONFLICT (uuid, season) DO UPDATE SET
-                    seconds = excluded.seconds, day = excluded.day, rewards = excluded.rewards
+                INSERT INTO season_pass_play (uuid, season, seconds) VALUES (?, ?, ?)
+                ON CONFLICT (uuid, season) DO UPDATE SET seconds = excluded.seconds
                 """;
 
         try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
             statement.setString(1, uuid.toString());
             statement.setInt(2, SeasonPass.SEASON);
             statement.setInt(3, state.playSeconds);
-            statement.setString(4, state.playDay);
-            statement.setInt(5, state.playRewards);
             statement.executeUpdate();
             state.playDirty = false;
         } catch (SQLException e) {

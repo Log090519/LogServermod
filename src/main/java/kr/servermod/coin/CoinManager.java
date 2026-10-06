@@ -96,7 +96,16 @@ public class CoinManager {
 
     /** DB 에 기록된 모든 플레이어를 코인 내림차순으로 반환 */
     public List<CoinEntry> getAllCoins() {
-        String sql = "SELECT uuid, name, coins FROM players ORDER BY coins DESC, name ASC";
+        return query("SELECT uuid, name, coins FROM players ORDER BY coins DESC, name ASC");
+    }
+
+    /** 잎 순위판 — 잔액이 있고 이름을 아는 사람 중 위에서 {@code limit} 명. */
+    public List<CoinEntry> getTopCoins(int limit) {
+        return query("SELECT uuid, name, coins FROM players WHERE coins > 0 AND name IS NOT NULL "
+                + "ORDER BY coins DESC, name ASC LIMIT " + Math.max(0, limit));
+    }
+
+    private List<CoinEntry> query(String sql) {
 
         List<CoinEntry> entries = new ArrayList<>();
 

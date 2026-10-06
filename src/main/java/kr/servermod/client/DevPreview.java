@@ -1,5 +1,7 @@
 package kr.servermod.client;
 
+import kr.servermod.coin.CoinManager;
+import kr.servermod.coin.LeafBoard;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.pass.SnowmanWand;
 import kr.servermod.pass.WinterWings;
@@ -20,12 +22,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
@@ -40,6 +45,7 @@ import java.util.function.Consumer;
  *   <li>{@code held} — 하늘 위 눈 발판으로 옮겨 손에 드는 것 셋을 앞·뒤·1인칭·왼손으로, 눈사람 지팡이로 돌 위에
  *       눈사람을 세워 솟은 모습·녹는 모습, 눈 위에 세워 안 녹는 모습, 마지막에 가방 화면
  *       ({@code held_*.png}, {@code snowman_*.png}), 생존 인벤토리의 시즌패스 단추와 레시피북을 연 모습({@code pass_button*.png})</li>
+ *   <li>{@code board} — 잎 순위판(예시 10명)을 가까이·멀리 비스듬히({@code board_near/far.png})</li>
  * </ul>
  *
  * 스크린샷은 {@code run/screenshots/} 에 쌓이고, 다 찍으면 게임을 끈다. 혼자 하는 월드라 서버 기능(날개 알림·
@@ -79,6 +85,8 @@ final class DevPreview {
 
         if (MODE.equals("wings")) {
             wingSteps();
+        } else if (MODE.equals("board")) {
+            boardSteps();
         } else if (MODE.equals("held")) {
             heldSteps();
             // 진짜 서버처럼 등록한다 — 안 그러면 지난 미리보기가 남긴 눈사람이 월드에 저장된 채 다시 나와
@@ -235,6 +243,61 @@ final class DevPreview {
             });
             minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
         }));
+    }
+
+    // =========================
+    // 잎 순위판
+    // =========================
+
+    private static Display.TextDisplay board;
+
+    private static void boardSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+
+        // 앞(남쪽) 6칸, 발판 끝에 세운다 — 지난 미리보기가 남긴 것은 먼저 치운다. 화면 아래 칸·하트가 가려서 숨긴다
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, -14, "board_near.png", minecraft -> {
+            hideHud(minecraft, true);
+            onServer(minecraft, DevPreview::spawnSampleBoard);
+        }));
+
+        // 왼쪽(서쪽) 4칸, 뒤로 4칸 물러나 비스듬히(약 11칸) — 어느 쪽에서 봐도 앞면이 보여야 한다
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, -6, "board_far.png", minecraft -> {
+            onServer(minecraft, player -> player.teleportTo(player.getX() - 4, player.getY(), player.getZ() - 4));
+            minecraft.player.setYRot(-21.8f);
+        }));
+
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hideHud(minecraft, false);
+            onServer(minecraft, player -> {
+                if (board != null) {
+                    board.discard();
+                }
+            });
+        }));
+    }
+
+    /** F1 처럼 화면 아래 칸·하트를 숨긴다(26.x 는 옵션이 아니라 Hud 가 들고 있다). */
+    private static void hideHud(Minecraft minecraft, boolean hide) {
+        if (minecraft.gui.hud.isHidden() != hide) {
+            minecraft.gui.hud.toggle();
+        }
+    }
+
+    private static void spawnSampleBoard(ServerPlayer player) {
+
+        ServerLevel level = player.level();
+        level.getEntitiesOfClass(Display.TextDisplay.class, player.getBoundingBox().inflate(48),
+                each -> each.entityTags().contains(LeafBoard.TAG)).forEach(Entity::discard);
+
+        List<CoinManager.CoinEntry> sample = new ArrayList<>();
+        String[] names = {"Sunny_Farmer", "Steve", "BlockBuilder", "Alex", "LongestName_1234",
+                "Moonlight99", "Kim", "Pickaxe_Pro", "Tomato_King", "Leafy"};
+        long[] amounts = {1_284_500, 903_120, 512_000, 288_340, 150_000, 98_760, 41_200, 12_850, 7_300, 3_200};
+        for (int i = 0; i < names.length; i++) {
+            sample.add(new CoinManager.CoinEntry(UUID.randomUUID(), names[i], amounts[i]));
+        }
+        board = LeafBoard.spawn(level, player.position().add(0, 0, 6), LeafBoard.render(sample));
     }
 
     /** 하늘(지금 자리 위 y 200)에 눈 발판을 깔고 옮긴다 — 뒤가 하늘이라 사진이 깔끔하다. */
