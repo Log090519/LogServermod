@@ -113,6 +113,8 @@ public final class LeafBoard {
     private MinecraftServer server;
     private NpcPosition place = DEFAULT_PLACE;
     private double scale = DEFAULT_SCALE;
+    /** /순위판 제거 로 꺼 둠 — 세우지 않고, 나타나는 것도 지운다. 설치·원래대로 하면 다시 켜진다. */
+    private boolean off;
 
     /** 지금 열린 청크에 있는 것. 한 벌만 남긴다. */
     private final Set<Display.TextDisplay> texts = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -152,6 +154,7 @@ public final class LeafBoard {
         this.server = server;
         place = snap(PlaceConfig.get("leaf_board", DEFAULT_PLACE));
         scale = clampScale(PlaceConfig.number("leaf_board_scale", DEFAULT_SCALE));
+        off = PlaceConfig.number("leaf_board_off", 0) == 1;
     }
 
     public void tick() {
@@ -193,6 +196,10 @@ public final class LeafBoard {
     /** 그 근처가 열려 있으면 한 벌이 다 있는지 보고 없는 것을 세운다. 청크를 억지로 열지는 않는다. */
     private void ensure() {
 
+        if (off) {
+            return;
+        }
+
         ServerLevel level = server.overworld();
         BlockPos at = place.blockPos();
 
@@ -225,7 +232,7 @@ public final class LeafBoard {
         boolean moved = dx * dx + dz * dz > 0.01
                 || (entity instanceof Display.ItemDisplay && Math.abs(entity.getY() - expected.y) > 0.01);
 
-        if (moved || !tracked.isEmpty()) {
+        if (off || moved || !tracked.isEmpty()) {
             entity.discard();
             return;
         }
@@ -237,11 +244,38 @@ public final class LeafBoard {
         }
     }
 
-    /** 관리자가 선 자리로 옮긴다. 방향은 보던 쪽을 블록 결에 맞춘다. */
+    /**
+     * 관리자가 선 자리로 옮긴다(꺼 뒀으면 다시 켠다). 블록 한가운데에, 방향은 보던 쪽을 블록 결에 맞춘다.
+     * 옛 자리의 것은 지금 열려 있으면 바로, 아니면 그 청크가 열릴 때 지워진다(자리가 달라서).
+     */
     public void move(NpcPosition at) {
-        place = snap(at);
+        place = snap(new NpcPosition(Math.floor(at.x()) + 0.5, at.y(), Math.floor(at.z()) + 0.5, at.yaw()));
         PlaceConfig.set("leaf_board", place);
+        setOff(false);
         rebuild();
+    }
+
+    /** 사용자가 정해 준 자리({@link #DEFAULT_PLACE})로 되돌린다 — 실수로 설치했을 때(10-07). */
+    public void reset() {
+        move(DEFAULT_PLACE);
+    }
+
+    /** 끈다 — 지금 열린 것은 바로, 나머지는 청크가 열릴 때 지운다. 다시 세우려면 설치·원래대로. */
+    public int remove() {
+        setOff(true);
+        texts.removeIf(Entity::isRemoved);
+        stands.removeIf(Entity::isRemoved);
+        int removed = texts.size() + stands.size();
+        texts.forEach(Entity::discard);
+        stands.forEach(Entity::discard);
+        texts.clear();
+        stands.clear();
+        return removed;
+    }
+
+    private void setOff(boolean value) {
+        off = value;
+        PlaceConfig.setNumber("leaf_board_off", value ? 1 : 0);
     }
 
     /** 크기를 바꾼다(받침대와 글자를 같이). 범위 밖이면 끝값으로. */
@@ -456,10 +490,10 @@ public final class LeafBoard {
                 .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                 .executes(ctx -> {
                     NpcPosition at = boards.place();
-                    ok(ctx.getSource(), "잎 순위판: " + at.describe() + " · 방향 " + (int) at.yaw()
-                            + " · 크기 " + boards.scale() + " (너비 약 " + width(boards.scale()) + "칸)");
-                    ok(ctx.getSource(), "옮기기: 그 자리에서 앞면이 볼 쪽을 보고 /순위판 설치 · 크기: /순위판 크기 <"
-                            + MIN_SCALE + "~" + MAX_SCALE + ">");
+                    ok(ctx.getSource(), "잎 순위판" + (boards.off ? "(꺼짐)" : "") + ": " + at.describe() + " · 방향 "
+                            + (int) at.yaw() + " · 크기 " + boards.scale() + " (너비 약 " + width(boards.scale()) + "칸)");
+                    ok(ctx.getSource(), "옮기기: 그 자리에서 앞면이 볼 쪽을 보고 /순위판 설치 · 처음 자리로: /순위판 원래대로");
+                    ok(ctx.getSource(), "크기: /순위판 크기 <" + MIN_SCALE + "~" + MAX_SCALE + "> · 치우기: /순위판 제거");
                     return 1;
                 })
                 .then(Commands.literal("설치").executes(ctx -> {
@@ -467,6 +501,18 @@ public final class LeafBoard {
                     boards.move(new NpcPosition(player.getX(), player.getY(), player.getZ(), player.getYRot()));
                     ok(ctx.getSource(), "잎 순위판을 " + boards.place().describe() + " 로 옮겼습니다(방향 "
                             + (int) boards.place().yaw() + ").");
+                    return 1;
+                }))
+                .then(Commands.literal("원래대로").executes(ctx -> {
+                    boards.reset();
+                    ok(ctx.getSource(), "잎 순위판을 처음 자리 " + boards.place().describe() + " (방향 "
+                            + (int) boards.place().yaw() + ")로 되돌렸습니다. 다른 곳에 세웠던 것은 지워집니다.");
+                    return 1;
+                }))
+                .then(Commands.literal("제거").executes(ctx -> {
+                    int removed = boards.remove();
+                    ok(ctx.getSource(), "잎 순위판을 껐습니다" + (removed > 0 ? "" : "(멀리 있는 것은 그 근처가 열릴 때 지워집니다)")
+                            + ". 다시 세우려면 /순위판 설치 또는 /순위판 원래대로");
                     return 1;
                 }))
                 .then(Commands.literal("크기")
