@@ -106,12 +106,12 @@ public final class ShopGui implements GuiPage {
                             GuiItems.gray("보유 강화석: ").copy().append(Component
                                     .literal(owned + "개").withStyle(hasStone
                                             ? ChatFormatting.GREEN : ChatFormatting.RED)),
-                            GuiItems.gray("보유 코인: ").copy().append(Component
+                            GuiItems.gray("보유 잎: ").copy().append(Component
                                     .literal(String.valueOf(coins)).withStyle(hasCoins
                                             ? ChatFormatting.GREEN : ChatFormatting.RED)),
                             GuiItems.blank(),
                             GuiItems.gray("필요: 강화석 1개 + "
-                                    + ShopManager.PROCESS_COST + " 코인"),
+                                    + ShopManager.PROCESS_COST + " 잎"),
                             GuiItems.blank(),
                             GuiItems.gray("가공된 강화석은 더 좋은 결과가 잘 나옵니다"))));
 
@@ -153,18 +153,18 @@ public final class ShopGui implements GuiPage {
 
                 case SUCCESS -> player.sendSystemMessage(Component
                         .literal("강화석을 가공했습니다. ").withStyle(ChatFormatting.LIGHT_PURPLE)
-                        .append(Component.literal("-" + ShopManager.PROCESS_COST + " 코인")
+                        .append(Component.literal("-" + ShopManager.PROCESS_COST + " 잎")
                                 .withStyle(ChatFormatting.YELLOW)));
 
                 case NO_STONE -> player.sendSystemMessage(
                         GuiItems.text("강화석이 없습니다.", ChatFormatting.RED));
 
                 case NOT_ENOUGH_COINS -> player.sendSystemMessage(GuiItems.text(
-                        "코인이 부족합니다. (필요: " + ShopManager.PROCESS_COST + ")",
+                        "잎이 부족합니다. (필요: " + ShopManager.PROCESS_COST + ")",
                         ChatFormatting.RED));
 
                 case FAILED -> player.sendSystemMessage(
-                        GuiItems.text("가공에 실패했습니다. 코인은 돌려드렸습니다.",
+                        GuiItems.text("가공에 실패했습니다. 잎은 돌려드렸습니다.",
                                 ChatFormatting.RED));
             }
 

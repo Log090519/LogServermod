@@ -501,7 +501,7 @@ public final class BuyGui {
                     GuiItems.blank(),
                     GuiItems.text("가격: ", ChatFormatting.YELLOW).copy()
                             .append(Component.literal((cheapest == dearest ? cheapest + "" : cheapest + " ~ " + dearest)
-                                    + " 코인").withStyle(ChatFormatting.WHITE)),
+                                    + " 잎").withStyle(ChatFormatting.WHITE)),
                     GuiItems.gray("모은 것: ").copy()
                             .append(Component.literal(owned + " / " + items.size())
                                     .withStyle(owned == items.size() ? ChatFormatting.GREEN : ChatFormatting.WHITE))));
@@ -633,15 +633,15 @@ public final class BuyGui {
 
             info.add(GuiItems.blank());
             info.add(priceLine("가격: ", price, coins));
-            info.add(GuiItems.gray("보유 코인: ")
-                    .copy().append(Component.literal(coins + " 코인")
+            info.add(GuiItems.gray("보유 잎: ")
+                    .copy().append(Component.literal(coins + " 잎")
                             .withStyle(affordable ? ChatFormatting.WHITE : ChatFormatting.RED)));
 
             // 사기 전에 결과를 보여준다. 모자라면 얼마나 모자란지까지.
             info.add(affordable
                     ? GuiItems.gray("구매 후: ").copy()
-                            .append(Component.literal((coins - price) + " 코인").withStyle(ChatFormatting.WHITE))
-                    : GuiItems.text((price - coins) + " 코인이 부족합니다", ChatFormatting.RED));
+                            .append(Component.literal((coins - price) + " 잎").withStyle(ChatFormatting.WHITE))
+                    : GuiItems.text((price - coins) + " 잎이 부족합니다", ChatFormatting.RED));
 
             gui.set(SLOT_INFO, GuiItems.of(item, ShopCatalog.buyName(item), info));
 
@@ -716,8 +716,8 @@ public final class BuyGui {
                     ShopCatalog.buyName(item).copy().withStyle(ChatFormatting.WHITE),
                     List.of(
                             priceLine("개당 가격: ", price, coins),
-                            GuiItems.gray("보유 코인: ").copy()
-                                    .append(Component.literal(coins + " 코인")
+                            GuiItems.gray("보유 잎: ").copy()
+                                    .append(Component.literal(coins + " 잎")
                                             .withStyle(ChatFormatting.WHITE))
                     )));
 
@@ -822,7 +822,7 @@ public final class BuyGui {
      */
     private static Component priceLine(String label, long price, long coins) {
         return GuiItems.text(label, ChatFormatting.YELLOW).copy()
-                .append(Component.literal(price + " 코인")
+                .append(Component.literal(price + " 잎")
                         .withStyle(coins >= price ? ChatFormatting.GREEN : ChatFormatting.RED));
     }
 
@@ -855,7 +855,7 @@ public final class BuyGui {
         long cost = shop.buy(player, item, amount);
 
         if (cost < 0) {
-            player.sendSystemMessage(GuiItems.text("코인이 부족합니다.", ChatFormatting.RED));
+            player.sendSystemMessage(GuiItems.text("잎이 부족합니다.", ChatFormatting.RED));
             Sounds.deny(player);
             return;
         }
@@ -871,7 +871,7 @@ public final class BuyGui {
         player.sendSystemMessage(Component.empty().withStyle(ChatFormatting.GREEN)
                 .append(ShopCatalog.buyName(item))
                 .append(Component.literal(" " + amount + "개를 구매했습니다. "))
-                .append(Component.literal("-" + cost + " 코인")
+                .append(Component.literal("-" + cost + " 잎")
                         .withStyle(ChatFormatting.YELLOW)));
     }
 }

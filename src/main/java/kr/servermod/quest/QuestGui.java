@@ -107,7 +107,7 @@ public final class QuestGui {
                 lore.add(GuiItems.gray("오늘의 퀘스트: ").copy()
                         .append(Component.literal(quest.title()).withStyle(ChatFormatting.WHITE)));
                 lore.add(GuiItems.gray("보상: ").copy()
-                        .append(Component.literal(quest.reward() + " 코인")
+                        .append(Component.literal(quest.reward() + " 잎")
                                 .withStyle(ChatFormatting.YELLOW)));
             }
 
@@ -196,7 +196,7 @@ public final class QuestGui {
             lore.add(countingRule(quest.type()));
             lore.add(GuiItems.blank());
             lore.add(GuiItems.gray("보상: ").copy().append(Component
-                    .literal(quest.reward() + " 코인").withStyle(ChatFormatting.YELLOW)));
+                    .literal(quest.reward() + " 잎").withStyle(ChatFormatting.YELLOW)));
             lore.add(GuiItems.blank());
             lore.add(data.state(difficulty) == QuestState.ACTIVE && quest.type() == Quest.Type.DELIVER
                     ? GuiItems.text("클릭하여 납품 (가방에서 가져갑니다)", ChatFormatting.GREEN)
@@ -314,7 +314,7 @@ public final class QuestGui {
             player.sendSystemMessage(Component
                     .literal("[퀘스트] ").withStyle(ChatFormatting.AQUA)
                     .append(Component.literal("보상을 받았습니다! ").withStyle(ChatFormatting.GREEN))
-                    .append(Component.literal("+" + (quest == null ? 0 : quest.reward()) + " 코인")
+                    .append(Component.literal("+" + (quest == null ? 0 : quest.reward()) + " 잎")
                             .withStyle(ChatFormatting.YELLOW)));
 
             Sounds.achievement(player);

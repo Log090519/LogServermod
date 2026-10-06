@@ -258,9 +258,9 @@ public final class SellGui {
             List<Component> lore = new ArrayList<>();
 
             if (amount > 0) {
-                lore.add(GuiItems.gray("받을 코인: ")
+                lore.add(GuiItems.gray("받을 잎: ")
                         .copy().append(Component.literal(
-                                        shop.quote(player, item, amount) + " 코인")
+                                        shop.quote(player, item, amount) + " 잎")
                                 .withStyle(ChatFormatting.YELLOW)));
             }
 
@@ -344,7 +344,7 @@ public final class SellGui {
         long unit = shop.unitPrice(player, item);
 
         Component price = GuiItems.text("판매 가격: ", ChatFormatting.YELLOW)
-                .copy().append(Component.literal(unit > 0 ? unit + " 코인" : "1 코인 미만")
+                .copy().append(Component.literal(unit > 0 ? unit + " 잎" : "1 잎 미만")
                         .withStyle(ChatFormatting.WHITE));
 
         if (percent < 100) {
@@ -411,7 +411,7 @@ public final class SellGui {
         Component message = ShopCatalog.name(item).copy()
                 .append(Component.literal(" " + result.amount() + "개를 판매했습니다. "))
                 .withStyle(ChatFormatting.GREEN)
-                .append(Component.literal("+" + result.reward() + " 코인")
+                .append(Component.literal("+" + result.reward() + " 잎")
                         .withStyle(ChatFormatting.YELLOW));
 
         if (result.discounted()) {

@@ -32,6 +32,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -42,6 +43,7 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -199,8 +201,11 @@ public final class SelfTest {
         SeasonPassGui.open(bot, pass);
         long coinsBefore = coins.getCoins(id);
 
+        // 화폐는 화면에서 "잎"(10-06, 내부 이름은 coin 그대로)
+        report.check("무료 2단계 칸에 \"5,000 잎\"", shown(bot, 19).contains("5,000 잎") && !shown(bot, 19).contains("코인"));
+
         click(bot, 19);
-        report.check("무료 2단계 코인 5,000", coins.getCoins(id) == coinsBefore + 5_000);
+        report.check("무료 2단계 잎 5,000", coins.getCoins(id) == coinsBefore + 5_000);
 
         click(bot, 19);
         report.check("두 번 눌러도 한 번만", coins.getCoins(id) == coinsBefore + 5_000);
@@ -434,6 +439,17 @@ public final class SelfTest {
     /** 클라이언트가 칸을 좌클릭했을 때 서버가 받는 것과 같은 호출. */
     private static void click(Bot bot, int slot) {
         bot.containerMenu.clicked(slot, 0, ContainerInput.PICKUP, bot);
+    }
+
+    /** 열린 창 그 칸에 보이는 글자 — 이름과 설명 줄을 줄바꿈으로 이어 붙인다. */
+    private static String shown(Bot bot, int slot) {
+        ItemStack stack = bot.containerMenu.getSlot(slot).getItem();
+        StringBuilder text = new StringBuilder(stack.getHoverName().getString());
+        ItemLore lore = stack.get(DataComponents.LORE);
+        if (lore != null) {
+            lore.lines().forEach(line -> text.append('\n').append(line.getString()));
+        }
+        return text.toString();
     }
 
     /** 돌 한 개를 들고 이 블록 윗면을 우클릭한다. */

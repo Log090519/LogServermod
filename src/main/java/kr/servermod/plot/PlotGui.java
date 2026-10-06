@@ -176,7 +176,7 @@ public final class PlotGui {
                             status,
                             GuiItems.blank(),
                             GuiItems.gray("가격: ")
-                                    .copy().append(Component.literal(PlotManager.PLOT_PRICE + " 코인")
+                                    .copy().append(Component.literal(PlotManager.PLOT_PRICE + " 잎")
                                             .withStyle(ChatFormatting.WHITE))
                     ));
         }
@@ -224,7 +224,7 @@ public final class PlotGui {
             if (!plots.buyPlot(player.getUUID(), plotId)) {
 
                 player.sendSystemMessage(GuiItems.text(
-                        "부지 구매에 실패했습니다. 필요 코인: " + PlotManager.PLOT_PRICE,
+                        "부지 구매에 실패했습니다. 필요 잎: " + PlotManager.PLOT_PRICE,
                         ChatFormatting.RED));
                 Sounds.deny(player);
 
@@ -234,7 +234,7 @@ public final class PlotGui {
             player.sendSystemMessage(
                     Component.literal(plotId + "번 부지를 구매했습니다! ")
                             .withStyle(ChatFormatting.GREEN)
-                            .append(Component.literal("-" + PlotManager.PLOT_PRICE + " 코인")
+                            .append(Component.literal("-" + PlotManager.PLOT_PRICE + " 잎")
                                     .withStyle(ChatFormatting.YELLOW)));
             Sounds.bigBuy(player);
 
@@ -396,7 +396,7 @@ public final class PlotGui {
                     List.of(
                             GuiItems.blank(),
                             GuiItems.gray("환급: ")
-                                    .copy().append(Component.literal(PlotManager.SELL_REFUND + " 코인")
+                                    .copy().append(Component.literal(PlotManager.SELL_REFUND + " 잎")
                                             .withStyle(ChatFormatting.WHITE)),
                             GuiItems.text("반납 시 건축물이 모두 초기화됩니다.", ChatFormatting.RED)
                     )));
@@ -443,7 +443,7 @@ public final class PlotGui {
             player.sendSystemMessage(
                     Component.literal(plotId + "번 부지를 반납했습니다! ")
                             .withStyle(ChatFormatting.GREEN)
-                            .append(Component.literal("+" + PlotManager.SELL_REFUND + " 코인")
+                            .append(Component.literal("+" + PlotManager.SELL_REFUND + " 잎")
                                     .withStyle(ChatFormatting.YELLOW)));
             Sounds.sell(player);
 

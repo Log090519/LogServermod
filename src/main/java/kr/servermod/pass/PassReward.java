@@ -29,7 +29,7 @@ public sealed interface PassReward {
 
         @Override
         public Component label() {
-            return GuiItems.text(String.format("%,d", amount) + " 코인", ChatFormatting.YELLOW);
+            return GuiItems.text(String.format("%,d", amount) + " 잎", ChatFormatting.YELLOW);
         }
 
         @Override

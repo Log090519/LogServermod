@@ -462,12 +462,12 @@ public final class NameStyleGui {
                     GuiItems.gray("구매 후: ").copy().append(white(product.preview(styles, player))),
                     GuiItems.blank(),
                     priceLine(price, coins),
-                    GuiItems.gray("보유 코인: ").copy().append(Component.literal(coins + " 코인")
+                    GuiItems.gray("보유 잎: ").copy().append(Component.literal(coins + " 잎")
                             .withStyle(affordable ? ChatFormatting.WHITE : ChatFormatting.RED)),
                     affordable
-                            ? GuiItems.gray("구매 후 코인: ").copy().append(Component.literal(
-                                    (coins - price) + " 코인").withStyle(ChatFormatting.WHITE))
-                            : GuiItems.text((price - coins) + " 코인이 부족합니다", ChatFormatting.RED),
+                            ? GuiItems.gray("구매 후 잎: ").copy().append(Component.literal(
+                                    (coins - price) + " 잎").withStyle(ChatFormatting.WHITE))
+                            : GuiItems.text((price - coins) + " 잎이 부족합니다", ChatFormatting.RED),
                     GuiItems.blank(),
                     GuiItems.gray("한 번 사면 계속 갖고, 언제든 바꿔 낄 수 있습니다"))));
 
@@ -507,19 +507,19 @@ public final class NameStyleGui {
                 case SUCCESS -> player.sendSystemMessage(Component.empty().withStyle(ChatFormatting.GREEN)
                         .append(product.name())
                         .append(Component.literal("을(를) 샀습니다. "))
-                        .append(Component.literal("-" + product.price() + " 코인")
+                        .append(Component.literal("-" + product.price() + " 잎")
                                 .withStyle(ChatFormatting.YELLOW))
                         .append(Component.literal("\n지금 이름: ").withStyle(ChatFormatting.GRAY))
                         .append(white(styles.currentName(player))));
 
                 case NOT_ENOUGH_COINS -> player.sendSystemMessage(
-                        GuiItems.text("코인이 부족합니다.", ChatFormatting.RED));
+                        GuiItems.text("잎이 부족합니다.", ChatFormatting.RED));
 
                 case ALREADY_OWNED -> player.sendSystemMessage(
                         GuiItems.text("이미 가지고 있습니다.", ChatFormatting.YELLOW));
 
                 case FAILED -> player.sendSystemMessage(
-                        GuiItems.text("구매하지 못했습니다. 코인은 빠지지 않았습니다.", ChatFormatting.RED));
+                        GuiItems.text("구매하지 못했습니다. 잎은 빠지지 않았습니다.", ChatFormatting.RED));
             }
         }
     }
@@ -565,7 +565,7 @@ public final class NameStyleGui {
     /** 살 수 있으면 초록, 모자라면 빨강 — 상점과 같은 표시. */
     private static Component priceLine(long price, long coins) {
         return GuiItems.text("구매 가격: ", ChatFormatting.YELLOW).copy()
-                .append(Component.literal(price + " 코인")
+                .append(Component.literal(price + " 잎")
                         .withStyle(coins >= price ? ChatFormatting.GREEN : ChatFormatting.RED));
     }
 

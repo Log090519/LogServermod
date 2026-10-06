@@ -141,7 +141,7 @@ public final class CoinCommand {
             ctx.getSource().sendSuccess(
                     () -> Component.literal(target.name())
                             .withStyle(ChatFormatting.WHITE)
-                            .append(Component.literal("님의 코인: ")
+                            .append(Component.literal("님의 잎: ")
                                     .withStyle(ChatFormatting.GRAY))
                             .append(Component.literal(String.valueOf(coins))
                                     .withStyle(ChatFormatting.WHITE)),
@@ -173,7 +173,7 @@ public final class CoinCommand {
 
             if (!coinManager.addCoins(target.id(), amount)) {
                 ctx.getSource().sendFailure(
-                        Component.literal(target.name() + "님의 코인 추가에 실패했습니다.")
+                        Component.literal(target.name() + "님의 잎 추가에 실패했습니다.")
                                 .withStyle(ChatFormatting.RED)
                 );
                 continue;
@@ -184,7 +184,7 @@ public final class CoinCommand {
             ctx.getSource().sendSuccess(
                     () -> Component.literal(target.name())
                             .withStyle(ChatFormatting.GREEN)
-                            .append(Component.literal("님에게 " + amount + " 코인을 추가했습니다.")
+                            .append(Component.literal("님에게 " + amount + " 잎을 추가했습니다.")
                                     .withStyle(ChatFormatting.GRAY)),
                     true
             );
@@ -210,7 +210,7 @@ public final class CoinCommand {
 
             if (!coinManager.removeCoins(target.id(), amount)) {
                 ctx.getSource().sendFailure(
-                        Component.literal(target.name() + "님의 코인이 부족합니다.")
+                        Component.literal(target.name() + "님의 잎이 부족합니다.")
                                 .withStyle(ChatFormatting.RED)
                 );
                 continue;
@@ -221,7 +221,7 @@ public final class CoinCommand {
             ctx.getSource().sendSuccess(
                     () -> Component.literal(target.name())
                             .withStyle(ChatFormatting.GREEN)
-                            .append(Component.literal("님의 코인 " + amount + "을 차감했습니다.")
+                            .append(Component.literal("님의 잎 " + amount + "을 차감했습니다.")
                                     .withStyle(ChatFormatting.GRAY)),
                     true
             );
@@ -236,7 +236,7 @@ public final class CoinCommand {
 
     private static void sendHeader(CommandContext<CommandSourceStack> ctx, String title) {
         ctx.getSource().sendSuccess(
-                () -> Component.literal("===== 코인 " + title + " =====")
+                () -> Component.literal("===== 잎 " + title + " =====")
                         .withStyle(ChatFormatting.GOLD),
                 false
         );

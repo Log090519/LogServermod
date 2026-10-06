@@ -161,7 +161,7 @@ public final class PlotCommand {
         switch (auctions.approveAuction(plotId, price, scheduledFinal)) {
 
             case SUCCESS -> ctx.getSource().sendSuccess(() -> Component
-                    .literal(plotId + "번 부지 경매를 " + price + " 코인으로 승인했습니다."
+                    .literal(plotId + "번 부지 경매를 " + price + " 잎으로 승인했습니다."
                             + (scheduledFinal == null
                                     ? " (즉시 시작)"
                                     : " (KST " + kstHour + "시 시작 예약)"))
@@ -171,7 +171,7 @@ public final class PlotCommand {
                     plotId + "번 부지는 승인 대기 상태가 아닙니다.", ChatFormatting.RED));
 
             case PRICE_TOO_LOW -> ctx.getSource().sendFailure(GuiItems.text(
-                    "시작가는 " + PlotAuctionManager.MIN_STARTING_PRICE + " 코인 이상이어야 합니다.",
+                    "시작가는 " + PlotAuctionManager.MIN_STARTING_PRICE + " 잎 이상이어야 합니다.",
                     ChatFormatting.RED));
         }
 

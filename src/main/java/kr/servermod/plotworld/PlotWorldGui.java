@@ -290,7 +290,7 @@ public final class PlotWorldGui {
                         GuiItems.blank(),
                         GuiItems.text("좌클릭 ", ChatFormatting.GREEN).copy().append(GuiItems.gray("- 이동")),
                         GuiItems.text("우클릭 ", ChatFormatting.RED).copy().append(GuiItems.gray("- 반납 ("
-                                + PlotWorldManager.REFUND + " 코인 환급, 부지는 처음 상태로)")))));
+                                + PlotWorldManager.REFUND + " 잎 환급, 부지는 처음 상태로)")))));
             }
 
             gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
@@ -359,9 +359,9 @@ public final class PlotWorldGui {
             info.add(GuiItems.gray("크기: 16 × 16"));
             info.add(priceLine(price, coins));
             info.add(coins >= price
-                    ? GuiItems.gray("구매 후: ").copy().append(Component.literal((coins - price) + " 코인")
+                    ? GuiItems.gray("구매 후: ").copy().append(Component.literal((coins - price) + " 잎")
                             .withStyle(ChatFormatting.WHITE))
-                    : GuiItems.text((price - coins) + " 코인이 부족합니다", ChatFormatting.RED));
+                    : GuiItems.text((price - coins) + " 잎이 부족합니다", ChatFormatting.RED));
             info.add(GuiItems.blank());
             info.add(GuiItems.gray("붙은 내 부지와는 사이 도로도 내 땅이 됩니다"));
             info.add(GuiItems.gray("사면 그 부지 앞으로 데려다줍니다"));
@@ -396,7 +396,7 @@ public final class PlotWorldGui {
                     player.closeContainer();
                     player.sendSystemMessage(Component.literal(cell.label() + " 부지를 샀습니다. ")
                             .withStyle(ChatFormatting.GREEN)
-                            .append(Component.literal("-" + PlotWorldManager.PRICE + " 코인")
+                            .append(Component.literal("-" + PlotWorldManager.PRICE + " 잎")
                                     .withStyle(ChatFormatting.YELLOW)));
                     manager.goTo(player, cell);
                 }
@@ -404,9 +404,9 @@ public final class PlotWorldGui {
                     player.sendSystemMessage(GuiItems.text("방금 다른 사람이 샀습니다.", ChatFormatting.RED));
                     gui.setPage(back);
                 }
-                case NOT_ENOUGH_COINS -> player.sendSystemMessage(GuiItems.text("코인이 부족합니다.", ChatFormatting.RED));
+                case NOT_ENOUGH_COINS -> player.sendSystemMessage(GuiItems.text("잎이 부족합니다.", ChatFormatting.RED));
                 case NOT_PLOT, FAILED -> {
-                    player.sendSystemMessage(GuiItems.text("구매하지 못했습니다. 코인은 빠지지 않았습니다.", ChatFormatting.RED));
+                    player.sendSystemMessage(GuiItems.text("구매하지 못했습니다. 잎은 빠지지 않았습니다.", ChatFormatting.RED));
                     gui.setPage(back);
                 }
             }
@@ -440,7 +440,7 @@ public final class PlotWorldGui {
 
             List<Component> info = new ArrayList<>(List.of(
                     GuiItems.blank(),
-                    GuiItems.gray("환급: ").copy().append(Component.literal(PlotWorldManager.REFUND + " 코인")
+                    GuiItems.gray("환급: ").copy().append(Component.literal(PlotWorldManager.REFUND + " 잎")
                             .withStyle(ChatFormatting.YELLOW)),
                     GuiItems.text("지은 것은 전부 사라지고 처음 풀밭으로 돌아갑니다", ChatFormatting.RED)));
 
@@ -471,7 +471,7 @@ public final class PlotWorldGui {
                 Sounds.sell(player);
                 player.sendSystemMessage(Component.literal(cell.label() + " 부지를 반납했습니다. ")
                         .withStyle(ChatFormatting.YELLOW)
-                        .append(Component.literal("+" + PlotWorldManager.REFUND + " 코인")
+                        .append(Component.literal("+" + PlotWorldManager.REFUND + " 잎")
                                 .withStyle(ChatFormatting.GREEN)));
             } else {
                 player.sendSystemMessage(GuiItems.text("반납하지 못했습니다.", ChatFormatting.RED));
@@ -484,7 +484,7 @@ public final class PlotWorldGui {
 
     private static Component priceLine(long price, long coins) {
         return GuiItems.text("가격: ", ChatFormatting.YELLOW).copy()
-                .append(Component.literal(price + " 코인")
+                .append(Component.literal(price + " 잎")
                         .withStyle(coins >= price ? ChatFormatting.GREEN : ChatFormatting.RED));
     }
 }

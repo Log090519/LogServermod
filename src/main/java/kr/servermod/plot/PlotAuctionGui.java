@@ -89,9 +89,9 @@ public final class PlotAuctionGui {
 
                 Component priceLine = auction.currentBid != null
                         ? GuiItems.gray("현재가: ").copy().append(Component
-                                .literal(auction.currentBid + " 코인").withStyle(ChatFormatting.WHITE))
+                                .literal(auction.currentBid + " 잎").withStyle(ChatFormatting.WHITE))
                         : GuiItems.gray("시작가: ").copy().append(Component
-                                .literal(auction.startingPrice + " 코인").withStyle(ChatFormatting.WHITE));
+                                .literal(auction.startingPrice + " 잎").withStyle(ChatFormatting.WHITE));
 
                 gui.set(slot, GuiItems.of(Items.GOLD_NUGGET,
                         Component.literal(auction.plotId + "번 부지 경매").withStyle(ChatFormatting.YELLOW),
@@ -99,7 +99,7 @@ public final class PlotAuctionGui {
                                 GuiItems.blank(),
                                 priceLine,
                                 GuiItems.gray("다음 최소 입찰가: ").copy().append(Component
-                                        .literal(auctions.getMinimumNextBid(auction) + " 코인")
+                                        .literal(auctions.getMinimumNextBid(auction) + " 잎")
                                         .withStyle(ChatFormatting.WHITE)),
                                 GuiItems.blank(),
                                 GuiItems.text("클릭하여 상세 보기", ChatFormatting.GREEN)
@@ -184,9 +184,9 @@ public final class PlotAuctionGui {
 
             Component priceLine = auction.currentBid != null
                     ? GuiItems.gray("현재가: ").copy().append(Component
-                            .literal(auction.currentBid + " 코인").withStyle(ChatFormatting.YELLOW))
+                            .literal(auction.currentBid + " 잎").withStyle(ChatFormatting.YELLOW))
                     : GuiItems.gray("현재가: ").copy().append(Component
-                            .literal(auction.startingPrice + " 코인 (시작가 그대로)")
+                            .literal(auction.startingPrice + " 잎 (시작가 그대로)")
                             .withStyle(ChatFormatting.YELLOW));
 
             gui.set(SLOT_INFO, GuiItems.of(Items.PAPER,
@@ -194,14 +194,14 @@ public final class PlotAuctionGui {
                     List.of(
                             GuiItems.blank(),
                             GuiItems.gray("시작가: ").copy().append(Component
-                                    .literal(auction.startingPrice + " 코인")
+                                    .literal(auction.startingPrice + " 잎")
                                     .withStyle(ChatFormatting.WHITE)),
                             priceLine,
                             bidderLine,
                             GuiItems.gray("마지막 입찰 후 3분간 추가 입찰이 없으면 낙찰됩니다"),
                             GuiItems.blank(),
                             GuiItems.text("다음 최소 입찰가: ", ChatFormatting.YELLOW).copy()
-                                    .append(Component.literal(nextBid + " 코인")
+                                    .append(Component.literal(nextBid + " 잎")
                                             .withStyle(ChatFormatting.WHITE))
                     )));
 
@@ -209,10 +209,10 @@ public final class PlotAuctionGui {
             // 헷갈리지 않게 안내 문구를 붙였다.
             Component leftLine = auction.currentBid != null
                     ? GuiItems.gray("좌클릭: ").copy().append(Component
-                            .literal(nextBid + " 코인 (+" + PlotAuctionManager.MIN_BID_INCREMENT + ")")
+                            .literal(nextBid + " 잎 (+" + PlotAuctionManager.MIN_BID_INCREMENT + ")")
                             .withStyle(ChatFormatting.WHITE))
                     : GuiItems.gray("좌클릭: ").copy().append(Component
-                            .literal(nextBid + " 코인 (시작가로 첫 입찰)")
+                            .literal(nextBid + " 잎 (시작가로 첫 입찰)")
                             .withStyle(ChatFormatting.WHITE));
 
             gui.set(SLOT_BID, GuiItems.of(Items.WOOL.pick(DyeColor.LIME),
@@ -221,7 +221,7 @@ public final class PlotAuctionGui {
                             GuiItems.blank(),
                             leftLine,
                             GuiItems.gray("우클릭: ").copy().append(Component
-                                    .literal(jumpBid + " 코인 (+"
+                                    .literal(jumpBid + " 잎 (+"
                                             + PlotAuctionManager.JUMP_BID_INCREMENT + ")")
                                     .withStyle(ChatFormatting.WHITE))
                     )));
@@ -255,10 +255,10 @@ public final class PlotAuctionGui {
                     : auctions.getMinimumNextBid(auction);
 
             switch (auctions.placeBid(player, plotId, amount)) {
-                case SUCCESS -> tell(player, plotId + "번 부지에 " + amount + " 코인으로 입찰했습니다.",
+                case SUCCESS -> tell(player, plotId + "번 부지에 " + amount + " 잎으로 입찰했습니다.",
                         ChatFormatting.GREEN);
                 case TOO_LOW -> tell(player, "입찰가가 너무 낮습니다.", ChatFormatting.RED);
-                case NOT_ENOUGH_COINS -> tell(player, "코인이 부족합니다.", ChatFormatting.RED);
+                case NOT_ENOUGH_COINS -> tell(player, "잎이 부족합니다.", ChatFormatting.RED);
                 case IS_SELLER -> tell(player, "자신이 등록한 부지엔 입찰할 수 없습니다.", ChatFormatting.RED);
                 case NOT_ACTIVE -> tell(player, "이미 종료된 경매입니다.", ChatFormatting.RED);
             }
@@ -380,7 +380,7 @@ public final class PlotAuctionGui {
                                     ? GuiItems.text("초기화 후 판매", ChatFormatting.RED)
                                     : GuiItems.text("부지 유지", ChatFormatting.GREEN)),
                             GuiItems.gray("등록비: ").copy().append(Component
-                                    .literal(PlotAuctionManager.LISTING_FEE + " 코인")
+                                    .literal(PlotAuctionManager.LISTING_FEE + " 잎")
                                     .withStyle(ChatFormatting.WHITE)),
                             GuiItems.blank(),
                             GuiItems.text("한 번 등록하면 되돌릴 수 없습니다", ChatFormatting.RED)
@@ -407,14 +407,14 @@ public final class PlotAuctionGui {
 
             switch (auctions.requestAuction(player, plotId, resetOnSale)) {
                 case SUCCESS -> tell(player, plotId + "번 부지를 경매에 등록 신청했습니다. "
-                        + "관리자 승인을 기다려주세요. (-" + PlotAuctionManager.LISTING_FEE + " 코인)",
+                        + "관리자 승인을 기다려주세요. (-" + PlotAuctionManager.LISTING_FEE + " 잎)",
                         ChatFormatting.GREEN);
                 case NOT_OWNER -> tell(player, "당신이 소유한 부지가 아닙니다.", ChatFormatting.RED);
                 case ALREADY_LISTED -> tell(player, "이미 경매 절차가 진행 중인 부지입니다.", ChatFormatting.RED);
                 case ON_COOLDOWN -> tell(player, "유찰된 지 얼마 안 된 부지입니다. 잠시 후 다시 시도해주세요.",
                         ChatFormatting.RED);
                 case NOT_ENOUGH_COINS -> tell(player,
-                        "등록비(" + PlotAuctionManager.LISTING_FEE + " 코인)가 부족합니다.", ChatFormatting.RED);
+                        "등록비(" + PlotAuctionManager.LISTING_FEE + " 잎)가 부족합니다.", ChatFormatting.RED);
             }
 
             gui.setPage(PlotGui.myPlotsPage(plots, auctions));
@@ -557,9 +557,9 @@ public final class PlotAuctionGui {
 
             gui.set(SLOT_INFO, GuiItems.of(Items.PAPER,
                     GuiItems.gray("현재 시작가: ").copy().append(Component
-                            .literal(price + " 코인").withStyle(ChatFormatting.YELLOW)),
+                            .literal(price + " 잎").withStyle(ChatFormatting.YELLOW)),
                     List.of(GuiItems.blank(),
-                            GuiItems.gray("최소 " + PlotAuctionManager.MIN_STARTING_PRICE + " 코인"))));
+                            GuiItems.gray("최소 " + PlotAuctionManager.MIN_STARTING_PRICE + " 잎"))));
 
             gui.set(SLOT_UP, GuiItems.of(Items.DYE.pick(DyeColor.LIME),
                     GuiItems.text("가격 올리기", ChatFormatting.GREEN),
@@ -604,11 +604,11 @@ public final class PlotAuctionGui {
                 case SLOT_APPROVE -> {
                     switch (auctions.approveAuction(plotId, price, null)) {
                         case SUCCESS -> tell(player,
-                                plotId + "번 부지 경매를 " + price + " 코인으로 승인했습니다.",
+                                plotId + "번 부지 경매를 " + price + " 잎으로 승인했습니다.",
                                 ChatFormatting.GREEN);
                         case NOT_PENDING -> tell(player, "승인 대기 상태가 아닙니다.", ChatFormatting.RED);
                         case PRICE_TOO_LOW -> tell(player,
-                                "시작가는 " + PlotAuctionManager.MIN_STARTING_PRICE + " 코인 이상이어야 합니다.",
+                                "시작가는 " + PlotAuctionManager.MIN_STARTING_PRICE + " 잎 이상이어야 합니다.",
                                 ChatFormatting.RED);
                     }
                     gui.setPage(new AdminPending(plots, auctions));

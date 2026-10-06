@@ -422,7 +422,7 @@ public class PlotAuctionManager {
         save(auction);
 
         notify(auction.sellerUuid, auction.state == AuctionState.ACTIVE
-                ? plotId + "번 부지 경매가 승인되어 시작되었습니다. (시작가 " + startingPrice + " 코인)"
+                ? plotId + "번 부지 경매가 승인되어 시작되었습니다. (시작가 " + startingPrice + " 잎)"
                 : plotId + "번 부지 경매가 승인되었습니다. 예약된 시각에 시작됩니다.", ChatFormatting.GREEN);
 
         return ApprovalResult.SUCCESS;
@@ -440,7 +440,7 @@ public class PlotAuctionManager {
         deleteAuction(plotId);
 
         notify(auction.sellerUuid,
-                plotId + "번 부지 경매 신청이 거절되었습니다. 등록비 " + LISTING_FEE + " 코인을 전액 환불했습니다.",
+                plotId + "번 부지 경매 신청이 거절되었습니다. 등록비 " + LISTING_FEE + " 잎을 전액 환불했습니다.",
                 ChatFormatting.RED);
 
         return true;
@@ -503,7 +503,7 @@ public class PlotAuctionManager {
 
         if (previousBidder != null && !previousBidder.equals(bidder.getUUID())) {
             notify(previousBidder,
-                    plotId + "번 부지 경매에서 상위 입찰이 들어왔습니다. (현재가 " + amount + " 코인)",
+                    plotId + "번 부지 경매에서 상위 입찰이 들어왔습니다. (현재가 " + amount + " 잎)",
                     ChatFormatting.YELLOW);
         }
 
@@ -600,7 +600,7 @@ public class PlotAuctionManager {
         save(auction);
 
         notify(auction.sellerUuid,
-                auction.plotId + "번 부지 경매가 유찰되어 등록비의 95%(" + refund + " 코인)를 환불했습니다.",
+                auction.plotId + "번 부지 경매가 유찰되어 등록비의 95%(" + refund + " 잎)를 환불했습니다.",
                 ChatFormatting.RED);
     }
 
@@ -628,7 +628,7 @@ public class PlotAuctionManager {
 
             deleteAuction(auction.plotId);
 
-            notify(winner, auction.plotId + "번 부지 경매에 낙찰되었습니다! (-" + amount + " 코인)",
+            notify(winner, auction.plotId + "번 부지 경매에 낙찰되었습니다! (-" + amount + " 잎)",
                     ChatFormatting.GREEN);
 
             ServerPlayer winnerPlayer = server == null ? null : server.getPlayerList().getPlayer(winner);
@@ -638,8 +638,8 @@ public class PlotAuctionManager {
             }
 
             notify(auction.sellerUuid,
-                    auction.plotId + "번 부지가 " + amount + " 코인에 낙찰되었습니다. (+" + payout
-                            + " 코인, 수수료 3% 제외)", ChatFormatting.GREEN);
+                    auction.plotId + "번 부지가 " + amount + " 잎에 낙찰되었습니다. (+" + payout
+                            + " 잎, 수수료 3% 제외)", ChatFormatting.GREEN);
 
             ServerMod.LOGGER.info("부지 경매 낙찰: {}번 / {} / {}코인", auction.plotId, winner, amount);
 

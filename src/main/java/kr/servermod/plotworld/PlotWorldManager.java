@@ -363,7 +363,7 @@ public class PlotWorldManager {
         Component text;
 
         if (owner == null) {
-            text = Component.literal(cell.label() + " 빈 부지 · " + PRICE + " 코인 — 부지 관리인에게서 삽니다")
+            text = Component.literal(cell.label() + " 빈 부지 · " + PRICE + " 잎 — 부지 관리인에게서 삽니다")
                     .withStyle(ChatFormatting.GRAY);
         } else if (owner.equals(player.getUUID())) {
             text = Component.literal(cell.label() + " 내 부지").withStyle(ChatFormatting.GREEN);
