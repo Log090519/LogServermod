@@ -530,17 +530,22 @@ public final class SelfTest {
         coins.createPlayer(richer, "SelfTestRicher");
         coins.setCoins(rich, 4_000_000_000L);
 
-        LeafBoard.Board board = LeafBoard.spawnAt(level, at, Component.literal("잎 순위"));
+        // 방향 170 → 블록 결에 맞춰 180
+        LeafBoard.Board board = LeafBoard.spawnAt(level, new NpcPosition(at.x(), at.y(), at.z(), 170),
+                LeafBoard.DEFAULT_SCALE, Component.literal("잎 순위"));
         boards.watch(board.text());
         boards.refresh();
 
         report.check("세우면 제목과 1위(가장 많은 사람)",
                 boardText(board.text()).startsWith("잎 순위\n1위 SelfTestRich  4,000,000,000 잎"));
-        report.check("받침대가 바닥에서 3칸 위(모델 바닥이 땅), 글자는 받침대 뒤판 앞(북쪽을 보면 남쪽으로 0.44칸)",
+        int lines = boardText(board.text()).split("\n").length;
+        report.check("방향은 블록 결로(170 → 180), 받침대는 땅에서 3칸×크기 위, 글자는 뒤판 앞 · 줄 수에 맞춰 가운데",
                 board.stand().entityTags().contains(LeafBoard.STAND_TAG)
-                        && Math.abs(board.stand().getY() - 104) < 1e-6
-                        && Math.abs(board.text().getY() - 101.6) < 1e-6
-                        && Math.abs(board.text().getZ() - 5008.9375) < 1e-6);
+                        && board.text().getYRot() == 180
+                        && Math.abs(board.stand().getY() - (101 + 3 * LeafBoard.DEFAULT_SCALE)) < 1e-6
+                        && Math.abs(board.text().getZ() - (5008.5 + 0.4375 * LeafBoard.DEFAULT_SCALE)) < 1e-6
+                        && Math.abs(board.text().getY()
+                                - (101 + LeafBoard.DEFAULT_SCALE * (0.5 + (3.625 - lines * 0.25) / 2))) < 1e-6);
         report.check("[황금 잎] — 아무도 없으면 바로 1위에게",
                 styles.owners(TitleCatalog.GOLDEN_LEAF).equals(Set.of(rich)));
 

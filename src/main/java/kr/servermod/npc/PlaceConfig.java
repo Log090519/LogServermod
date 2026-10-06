@@ -54,23 +54,51 @@ public final class PlaceConfig {
 
     public static void set(String key, NpcPosition at) {
 
+        JsonObject entry = new JsonObject();
+        entry.addProperty("x", at.x());
+        entry.addProperty("y", at.y());
+        entry.addProperty("z", at.z());
+        entry.addProperty("yaw", at.yaw());
+
         JsonObject root = read();
 
         if (root == null) {
             root = new JsonObject();
         }
 
-        JsonObject entry = new JsonObject();
-        entry.addProperty("x", at.x());
-        entry.addProperty("y", at.y());
-        entry.addProperty("z", at.z());
-        entry.addProperty("yaw", at.yaw());
         root.add(key, entry);
+        write(root, key);
+    }
 
+    /** 자리 말고 숫자 하나(순위판 크기 등). 없거나 깨졌으면 기본값. */
+    public static double number(String key, double fallback) {
+
+        JsonObject root = read();
+
+        try {
+            return root != null && root.has(key) ? root.get(key).getAsDouble() : fallback;
+        } catch (RuntimeException e) {
+            return fallback;
+        }
+    }
+
+    public static void setNumber(String key, double value) {
+
+        JsonObject root = read();
+
+        if (root == null) {
+            root = new JsonObject();
+        }
+
+        root.addProperty(key, value);
+        write(root, key);
+    }
+
+    private static void write(JsonObject root, String key) {
         try {
             Files.writeString(path(), GSON.toJson(root), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            ServerMod.LOGGER.error("{} 자리를 저장하지 못했습니다.", key, e);
+            ServerMod.LOGGER.error("{} 을(를) 저장하지 못했습니다.", key, e);
         }
     }
 

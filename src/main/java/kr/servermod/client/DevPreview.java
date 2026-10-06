@@ -300,8 +300,8 @@ final class DevPreview {
         for (int i = 0; i < names.length; i++) {
             sample.add(new CoinManager.CoinEntry(UUID.randomUUID(), names[i], amounts[i]));
         }
-        board = LeafBoard.spawnAt(level, new NpcPosition(player.getX(), player.getY(), player.getZ() + 5, 180),
-                LeafBoard.render(sample));
+        board = LeafBoard.spawnAt(level, new NpcPosition(player.getX(), player.getY(), player.getZ() + 3, 180),
+                LeafBoard.DEFAULT_SCALE, LeafBoard.render(sample));
     }
 
     /** 하늘(지금 자리 위 y 200)에 눈 발판을 깔고 옮긴다 — 뒤가 하늘이라 사진이 깔끔하다. */

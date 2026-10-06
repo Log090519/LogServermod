@@ -1,6 +1,7 @@
 package kr.servermod.coin;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.math.Transformation;
 import kr.servermod.ServerMod;
 import kr.servermod.mixin.DisplayAccessor;
@@ -49,8 +50,11 @@ import java.util.UUID;
  * <ul>
  *   <li>글자 표시 엔티티 + 받침대(아이템 표시 엔티티, 모델 {@code leaf_board_stand} — 옆에서 보면 C 자: 바닥판 · 뒤판 · 지붕,
  *       그림은 {@code tools/leafboard}). 받침대 앞에 고정이라 글자는 보는 사람을 따라 돌지 않는다.</li>
- *   <li>자리는 설정 파일({@link PlaceConfig} "leaf_board") — 오픈 날 DB 를 새로 만들어도 남는다. 그 근처가 열려 있으면
- *       5초마다 둘 다 있는지 보고 없으면 세운다. 자리에서 벗어난 것·남는 것은 청크가 열릴 때 지운다.</li>
+ *   <li>크기는 배율 하나로 받침대·글자를 같이 줄이고 키운다. 처음 6칸 너비(배율 1)로 세웠더니 정자 기둥과 화분 선반을
+ *       덮어 "너무 크다"(10-07) → 기본 {@link #DEFAULT_SCALE}(너비 3칸), {@code /순위판 크기} 로 게임 안에서 바꾼다.</li>
+ *   <li>방향은 블록 결(0·90·180·270)에 맞춘다 — 사용자가 준 36.5 그대로 세웠더니 건물과 비스듬히 어긋났다.</li>
+ *   <li>자리·크기는 설정 파일({@link PlaceConfig} "leaf_board", "leaf_board_scale") — 오픈 날 DB 를 새로 만들어도 남는다.
+ *       그 근처가 열려 있으면 5초마다 둘 다 있는지 보고 없으면 세운다. 자리에서 벗어난 것·남는 것은 청크가 열릴 때 지운다.</li>
  *   <li>1분마다 순위를 다시 읽어 글자를 바꾸고 [황금 잎]을 맞춘다 — 아무도 없으면 바로 1위에게, 다른 사람이
  *       {@link #CROWN_MINUTES}분 내리 1위면 그 사람에게 넘어간다(잔고가 엎치락뒤치락할 때 알림이 쏟아지지 않게).</li>
  * </ul>
@@ -60,8 +64,12 @@ public final class LeafBoard {
     public static final String TAG = "log_servermod_leaf_board";
     public static final String STAND_TAG = "log_servermod_leaf_board_stand";
 
-    /** 사용자가 정한 자리(10-07) — 이 방향(36.5)을 향해 선다. */
-    public static final NpcPosition DEFAULT_PLACE = new NpcPosition(-105.5, 72.0, 150.5, 36.5F);
+    /** 사용자가 정한 자리(10-07). 방향은 사용자가 준 36.5 를 블록 결에 맞춘 0(남쪽을 본다). */
+    public static final NpcPosition DEFAULT_PLACE = new NpcPosition(-105.5, 72.0, 150.5, 0F);
+
+    public static final double DEFAULT_SCALE = 0.5;
+    public static final double MIN_SCALE = 0.25;
+    public static final double MAX_SCALE = 1.0;
 
     public static final int CROWN_MINUTES = 10;
 
@@ -71,14 +79,18 @@ public final class LeafBoard {
 
     private static final Identifier STAND_MODEL = Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "leaf_board_stand");
 
-    /**
-     * 받침대 모델은 한 칸 = 8 단위로 그렸다(2배). 모델 바닥(y −16)이 땅에 닿게 가운데를 3칸 올리고,
-     * 글자는 바닥판 위 0.6칸 · 뒤판 바로 앞(모델 z 4.5 → 가운데에서 0.44칸 뒤)에 둔다. 값은 {@code tools/leafboard/install.py} 와 맞춘다.
+    /*
+     * 배율 1 기준 칸 수. 받침대 모델은 8 단위 = 1칸으로 그렸고(2배로 씌움), 모델 바닥(y -16)이 땅이라 가운데는 땅에서 3칸 위.
+     * C 의 트인 곳은 바닥판 윗면(0.5칸)부터 지붕 아랫면(4.125칸)까지, 뒤판 앞면은 가운데에서 0.5칸 뒤 — 글자는 그보다
+     * 조금 앞(0.4375칸 뒤). 글자 한 줄은 0.25칸이고 트인 곳 가운데에 오게 줄 수에 맞춰 올린다.
+     * 값은 tools/leafboard/install.py 와 맞춘다.
      */
-    private static final float STAND_SCALE = 2;
+    private static final float STAND_MODEL_SCALE = 2;
     private static final double STAND_UP = 3.0;
-    private static final double TEXT_UP = 0.6;
+    private static final double OPEN_BOTTOM = 0.5;
+    private static final double OPEN_HEIGHT = 3.625;
     private static final double TEXT_BACK = 0.4375;
+    private static final double LINE = 0.25;
 
     /**
      * 엔티티 방향을 "앞면이 이쪽을 본다"로 맞추는 보정. 아이템 표시는 모델의 남쪽 면이 엔티티가 보는 반대쪽으로
@@ -100,6 +112,7 @@ public final class LeafBoard {
 
     private MinecraftServer server;
     private NpcPosition place = DEFAULT_PLACE;
+    private double scale = DEFAULT_SCALE;
 
     /** 지금 열린 청크에 있는 것. 한 벌만 남긴다. */
     private final Set<Display.TextDisplay> texts = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -123,9 +136,9 @@ public final class LeafBoard {
 
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             if (entity instanceof Display.TextDisplay board && board.entityTags().contains(TAG)) {
-                adopt(board, texts, textPos(place));
+                adopt(board, texts, textPos(place, scale, 1));
             } else if (entity instanceof Display.ItemDisplay stand && stand.entityTags().contains(STAND_TAG)) {
-                adopt(stand, stands, standPos(place));
+                adopt(stand, stands, standPos(place, scale));
             }
         });
 
@@ -137,7 +150,8 @@ public final class LeafBoard {
 
     public void onServerStarted(MinecraftServer server) {
         this.server = server;
-        place = PlaceConfig.get("leaf_board", DEFAULT_PLACE);
+        place = snap(PlaceConfig.get("leaf_board", DEFAULT_PLACE));
+        scale = clampScale(PlaceConfig.number("leaf_board_scale", DEFAULT_SCALE));
     }
 
     public void tick() {
@@ -166,7 +180,7 @@ public final class LeafBoard {
         texts.removeIf(Entity::isRemoved);
 
         for (Display.TextDisplay board : texts) {
-            ((TextDisplayAccessor) board).servermod$setText(text);
+            write(board, text, scale);
         }
 
         updateCrown(top);
@@ -190,20 +204,28 @@ public final class LeafBoard {
         stands.removeIf(Entity::isRemoved);
 
         if (texts.isEmpty()) {
-            texts.add(spawnText(level, place, text != null ? text : Component.literal("잎 순위")));
+            texts.add(spawnText(level, place, scale, text != null ? text : Component.literal("잎 순위")));
         }
 
         if (stands.isEmpty()) {
-            stands.add(spawnStand(level, place));
+            stands.add(spawnStand(level, place, scale));
         }
     }
 
-    /** 청크가 열려 나타난 것 — 자리에서 벗어났거나 이미 한 벌이 있으면 지우고, 아니면 맡는다. */
+    /**
+     * 청크가 열려 나타난 것 — 자리에서 벗어났거나 이미 한 벌이 있으면 지우고, 아니면 맡는다.
+     * 글자 높이는 줄 수에 따라 바뀌어서 위아래는 보지 않는다.
+     */
     private <T extends Display> void adopt(T entity, Set<T> tracked, Vec3 expected) {
 
         tracked.removeIf(Entity::isRemoved);
 
-        if (entity.position().distanceTo(expected) > 0.5 || !tracked.isEmpty()) {
+        double dx = entity.getX() - expected.x;
+        double dz = entity.getZ() - expected.z;
+        boolean moved = dx * dx + dz * dz > 0.01
+                || (entity instanceof Display.ItemDisplay && Math.abs(entity.getY() - expected.y) > 0.01);
+
+        if (moved || !tracked.isEmpty()) {
             entity.discard();
             return;
         }
@@ -211,16 +233,26 @@ public final class LeafBoard {
         tracked.add(entity);
 
         if (entity instanceof Display.TextDisplay board && text != null) {
-            ((TextDisplayAccessor) board).servermod$setText(text);
+            write(board, text, scale);
         }
     }
 
-    /** 관리자가 선 자리·보는 방향으로 옮긴다. */
+    /** 관리자가 선 자리로 옮긴다. 방향은 보던 쪽을 블록 결에 맞춘다. */
     public void move(NpcPosition at) {
+        place = snap(at);
+        PlaceConfig.set("leaf_board", place);
+        rebuild();
+    }
 
-        place = at;
-        PlaceConfig.set("leaf_board", at);
+    /** 크기를 바꾼다(받침대와 글자를 같이). 범위 밖이면 끝값으로. */
+    public double resize(double wanted) {
+        scale = clampScale(wanted);
+        PlaceConfig.setNumber("leaf_board_scale", scale);
+        rebuild();
+        return scale;
+    }
 
+    private void rebuild() {
         texts.forEach(Entity::discard);
         stands.forEach(Entity::discard);
         texts.clear();
@@ -232,19 +264,34 @@ public final class LeafBoard {
         return place;
     }
 
+    public double scale() {
+        return scale;
+    }
+
     /** 시험 — 가짜 플레이어 옆 청크는 ENTITY_LOAD 가 안 와서 직접 맡긴다. 맡은 순위판은 1분마다 글자가 바뀐다. */
     public void watch(Display.TextDisplay board) {
         texts.add(board);
     }
 
-    /** 시험·미리보기 — 정해 둔 자리 대신 여기에 한 벌을 세운다(맡지는 않는다). */
-    public static Board spawnAt(ServerLevel level, NpcPosition at, Component text) {
-        return new Board(spawnText(level, at, text), spawnStand(level, at));
+    /** 시험·미리보기 — 정해 둔 자리 대신 여기에 한 벌을 세운다(맡지는 않는다). 방향은 블록 결에 맞춘다. */
+    public static Board spawnAt(ServerLevel level, NpcPosition at, double scale, Component text) {
+        NpcPosition snapped = snap(at);
+        return new Board(spawnText(level, snapped, scale, text), spawnStand(level, snapped, scale));
     }
 
     // =========================
     // 엔티티
     // =========================
+
+    /** 방향을 가장 가까운 0·90·180·270 으로. */
+    public static NpcPosition snap(NpcPosition at) {
+        float yaw = Math.round(at.yaw() / 90F) * 90F;
+        return new NpcPosition(at.x(), at.y(), at.z(), ((yaw % 360) + 360) % 360);
+    }
+
+    private static double clampScale(double scale) {
+        return Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
+    }
 
     /** 앞면이 보는 쪽(바닐라 방향 각도 그대로 — 0 이면 남쪽). */
     private static Vec3 facing(NpcPosition at) {
@@ -252,19 +299,36 @@ public final class LeafBoard {
         return new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
     }
 
-    private static Vec3 textPos(NpcPosition at) {
-        return new Vec3(at.x(), at.y() + TEXT_UP, at.z()).subtract(facing(at).scale(TEXT_BACK));
+    /** 글자 바닥 — 트인 곳 가운데에 오게 줄 수만큼 내린다(11줄이어도 트인 곳보다 낮다). */
+    private static Vec3 textPos(NpcPosition at, double scale, int lines) {
+        double up = OPEN_BOTTOM + (OPEN_HEIGHT - lines * LINE) / 2;
+        return new Vec3(at.x(), at.y() + up * scale, at.z()).subtract(facing(at).scale(TEXT_BACK * scale));
     }
 
-    private static Vec3 standPos(NpcPosition at) {
-        return new Vec3(at.x(), at.y() + STAND_UP, at.z());
+    private static Vec3 standPos(NpcPosition at, double scale) {
+        return new Vec3(at.x(), at.y() + STAND_UP * scale, at.z());
     }
 
-    private static Display.TextDisplay spawnText(ServerLevel level, NpcPosition at, Component text) {
+    private static int lines(Component text) {
+        return (int) text.getString().chars().filter(c -> c == '\n').count() + 1;
+    }
+
+    /** 글자를 바꾸고, 줄 수가 달라졌으면 그만큼 높이를 고친다(가운데 맞춤 — 지금 자리에서 상대로 옮긴다). */
+    private static void write(Display.TextDisplay board, Component text, double scale) {
+        TextDisplayAccessor accessor = (TextDisplayAccessor) board;
+        int before = lines(accessor.servermod$getText());
+        int after = lines(text);
+        accessor.servermod$setText(text);
+        if (before != after) {
+            board.setPos(board.getX(), board.getY() + (before - after) * LINE * scale / 2, board.getZ());
+        }
+    }
+
+    private static Display.TextDisplay spawnText(ServerLevel level, NpcPosition at, double scale, Component text) {
 
         Display.TextDisplay board = EntityTypes.TEXT_DISPLAY.create(level, EntitySpawnReason.COMMAND);
 
-        board.setPos(textPos(at));
+        board.setPos(textPos(at, scale, lines(text)));
         board.setYRot(at.yaw() + TEXT_YAW_OFFSET);
         board.addTag(TAG);
 
@@ -272,6 +336,9 @@ public final class LeafBoard {
         // 받침대 앞에 고정 — 보는 사람을 따라 돌면 받침대와 어긋난다
         display.servermod$setBillboardConstraints(Display.BillboardConstraints.FIXED);
         display.servermod$setBrightnessOverride(Brightness.FULL_BRIGHT);
+        float size = (float) scale;
+        display.servermod$setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
+                new Vector3f(size, size, size), new Quaternionf()));
 
         TextDisplayAccessor accessor = (TextDisplayAccessor) board;
         accessor.servermod$setLineWidth(240);
@@ -284,11 +351,11 @@ public final class LeafBoard {
         return board;
     }
 
-    private static Display.ItemDisplay spawnStand(ServerLevel level, NpcPosition at) {
+    private static Display.ItemDisplay spawnStand(ServerLevel level, NpcPosition at, double scale) {
 
         Display.ItemDisplay stand = EntityTypes.ITEM_DISPLAY.create(level, EntitySpawnReason.COMMAND);
 
-        stand.setPos(standPos(at));
+        stand.setPos(standPos(at, scale));
         stand.setYRot(at.yaw() + STAND_YAW_OFFSET);
         stand.addTag(STAND_TAG);
 
@@ -296,9 +363,10 @@ public final class LeafBoard {
         model.set(DataComponents.ITEM_MODEL, STAND_MODEL);
         ((ItemDisplayAccessor) stand).servermod$setItemStack(model);
 
+        float size = (float) (STAND_MODEL_SCALE * scale);
         DisplayAccessor display = (DisplayAccessor) stand;
         display.servermod$setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
-                new Vector3f(STAND_SCALE, STAND_SCALE, STAND_SCALE), new Quaternionf()));
+                new Vector3f(size, size, size), new Quaternionf()));
         display.servermod$setShadowRadius(0);
 
         level.addFreshEntity(stand);
@@ -388,19 +456,35 @@ public final class LeafBoard {
                 .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                 .executes(ctx -> {
                     NpcPosition at = boards.place();
-                    ctx.getSource().sendSuccess(() -> Component.literal("잎 순위판 자리: " + at.describe()
-                            + " · 방향 " + at.yaw() + " — 옮기려면 그 자리에서 보는 방향으로 서서 /순위판 설치")
-                            .withStyle(ChatFormatting.GREEN), false);
+                    ok(ctx.getSource(), "잎 순위판: " + at.describe() + " · 방향 " + (int) at.yaw()
+                            + " · 크기 " + boards.scale() + " (너비 약 " + width(boards.scale()) + "칸)");
+                    ok(ctx.getSource(), "옮기기: 그 자리에서 앞면이 볼 쪽을 보고 /순위판 설치 · 크기: /순위판 크기 <"
+                            + MIN_SCALE + "~" + MAX_SCALE + ">");
                     return 1;
                 })
                 .then(Commands.literal("설치").executes(ctx -> {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();
-                    NpcPosition at = new NpcPosition(player.getX(), player.getY(), player.getZ(), player.getYRot());
-                    boards.move(at);
-                    ctx.getSource().sendSuccess(() -> Component.literal(
-                            "잎 순위판을 " + at.describe() + " 로 옮겼습니다(보는 방향 그대로).")
-                            .withStyle(ChatFormatting.GREEN), true);
+                    boards.move(new NpcPosition(player.getX(), player.getY(), player.getZ(), player.getYRot()));
+                    ok(ctx.getSource(), "잎 순위판을 " + boards.place().describe() + " 로 옮겼습니다(방향 "
+                            + (int) boards.place().yaw() + ").");
                     return 1;
-                })));
+                }))
+                .then(Commands.literal("크기")
+                        .then(Commands.argument("배율", DoubleArgumentType.doubleArg(MIN_SCALE, MAX_SCALE))
+                                .executes(ctx -> {
+                                    double size = boards.resize(DoubleArgumentType.getDouble(ctx, "배율"));
+                                    ok(ctx.getSource(), "잎 순위판 크기를 " + size + " 로 바꿨습니다(너비 약 "
+                                            + width(size) + "칸).");
+                                    return 1;
+                                }))));
+    }
+
+    /** 받침대 너비(칸) — 배율 1 이 6칸. */
+    private static String width(double scale) {
+        return String.format("%.1f", 6 * scale);
+    }
+
+    private static void ok(CommandSourceStack source, String text) {
+        source.sendSuccess(() -> Component.literal(text).withStyle(ChatFormatting.GREEN), false);
     }
 }
