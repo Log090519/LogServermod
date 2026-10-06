@@ -107,8 +107,6 @@ python modpack/tools/instance.py
 두 군데를 따로 고칠 일이 없다. `packwiz-installer-bootstrap.jar` 은 외부 파일이라
 저장소에 두지 않고 `~/Downloads` 나 `modpack/` 에서 찾아 쓴다.
 
-유저에게 줄 설명은 `유저안내.md` 에 있다.
-
 <details><summary>손으로 만들 때의 구조</summary>
 
 `prism/` 의 두 파일과 `.minecraft/packwiz-installer-bootstrap.jar` 을 담은 폴더를
