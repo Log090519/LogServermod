@@ -2,6 +2,7 @@ package kr.servermod.coin;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.math.Transformation;
 import kr.servermod.ServerMod;
 import kr.servermod.mixin.DisplayAccessor;
@@ -152,7 +153,8 @@ public final class LeafBoard {
 
     public void onServerStarted(MinecraftServer server) {
         this.server = server;
-        place = snap(PlaceConfig.get("leaf_board", DEFAULT_PLACE));
+        // 저장된 방향은 그대로 — /순위판 방향 <각도> 로 직접 준 값(36.5 등)일 수 있다
+        place = PlaceConfig.get("leaf_board", DEFAULT_PLACE);
         scale = clampScale(PlaceConfig.number("leaf_board_scale", DEFAULT_SCALE));
         off = PlaceConfig.number("leaf_board_off", 0) == 1;
     }
@@ -252,6 +254,16 @@ public final class LeafBoard {
         place = snap(new NpcPosition(Math.floor(at.x()) + 0.5, at.y(), Math.floor(at.z()) + 0.5, at.yaw()));
         PlaceConfig.set("leaf_board", place);
         setOff(false);
+        rebuild();
+    }
+
+    /**
+     * 자리는 그대로 두고 방향만 바꾼다(10-07 사용자 "방향 설정 어디갔어" — 설치는 서 있는 자리로 옮겨 버려서
+     * 방향만 바꿀 길이 없었다). 직접 준 각도는 블록 결에 맞추지 않고 그대로 쓴다.
+     */
+    public void turn(float yaw) {
+        place = new NpcPosition(place.x(), place.y(), place.z(), ((yaw % 360) + 360) % 360);
+        PlaceConfig.set("leaf_board", place);
         rebuild();
     }
 
@@ -491,7 +503,8 @@ public final class LeafBoard {
                 .executes(ctx -> {
                     NpcPosition at = boards.place();
                     ok(ctx.getSource(), "잎 순위판" + (boards.off ? "(꺼짐)" : "") + ": " + at.describe() + " · 방향 "
-                            + (int) at.yaw() + " · 크기 " + boards.scale() + " (너비 약 " + width(boards.scale()) + "칸)");
+                            + at.yaw() + " · 크기 " + boards.scale() + " (너비 약 " + width(boards.scale()) + "칸)");
+                    ok(ctx.getSource(), "방향: /순위판 방향 <남쪽|서쪽|북쪽|동쪽|각도> (각도 없이 치면 내가 보는 쪽)");
                     ok(ctx.getSource(), "옮기기: 그 자리에서 앞면이 볼 쪽을 보고 /순위판 설치 · 처음 자리로: /순위판 원래대로");
                     ok(ctx.getSource(), "크기: /순위판 크기 <" + MIN_SCALE + "~" + MAX_SCALE + "> · 치우기: /순위판 제거");
                     return 1;
@@ -503,6 +516,16 @@ public final class LeafBoard {
                             + (int) boards.place().yaw() + ").");
                     return 1;
                 }))
+                .then(Commands.literal("방향")
+                        // 각도 없이 — 지금 내가 보는 쪽(블록 결에 맞춤)
+                        .executes(ctx -> turn(ctx.getSource(), boards,
+                                snap(new NpcPosition(0, 0, 0, ctx.getSource().getPlayerOrException().getYRot())).yaw()))
+                        .then(Commands.literal("남쪽").executes(ctx -> turn(ctx.getSource(), boards, 0)))
+                        .then(Commands.literal("서쪽").executes(ctx -> turn(ctx.getSource(), boards, 90)))
+                        .then(Commands.literal("북쪽").executes(ctx -> turn(ctx.getSource(), boards, 180)))
+                        .then(Commands.literal("동쪽").executes(ctx -> turn(ctx.getSource(), boards, 270)))
+                        .then(Commands.argument("각도", FloatArgumentType.floatArg(-360, 360))
+                                .executes(ctx -> turn(ctx.getSource(), boards, FloatArgumentType.getFloat(ctx, "각도")))))
                 .then(Commands.literal("원래대로").executes(ctx -> {
                     boards.reset();
                     ok(ctx.getSource(), "잎 순위판을 처음 자리 " + boards.place().describe() + " (방향 "
@@ -523,6 +546,19 @@ public final class LeafBoard {
                                             + width(size) + "칸).");
                                     return 1;
                                 }))));
+    }
+
+    private static int turn(CommandSourceStack source, LeafBoard boards, float yaw) {
+        boards.turn(yaw);
+        ok(source, "잎 순위판 방향을 " + boards.place().yaw() + " 로 바꿨습니다(앞면이 " + compass(boards.place().yaw())
+                + "을 봅니다 — 그쪽에 선 사람이 정면으로 봅니다).");
+        return 1;
+    }
+
+    /** 바닐라 방향 각도 → 가장 가까운 방위. */
+    private static String compass(float yaw) {
+        String[] names = {"남쪽", "남서쪽", "서쪽", "북서쪽", "북쪽", "북동쪽", "동쪽", "남동쪽"};
+        return names[Math.round(yaw / 45F) % 8];
     }
 
     /** 받침대 너비(칸) — 배율 1 이 6칸. */
