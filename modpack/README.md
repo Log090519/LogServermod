@@ -143,3 +143,13 @@ java -jar packwiz-installer-bootstrap.jar -g -s server <pack.toml 주소>
 
 `side = "both"` 라 세 모드가 다 깔린다. 지금은 손으로 올리고 있으니 굳이 바꿀 필요는
 없지만, 클라와 서버 버전이 어긋나 접속이 막히는 사고는 이 방식이 원천적으로 막아준다.
+
+### 음성 채팅 (Simple Voice Chat, 2026-10-06)
+
+`pack/mods/simple-voice-chat.pw.toml` — 클라·서버 둘 다 필요하다. **팩과 서버의 판이 다르면 음성 연결이 안 된다**
+(게임 접속은 된다). 판을 올릴 땐 서버 `mods/` 의 jar 도 같은 날 같은 판으로 바꾼다.
+
+- 음성 포트: 패널 네트워크 탭의 **서브 포트 `play.wrd.kr:25668`**(게임은 메인 25912). 음성 채팅은 UDP 만 쓴다.
+- 서버 설정: `server/config/voicechat/voicechat-server.properties` 를 서버의 같은 경로에 올린다(`port=25668` 만,
+  나머지는 서버가 기본값으로 채운다). 서버를 켜 둔 채 고치면 되돌아가니 끈 상태에서 고칠 것.
+- 주소가 같아서 `voice_host` 는 비워 둔다. `/voicechat test <닉네임>` 이 실패하면 `voice_host=play.wrd.kr:25668`.
