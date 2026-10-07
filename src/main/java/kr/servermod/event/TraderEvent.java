@@ -6,6 +6,7 @@ import kr.servermod.database.Database;
 import kr.servermod.gui.Sounds;
 import kr.servermod.npc.NpcPosition;
 import kr.servermod.npc.PlaceConfig;
+import kr.servermod.npc.Placeable;
 import kr.servermod.pass.SeasonPassManager;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
@@ -56,13 +57,14 @@ import java.util.UUID;
  *
  * <p>규칙(10-07 사용자): <b>매시 정각마다 5% 확률</b>로 나타나고 <b>하루 최대 한 번</b>, 마감은 <b>그날 자정</b>(KST).
  * 나타나면 "떠돌이 상인이 마을에 찾아왔습니다!". 하루 내내 열려 있으니 나중에 들어온 사람에게도 들어올 때 같은 줄을 보여 준다.
- * 자리는 사용자가 정한 마을 좌표(기본값) — {@code /상인이벤트 위치} 로 옮기면 {@link PlaceConfig} 에 남는다.
+ * 자리는 사용자가 정한 마을 좌표(기본값) — {@code /상인이벤트 설치·방향} 으로 바꾸면 {@link PlaceConfig} 에 남는다
+ * (명령 한 벌은 순위판·트리와 같다 — {@link kr.servermod.npc.PlaceCommands}).
  *
  * <p>부탁 후보는 서버에 있는 도전 과제 전부(바닐라 25개). 이미 예전에 깬 사람은 바닐라 기록이 다시 생기지 않아 그날은 못 한다.
  * 상인은 바닐라 떠돌이 상인에 태그를 붙인 것이라 클라이언트 모드가 필요 없다. 진행 중인 이벤트·받은 사람·이번 시각에
  * 굴렸는지·오늘 열렸는지는 DB 라 재시작해도 이어지고, 끝난 이벤트의 상인이 닫힌 청크에 남아 있으면 다시 열릴 때 지운다.
  */
-public final class TraderEvent {
+public final class TraderEvent implements Placeable {
 
     public static final String TAG = "log_servermod_trader";
 
@@ -410,12 +412,24 @@ public final class TraderEvent {
         return LocalDate.now(KST).toString().equals(eventDay);
     }
 
+    @Override
     public NpcPosition place() {
         return place;
     }
 
-    /** 관리자가 선 자리로 옮긴다. 진행 중이면 상인도 옮긴다. */
-    public void setPlace(NpcPosition at) {
+    @Override
+    public NpcPosition defaultPlace() {
+        return DEFAULT_PLACE;
+    }
+
+    @Override
+    public void turn(float yaw) {
+        move(new NpcPosition(place.x(), place.y(), place.z(), yaw));
+    }
+
+    /** 그 자리로 옮긴다. 진행 중이면 상인도 옮긴다. */
+    @Override
+    public void move(NpcPosition at) {
 
         place = at;
         PlaceConfig.set("trader", at);

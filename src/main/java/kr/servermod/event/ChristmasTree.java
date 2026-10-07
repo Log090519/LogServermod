@@ -11,7 +11,9 @@ import kr.servermod.mixin.ItemDisplayAccessor;
 import kr.servermod.name.NameStyleManager;
 import kr.servermod.name.TitleCatalog;
 import kr.servermod.npc.NpcPosition;
+import kr.servermod.npc.PlaceCommands;
 import kr.servermod.npc.PlaceConfig;
+import kr.servermod.npc.Placeable;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.ChatFormatting;
@@ -55,13 +57,15 @@ import java.util.UUID;
  * <ul>
  *   <li>트리는 아이템 표시 엔티티에 씌운 모델 6단계({@code christmas_tree_0~5}, 그림·모양은 {@code tools/tree}) —
  *       월드 블록은 건드리지 않는다. 표시 엔티티는 누를 수 없어 아래쪽을 보이지 않는 상호작용 상자로 덮어 우클릭을 받는다.</li>
- *   <li>자리는 관리자가 {@code /트리 설치} 로 정한다(아직 받은 좌표가 없다). 방향·크기는 따로 바꾸는 명령이 있다
- *       (하나를 바꾸려다 다른 것까지 바뀌지 않게 — 10-07 순위판에서 배움). 설정 파일이라 DB 를 새로 만들어도 남는다.</li>
+ *   <li>자리는 사용자가 {@code /트리 설치} 로 세운 {@link #DEFAULT_PLACE}(10-07). 방향·크기는 따로 바꾸는 명령이 있고
+ *       (하나를 바꾸려다 다른 것까지 바뀌지 않게 — 10-07 순위판에서 배움), 명령 한 벌은 순위판·상인과 같다({@link PlaceCommands}).
+ *       설정 파일이라 DB 를 새로 만들어도 남는다.</li>
+ *   <li>{@code /트리 초기화 확인} — 기부 기록·단계·트리 칭호를 처음으로(10-07 사용자, 시험 기부를 지우려고). 자리는 그대로.</li>
  *   <li>기부는 {@link #END} 전까지. 그 뒤엔 마지막 모습 그대로 서 있고 기부만 닫힌다(시즌이 끝나면 {@code /트리 제거}).</li>
  *   <li>기부 기록은 DB — 오픈 날 DB 를 새로 만들면 0 부터. 잎을 태우는 곳이라 경제에는 좋은 쪽이다.</li>
  * </ul>
  */
-public final class ChristmasTree {
+public final class ChristmasTree implements Placeable, Placeable.Sized, Placeable.Removable {
 
     public static final String TAG = "log_servermod_tree";
     public static final String CLICK_TAG = "log_servermod_tree_click";
@@ -83,6 +87,9 @@ public final class ChristmasTree {
     /** 기부 마감 — 12월 25일이 끝날 때(KST). 시즌 1 기준, 다음 시즌에 바꾼다. */
     public static final long END = LocalDate.of(2026, 12, 26).atStartOfDay(KST).toInstant().toEpochMilli();
 
+    /** 사용자가 세운 자리(10-07 {@code /트리 설치} — 마을, 북쪽을 본다). */
+    public static final NpcPosition DEFAULT_PLACE = new NpcPosition(-100.5, 70.0, 146.5, 180F);
+
     public static final double DEFAULT_SCALE = 1.5;
     public static final double MIN_SCALE = 0.5;
     public static final double MAX_SCALE = 2.5;
@@ -97,13 +104,16 @@ public final class ChristmasTree {
 
     public enum DonateResult { DONATED, CLOSED, NOT_ENOUGH, INVALID, FAILED }
 
+    /** 초기화로 지운 것 — 기부한 사람 수·모두의 기부·뺏은 칭호 수. */
+    public record Cleared(int donors, long total, int titles) {
+    }
+
     private final Database database;
     private final CoinManager coins;
     private final NameStyleManager nameStyles;
 
     private MinecraftServer server;
-    /** null 이면 아직 안 세움. */
-    private NpcPosition place;
+    private NpcPosition place = DEFAULT_PLACE;
     private double scale = DEFAULT_SCALE;
     private boolean off;
 
@@ -140,7 +150,7 @@ public final class ChristmasTree {
             if (entity instanceof Display.ItemDisplay tree && tree.entityTags().contains(TAG)) {
                 adopt(tree, trees, treePos(place, scale));
             } else if (entity instanceof Interaction click && click.entityTags().contains(CLICK_TAG)) {
-                adopt(click, clicks, place == null ? null : new Vec3(place.x(), place.y(), place.z()));
+                adopt(click, clicks, new Vec3(place.x(), place.y(), place.z()));
             }
         });
 
@@ -152,7 +162,7 @@ public final class ChristmasTree {
 
     public void onServerStarted(MinecraftServer server) {
         this.server = server;
-        place = PlaceConfig.get("tree", null);
+        place = PlaceConfig.get("tree", DEFAULT_PLACE);
         scale = clamp(PlaceConfig.number("tree_scale", DEFAULT_SCALE));
         off = PlaceConfig.number("tree_off", 0) == 1;
         createTable();
@@ -269,6 +279,54 @@ public final class ChristmasTree {
         return DonateResult.DONATED;
     }
 
+    /** 기부한 사람 수. */
+    public int donors() {
+        try (Statement statement = database.getConnection().createStatement();
+             ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM tree_donations WHERE amount > 0")) {
+            return result.next() ? result.getInt(1) : 0;
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("트리 기부한 사람 수를 읽지 못했습니다.", e);
+            return 0;
+        }
+    }
+
+    /** 트리 칭호(첫 장식·반짝이 요정·크리스마스 천사)를 가진 수 — 한 사람이 셋이면 3. */
+    public int titleCount() {
+        int count = 0;
+        for (var title : TitleCatalog.EVENT) {
+            count += nameStyles.owners(title.id()).size();
+        }
+        return count;
+    }
+
+    /**
+     * 처음으로 — 기부 기록을 지우고(모두의 기부 0, 0단계) 트리 칭호를 모두에게서 뺏는다. 기부한 잎은 돌려주지 않는다.
+     * 자리·방향·크기는 그대로. 지운 것을 돌려준다.
+     */
+    public Cleared clearDonations() {
+
+        Cleared cleared = new Cleared(donors(), total, titleCount());
+
+        try (Statement statement = database.getConnection().createStatement()) {
+            statement.executeUpdate("DELETE FROM tree_donations");
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("트리 기부 기록을 지우지 못했습니다.", e);
+            return null;
+        }
+
+        for (var title : TitleCatalog.EVENT) {
+            for (UUID owner : nameStyles.owners(title.id())) {
+                nameStyles.revoke(owner, title.id());
+            }
+        }
+
+        total = 0;
+        previewStage = -1;
+        showStage();
+        ServerMod.LOGGER.info("크리스마스 트리 초기화 — 기부 {}명 {} 잎, 칭호 {}개", cleared.donors(), cleared.total(), cleared.titles());
+        return cleared;
+    }
+
     /** 창에 보여 줄 내 잎. */
     public long coins(ServerPlayer player) {
         return coins.getCoins(player.getUUID());
@@ -321,7 +379,7 @@ public final class ChristmasTree {
     /** 그 근처가 열려 있으면 트리·클릭 상자가 다 있는지 보고 없는 것을 세운다. 청크를 억지로 열지는 않는다. */
     private void ensure() {
 
-        if (off || place == null) {
+        if (off) {
             return;
         }
 
@@ -349,7 +407,7 @@ public final class ChristmasTree {
 
         tracked.removeIf(Entity::isRemoved);
 
-        if (off || expected == null || entity.position().distanceTo(expected) > 0.05 || !tracked.isEmpty()) {
+        if (off || entity.position().distanceTo(expected) > 0.05 || !tracked.isEmpty()) {
             entity.discard();
             return;
         }
@@ -369,26 +427,29 @@ public final class ChristmasTree {
         ensure();
     }
 
-    /** 선 자리(블록 한가운데)에 세운다. 방향은 보던 쪽을 블록 결(0·90·180·270)에 맞춘다 — 따로 바꾸려면 {@link #turn}. */
+    /** 그 자리에 세운다(꺼 뒀으면 다시 켠다). 블록 가운데·블록 결 맞춤은 {@code /트리 설치} 쪽에서 한다. */
+    @Override
     public void move(NpcPosition at) {
-        float yaw = ((Math.round(at.yaw() / 90F) * 90F) % 360 + 360) % 360;
-        place = new NpcPosition(Math.floor(at.x()) + 0.5, at.y(), Math.floor(at.z()) + 0.5, yaw);
+        place = at;
         PlaceConfig.set("tree", place);
         setOff(false);
         rebuild();
     }
 
     /** 자리는 그대로, 방향만. 준 각도는 그대로 쓴다. */
-    public boolean turn(float yaw) {
-        if (place == null) {
-            return false;
-        }
+    @Override
+    public void turn(float yaw) {
         place = new NpcPosition(place.x(), place.y(), place.z(), ((yaw % 360) + 360) % 360);
         PlaceConfig.set("tree", place);
         rebuild();
-        return true;
     }
 
+    @Override
+    public NpcPosition defaultPlace() {
+        return DEFAULT_PLACE;
+    }
+
+    @Override
     public double resize(double wanted) {
         scale = clamp(wanted);
         PlaceConfig.setNumber("tree_scale", scale);
@@ -397,6 +458,7 @@ public final class ChristmasTree {
     }
 
     /** 끈다 — 지금 열린 것은 바로, 나머지는 청크가 열릴 때 지운다. 기부는 그대로 받는다. */
+    @Override
     public void remove() {
         setOff(true);
         trees.forEach(Entity::discard);
@@ -410,14 +472,38 @@ public final class ChristmasTree {
         PlaceConfig.setNumber("tree_off", value ? 1 : 0);
     }
 
+    @Override
     public NpcPosition place() {
         return place;
     }
 
+    @Override
     public double scale() {
         return scale;
     }
 
+    @Override
+    public double minScale() {
+        return MIN_SCALE;
+    }
+
+    @Override
+    public double maxScale() {
+        return MAX_SCALE;
+    }
+
+    @Override
+    public double defaultScale() {
+        return DEFAULT_SCALE;
+    }
+
+    /** 크기 1 이 높이 3칸. */
+    @Override
+    public String sizeNote(double scale) {
+        return "높이 " + PlaceCommands.number(3 * scale) + "칸";
+    }
+
+    @Override
     public boolean isOff() {
         return off;
     }
@@ -427,7 +513,7 @@ public final class ChristmasTree {
     }
 
     private static Vec3 treePos(NpcPosition at, double scale) {
-        return at == null ? null : new Vec3(at.x(), at.y() + MODEL_UP * scale, at.z());
+        return new Vec3(at.x(), at.y() + MODEL_UP * scale, at.z());
     }
 
     public static ItemStack model(int stage) {

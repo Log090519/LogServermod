@@ -2,6 +2,7 @@ package kr.servermod.dev;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.ParseResults;
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.coin.LeafBoard;
@@ -9,6 +10,7 @@ import kr.servermod.event.ChristmasTree;
 import kr.servermod.event.TraderEvent;
 import kr.servermod.event.TraderEventGui;
 import kr.servermod.npc.NpcPosition;
+import kr.servermod.npc.PlaceCommands;
 import kr.servermod.mixin.ItemDisplayAccessor;
 import kr.servermod.mixin.TextDisplayAccessor;
 import kr.servermod.enchant.ModItems;
@@ -68,6 +70,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -699,11 +702,42 @@ public final class SelfTest {
         report.check("미리보기는 그 단계 모델을 잠깐 보여 줌", treeModel(shown).equals("log_servermod:christmas_tree_0"));
         tree.preview(tree.stage());
 
+        // 초기화 — 시험 DB 의 기부도 같이 지워진다(그래서 다음 시험에서도 단계 오르기를 본다)
+        ChristmasTree.Cleared cleared = tree.clearDonations();
+        report.check("초기화 — 기부 기록·단계·트리 칭호가 처음으로, 세워 둔 트리는 0단계 모델",
+                cleared != null && cleared.donors() >= 1 && tree.total() == 0 && tree.stage() == 0 && tree.donated(id) == 0
+                        && TitleCatalog.EVENT.stream().allMatch(title -> styles.owners(title.id()).isEmpty())
+                        && treeModel(shown).equals("log_servermod:christmas_tree_0"));
+
+        // 자리 명령 한 벌 — 셋 다 같은 이름이 먹어야 한다(10-07 "명령어마다 계속 바뀌니까")
+        List<String> same = List.of("순위판", "트리", "상인이벤트").stream()
+                .flatMap(root -> List.of(" 정보", " 설치", " 방향", " 방향 북쪽", " 방향 36.5", " 원래대로").stream()
+                        .map(sub -> root + sub))
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+        same.addAll(List.of("순위판 크기 0.5", "트리 크기 1.5", "순위판 제거", "트리 제거", "트리 미리보기 3",
+                "트리 초기화", "트리 초기화 확인", "상인이벤트 시작", "상인이벤트 끝"));
+        List<String> broken = same.stream().filter(line -> !parses(source, line)).toList();
+        report.check("순위판·트리·상인이벤트 모두 정보·설치·방향·원래대로, 크기·제거는 순위판·트리"
+                + (broken.isEmpty() ? "" : " — 안 먹는 것: " + broken), broken.isEmpty());
+        report.check("상인은 크기·제거가 없음(상인이벤트 크기·제거는 안 먹음)",
+                !parses(source, "상인이벤트 크기 1") && !parses(source, "상인이벤트 제거"));
+
+        report.check("답 모양 — 방향 \"36.5(남서쪽)\"·\"180.0(북쪽)\", 크기 \"3\"·\"0.25\", 설치는 블록 가운데·블록 결",
+                PlaceCommands.yaw(36.5F).equals("36.5(남서쪽)") && PlaceCommands.yaw(-180F).equals("180.0(북쪽)")
+                        && PlaceCommands.number(3.0).equals("3") && PlaceCommands.number(0.25).equals("0.25")
+                        && PlaceCommands.standing(-100.3, 70, 146.9, 172).equals(new NpcPosition(-100.5, 70, 146.5, 180)));
+
         shown.discard();
         for (Title title : TitleCatalog.EVENT) {
             styles.revoke(id, title.id());
         }
         return report.finish("트리");
+    }
+
+    /** 이 명령 줄이 끝까지 먹고 실행할 것이 있는지 — 실행은 하지 않는다. */
+    private static boolean parses(CommandSourceStack source, String line) {
+        ParseResults<CommandSourceStack> parse = source.getServer().getCommands().getDispatcher().parse(line, source);
+        return !parse.getReader().canRead() && parse.getExceptions().isEmpty() && parse.getContext().getCommand() != null;
     }
 
     private static String treeModel(Display.ItemDisplay tree) {

@@ -1,8 +1,6 @@
 package kr.servermod.coin;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.DoubleArgumentType;
-import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.math.Transformation;
 import kr.servermod.ServerMod;
 import kr.servermod.mixin.DisplayAccessor;
@@ -11,7 +9,9 @@ import kr.servermod.mixin.TextDisplayAccessor;
 import kr.servermod.name.NameStyleManager;
 import kr.servermod.name.TitleCatalog;
 import kr.servermod.npc.NpcPosition;
+import kr.servermod.npc.PlaceCommands;
 import kr.servermod.npc.PlaceConfig;
+import kr.servermod.npc.Placeable;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -24,7 +24,6 @@ import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.util.Brightness;
 import net.minecraft.world.entity.Display;
@@ -53,6 +52,7 @@ import java.util.UUID;
  *       그림은 {@code tools/leafboard}). 받침대 앞에 고정이라 글자는 보는 사람을 따라 돌지 않는다.</li>
  *   <li>크기는 배율 하나로 받침대·글자를 같이 줄이고 키운다. 처음 6칸 너비(배율 1)로 세웠더니 정자 기둥과 화분 선반을
  *       덮어 "너무 크다"(10-07) → 기본 {@link #DEFAULT_SCALE}(너비 3칸), {@code /순위판 크기} 로 게임 안에서 바꾼다.</li>
+ *   <li>관리자 명령(설치·방향·크기·원래대로·제거·정보)은 트리·떠돌이 상인과 같은 한 벌 — {@link PlaceCommands}.</li>
  *   <li>방향은 블록 결(0·90·180·270)에 맞춘다 — 사용자가 준 36.5 그대로 세웠더니 건물과 비스듬히 어긋났다.</li>
  *   <li>자리·크기는 설정 파일({@link PlaceConfig} "leaf_board", "leaf_board_scale") — 오픈 날 DB 를 새로 만들어도 남는다.
  *       그 근처가 열려 있으면 5초마다 둘 다 있는지 보고 없으면 세운다. 자리에서 벗어난 것·남는 것은 청크가 열릴 때 지운다.</li>
@@ -60,7 +60,7 @@ import java.util.UUID;
  *       {@link #CROWN_MINUTES}분 내리 1위면 그 사람에게 넘어간다(잔고가 엎치락뒤치락할 때 알림이 쏟아지지 않게).</li>
  * </ul>
  */
-public final class LeafBoard {
+public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Removable {
 
     public static final String TAG = "log_servermod_leaf_board";
     public static final String STAND_TAG = "log_servermod_leaf_board_stand";
@@ -247,11 +247,12 @@ public final class LeafBoard {
     }
 
     /**
-     * 관리자가 선 자리로 옮긴다(꺼 뒀으면 다시 켠다). 블록 한가운데에, 방향은 보던 쪽을 블록 결에 맞춘다.
+     * 그 자리로 옮긴다(꺼 뒀으면 다시 켠다). 블록 가운데·블록 결 맞춤은 {@code /순위판 설치} 쪽에서 한다.
      * 옛 자리의 것은 지금 열려 있으면 바로, 아니면 그 청크가 열릴 때 지워진다(자리가 달라서).
      */
+    @Override
     public void move(NpcPosition at) {
-        place = snap(new NpcPosition(Math.floor(at.x()) + 0.5, at.y(), Math.floor(at.z()) + 0.5, at.yaw()));
+        place = at;
         PlaceConfig.set("leaf_board", place);
         setOff(false);
         rebuild();
@@ -261,28 +262,32 @@ public final class LeafBoard {
      * 자리는 그대로 두고 방향만 바꾼다(10-07 사용자 "방향 설정 어디갔어" — 설치는 서 있는 자리로 옮겨 버려서
      * 방향만 바꿀 길이 없었다). 직접 준 각도는 블록 결에 맞추지 않고 그대로 쓴다.
      */
+    @Override
     public void turn(float yaw) {
         place = new NpcPosition(place.x(), place.y(), place.z(), ((yaw % 360) + 360) % 360);
         PlaceConfig.set("leaf_board", place);
         rebuild();
     }
 
-    /** 사용자가 정해 준 자리({@link #DEFAULT_PLACE})로 되돌린다 — 실수로 설치했을 때(10-07). */
-    public void reset() {
-        move(DEFAULT_PLACE);
+    /** 원래대로 돌아갈 자리 — 실수로 설치했을 때(10-07). */
+    @Override
+    public NpcPosition defaultPlace() {
+        return DEFAULT_PLACE;
     }
 
     /** 끈다 — 지금 열린 것은 바로, 나머지는 청크가 열릴 때 지운다. 다시 세우려면 설치·원래대로. */
-    public int remove() {
+    @Override
+    public void remove() {
         setOff(true);
-        texts.removeIf(Entity::isRemoved);
-        stands.removeIf(Entity::isRemoved);
-        int removed = texts.size() + stands.size();
         texts.forEach(Entity::discard);
         stands.forEach(Entity::discard);
         texts.clear();
         stands.clear();
-        return removed;
+    }
+
+    @Override
+    public boolean isOff() {
+        return off;
     }
 
     private void setOff(boolean value) {
@@ -291,6 +296,7 @@ public final class LeafBoard {
     }
 
     /** 크기를 바꾼다(받침대와 글자를 같이). 범위 밖이면 끝값으로. */
+    @Override
     public double resize(double wanted) {
         scale = clampScale(wanted);
         PlaceConfig.setNumber("leaf_board_scale", scale);
@@ -306,12 +312,35 @@ public final class LeafBoard {
         ensure();
     }
 
+    @Override
     public NpcPosition place() {
         return place;
     }
 
+    @Override
     public double scale() {
         return scale;
+    }
+
+    @Override
+    public double minScale() {
+        return MIN_SCALE;
+    }
+
+    @Override
+    public double maxScale() {
+        return MAX_SCALE;
+    }
+
+    @Override
+    public double defaultScale() {
+        return DEFAULT_SCALE;
+    }
+
+    /** 받침대 너비 — 배율 1 이 6칸. */
+    @Override
+    public String sizeNote(double scale) {
+        return "너비 " + PlaceCommands.number(6 * scale) + "칸";
     }
 
     /** 시험 — 가짜 플레이어 옆 청크는 ENTITY_LOAD 가 안 와서 직접 맡긴다. 맡은 순위판은 1분마다 글자가 바뀐다. */
@@ -496,77 +525,13 @@ public final class LeafBoard {
     // 명령
     // =========================
 
+    /** /순위판 — 관리자 전용. 맨 명령은 정보. 하위 명령은 트리·떠돌이 상인과 같다({@link PlaceCommands}). */
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, LeafBoard boards) {
 
-        dispatcher.register(Commands.literal("순위판")
+        PlaceCommands commands = new PlaceCommands("잎 순위판", "순위판", boards, List::of);
+
+        dispatcher.register(commands.attach(Commands.literal("순위판")
                 .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
-                .executes(ctx -> {
-                    NpcPosition at = boards.place();
-                    ok(ctx.getSource(), "잎 순위판" + (boards.off ? "(꺼짐)" : "") + ": " + at.describe() + " · 방향 "
-                            + at.yaw() + " · 크기 " + boards.scale() + " (너비 약 " + width(boards.scale()) + "칸)");
-                    ok(ctx.getSource(), "방향: /순위판 방향 <남쪽|서쪽|북쪽|동쪽|각도> (각도 없이 치면 내가 보는 쪽)");
-                    ok(ctx.getSource(), "옮기기: 그 자리에서 앞면이 볼 쪽을 보고 /순위판 설치 · 처음 자리로: /순위판 원래대로");
-                    ok(ctx.getSource(), "크기: /순위판 크기 <" + MIN_SCALE + "~" + MAX_SCALE + "> · 치우기: /순위판 제거");
-                    return 1;
-                })
-                .then(Commands.literal("설치").executes(ctx -> {
-                    ServerPlayer player = ctx.getSource().getPlayerOrException();
-                    boards.move(new NpcPosition(player.getX(), player.getY(), player.getZ(), player.getYRot()));
-                    ok(ctx.getSource(), "잎 순위판을 " + boards.place().describe() + " 로 옮겼습니다(방향 "
-                            + (int) boards.place().yaw() + ").");
-                    return 1;
-                }))
-                .then(Commands.literal("방향")
-                        // 각도 없이 — 지금 내가 보는 쪽(블록 결에 맞춤)
-                        .executes(ctx -> turn(ctx.getSource(), boards,
-                                snap(new NpcPosition(0, 0, 0, ctx.getSource().getPlayerOrException().getYRot())).yaw()))
-                        .then(Commands.literal("남쪽").executes(ctx -> turn(ctx.getSource(), boards, 0)))
-                        .then(Commands.literal("서쪽").executes(ctx -> turn(ctx.getSource(), boards, 90)))
-                        .then(Commands.literal("북쪽").executes(ctx -> turn(ctx.getSource(), boards, 180)))
-                        .then(Commands.literal("동쪽").executes(ctx -> turn(ctx.getSource(), boards, 270)))
-                        .then(Commands.argument("각도", FloatArgumentType.floatArg(-360, 360))
-                                .executes(ctx -> turn(ctx.getSource(), boards, FloatArgumentType.getFloat(ctx, "각도")))))
-                .then(Commands.literal("원래대로").executes(ctx -> {
-                    boards.reset();
-                    ok(ctx.getSource(), "잎 순위판을 처음 자리 " + boards.place().describe() + " (방향 "
-                            + (int) boards.place().yaw() + ")로 되돌렸습니다. 다른 곳에 세웠던 것은 지워집니다.");
-                    return 1;
-                }))
-                .then(Commands.literal("제거").executes(ctx -> {
-                    int removed = boards.remove();
-                    ok(ctx.getSource(), "잎 순위판을 껐습니다" + (removed > 0 ? "" : "(멀리 있는 것은 그 근처가 열릴 때 지워집니다)")
-                            + ". 다시 세우려면 /순위판 설치 또는 /순위판 원래대로");
-                    return 1;
-                }))
-                .then(Commands.literal("크기")
-                        .then(Commands.argument("배율", DoubleArgumentType.doubleArg(MIN_SCALE, MAX_SCALE))
-                                .executes(ctx -> {
-                                    double size = boards.resize(DoubleArgumentType.getDouble(ctx, "배율"));
-                                    ok(ctx.getSource(), "잎 순위판 크기를 " + size + " 로 바꿨습니다(너비 약 "
-                                            + width(size) + "칸).");
-                                    return 1;
-                                }))));
-    }
-
-    private static int turn(CommandSourceStack source, LeafBoard boards, float yaw) {
-        boards.turn(yaw);
-        ok(source, "잎 순위판 방향을 " + boards.place().yaw() + " 로 바꿨습니다(앞면이 " + compass(boards.place().yaw())
-                + "을 봅니다 — 그쪽에 선 사람이 정면으로 봅니다).");
-        return 1;
-    }
-
-    /** 바닐라 방향 각도 → 가장 가까운 방위. */
-    private static String compass(float yaw) {
-        String[] names = {"남쪽", "남서쪽", "서쪽", "북서쪽", "북쪽", "북동쪽", "동쪽", "남동쪽"};
-        return names[Math.round(yaw / 45F) % 8];
-    }
-
-    /** 받침대 너비(칸) — 배율 1 이 6칸. */
-    private static String width(double scale) {
-        return String.format("%.1f", 6 * scale);
-    }
-
-    private static void ok(CommandSourceStack source, String text) {
-        source.sendSuccess(() -> Component.literal(text).withStyle(ChatFormatting.GREEN), false);
+                .executes(ctx -> commands.info(ctx.getSource()))));
     }
 }
