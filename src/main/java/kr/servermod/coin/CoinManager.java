@@ -9,13 +9,29 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 public class CoinManager {
 
     private final Database database;
 
+    /** 잎이 바뀐 뒤 부른다 — 접속 중이면 클라이언트에 새 잎을 보낸다({@link CoinsPayload}). */
+    private Consumer<UUID> onChange = uuid -> {
+    };
+
     public CoinManager(Database database) {
         this.database = database;
+    }
+
+    public void onChange(Consumer<UUID> listener) {
+        this.onChange = listener;
+    }
+
+    private boolean changed(UUID uuid, boolean success) {
+        if (success) {
+            onChange.accept(uuid);
+        }
+        return success;
     }
 
     /** 플레이어의 코인 조회. 조회 실패 시 0 을 반환한다. */
@@ -134,7 +150,7 @@ public class CoinManager {
         try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
             statement.setLong(1, amount);
             statement.setString(2, uuid.toString());
-            return statement.executeUpdate() > 0;
+            return changed(uuid, statement.executeUpdate() > 0);
         } catch (SQLException e) {
             ServerMod.LOGGER.error("코인 추가 실패: {} (+{})", uuid, amount, e);
             return false;
@@ -154,7 +170,7 @@ public class CoinManager {
             statement.setString(2, uuid.toString());
             statement.setLong(3, amount);
 
-            return statement.executeUpdate() > 0;
+            return changed(uuid, statement.executeUpdate() > 0);
 
         } catch (SQLException e) {
             ServerMod.LOGGER.error("코인 차감 실패: {} (-{})", uuid, amount, e);
@@ -169,7 +185,7 @@ public class CoinManager {
         try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
             statement.setLong(1, amount);
             statement.setString(2, uuid.toString());
-            return statement.executeUpdate() > 0;
+            return changed(uuid, statement.executeUpdate() > 0);
         } catch (SQLException e) {
             ServerMod.LOGGER.error("코인 설정 실패: {} (={})", uuid, amount, e);
             return false;

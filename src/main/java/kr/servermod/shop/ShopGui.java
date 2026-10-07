@@ -8,7 +8,6 @@ import kr.servermod.gui.Sounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Items;
 
 import java.util.List;
@@ -46,10 +45,9 @@ public final class ShopGui implements GuiPage {
         gui.set(SLOT_SELL, GuiItems.of(Items.GOLD_INGOT,
                 GuiItems.text("판매", ChatFormatting.YELLOW)));
 
+        // 다른 단추처럼 이름만(10-07 사용자: 가공 설명 지우기)
         gui.set(SLOT_PROCESS, GuiItems.of(ModItems.ENCHANT_STONE,
-                GuiItems.text("가공", ChatFormatting.LIGHT_PURPLE),
-                List.of(GuiItems.blank(),
-                        GuiItems.gray("강화석을 가공된 강화석으로 바꿉니다"))));
+                GuiItems.text("가공", ChatFormatting.LIGHT_PURPLE)));
 
         gui.set(SLOT_CLOSE, GuiItems.of(Items.BARRIER,
                 GuiItems.text("닫기", ChatFormatting.RED)));
@@ -115,8 +113,8 @@ public final class ShopGui implements GuiPage {
                             GuiItems.blank(),
                             GuiItems.gray("가공된 강화석은 더 좋은 결과가 잘 나옵니다"))));
 
-            gui.set(SLOT_CONFIRM, GuiItems.of(
-                    Items.WOOL.pick(hasStone && hasCoins ? DyeColor.LIME : DyeColor.GRAY),
+            // 모루(10-07 사용자) — 할 수 있는지는 글자 색(초록/회색)으로
+            gui.set(SLOT_CONFIRM, GuiItems.of(Items.ANVIL,
                     GuiItems.text("가공하기", hasStone && hasCoins
                             ? ChatFormatting.GREEN : ChatFormatting.GRAY)));
 

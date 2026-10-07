@@ -21,6 +21,9 @@
     "ServerPlayerTabNameMixin",
     "TextDisplayAccessor"
   ],
+  "client": [
+    "AbstractContainerScreenAccessor"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

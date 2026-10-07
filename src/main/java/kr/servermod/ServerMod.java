@@ -2,6 +2,7 @@ package kr.servermod;
 
 import kr.servermod.coin.CoinCommand;
 import kr.servermod.coin.CoinManager;
+import kr.servermod.coin.CoinsPayload;
 import kr.servermod.coin.LeafBoard;
 import kr.servermod.event.ChristmasTree;
 import kr.servermod.event.ChristmasTreeCommand;
@@ -49,6 +50,8 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -80,6 +83,9 @@ public class ServerMod implements ModInitializer {
     private final ReturnScrollManager returnScrolls = new ReturnScrollManager();
     private final PlotWorldManager plotWorld = new PlotWorldManager(database, coinManager);
 
+    /** 떠 있는 서버 — 잎이 바뀌었을 때 접속 중인 사람을 찾으려고. */
+    private MinecraftServer server;
+
     @Override
     public void onInitialize() {
         LOGGER.info("ServerMod 초기화 시작");
@@ -93,6 +99,8 @@ public class ServerMod implements ModInitializer {
         PlotWorldGenerator.register();
         // 서버 → 클라 "이 사람 날개" 알림. 양쪽이 같은 이름표를 알아야 해서 여기서 등록한다
         PayloadTypeRegistry.clientboundPlay().register(WingsPayload.TYPE, WingsPayload.CODEC);
+        // 서버 → 클라 "내 잎" — 인벤토리 화면 위에 띄운다(클라이언트 CoinsHud)
+        PayloadTypeRegistry.clientboundPlay().register(CoinsPayload.TYPE, CoinsPayload.CODEC);
         // 클라 → 서버 "시즌패스 창 열어 줘"(인벤토리 단추). 받는 쪽은 아래 서버 전용 부분에서 건다
         PayloadTypeRegistry.serverboundPlay().register(OpenPassPayload.TYPE, OpenPassPayload.CODEC);
 
@@ -127,6 +135,7 @@ public class ServerMod implements ModInitializer {
 
         // 부지는 월드가 준비된 뒤에야 경계 블록을 놓을 수 있다
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            this.server = server;
             plotManager.onServerStarted(server);
             plotWorld.onServerStarted(server);
             auctionManager.onServerStarted(server);
@@ -205,10 +214,19 @@ public class ServerMod implements ModInitializer {
             }
         });
 
-        // 접속 시 플레이어 레코드 확보 + 이름 갱신 (레거시 PlayerListener 와 동일한 역할)
+        // 접속 시 플레이어 레코드 확보 + 이름 갱신 (레거시 PlayerListener 와 동일한 역할). 내 잎도 한 번 보낸다
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             var nameAndId = handler.getPlayer().nameAndId();
             coinManager.createPlayer(nameAndId.id(), nameAndId.name());
+            sendCoins(handler.getPlayer());
+        });
+
+        // 잎이 바뀔 때마다(판매·구매·퀘스트·기부·관리자 명령 — 전부 CoinManager 를 지난다) 접속 중이면 새 잎을 보낸다
+        coinManager.onChange(uuid -> {
+            ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(uuid);
+            if (player != null) {
+                sendCoins(player);
+            }
         });
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
@@ -230,5 +248,12 @@ public class ServerMod implements ModInitializer {
         });
 
         LOGGER.info("ServerMod 초기화 완료");
+    }
+
+    /** 이 사람 클라이언트에 지금 잎을 보낸다. 우리 모드가 없는 클라이언트(받을 수 없음)면 건너뛴다. */
+    private void sendCoins(ServerPlayer player) {
+        if (ServerPlayNetworking.canSend(player, CoinsPayload.TYPE)) {
+            ServerPlayNetworking.send(player, new CoinsPayload(coinManager.getCoins(player.getUUID())));
+        }
     }
 }

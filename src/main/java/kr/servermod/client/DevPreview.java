@@ -63,7 +63,7 @@ import java.util.function.Consumer;
  *   <li>{@code tree} — 크리스마스 트리 0~5단계 정면, 5단계 비스듬히·가까이·밤({@code tree_*.png})</li>
  *   <li>{@code head} — 머리 장식 넷을 마네킹 넷에 씌워 한 줄로, 하나씩 앞·옆·뒤·비스듬히, 밤(빛나는 왕관·코),
  *       내 머리에 쓴 3인칭, 가방 아이콘({@code head_*.png})</li>
- *   <li>{@code gui} — 겨울 창 꾸미기: 핫바, 6줄·3줄 상자, 화로, 제작대, 인벤토리({@code gui_*.png})</li>
+ *   <li>{@code gui} — 겨울 창 꾸미기: 핫바, 6줄·3줄 상자, 화로, 제작대, 인벤토리(위에 내 잎 칸)({@code gui_*.png})</li>
  * </ul>
  *
  * 스크린샷은 {@code run/screenshots/} 에 쌓이고, 다 찍으면 게임을 끈다. 혼자 하는 월드라 서버 기능(날개 알림·
@@ -503,6 +503,8 @@ final class DevPreview {
             if (minecraft.player.isDeadOrDying()) {
                 minecraft.player.respawn();
             }
+            // 인벤토리 위 내 잎 — 혼자 월드엔 서버가 안 알려 줘서 직접
+            CoinsHud.preview(14_000);
             onServer(minecraft, player -> {
                 command(player, "gamemode survival " + player.getName().getString());
                 Item[] hotbar = {Items.DIAMOND_SWORD, Items.IRON_PICKAXE, ModItems.CANDY_CANE, Items.BREAD,
