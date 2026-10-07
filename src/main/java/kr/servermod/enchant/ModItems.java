@@ -165,6 +165,33 @@ public final class ModItems {
                     "몇 번이든 쓸 수 있습니다."));
 
     // =========================
+    // 시즌패스 머리 장식 — 손에 드는 것과 같이 받은 사람에게 귀속된다(kr.servermod.pass.WinterHead)
+    //
+    // 상점 머리 꾸미기와 같은 방식(asset 없는 머리 장착 → 아이템 모델을 머리에 그린다). 그림은 tools/winterhead.
+    // 상점 왕관·귀 머리띠와 모양부터 다르다 — 얼음 고리 왕관, 귀가 아니라 뿔(사용자 취향: 상점 것과 같은 종류면 모양부터 다르게).
+    // =========================
+
+    public static final Item SANTA_HAT = register(
+            "santa_hat", multicolor("산타 모자", 0xFF6A6A, 0xFFFFFF),
+            new Item.Properties().equippable(EquipmentSlot.HEAD), 1,
+            List.of("끝이 뒤로 늘어진 빨간 고깔 모자.", "흰 털 방울이 달려 있습니다."));
+
+    public static final Item POMPOM_BEANIE = register(
+            "pompom_beanie", multicolor("방울 털모자", 0x8FB0FF, 0xFFFFFF),
+            new Item.Properties().equippable(EquipmentSlot.HEAD), 1,
+            List.of("다이아몬드 무늬 띠를 두른 털모자.", "정수리에 커다란 털 방울."));
+
+    public static final Item REINDEER_HEADBAND = register(
+            "reindeer_headband", Component.literal("루돌프 머리띠").withStyle(style -> style.withColor(0xE0A670)),
+            new Item.Properties().equippable(EquipmentSlot.HEAD), 1,
+            List.of("갈래진 뿔과 금방울이 달린 머리띠.", "쓰면 코끝에 빨간 불이 켜집니다."));
+
+    public static final Item SNOWFLAKE_CROWN = register(
+            "snowflake_crown", multicolor("눈꽃 왕관", 0xBFE6FF, 0xFFFFFF, 0x9FD4FF),
+            new Item.Properties().equippable(EquipmentSlot.HEAD), 1,
+            List.of("고드름과 눈꽃으로 엮은 얼음 왕관.", "어둠 속에서도 은은하게 빛납니다."));
+
+    // =========================
     // 발자국 부적 — 걸을 때 발밑에 파티클
     //
     // 설정(무슨 파티클인지, 켜졌는지)은 부적 자체에 담는다(CUSTOM_DATA). 그래서 남에게
@@ -244,7 +271,7 @@ public final class ModItems {
         registerCreativeTab();
 
         ServerMod.LOGGER.info("아이템을 등록했습니다: 강화석 3종, 바람개비 {}종, 머리 코스메틱 {}종, "
-                + "지팡이 2종, 시즌패스 손에 드는 것 3종, 발자국 부적, 강화 망치, 귀환 주문서, 경험치 병.",
+                + "지팡이 2종, 시즌패스 손에 드는 것 3종·머리 장식 4종, 발자국 부적, 강화 망치, 귀환 주문서, 경험치 병.",
                 PINWHEELS.size(), 3 + ANIMAL_EARS.size());
     }
 

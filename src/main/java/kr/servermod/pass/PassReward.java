@@ -82,7 +82,7 @@ public sealed interface PassReward {
         }
     }
 
-    /** 겨울 꾸미기 — 발도장 · 오라 · 입장 연출 · 등 날개 · 손에 드는 것. 패스 창의 "겨울 꾸미기"에서 켠다(꺼낸다). */
+    /** 겨울 꾸미기 — 발도장 · 오라 · 입장 연출 · 등 날개 · 손에 드는 것 · 머리 장식. 패스 창의 "겨울 꾸미기"에서 켠다(꺼낸다). */
     record Effect(WinterCosmetics.Kind kind, String id) implements PassReward {
 
         public WinterCosmetic cosmetic() {
@@ -92,9 +92,9 @@ public sealed interface PassReward {
         @Override
         public Component label() {
 
-            // 손에 드는 것은 아이템 이름(색 포함)만으로 충분하다 — "손에 드는 것 사탕 지팡이"는 어색하다
-            if (cosmetic() instanceof WinterHeld held) {
-                return new ItemStack(held.item()).getHoverName();
+            // 아이템인 것은 아이템 이름(색 포함)만으로 충분하다 — "손에 드는 것 사탕 지팡이"는 어색하다
+            if (cosmetic() instanceof WinterItem item) {
+                return new ItemStack(item.item()).getHoverName();
             }
 
             return Component.literal(kind.displayName() + " ").withStyle(ChatFormatting.WHITE)
@@ -107,7 +107,7 @@ public sealed interface PassReward {
         }
     }
 
-    /** 그림을 그려야 하는 한정 꾸미기(머리 장식) — 다음 패치에서 채운다. */
+    /** 아직 만들지 않은 보상 — 받기가 잠긴다. 시즌 1 은 다 채웠다(머리 장식 10-07). 다음 시즌 표를 미리 짤 때 쓴다. */
     record Soon(String name, Item icon) implements PassReward {
 
         @Override

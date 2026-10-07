@@ -1,0 +1,4 @@
+textures/
+model/
+preview_*
+!preview_ingame.png

@@ -27,6 +27,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
@@ -50,6 +54,8 @@ import java.util.function.Consumer;
  *       ({@code held_*.png}, {@code snowman_*.png}), 생존 인벤토리의 시즌패스 단추와 레시피북을 연 모습({@code pass_button*.png})</li>
  *   <li>{@code board} — C자 받침대에 끼운 잎 순위판(예시 10명)을 앞·비스듬히({@code board_front/side.png})</li>
  *   <li>{@code tree} — 크리스마스 트리 0~5단계 정면, 5단계 비스듬히·가까이·밤({@code tree_*.png})</li>
+ *   <li>{@code head} — 머리 장식 넷을 마네킹 넷에 씌워 한 줄로, 하나씩 앞·옆·뒤·비스듬히, 밤(빛나는 왕관·코),
+ *       내 머리에 쓴 3인칭, 가방 아이콘({@code head_*.png})</li>
  * </ul>
  *
  * 스크린샷은 {@code run/screenshots/} 에 쌓이고, 다 찍으면 게임을 끈다. 혼자 하는 월드라 서버 기능(날개 알림·
@@ -93,6 +99,8 @@ final class DevPreview {
             boardSteps();
         } else if (MODE.equals("tree")) {
             treeSteps();
+        } else if (MODE.equals("head")) {
+            headSteps();
         } else if (MODE.equals("held")) {
             heldSteps();
             // 진짜 서버처럼 등록한다 — 안 그러면 지난 미리보기가 남긴 눈사람이 월드에 저장된 채 다시 나와
@@ -364,6 +372,126 @@ final class DevPreview {
                         "time set noon");
             });
         }));
+    }
+
+    // =========================
+    // 머리 장식
+    // =========================
+
+    private static final String PREVIEW_TAG = "log_servermod_preview";
+    private static final Item[] HEADS = {ModItems.SANTA_HAT, ModItems.POMPOM_BEANIE, ModItems.REINDEER_HEADBAND,
+            ModItems.SNOWFLAKE_CROWN};
+    private static final String[] HEAD_NAMES = {"santa_hat", "pompom_beanie", "reindeer_headband", "snowflake_crown"};
+    /** 마네킹 사이 간격(칸) — 발판 가로 -4~4 안에 넷. */
+    private static final double HEAD_GAP = 1.6;
+    /** 마네킹 줄은 발판 가운데에서 앞(남쪽) 3칸. */
+    private static final double HEAD_ROW = 3;
+
+    private static double headX(int index) {
+        return stageX + (index - (HEADS.length - 1) / 2.0) * HEAD_GAP;
+    }
+
+    private static void headSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            if (minecraft.player.isDeadOrDying()) {
+                minecraft.player.respawn();
+            }
+            onServer(minecraft, player -> command(player, "gamemode creative " + player.getName().getString()));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+
+        // 앞 3칸에 마네킹 넷 — 이쪽(북쪽)을 보게, 하나씩 머리 장식을 씌운다
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 8, "head_row.png", minecraft -> {
+            hideHud(minecraft, true);
+            onServer(minecraft, player -> {
+                ServerLevel level = player.level();
+                level.getEntitiesOfClass(Entity.class, player.getBoundingBox().inflate(48),
+                        each -> each.entityTags().contains(PREVIEW_TAG)).forEach(Entity::discard);
+                stageX = player.getX();
+                stageY = player.getY();
+                stageZ = player.getZ();
+                for (int i = 0; i < HEADS.length; i++) {
+                    Mannequin mannequin = EntityTypes.MANNEQUIN.create(level, EntitySpawnReason.COMMAND);
+                    mannequin.snapTo(headX(i), stageY, stageZ + HEAD_ROW, 180, 0);
+                    mannequin.setYHeadRot(180);
+                    mannequin.setYBodyRot(180);
+                    mannequin.setItemSlot(EquipmentSlot.HEAD, new ItemStack(HEADS[i]));
+                    mannequin.addTag(PREVIEW_TAG);
+                    level.addFreshEntity(mannequin);
+                }
+                player.teleportTo(stageX, stageY, stageZ - 1);
+            });
+            minecraft.player.setYRot(0);
+        }));
+
+        // 하나씩 가까이 — 앞(1.5칸), 왼쪽 옆, 뒤, 왼쪽 앞 비스듬히. 눈높이가 마네킹 머리보다 조금 낮아 살짝 올려다본다
+        for (int i = 0; i < HEADS.length; i++) {
+            int index = i;
+            String name = HEAD_NAMES[i];
+            STEPS.add(new Step(25, CameraType.FIRST_PERSON, -6, "head_" + name + "_front.png",
+                    minecraft -> lookAt(minecraft, headX(index), stageZ + HEAD_ROW - 1.5, 0)));
+            STEPS.add(new Step(25, CameraType.FIRST_PERSON, -6, "head_" + name + "_side.png",
+                    minecraft -> lookAt(minecraft, headX(index) - 1.5, stageZ + HEAD_ROW, -90)));
+            STEPS.add(new Step(25, CameraType.FIRST_PERSON, -6, "head_" + name + "_back.png",
+                    minecraft -> lookAt(minecraft, headX(index), stageZ + HEAD_ROW + 1.5, 180)));
+            STEPS.add(new Step(25, CameraType.FIRST_PERSON, 12, "head_" + name + "_angle.png",
+                    minecraft -> lookAt(minecraft, headX(index) - 1.1, stageZ + HEAD_ROW - 1.1, -45)));
+        }
+
+        // 밤 — 눈꽃 왕관과 루돌프 코가 스스로 빛나는지
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 4, "head_night.png", minecraft -> {
+            lookAt(minecraft, stageX, stageZ - 0.5, 0);
+            onServer(minecraft, player -> command(player, "time set midnight"));
+        }));
+
+        // 내 머리에 쓴 모습(3인칭 앞) — 진짜 플레이어 모델
+        for (int i = 0; i < HEADS.length; i++) {
+            Item head = HEADS[i];
+            STEPS.add(new Step(30, CameraType.THIRD_PERSON_FRONT, 0, "head_" + HEAD_NAMES[i] + "_worn.png", minecraft -> {
+                lookAt(minecraft, stageX, stageZ - 2, 180);
+                onServer(minecraft, player -> {
+                    command(player, "time set noon");
+                    player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(head));
+                });
+            }));
+        }
+
+        // 가방 화면 — 칸에 놓인 아이콘(생존이어야 생존 인벤토리가 뜬다)
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            command(player, "gamemode survival " + player.getName().getString());
+            player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+            for (int i = 0; i < HEADS.length; i++) {
+                player.getInventory().setItem(i, new ItemStack(HEADS[i]));
+            }
+        })));
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "head_gui.png",
+                minecraft -> minecraft.gui.setScreen(new InventoryScreen(minecraft.player))));
+
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            minecraft.gui.setScreen(null);
+            hideHud(minecraft, false);
+            onServer(minecraft, player -> {
+                player.level().getEntitiesOfClass(Entity.class, player.getBoundingBox().inflate(48),
+                        each -> each.entityTags().contains(PREVIEW_TAG)).forEach(Entity::discard);
+                for (int i = 0; i < HEADS.length; i++) {
+                    player.getInventory().setItem(i, ItemStack.EMPTY);
+                }
+                player.teleportTo(stageX, stageY, stageZ);
+                command(player, "gamemode creative " + player.getName().getString());
+            });
+        }));
+    }
+
+    /** 발판 위 그 자리로 옮겨 그쪽을 본다(바닐라 방향 각도 — 0 이 남쪽). */
+    private static void lookAt(Minecraft minecraft, double x, double z, float yaw) {
+        onServer(minecraft, player -> player.teleportTo(x, stageY, z));
+        minecraft.player.setYRot(yaw);
+    }
+
+    private static void command(ServerPlayer player, String command) {
+        var server = player.level().getServer();
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command);
     }
 
     /** F1 처럼 화면 아래 칸·하트를 숨긴다(26.x 는 옵션이 아니라 Hud 가 들고 있다). */

@@ -25,10 +25,10 @@ import java.util.List;
  *   [입장 연출    끄기  …                                 ]
  *   [등 날개      끄기  …                                 ]
  *   [손에 드는 것       사탕 지팡이 눈꽃 바람개비 눈사람 지팡이 ]
- *   [(머리 장식 자리)                                 뒤로]
+ *   [머리 장식          산타 모자 방울 털모자 루돌프 머리띠 눈꽃 왕관   뒤로]
  * </pre>
  *
- * <p>종류마다 하나만 켠다. 손에 드는 것은 진짜 아이템이라 켜는 대신 누르면 가방으로 꺼낸다.
+ * <p>종류마다 하나만 켠다. 손에 드는 것·머리 장식은 진짜 아이템이라 켜는 대신 누르면 가방으로 꺼낸다.
  * 안 가진 것은 몇 단계에서 얻는지 보여 준다. 처음엔 맨 윗줄이 제목이었는데, 종류가 다섯(머리 장식까지
  * 여섯)이 되면서 제목을 오른쪽 위 칸으로 옮기고 줄마다 한 종류씩 놓았다(10-05).
  */
@@ -42,9 +42,10 @@ final class WinterCosmeticsGui implements GuiPage {
 
     private static final WinterCosmetics.Kind[] ROWS = {
             WinterCosmetics.Kind.FOOTSTEP, WinterCosmetics.Kind.AURA, WinterCosmetics.Kind.ENTRANCE,
-            WinterCosmetics.Kind.WINGS, WinterCosmetics.Kind.HELD};
+            WinterCosmetics.Kind.WINGS, WinterCosmetics.Kind.HELD, WinterCosmetics.Kind.HEAD};
 
-    private static final Item[] LABELS = {Items.LEATHER_BOOTS, Items.END_ROD, Items.BELL, Items.FEATHER, Items.STICK};
+    private static final Item[] LABELS = {
+            Items.LEATHER_BOOTS, Items.END_ROD, Items.BELL, Items.FEATHER, Items.STICK, Items.LEATHER_HELMET};
 
     private final WinterCosmetics cosmetics;
     private final GuiPage back;
@@ -71,7 +72,7 @@ final class WinterCosmeticsGui implements GuiPage {
                 GuiItems.blank(),
                 GuiItems.gray("시즌패스 유료 줄에서만 얻는 것입니다"),
                 GuiItems.gray("종류마다 하나씩 켤 수 있습니다"),
-                GuiItems.gray("손에 드는 것은 눌러서 가방으로 꺼냅니다"),
+                GuiItems.gray("손에 드는 것·머리 장식은 눌러서 가방으로 꺼냅니다"),
                 GuiItems.gray("투명 상태 · 관전 중에는 보이지 않습니다"))));
 
         for (int row = 0; row < ROWS.length; row++) {
@@ -83,7 +84,7 @@ final class WinterCosmeticsGui implements GuiPage {
             gui.set(base + COL_LABEL, GuiItems.of(LABELS[row], GuiItems.text(kind.displayName(), ChatFormatting.WHITE),
                     List.of(GuiItems.gray(describe(kind)))));
 
-            if (kind != WinterCosmetics.Kind.HELD) {
+            if (!kind.isItem()) {
                 gui.set(base + COL_OFF, selected(GuiItems.of(Items.DYE.pick(DyeColor.GRAY), GuiItems.gray("끄기"),
                         List.of(chosen == null ? GuiItems.text("사용 중", ChatFormatting.GREEN)
                                 : GuiItems.text("클릭 ", ChatFormatting.GREEN).copy().append(GuiItems.gray("- 끄기")))),
@@ -107,6 +108,7 @@ final class WinterCosmeticsGui implements GuiPage {
             case ENTRANCE -> "접속하면 모두에게 전용 문구가 뜹니다";
             case WINGS -> "등 뒤에 펼쳐져 천천히 퍼덕입니다";
             case HELD -> "받은 사람 전용 아이템 · 잃어버려도 여기서 다시 꺼냅니다";
+            case HEAD -> "머리 칸에 쓰는 받은 사람 전용 아이템 · 잃어버려도 여기서 다시 꺼냅니다";
         };
     }
 
@@ -118,8 +120,8 @@ final class WinterCosmeticsGui implements GuiPage {
 
         if (!owned) {
             lore.add(GuiItems.text("시즌패스 " + SeasonPass.tierOf(kind, cosmetic) + "단계 (유료)", ChatFormatting.GOLD));
-        } else if (cosmetic instanceof WinterHeld held) {
-            lore.add(WinterCosmetics.countHeld(player, held) > 0
+        } else if (cosmetic instanceof WinterItem item) {
+            lore.add(WinterCosmetics.countItem(player, item) > 0
                     ? GuiItems.text("가방에 있음", ChatFormatting.GREEN)
                     : GuiItems.text("클릭 ", ChatFormatting.GREEN).copy().append(GuiItems.gray("- 꺼내기")));
         } else if (cosmetic == chosen) {
@@ -160,7 +162,7 @@ final class WinterCosmeticsGui implements GuiPage {
 
         WinterCosmetics.Kind kind = ROWS[row];
 
-        if (column == COL_OFF && kind != WinterCosmetics.Kind.HELD) {
+        if (column == COL_OFF && !kind.isItem()) {
             if (cosmetics.chosen(player, kind) != null) {
                 cosmetics.choose(player, kind, null);
                 Sounds.select(player);
@@ -184,8 +186,8 @@ final class WinterCosmeticsGui implements GuiPage {
             return;
         }
 
-        if (cosmetic instanceof WinterHeld held) {
-            takeOut(player, gui, held);
+        if (cosmetic instanceof WinterItem item) {
+            takeOut(player, gui, item);
             return;
         }
 
@@ -196,15 +198,15 @@ final class WinterCosmeticsGui implements GuiPage {
         }
     }
 
-    private void takeOut(ServerPlayer player, ChestGui gui, WinterHeld held) {
+    private void takeOut(ServerPlayer player, ChestGui gui, WinterItem item) {
 
-        switch (cosmetics.takeOut(player, held)) {
+        switch (cosmetics.takeOut(player, item)) {
             case SUCCESS -> {
                 Sounds.buy(player);
                 gui.refresh();
             }
             case ALREADY_HAVE -> {
-                player.sendSystemMessage(GuiItems.text(held.displayName() + "은(는) 이미 가방에 있습니다.", ChatFormatting.YELLOW));
+                player.sendSystemMessage(GuiItems.text(item.displayName() + "은(는) 이미 가방에 있습니다.", ChatFormatting.YELLOW));
                 Sounds.deny(player);
             }
             case FULL -> {

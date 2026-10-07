@@ -27,6 +27,7 @@ import kr.servermod.pass.WinterCosmetic;
 import kr.servermod.pass.WinterCosmetics;
 import kr.servermod.pass.WinterEntrance;
 import kr.servermod.pass.WinterFootstep;
+import kr.servermod.pass.WinterHead;
 import kr.servermod.pass.WinterHeld;
 import kr.servermod.pass.WinterWings;
 import kr.servermod.plotworld.PlotWorld;
@@ -54,6 +55,7 @@ import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.entity.player.Input;
@@ -85,10 +87,11 @@ import java.util.UUID;
  * /selftest quest          납품(창 클릭) · 채굴에서 놓은 블록 제외
  * /selftest plot           붙은 내 부지 사이 도로에 짓기·부수기, 남의 도로는 막힘, 한 칸 반납
  * /selftest plot cleanup   남은 칸 반납
- * /selftest pass           시즌패스 — 점수, 단계, 무료·유료 받기(창 클릭), 모두 받기, 준비 중 칸 잠김,
+ * /selftest pass           시즌패스 — 점수, 단계, 무료·유료 받기(창 클릭), 모두 받기,
  *                          겨울 꾸미기(받으면 바로 켜짐, 창에서 바꾸기·끄기, 입장 문구 바꿔치기),
  *                          손에 드는 것(귀속, 남의 가방에선 사라짐, 다시 꺼내기, 눈사람 세우고 녹이기 ·
  *                          눈 위에선 안 녹음 · 받침이 사라지면 떨어짐 · 눈 아닌 곳에 떨어지거나 칸이 막히면 찌그러짐),
+ *                          머리 장식(머리 칸에 쓰는 것, 쓴 것도 가진 것으로 침, 남이 머리에 써도 사라짐),
  *                          플레이 시간 점수(잠수면 멈춤, 나갔다 와도 이어짐)
  * /selftest board          잎 순위판 — 받침대와 함께 세우기, 순위가 바뀌면 글자도 바뀜, [황금 잎] 넘기기
  * /selftest event          떠돌이 상인 — 부탁 후보(바닐라 도전 과제), 그날 깨면 보상, 한 번만, 하루 한 번, 5% 확률
@@ -261,7 +264,7 @@ public final class SelfTest {
         click(bot, 28);
         report.check("2단계 사탕 지팡이 — 가방에 들어오고 내 이름이 붙음",
                 pass.claimed(bot, 2, SeasonPassManager.Track.PAID)
-                        && WinterCosmetics.countHeld(bot, WinterHeld.CANDY_CANE) == 1
+                        && WinterCosmetics.countItem(bot, WinterHeld.CANDY_CANE) == 1
                         && cosmetics.chosen(bot, WinterCosmetics.Kind.HELD) == null);
 
         click(bot, 29);
@@ -270,10 +273,10 @@ public final class SelfTest {
         pass.adjustPoints(id, SeasonPass.MAX_POINTS);
         report.check("가득 채우면 30단계", pass.tier(bot) == SeasonPass.TIERS);
 
-        // 남은 것: 무료 4~30 짝수 14 + 유료 준비된 26(칭호 5 · 색 2 · 꾸미기 19) 중 1·2단계 뺀 24 = 38
+        // 남은 것: 무료 4~30 짝수 14 + 유료 30(칭호 5 · 색 2 · 꾸미기 23) 중 1·2단계 뺀 28 = 42
         int expected = pass.claimable(bot);
         click(bot, 48);
-        report.check("모두 받기 " + expected + "개 (38 예상)", expected == 38 && pass.claimable(bot) == 0);
+        report.check("모두 받기 " + expected + "개 (42 예상)", expected == 42 && pass.claimable(bot) == 0);
         report.check("칭호 [서버 개척자]·[전설]", styles.owns(bot, TitleCatalog.byId("pioneer"))
                 && styles.owns(bot, TitleCatalog.byId("legend")));
         report.check("이름 색 노을·오로라", styles.owns(bot, NameColor.SUNSET) && styles.owns(bot, NameColor.AURORA));
@@ -287,13 +290,20 @@ public final class SelfTest {
                 allEffects &= cosmetics.owns(bot, kind, cosmetic);
             }
         }
-        report.check("겨울 꾸미기 19개 전부 받음", allEffects);
-        report.check("손에 드는 것 셋이 가방에 하나씩", WinterCosmetics.countHeld(bot, WinterHeld.CANDY_CANE) == 1
-                && WinterCosmetics.countHeld(bot, WinterHeld.SNOWFLAKE_PINWHEEL) == 1
-                && WinterCosmetics.countHeld(bot, WinterHeld.SNOWMAN_WAND) == 1);
+        report.check("겨울 꾸미기 23개 전부 받음", allEffects);
+        report.check("손에 드는 것 셋이 가방에 하나씩", WinterCosmetics.countItem(bot, WinterHeld.CANDY_CANE) == 1
+                && WinterCosmetics.countItem(bot, WinterHeld.SNOWFLAKE_PINWHEEL) == 1
+                && WinterCosmetics.countItem(bot, WinterHeld.SNOWMAN_WAND) == 1);
+        boolean heads = true;
+        for (WinterHead head : WinterHead.values()) {
+            ItemStack stack = new ItemStack(head.item());
+            heads &= WinterCosmetics.countItem(bot, head) == 1 && stack.get(DataComponents.EQUIPPABLE) != null
+                    && stack.get(DataComponents.EQUIPPABLE).slot() == EquipmentSlot.HEAD;
+        }
+        report.check("머리 장식 넷이 가방에 하나씩, 모두 머리 칸에 쓰는 것", heads);
         report.check("입장 연출을 켜면 바닐라 입장 문구를 건너뜀", WinterCosmetics.replacesJoinMessage(bot));
 
-        // 겨울 꾸미기 창 — 줄마다 한 종류: 0 발도장 · 1 오라 · 2 입장 · 3 날개 · 4 손에 드는 것.
+        // 겨울 꾸미기 창 — 줄마다 한 종류: 0 발도장 · 1 오라 · 2 입장 · 3 날개 · 4 손에 드는 것 · 5 머리 장식.
         // 칸: 2 = 끄기, 3 부터 하나씩, 53 = 뒤로
         click(bot, 46);
         click(bot, 9 + 3 + 1);
@@ -314,19 +324,33 @@ public final class SelfTest {
 
         // ---- 손에 드는 것: 다시 꺼내기 · 귀속 ----
         click(bot, 36 + 3);
-        report.check("이미 가방에 있으면 또 꺼내지 않음", WinterCosmetics.countHeld(bot, WinterHeld.CANDY_CANE) == 1);
+        report.check("이미 가방에 있으면 또 꺼내지 않음", WinterCosmetics.countItem(bot, WinterHeld.CANDY_CANE) == 1);
 
         ItemStack cane = takeAll(bot, ModItems.CANDY_CANE);
         click(bot, 36 + 3);
-        report.check("잃어버린 사탕 지팡이를 창에서 다시 꺼냄", WinterCosmetics.countHeld(bot, WinterHeld.CANDY_CANE) == 1);
+        report.check("잃어버린 사탕 지팡이를 창에서 다시 꺼냄", WinterCosmetics.countItem(bot, WinterHeld.CANDY_CANE) == 1);
 
         Bot stranger = new Bot(source.getServer().overworld(), UUID.randomUUID());
         stranger.getInventory().add(cane);
         stranger.getInventory().add(new ItemStack(ModItems.CANDY_CANE));
-        int removed = cosmetics.checkHeld(stranger);
+        int removed = cosmetics.checkItems(stranger);
         report.check("남의 사탕 지팡이는 주운 사람 가방에서 사라짐, 이름 없는 것(관리자용)은 남음",
                 removed == 1 && count(stranger, ModItems.CANDY_CANE) == 1);
-        report.check("주인 가방의 것은 그대로", cosmetics.checkHeld(bot) == 0);
+        report.check("주인 가방의 것은 그대로", cosmetics.checkItems(bot) == 0);
+
+        // ---- 머리 장식: 머리에 쓴 것도 내 것으로 치고, 남이 머리에 쓰면 사라진다 ----
+        ItemStack hat = takeAll(bot, ModItems.SANTA_HAT);
+        bot.setItemSlot(EquipmentSlot.HEAD, hat);
+        click(bot, 45 + 3);
+        report.check("머리에 쓴 산타 모자도 가진 것으로 침(또 꺼내지 않음)",
+                WinterCosmetics.countItem(bot, WinterHead.SANTA_HAT) == 1 && bot.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SANTA_HAT));
+        ItemStack worn = bot.getItemBySlot(EquipmentSlot.HEAD).copy();
+        bot.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        click(bot, 45 + 3);
+        report.check("잃어버린 산타 모자를 창에서 다시 꺼냄", WinterCosmetics.countItem(bot, WinterHead.SANTA_HAT) == 1);
+        stranger.setItemSlot(EquipmentSlot.HEAD, worn);
+        report.check("남의 산타 모자는 머리에 써도 사라짐",
+                cosmetics.checkItems(stranger) == 1 && stranger.getItemBySlot(EquipmentSlot.HEAD).isEmpty());
         click(bot, 53);
 
         // ---- 눈사람 지팡이: 앞 바닥을 보고 우클릭 → 눈사람, 녹으면 사라짐 ----
