@@ -296,20 +296,50 @@ public class NpcManager {
     // =========================
 
     /**
-     * 서 있는 자리에 다시 세운다. 기존 것은 치우고 좌표는 설정에 저장한다.
-     *
-     * @return 그 NPC 의 월드가 아닌 곳에 서 있으면 false (부지 관리인은 부지 월드에서만)
+     * 자리 명령 한 벌({@link PlaceCommands} — 순위판·트리·떠돌이 상인과 같다)에 넘길 것. 종류마다 하나.
+     * 치우기는 없다 — 상점·퀘스트·부지 창을 여는 문이라 늘 서 있어야 한다.
      */
-    public boolean placeAt(ServerPlayer player, NpcType type) {
+    public Placeable placeable(NpcType type) {
 
-        if (player.level().dimension() != type.dimension()) {
-            return false;
+        return new Placeable() {
+
+            @Override
+            public NpcPosition place() {
+                return positions.get(type);
+            }
+
+            @Override
+            public NpcPosition defaultPlace() {
+                return type.defaultPosition();
+            }
+
+            @Override
+            public void move(NpcPosition at) {
+                NpcManager.this.move(type, at);
+            }
+
+            @Override
+            public void turn(float yaw) {
+                NpcPosition at = positions.get(type);
+                NpcManager.this.move(type, new NpcPosition(at.x(), at.y(), at.z(), yaw));
+            }
+
+            @Override
+            public String cannotPlace(ServerPlayer player) {
+                return player.level().dimension() == type.dimension() ? null
+                        : type.displayName() + " 주민은 " + type.worldName() + "에서만 세울 수 있습니다";
+            }
+        };
+    }
+
+    /** 그 자리에 다시 세운다. 기존 것은 치우고 좌표는 설정에 저장한다. */
+    public void move(NpcType type, NpcPosition position) {
+
+        ServerLevel level = level(type);
+
+        if (level == null) {
+            return;
         }
-
-        ServerLevel level = player.level();
-
-        NpcPosition position = new NpcPosition(
-                player.getX(), player.getY(), player.getZ(), player.getYRot());
 
         remove(type);
 
@@ -321,7 +351,6 @@ public class NpcManager {
         NpcConfig.save(positions);
 
         spawn(level, type, position);
-        return true;
     }
 
     /** 실제로 지운 수를 돌려준다. 좌표 설정은 그대로 둔다. */

@@ -1,5 +1,7 @@
 package kr.servermod.npc;
 
+import net.minecraft.server.level.ServerPlayer;
+
 /**
  * 관리자가 자리를 정해 세우는 것 — 잎 순위판·크리스마스 트리·떠돌이 상인. 명령과 답은 {@link PlaceCommands} 가 한곳에서 만든다.
  * 자리는 늘 있다(처음엔 사용자가 정해 준 기본 자리).
@@ -16,6 +18,11 @@ public interface Placeable {
 
     /** 자리는 그대로, 방향만. 준 각도 그대로 쓴다. */
     void turn(float yaw);
+
+    /** 이 사람이 선 곳에 세울 수 없으면 그 까닭(설치가 막힌다). 된다면 null — 부지 관리인은 부지 월드에서만. */
+    default String cannotPlace(ServerPlayer player) {
+        return null;
+    }
 
     /** 크기를 바꿀 수 있는 것. */
     interface Sized {

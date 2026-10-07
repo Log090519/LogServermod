@@ -739,15 +739,18 @@ public final class SelfTest {
                         .map(sub -> root + sub))
                 .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
         same.addAll(List.of("순위판 크기 0.5", "트리 크기 1.5", "순위판 제거", "트리 제거", "트리 미리보기 3",
-                "트리 초기화", "트리 초기화 확인", "상인이벤트 시작", "상인이벤트 끝"));
+                "트리 초기화", "트리 초기화 확인", "상인이벤트 시작", "상인이벤트 끝",
+                "주민", "주민 목록", "주민 다시읽기", "주민 상점 정보", "주민 퀘스트 설치", "주민 부지이동 방향 북쪽",
+                "주민 부지관리인 원래대로", "npc 상점 방향 -90", "npc"));
         List<String> broken = same.stream().filter(line -> !parses(source, line)).toList();
-        report.check("순위판·트리·상인이벤트 모두 정보·설치·방향·원래대로, 크기·제거는 순위판·트리"
+        report.check("순위판·트리·상인이벤트·주민 모두 정보·설치·방향·원래대로, 크기·제거는 순위판·트리"
                 + (broken.isEmpty() ? "" : " — 안 먹는 것: " + broken), broken.isEmpty());
         report.check("상인은 크기·제거가 없음(상인이벤트 크기·제거는 안 먹음)",
                 !parses(source, "상인이벤트 크기 1") && !parses(source, "상인이벤트 제거"));
 
-        report.check("답 모양 — 방향 \"36.5(남서쪽)\"·\"180.0(북쪽)\", 크기 \"3\"·\"0.25\", 설치는 블록 가운데·블록 결",
+        report.check("답 모양 — 방향은 F3 처럼 \"36.5(남서쪽)\"·\"180.0(북쪽)\"·\"-90.0(동쪽)\", 크기 \"3\"·\"0.25\", 설치는 블록 가운데·블록 결",
                 PlaceCommands.yaw(36.5F).equals("36.5(남서쪽)") && PlaceCommands.yaw(-180F).equals("180.0(북쪽)")
+                        && PlaceCommands.yaw(270F).equals("-90.0(동쪽)") && PlaceCommands.yaw(-142.5F).equals("-142.5(북동쪽)")
                         && PlaceCommands.number(3.0).equals("3") && PlaceCommands.number(0.25).equals("0.25")
                         && PlaceCommands.standing(-100.3, 70, 146.9, 172).equals(new NpcPosition(-100.5, 70, 146.5, 180)));
 

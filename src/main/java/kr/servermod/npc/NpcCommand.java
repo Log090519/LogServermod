@@ -1,145 +1,86 @@
 package kr.servermod.npc;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.tree.LiteralCommandNode;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+
 /**
+ * 안내 주민 — 관리자 전용. 종류마다 자리 명령 한 벌({@link PlaceCommands} — 순위판·트리·떠돌이 상인과 같다).
+ * 10-07 사용자 "명령어마다 계속 바뀌니까 복잡해 죽겠다" — 예전 {@code /npc create·remove·list·reload}(영어)를 바꿨다.
+ * {@code /npc} 도 같은 명령으로 그대로 먹는다.
+ *
  * <pre>
- * /npc list              세 NPC 의 좌표와 생사 확인
- * /npc create &lt;종류&gt;      서 있는 자리에 다시 세운다 (좌표도 저장)
- * /npc remove &lt;종류|all&gt;  치운다 (좌표 설정은 남는다)
- * /npc reload            설정 파일을 다시 읽는다
+ * /주민 (목록)                              다섯 주민의 자리·방향, 지금 서 있는지
+ * /주민 다시읽기                            설정 파일(log_servermod-npc.json)을 다시 읽는다
+ * /주민 &lt;상점|퀘스트|부지|부지이동|부지관리인&gt; 정보 · 설치 · 방향 · 원래대로
  * </pre>
  *
- * 전부 관리자 전용이다. 레거시의 {@code /npcremove} 를 대신한다.
+ * 치우기(제거)는 없다 — 상점·퀘스트·부지 창을 여는 문이라 늘 서 있어야 한다. 부지 관리인은 부지 월드에서만 설치된다.
  */
 public final class NpcCommand {
 
     private NpcCommand() {
     }
 
-    public static void register(CommandDispatcher<CommandSourceStack> dispatcher,
-                                NpcManager npcs) {
-
-        var root = Commands.literal("npc")
-                .requires(NpcCommand::isAdmin)
-                .executes(ctx -> list(ctx.getSource(), npcs))
-                .then(Commands.literal("list")
-                        .executes(ctx -> list(ctx.getSource(), npcs)))
-                .then(Commands.literal("reload")
-                        .executes(ctx -> reload(ctx.getSource(), npcs)));
-
-        var create = Commands.literal("create");
-        var remove = Commands.literal("remove");
-
-        for (NpcType type : NpcType.values()) {
-
-            create.then(Commands.literal(type.id())
-                    .executes(ctx -> create(ctx.getSource(), npcs, type)));
-
-            remove.then(Commands.literal(type.id())
-                    .executes(ctx -> remove(ctx.getSource(), npcs, type)));
-        }
-
-        remove.then(Commands.literal("all")
-                .executes(ctx -> removeAll(ctx.getSource(), npcs)));
-
-        dispatcher.register(root.then(create).then(remove));
+    /** 명령에 쓰는 이름 — 띄어쓰기 없이("부지 이동" → 부지이동). */
+    public static String key(NpcType type) {
+        return type.displayName().replace(" ", "");
     }
 
-    private static boolean isAdmin(CommandSourceStack source) {
-        return source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
-    }
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher, NpcManager npcs) {
 
-    // =========================
-    // 하위 명령
-    // =========================
+        Map<NpcType, PlaceCommands> commands = new EnumMap<>(NpcType.class);
 
-    private static int list(CommandSourceStack source, NpcManager npcs) {
+        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("주민")
+                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                .executes(ctx -> list(ctx.getSource(), npcs, commands))
+                .then(Commands.literal("목록").executes(ctx -> list(ctx.getSource(), npcs, commands)))
+                .then(Commands.literal("다시읽기").executes(ctx -> {
+                    npcs.reload();
+                    PlaceCommands.tell(ctx.getSource(), "주민", "설정 파일을 다시 읽고 자리를 맞췄습니다", List.of());
+                    return 1;
+                }));
 
         for (NpcType type : NpcType.values()) {
-
-            NpcPosition position = npcs.positionOf(type);
-            boolean present = npcs.isPresent(type);
-
-            Component line = Component.empty()
-                    .append(type.colored())
-                    .append(Component.literal(" [" + type.worldName() + "]").withStyle(ChatFormatting.DARK_GRAY))
-                    .append(Component.literal(" " + (position == null
-                                    ? "좌표 없음"
-                                    : position.describe()))
-                            .withStyle(ChatFormatting.GRAY))
-                    .append(Component.literal(present ? "  서 있음" : "  없음")
-                            .withStyle(present ? ChatFormatting.GREEN : ChatFormatting.RED));
-
-            source.sendSuccess(() -> line, false);
+            PlaceCommands each = new PlaceCommands(type.displayName() + " 주민", "주민 " + key(type), npcs.placeable(type),
+                    () -> List.of(Component.literal(type.worldName() + " · " + (npcs.isPresent(type) ? "서 있음" : "없음"))));
+            commands.put(type, each);
+            root.then(each.attach(Commands.literal(key(type))));
         }
 
+        LiteralCommandNode<CommandSourceStack> node = dispatcher.register(root);
+
+        // 예전 이름 — 같은 명령으로 보낸다(/npc 상점 설치 = /주민 상점 설치)
+        dispatcher.register(Commands.literal("npc")
+                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                .executes(ctx -> list(ctx.getSource(), npcs, commands))
+                .redirect(node));
+    }
+
+    private static int list(CommandSourceStack source, NpcManager npcs, Map<NpcType, PlaceCommands> commands) {
+
+        List<Component> lines = new ArrayList<>();
+
+        for (NpcType type : NpcType.values()) {
+            lines.add(Component.literal(type.displayName() + " · " + commands.get(type).state() + " · " + type.worldName()
+                    + " · " + (npcs.isPresent(type) ? "서 있음" : "없음")));
+        }
+
+        lines.add(Component.literal("명령: /주민 <" + String.join("|", Arrays.stream(NpcType.values()).map(NpcCommand::key).toList())
+                + "> 정보 · 설치 · 방향 · 원래대로 · /주민 다시읽기").withStyle(ChatFormatting.DARK_GRAY));
+
+        PlaceCommands.tell(source, "주민", "목록", lines);
         return NpcType.values().length;
-    }
-
-    private static int create(CommandSourceStack source, NpcManager npcs, NpcType type)
-            throws CommandSyntaxException {
-
-        ServerPlayer player = source.getPlayerOrException();
-
-        if (!npcs.placeAt(player, type)) {
-            source.sendFailure(Component.literal(type.displayName() + " NPC 는 "
-                    + type.worldName() + "에서만 세울 수 있습니다."));
-            return 0;
-        }
-
-        source.sendSuccess(() -> Component.empty()
-                .append(type.colored())
-                .append(Component.literal(" NPC 를 이 자리에 세웠습니다.")
-                        .withStyle(ChatFormatting.GREEN)), true);
-
-        return 1;
-    }
-
-    private static int remove(CommandSourceStack source, NpcManager npcs, NpcType type) {
-
-        int removed = npcs.remove(type);
-
-        source.sendSuccess(() -> Component.empty()
-                .append(type.colored())
-                .append(Component.literal(" NPC 를 " + removed + "명 치웠습니다.")
-                        .withStyle(ChatFormatting.YELLOW)), true);
-
-        return removed;
-    }
-
-    private static int removeAll(CommandSourceStack source, NpcManager npcs) {
-
-        int removed = 0;
-
-        for (NpcType type : NpcType.values()) {
-            removed += npcs.remove(type);
-        }
-
-        int total = removed;
-
-        source.sendSuccess(() -> Component
-                .literal("NPC 를 모두 치웠습니다. (" + total + "명)")
-                .withStyle(ChatFormatting.YELLOW), true);
-
-        return total;
-    }
-
-    private static int reload(CommandSourceStack source, NpcManager npcs) {
-
-        npcs.reload();
-
-        source.sendSuccess(() -> Component
-                .literal("NPC 설정을 다시 읽고 자리를 맞췄습니다.")
-                .withStyle(ChatFormatting.GREEN), true);
-
-        return 1;
     }
 }

@@ -64,6 +64,10 @@ public final class PlaceCommands {
 
         root.then(admin("설치").executes(ctx -> {
             ServerPlayer player = ctx.getSource().getPlayerOrException();
+            String blocked = target.cannotPlace(player);
+            if (blocked != null) {
+                return fail(ctx.getSource(), blocked);
+            }
             target.move(standing(player.getX(), player.getY(), player.getZ(), player.getYRot()));
             done(ctx.getSource(), "자리를 여기로 옮겼습니다");
             return 1;
@@ -93,7 +97,7 @@ public final class PlaceCommands {
             if (target instanceof Placeable.Sized sized) {
                 sized.resize(sized.defaultScale());
             }
-            done(ctx.getSource(), "처음 자리·방향·크기로 되돌렸습니다");
+            done(ctx.getSource(), target instanceof Placeable.Sized ? "처음 자리·방향·크기로 되돌렸습니다" : "처음 자리·방향으로 되돌렸습니다");
             return 1;
         }));
 
@@ -160,6 +164,10 @@ public final class PlaceCommands {
         tell(source, what, Arrays.stream(lines).<Component>map(Component::literal).toList());
     }
 
+    public String name() {
+        return name;
+    }
+
     /** 못 했을 때 — 빨간 한 줄. 0 을 돌려준다(명령 결과). */
     public int fail(CommandSourceStack source, String why) {
         source.sendFailure(Component.literal("[" + name + "] " + why));
@@ -168,6 +176,11 @@ public final class PlaceCommands {
 
     /** 한 일 + 줄들(회색, 줄마다 따로 색을 줄 수 있다). 모든 답이 이 모양이다. */
     public void tell(CommandSourceStack source, String what, List<Component> lines) {
+        tell(source, name, what, lines);
+    }
+
+    /** 대상 하나에 묶이지 않은 답(주민 목록 등)도 같은 모양으로. */
+    public static void tell(CommandSourceStack source, String name, String what, List<Component> lines) {
 
         source.sendSuccess(() -> Component.literal("[" + name + "] ").withStyle(ChatFormatting.GREEN)
                 .append(Component.literal(what).withStyle(ChatFormatting.WHITE)), false);
@@ -213,10 +226,16 @@ public final class PlaceCommands {
         return ((snapped % 360) + 360) % 360;
     }
 
-    /** "180.0(북쪽)" — 좌표와 같이 소수 한 자리(F3 화면과 같은 모양). 바닐라 방향 각도 그대로(0 이 남쪽). */
+    /**
+     * "180.0(북쪽)" — F3 화면과 같은 모양: 소수 한 자리, -180~180(-90 이 동쪽). 처음엔 0~360 으로 보여 줬더니
+     * 사용자가 준 -90 이 270 으로 보였다(10-07).
+     */
     public static String yaw(float yaw) {
         float normal = ((yaw % 360) + 360) % 360;
-        return String.format("%.1f", normal) + "(" + COMPASS[Math.round(normal / 45F) % 8] + ")";
+        if (normal > 180) {
+            normal -= 360;
+        }
+        return String.format("%.1f", normal) + "(" + COMPASS[Math.floorMod(Math.round(normal / 45F), 8)] + ")";
     }
 
     /** 1.5 → "1.5", 3.0 → "3", 0.25 → "0.25". */
