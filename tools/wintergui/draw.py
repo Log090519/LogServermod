@@ -12,7 +12,7 @@
   오른쪽 위: 호랑가시 잎 둘과 빨간 열매.
   "인벤토리" 글자 오른쪽 빈자리: 늘어진 반짝이 줄에 리본·방울(그 자리가 비어 있는 창만).
   아랫변: 전구 줄 — 늘어진 전선에 빨강·금·초록·파랑 전구, 둘레가 은은하게 빛난다.
-- 핫바: 칸 테두리를 사탕 줄무늬로, 윗변에 눈.
+- 핫바: 바깥 테두리 한 바퀴만 사탕 줄무늬(눈은 안 덮는다 — 줄무늬가 부스러져 보였다).
 - 처음 판(0.1.19)은 눈·호랑가시·전구만 얹었더니 "GUI 너무 안 꾸민 것 같다, 좀 더 꾸며 줘"(10-07 사용자) → 바탕·테두리까지 바꿨다.
 - 결과는 src/main/resources/resourcepacks/winter_gui — ServerModClient 가 "겨울 창 꾸미기" 내장 리소스팩(기본 켬)으로 등록한다.
   싫은 사람은 리소스팩 목록에서 끈다. 시즌이 끝나면 등록 한 줄을 지운다.
@@ -309,9 +309,11 @@ def decorate(im, width, height, seed):
 
 
 # ================================================================== 핫바
-def hotbar(im, seed):
-    """바깥 테두리(불투명 회색)만 사탕 줄무늬로 — 밝은 회색은 밝은 줄, 어두운 회색은 어두운 줄. 윗변엔 눈.
-    칸 사이 칸막이까지 칠하면 게임 내내 눈앞이 줄무늬투성이라 바깥만."""
+def hotbar(im):
+    """바깥 테두리 두 줄만 한 바퀴 고르게 사탕 줄무늬로(위·왼쪽 밝게, 아래·오른쪽 어둡게 — 창 테두리와 같다).
+    칸 사이 칸막이는 바닐라 그대로 — 게임 내내 눈앞이 줄무늬투성이가 안 되게.
+    처음엔 테두리 밝기를 따라 밝은 줄·어두운 줄을 섞고 윗변을 눈으로 덮었더니 줄무늬가 군데군데만 남아
+    "뭔가 깨져 보인다"(10-07 사용자) → 눈을 빼고 띠 하나로."""
     px = im.load()
     w, h = im.size
     for y in range(h):
@@ -321,14 +323,9 @@ def hotbar(im, seed):
                 continue
             if 3 <= x < w - 3 and 3 <= y < h - 3:
                 continue
-            colors = STRIPE_LIGHT if c[0] >= 140 else STRIPE_DARK
+            light = y <= 2 or (x <= 2 and y < h - 3)
+            colors = STRIPE_LIGHT if light else STRIPE_DARK
             px[x, y] = colors[((x + y) // 2) % 2]
-    depths = wave(w, seed, [0, 1, 1, 2], run=(3, 8))
-    for x in range(1, w - 1):
-        for y in range(0, depths[x] + 1):
-            if px[x, y][3] == 0:
-                continue
-            px[x, y] = SNOW_SHADE if y == depths[x] else SNOW
 
 
 def symmetric(rows):
@@ -362,7 +359,7 @@ def main():
 
     name = GUI + 'sprites/hud/hotbar.png'
     im = Image.open(io.BytesIO(jar.read(name))).convert('RGBA')
-    hotbar(im, seed=7)
+    hotbar(im)
     target = out_root / 'sprites' / 'hud' / 'hotbar.png'
     target.parent.mkdir(parents=True, exist_ok=True)
     im.save(target)
