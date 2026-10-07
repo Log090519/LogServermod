@@ -21,8 +21,8 @@ import net.minecraft.resources.Identifier;
 final class CoinsHud {
 
     private static final Identifier LEAF = Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "coins/leaf");
-    private static final int LEAF_WIDTH = 13;
-    private static final int LEAF_HEIGHT = 14;
+    private static final int LEAF_WIDTH = 14;
+    private static final int LEAF_HEIGHT = 15;
 
     /** 칸 안쪽 여백·높이, 패널 위 간격. */
     private static final int PAD = 3;
