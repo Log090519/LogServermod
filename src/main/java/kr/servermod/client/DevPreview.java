@@ -23,16 +23,23 @@ import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.decoration.Mannequin;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.FurnaceMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
 import java.util.ArrayList;
@@ -56,6 +63,7 @@ import java.util.function.Consumer;
  *   <li>{@code tree} — 크리스마스 트리 0~5단계 정면, 5단계 비스듬히·가까이·밤({@code tree_*.png})</li>
  *   <li>{@code head} — 머리 장식 넷을 마네킹 넷에 씌워 한 줄로, 하나씩 앞·옆·뒤·비스듬히, 밤(빛나는 왕관·코),
  *       내 머리에 쓴 3인칭, 가방 아이콘({@code head_*.png})</li>
+ *   <li>{@code gui} — 겨울 창 꾸미기: 핫바, 6줄·3줄 상자, 화로, 제작대, 인벤토리({@code gui_*.png})</li>
  * </ul>
  *
  * 스크린샷은 {@code run/screenshots/} 에 쌓이고, 다 찍으면 게임을 끈다. 혼자 하는 월드라 서버 기능(날개 알림·
@@ -101,6 +109,8 @@ final class DevPreview {
             treeSteps();
         } else if (MODE.equals("head")) {
             headSteps();
+        } else if (MODE.equals("gui")) {
+            guiSteps();
         } else if (MODE.equals("held")) {
             heldSteps();
             // 진짜 서버처럼 등록한다 — 안 그러면 지난 미리보기가 남긴 눈사람이 월드에 저장된 채 다시 나와
@@ -478,6 +488,60 @@ final class DevPreview {
                     player.getInventory().setItem(i, ItemStack.EMPTY);
                 }
                 player.teleportTo(stageX, stageY, stageZ);
+                command(player, "gamemode creative " + player.getName().getString());
+            });
+        }));
+    }
+
+    // =========================
+    // 겨울 창 꾸미기
+    // =========================
+
+    private static void guiSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            if (minecraft.player.isDeadOrDying()) {
+                minecraft.player.respawn();
+            }
+            onServer(minecraft, player -> {
+                command(player, "gamemode survival " + player.getName().getString());
+                Item[] hotbar = {Items.DIAMOND_SWORD, Items.IRON_PICKAXE, ModItems.CANDY_CANE, Items.BREAD,
+                        Items.TORCH, ModItems.SANTA_HAT, Items.OAK_LOG, Items.COOKED_BEEF, Items.SNOWBALL};
+                for (int i = 0; i < hotbar.length; i++) {
+                    player.getInventory().setItem(i, new ItemStack(hotbar[i], i == 4 || i == 6 ? 32 : 1));
+                }
+            });
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 10, "gui_hud.png", null));
+
+        // 서버 창은 거의 다 6줄 상자 — 칸을 조금 채워 실제처럼
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_chest6.png", minecraft -> onServer(minecraft, player -> {
+            SimpleContainer box = new SimpleContainer(54);
+            Item[] sample = {Items.SNOWBALL, Items.SPRUCE_SAPLING, Items.CAKE, Items.GOLD_INGOT, Items.EMERALD,
+                    ModItems.SNOWFLAKE_CROWN, ModItems.POMPOM_BEANIE, ModItems.SNOWMAN_WAND};
+            for (int i = 0; i < sample.length; i++) {
+                box.setItem(10 + i, new ItemStack(sample[i]));
+            }
+            player.openMenu(new SimpleMenuProvider((id, inventory, p) -> ChestMenu.sixRows(id, inventory, box),
+                    Component.literal("겨울 꾸미기")));
+        })));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_chest3.png", minecraft -> onServer(minecraft,
+                player -> player.openMenu(new SimpleMenuProvider((id, inventory, p) -> ChestMenu.threeRows(id, inventory), Component.literal("상자"))))));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_furnace.png", minecraft -> onServer(minecraft,
+                player -> player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new FurnaceMenu(id, inventory), Component.literal("화로"))))));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_crafting.png", minecraft -> onServer(minecraft,
+                player -> player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new CraftingMenu(id, inventory), Component.literal("제작"))))));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_inventory.png", minecraft -> {
+            minecraft.player.closeContainer();
+            minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
+        }));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            minecraft.gui.setScreen(null);
+            onServer(minecraft, player -> {
+                for (int i = 0; i < 9; i++) {
+                    player.getInventory().setItem(i, ItemStack.EMPTY);
+                }
                 command(player, "gamemode creative " + player.getName().getString());
             });
         }));

@@ -1,5 +1,6 @@
 package kr.servermod.client;
 
+import kr.servermod.ServerMod;
 import kr.servermod.cosmetic.ModParticles;
 import kr.servermod.enchant.SpecialEnchant;
 import kr.servermod.enchant.SpecialEnchants;
@@ -9,19 +10,23 @@ import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 import java.util.List;
 
 /**
  * 클라이언트에서만 도는 것들.
  *
- * <p>비눗방울 파티클 그리기, 시즌패스 등 날개, 머리 위 이름표의 칭호·이름 색, 그리고 특별 인챈트 툴팁. 특별 인챈트를 진짜 인챈트로 등록하면서 바닐라가 이름만
+ * <p>비눗방울 파티클 그리기, 시즌패스 등 날개, 머리 위 이름표의 칭호·이름 색, 겨울 창 꾸미기 리소스팩, 그리고 특별 인챈트 툴팁. 특별 인챈트를 진짜 인챈트로 등록하면서 바닐라가 이름만
  * 그리게 됐는데(바닐라는 인챈트 설명이라는 개념이 없다), 무슨 효과인지 알 방법이
  * 부여 화면의 목록밖에 없어서 툴팁에 설명 줄을 끼워 넣는다.
  */
@@ -45,6 +50,12 @@ public class ServerModClient implements ClientModInitializer {
 
         // 인벤토리 화면 레시피북 단추 옆의 시즌패스 단추(우리 서버에서만)
         PassButton.register();
+
+        // 겨울 창 꾸미기(아이디어 3) — 바닐라 창 그림에 눈·호랑가시·전구(tools/wintergui). 기본으로 켜지고 리소스팩 목록에서
+        // 끌 수 있다. 서버 리소스팩과 달리 접속할 때 받기 창이 안 뜬다. 시즌 1(겨울)이 끝나면 이 등록을 지운다
+        FabricLoader.getInstance().getModContainer(ServerMod.MOD_ID).ifPresent(mod -> ResourceLoader.registerBuiltinPack(
+                Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "winter_gui"), mod,
+                Component.literal("겨울 창 꾸미기"), PackActivationType.DEFAULT_ENABLED));
 
         // 머리 위 이름표에 칭호·이름 색. 서버가 탭 목록 이름으로 보내준 걸 그대로 쓴다
         // (서버에서 꾸미는 법은 NameStyleManager, 왜 탭 목록인지는 NameStyles 주석).
