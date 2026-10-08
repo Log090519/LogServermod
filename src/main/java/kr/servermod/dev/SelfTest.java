@@ -836,14 +836,14 @@ public final class SelfTest {
         report.check("마감(12월 26일 0시) 뒤엔 못 냄",
                 tree.donate(bot, 1_000, ChristmasTree.END) == ChristmasTree.DonateResult.CLOSED && tree.donated(id) == 1_000);
 
-        tree.donate(bot, 9_000);
-        report.check("내 기부 누적 1만이면 [첫 장식]",
+        tree.donate(bot, ChristmasTree.TITLE_STEPS[0] - 1_000);
+        report.check("내 기부 누적 2만이면 [첫 장식]",
                 styles.owners(TitleCatalog.EVENT.getFirst().id()).contains(id)
                         && !styles.owners(TitleCatalog.EVENT.get(1).id()).contains(id));
 
-        report.check("단계 경계(4만 9,999 → 0단계, 5만 → 1단계, 100만 → 5단계)",
-                ChristmasTree.stageOf(49_999) == 0 && ChristmasTree.stageOf(50_000) == 1
-                        && ChristmasTree.stageOf(999_999) == 4 && ChristmasTree.stageOf(1_000_000) == 5);
+        report.check("단계 경계(14만 9,999 → 0단계, 15만 → 1단계, 300만 → 5단계)",
+                ChristmasTree.stageOf(149_999) == 0 && ChristmasTree.stageOf(150_000) == 1
+                        && ChristmasTree.stageOf(2_999_999) == 4 && ChristmasTree.stageOf(3_000_000) == 5);
 
         // 세워 둔 트리 — 다음 단계 금액이 모이면 모델이 바뀌어야 한다
         Display.ItemDisplay shown = ChristmasTree.spawnTree(level, new NpcPosition(5000.5, 101, 5016.5, 0), 1.0, tree.stage());

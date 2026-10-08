@@ -70,15 +70,18 @@ public final class ChristmasTree implements Placeable, Placeable.Sized, Placeabl
     public static final String TAG = "log_servermod_tree";
     public static final String CLICK_TAG = "log_servermod_tree_click";
 
-    /** 단계마다 필요한 모두의 기부(잎). 0단계는 그냥 트리. */
-    public static final long[] STAGES = {0, 50_000, 150_000, 300_000, 500_000, 1_000_000};
+    /**
+     * 단계마다 필요한 모두의 기부(잎). 0단계는 그냥 트리. 처음엔 5만~100만이었는데 10-08 수입이 두 배가 되면서 사용자가
+     * 별을 300만으로(세 배) — 크리스마스까지 서버 전체가 버는 잎(어림 800만~1,500만)에서 다 같이 꽤 내야 닿는 정도.
+     */
+    public static final long[] STAGES = {0, 150_000, 450_000, 900_000, 1_500_000, 3_000_000};
     public static final String[] STAGE_NAMES = {"트리", "전구", "방울", "구슬 줄", "선물 상자", "별"};
     private static final String[] STAGE_NEWS = {
             "", "트리에 전구가 켜졌습니다!", "트리에 방울이 달렸습니다!", "트리에 금빛 구슬 줄이 걸렸습니다!",
             "트리 아래에 선물 상자가 놓였습니다!", "트리 꼭대기에 별이 떴습니다!"};
 
-    /** 내 기부가 이만큼 쌓이면 칭호 — {@link TitleCatalog#EVENT} 와 같은 순서. */
-    public static final long[] TITLE_STEPS = {10_000, 50_000, 200_000};
+    /** 내 기부가 이만큼 쌓이면 칭호 — {@link TitleCatalog#EVENT} 와 같은 순서. 10-08 수입 두 배에 맞춰 두 배로. */
+    public static final long[] TITLE_STEPS = {20_000, 100_000, 400_000};
 
     /** 창의 기부 단추. */
     public static final long[] DONATE_STEPS = {1_000, 10_000, 50_000};

@@ -84,9 +84,9 @@ public final class TitleCatalog {
      * 놓는다 — 둘 다 이번 시즌 보상이다.
      */
     public static final List<Title> EVENT = List.of(
-            new Title("tree_ornament", "첫 장식", 0x66BB6A, Items.SPRUCE_SAPLING, 0, "트리 기부 누적 1만 잎 (12월 25일까지)"),
-            new Title("tree_sparkle", "반짝이 요정", 0xFFD54F, Items.GLOWSTONE_DUST, 0, "트리 기부 누적 5만 잎 (12월 25일까지)"),
-            new Title("tree_angel", "크리스마스 천사", 0xF8BBD0, Items.FEATHER, 0, "트리 기부 누적 20만 잎 (12월 25일까지)")
+            new Title("tree_ornament", "첫 장식", 0x66BB6A, Items.SPRUCE_SAPLING, 0, "트리 기부 누적 2만 잎 (12월 25일까지)"),
+            new Title("tree_sparkle", "반짝이 요정", 0xFFD54F, Items.GLOWSTONE_DUST, 0, "트리 기부 누적 10만 잎 (12월 25일까지)"),
+            new Title("tree_angel", "크리스마스 천사", 0xF8BBD0, Items.FEATHER, 0, "트리 기부 누적 40만 잎 (12월 25일까지)")
     );
 
     public static final List<Title> SPECIAL = List.of(
