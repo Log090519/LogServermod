@@ -231,8 +231,8 @@ public final class NameStyleGui {
     // =========================
 
     /**
-     * 윗줄은 "없음" + 살 수 있는 칭호, 둘째 줄은 업적 · 시즌패스 칭호. 운영자만 주는 칭호는 가진
-     * 사람에게만 셋째 줄 오른쪽 끝에 나온다 — 못 얻는 걸 늘어놓으면 목록만 길어진다.
+     * 윗줄은 "없음" + 살 수 있는 칭호, 둘째 줄은 시즌 보상(시즌패스 · 트리 기부), 셋째 줄 왼쪽은 업적 칭호.
+     * 운영자만 주는 칭호는 가진 사람에게만 셋째 줄 오른쪽 끝에 나온다 — 못 얻는 걸 늘어놓으면 목록만 길어진다.
      */
     private static final class Titles implements GuiPage {
 
@@ -256,18 +256,19 @@ public final class NameStyleGui {
             top.add(null);
             top.addAll(TitleCatalog.SHOP);
 
-            List<Title> bottom = new ArrayList<>(TitleCatalog.ACHIEVEMENTS);
-            bottom.addAll(TitleCatalog.PASS);
+            // 둘째 줄은 이번 시즌 보상 — 시즌패스 + 트리 기부
+            List<Title> season = new ArrayList<>(TitleCatalog.PASS);
+            season.addAll(TitleCatalog.EVENT);
 
-            Map<Integer, Title> slots = layout(List.of(top, bottom));
+            Map<Integer, Title> slots = layout(List.of(top, season));
 
-            // 셋째 줄 왼쪽부터 이벤트 칭호(트리 기부) — 가운데 22 는 뒤로 단추
+            // 셋째 줄 왼쪽부터 업적 칭호(넷까지) — 가운데 22 는 뒤로 단추. 10-08 [삼시세퀘]로 넷이 되며 둘째 줄에서 옮겼다
             int left = 18;
-            for (Title event : TitleCatalog.EVENT) {
-                slots.put(left++, event);
+            for (Title achievement : TitleCatalog.ACHIEVEMENTS) {
+                slots.put(left++, achievement);
             }
 
-            // 둘째 줄이 업적 + 시즌패스로 꽉 차서(10-07 [잎 부자]) 특별 칭호는 셋째 줄 오른쪽 끝부터 — 뒤로 단추(22)와 안 겹친다
+            // 특별 칭호는 셋째 줄 오른쪽 끝부터 — 뒤로 단추(22)와 안 겹친다
             int corner = 26;
             for (Title special : TitleCatalog.SPECIAL) {
                 if (styles.owns(player, special)) {

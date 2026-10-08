@@ -93,6 +93,13 @@ public class QuestManager {
     private BiConsumer<ServerPlayer, Difficulty> onCompleted = (player, difficulty) -> {
     };
 
+    /** 하루 세 개를 다 깬 날이 이만큼 쌓이면 [삼시세퀘](10-08 사용자 — 연속이 아니라 모두 합쳐서). */
+    public static final int TITLE_DAYS = 30;
+
+    /** 오늘 세 개를 다 깨서 하루가 세어진 뒤 — 쌓인 날 수와 함께. 칭호는 퀘스트가 모르게 밖에서 건다. */
+    private BiConsumer<ServerPlayer, Integer> onFullDay = (player, days) -> {
+    };
+
     /** 퀘스트 ID → 정의. 설정에서 읽어 만든다. */
     private final Map<String, Quest> quests = new LinkedHashMap<>();
 
@@ -217,6 +224,76 @@ public class QuestManager {
         }
 
         addColumnIfMissing("grace_until", "INTEGER NOT NULL DEFAULT 0");
+
+        // 하루 세 개를 다 깬 날 — 하루짜리 quests 표와 달리 시즌 내내 쌓인다
+        String fullDays = """
+                CREATE TABLE IF NOT EXISTS quest_full_days (
+                    uuid TEXT PRIMARY KEY,
+                    days INTEGER NOT NULL DEFAULT 0,
+                    -- 마지막으로 센 날(KST). 같은 날 두 번 세지 않게
+                    last_day TEXT NOT NULL DEFAULT ''
+                )
+                """;
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(fullDays)) {
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("퀘스트 완주 날 표 생성에 실패했습니다.", e);
+        }
+    }
+
+    // =========================
+    // 하루 세 개를 다 깬 날 — [삼시세퀘]
+    // =========================
+
+    /** 하루 퀘스트 세 개를 다 깬 날 수(모두 합쳐). 없으면 0. */
+    public int fullDays(UUID uuid) {
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "SELECT days FROM quest_full_days WHERE uuid = ?")) {
+
+            statement.setString(1, uuid.toString());
+
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? result.getInt("days") : 0;
+            }
+
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("퀘스트 완주 날 조회 실패: {}", uuid, e);
+            return 0;
+        }
+    }
+
+    public void onFullDay(BiConsumer<ServerPlayer, Integer> listener) {
+        this.onFullDay = listener;
+    }
+
+    /**
+     * 그날({@code day}, KST 날짜) 세 개를 다 깼다고 하루를 센다 — 같은 날은 한 번만. 셌으면 쌓인 날 수를 알린다.
+     * 보상을 받다가 세 개가 다 차면 부르고, 시험에서는 날짜를 바꿔 가며 직접 부른다.
+     */
+    public void countFullDay(ServerPlayer player, String day) {
+
+        String sql = """
+                INSERT INTO quest_full_days (uuid, days, last_day) VALUES (?, 1, ?)
+                ON CONFLICT(uuid) DO UPDATE SET days = days + 1, last_day = excluded.last_day
+                WHERE last_day <> excluded.last_day
+                """;
+
+        int counted;
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
+            statement.setString(1, player.getUUID().toString());
+            statement.setString(2, day);
+            counted = statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("퀘스트 완주 날 기록 실패: {}", player.getUUID(), e);
+            return;
+        }
+
+        if (counted > 0) {
+            onFullDay.accept(player, fullDays(player.getUUID()));
+        }
     }
 
     /** 이미 만들어진 표에 칸을 덧붙인다. 이미 있으면 SQLite 가 거부하는데 그게 정상이다. */
@@ -696,6 +773,11 @@ public class QuestManager {
 
         saveData(player.getUUID(), data);
         updateHud(player);
+
+        // 오늘 세 개를 다 깼으면 하루를 센다 — 자정을 넘겨 이어받은 칸은 위에서 오늘 것으로 바뀌어 여기 안 걸린다
+        if (data.allCompleted()) {
+            countFullDay(player, data.resetDate());
+        }
 
         return true;
     }

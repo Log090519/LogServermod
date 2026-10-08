@@ -208,6 +208,11 @@ public class ServerMod implements ModInitializer {
 
         // 업적 칭호 — 해낸 순간 저절로 들어온다. 새 퀘스트가 생기면 여기에 더 건다.
         reinforceManager.onMaxed(player -> nameStyles.grant(player.getUUID(), TitleCatalog.BLACKSMITH));
+        questManager.onFullDay((player, days) -> {
+            if (days >= QuestManager.TITLE_DAYS) {
+                nameStyles.grant(player.getUUID(), TitleCatalog.THREE_QUESTS);
+            }
+        });
         plotManager.onAcquired(owner -> {
             if (plotManager.ownedCount(owner) >= PlotManager.MAX_PLOTS_PER_PLAYER) {
                 nameStyles.grant(owner, TitleCatalog.LANDLORD);

@@ -40,7 +40,7 @@ final class NameTest {
     private static final int CONFIRM = 11;
     private static final int CONFIRM_INFO = 13;
     private static final int SPECIAL_CORNER = 26;
-    private static final int FIRST_EVENT = 18;
+    private static final int FIRST_ACHIEVEMENT = 18;
 
     private NameTest() {
     }
@@ -89,8 +89,12 @@ final class NameTest {
         // ---- 칭호 ----
         click(bot, BACK);
         click(bot, MAIN_TITLE);
-        report.check("칭호 창 셋째 줄 왼쪽에 이벤트 칭호(트리 기부)", shown(bot, FIRST_EVENT).startsWith("[첫 장식]")
-                && shown(bot, FIRST_EVENT).contains("이벤트 칭호"));
+        int event = slotNamed(bot, "[첫 장식]");
+        report.check("칭호 창 둘째 줄에 시즌패스·트리 칭호, 셋째 줄 왼쪽에 업적 칭호 넷([대장장이]~[삼시세퀘])",
+                event >= 9 && event <= 17 && shown(bot, event).contains("이벤트 칭호")
+                        && slotNamed(bot, "[서버 개척자]") == 9
+                        && shown(bot, FIRST_ACHIEVEMENT).startsWith("[대장장이]") && shown(bot, FIRST_ACHIEVEMENT).contains("업적 칭호")
+                        && slotNamed(bot, "[삼시세퀘]") == FIRST_ACHIEVEMENT + 3);
         report.check("운영자 칭호는 안 가졌으면 안 보임", bot.containerMenu.getSlot(SPECIAL_CORNER).getItem().isEmpty());
 
         click(bot, slotNamed(bot, "[농부]"));

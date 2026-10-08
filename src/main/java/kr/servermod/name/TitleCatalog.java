@@ -50,20 +50,25 @@ public final class TitleCatalog {
      * id 는 처음 이름 그대로 둔다 — DB 에 적힌 이름이라 바꾸면 가진 사람에게서 사라진다.
      */
     public static final String LEAF_RICH = "golden_leaf";
+    /** 하루 퀘스트 세 개를 다 깬 날이 쌓이면({@code quest.QuestManager#TITLE_DAYS}) — 이름은 10-08 사용자("삼시세끼"+퀘스트). */
+    public static final String THREE_QUESTS = "three_quests";
 
+    /** 칭호 창 셋째 줄 왼쪽(뒤로 단추 앞)에 놓인다 — 넷까지. 더 늘리면 {@code NameStyleGui.Titles} 자리를 다시 짤 것. */
     public static final List<Title> ACHIEVEMENTS = List.of(
             new Title(BLACKSMITH, "대장장이", 0xFF7043, Items.ANVIL, 0,
                     "강화 망치로 인챈트 하나를 끝까지 강화"),
             new Title(LANDLORD, "지주", 0xBA68C8, Items.GRASS_BLOCK, 0,
                     "부지 네 칸(한 사람 최대)을 한꺼번에 갖기"),
             new Title(LEAF_RICH, "잎 부자", 0xFFC400, Items.OAK_LEAVES, 0,
-                    "잎 순위 1위 — 다른 사람이 10분 동안 1위면 넘어갑니다")
+                    "잎 순위 1위 — 다른 사람이 10분 동안 1위면 넘어갑니다"),
+            new Title(THREE_QUESTS, "삼시세퀘", 0x7986CB, Items.MUSHROOM_STEW, 0,
+                    "하루 퀘스트 세 개를 다 깬 날 30일 (모두 합쳐)")
     );
 
     /**
      * 시즌패스 보상. [서버 개척자]는 무료 줄 30단계(첫 시즌 완주 기념, 사용자가 이름 지음 10-04),
-     * 나머지는 유료 줄. 칭호 창 둘째 줄에 업적과 같이 놓이므로 업적 + 이것이 아홉을 넘으면 안 된다
-     * (특별 칭호는 셋째 줄 오른쪽 끝에 따로).
+     * 나머지는 유료 줄. 칭호 창 둘째 줄에 트리 칭호({@link #EVENT})와 같이 놓이므로 둘을 합쳐 아홉을 넘으면 안 된다
+     * (업적은 셋째 줄 왼쪽, 특별 칭호는 셋째 줄 오른쪽 끝 — 10-08 [삼시세퀘]로 업적이 넷이 되며 바꿨다).
      */
     public static final List<Title> PASS = List.of(
             new Title("pioneer", "서버 개척자", 0x8BC34A, Items.FILLED_MAP, 0, "시즌패스 30단계 (무료)"),
@@ -75,8 +80,8 @@ public final class TitleCatalog {
     );
 
     /**
-     * 크리스마스 트리 기부 누적(ChristmasTree.TITLE_STEPS 와 같은 순서). 칭호 창 셋째 줄 왼쪽에 놓는다
-     * — 둘째 줄은 업적 + 시즌패스로 꽉 찼다.
+     * 크리스마스 트리 기부 누적(ChristmasTree.TITLE_STEPS 와 같은 순서). 칭호 창 둘째 줄에 시즌패스 칭호와 같이
+     * 놓는다 — 둘 다 이번 시즌 보상이다.
      */
     public static final List<Title> EVENT = List.of(
             new Title("tree_ornament", "첫 장식", 0x66BB6A, Items.SPRUCE_SAPLING, 0, "트리 기부 누적 1만 잎 (12월 25일까지)"),

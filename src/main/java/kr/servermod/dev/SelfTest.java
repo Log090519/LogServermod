@@ -98,7 +98,7 @@ import java.util.function.IntSupplier;
  * 운영 서버에서는 등록조차 하지 않는다({@code isDevelopmentEnvironment}).
  *
  * <pre>
- * /selftest quest          납품(창 클릭) · 채굴에서 놓은 블록 제외
+ * /selftest quest          납품(창 클릭) · 채굴에서 놓은 블록 제외 · [삼시세퀘](세 개를 다 깬 날이 모두 합쳐 30일)
  * /selftest plot           붙은 내 부지 사이 도로에 짓기·부수기, 남의 도로는 막힘, 한 칸 반납
  * /selftest plot cleanup   남은 칸 반납
  * /selftest pass           시즌패스 — 점수, 단계, 무료·유료 받기(창 클릭), 모두 받기,
@@ -199,7 +199,7 @@ public final class SelfTest {
                 .requires(source -> source.permissions().hasPermission(
                         net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
                 .then(Commands.literal("quest")
-                        .executes(ctx -> quest(ctx.getSource(), m.quests(), m.coins(), m.pass())))
+                        .executes(ctx -> quest(ctx.getSource(), m.quests(), m.coins(), m.pass(), m.styles())))
                 .then(Commands.literal("pass")
                         .executes(ctx -> pass(ctx.getSource(), m.pass(), m.coins(), m.styles(), m.snowmen())))
                 .then(Commands.literal("board")
@@ -236,7 +236,7 @@ public final class SelfTest {
     // =========================
 
     private static int quest(CommandSourceStack source, QuestManager quests, CoinManager coins,
-                             SeasonPassManager pass) {
+                             SeasonPassManager pass, NameStyleManager styles) {
 
         ServerLevel level = source.getServer().overworld();
         Bot bot = new Bot(level);
@@ -309,6 +309,41 @@ public final class SelfTest {
         report.check("원래 있던 돌을 캐면 셈", progress(quests, Difficulty.NORMAL) == 1);
 
         bot.closeContainer();
+
+        // ---- [삼시세퀘] — 하루 세 개를 다 깬 날이 모두 합쳐 30일이면 칭호 ----
+        Bot daily = new Bot(level, UUID.randomUUID());
+        UUID dailyId = daily.getUUID();
+        coins.createPlayer(dailyId, BOT_NAME);
+        QuestData full = quests.getData(dailyId);
+        for (Difficulty difficulty : Difficulty.values()) {
+            full.setState(difficulty, QuestState.COMPLETABLE);
+        }
+        quests.saveData(dailyId, full);
+        quests.claimQuest(daily, Difficulty.EASY);
+        quests.claimQuest(daily, Difficulty.NORMAL);
+        boolean notYet = quests.fullDays(dailyId) == 0;
+        quests.claimQuest(daily, Difficulty.HARD);
+        report.check("하루 세 개를 다 깨면 하루가 세어짐(두 개까지는 아직)", notYet && quests.fullDays(dailyId) == 1);
+
+        quests.countFullDay(daily, QuestManager.todayKst());
+        report.check("같은 날은 한 번만 셈", quests.fullDays(dailyId) == 1);
+
+        for (int day = 2; day < QuestManager.TITLE_DAYS; day++) {
+            quests.countFullDay(daily, String.format("2099-01-%02d", day));
+        }
+        Title threeQuests = TitleCatalog.byId(TitleCatalog.THREE_QUESTS);
+        report.check("모두 합쳐 29일까지는 칭호 없음", quests.fullDays(dailyId) == QuestManager.TITLE_DAYS - 1
+                && !styles.owns(daily, threeQuests));
+        quests.countFullDay(daily, "2099-02-01");
+        report.check("모두 합쳐 30일이면 [삼시세퀘](연속 아니어도 됨)", quests.fullDays(dailyId) == QuestManager.TITLE_DAYS
+                && styles.owns(daily, threeQuests));
+
+        QuestGui.open(daily, quests);
+        String shownDays = shown(daily, 18);
+        report.check("퀘스트 창 왼쪽 아래에 \"[삼시세퀘] 30 / 30일 · 칭호를 받았습니다\"", shownDays.startsWith("[삼시세퀘]")
+                && shownDays.contains("30 / 30일") && shownDays.contains("칭호를 받았습니다"));
+        daily.closeContainer();
+
         return report.finish("퀘스트");
     }
 
