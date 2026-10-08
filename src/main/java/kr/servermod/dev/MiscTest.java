@@ -1,0 +1,468 @@
+package kr.servermod.dev;
+
+import it.unimi.dsi.fastutil.ints.IntList;
+import kr.servermod.coin.CoinManager;
+import kr.servermod.cosmetic.FootstepCharm;
+import kr.servermod.cosmetic.FootstepEffect;
+import kr.servermod.cosmetic.WandManager;
+import kr.servermod.dev.SelfTest.Bot;
+import kr.servermod.dev.SelfTest.Report;
+import kr.servermod.enchant.ModItems;
+import kr.servermod.enchant.SpecialEnchant;
+import kr.servermod.gui.ChestGui;
+import kr.servermod.npc.NpcManager;
+import kr.servermod.npc.NpcPosition;
+import kr.servermod.npc.NpcType;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.FireworkExplosion;
+import net.minecraft.world.item.component.Fireworks;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.FarmlandBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.storage.LevelData;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+
+import static kr.servermod.dev.SelfTest.click;
+import static kr.servermod.dev.SelfTest.count;
+import static kr.servermod.dev.SelfTest.online;
+import static kr.servermod.dev.SelfTest.shown;
+import static kr.servermod.dev.ShopTest.fresh;
+
+/**
+ * /selftest misc — 주민 우클릭, 지팡이, 발자국 부적 창, 귀환 주문서, 도를 넘은 행운, 폭죽 지팡이 폭죽의 피해, 주민 자리
+ * (10-08 전체 기능 시험 때 붙임).
+ *
+ * <p>귀환 주문서 3초 뒤 이동과 도를 넘은 행운은 접속 목록의 사람만 보므로 가짜 플레이어를 잠깐 접속 목록에 넣는다
+ * ({@link SelfTest#online}). 이동은 {@link Bot#teleports} 에 남는다. 시간이 걸리는 것은 몇 초 뒤 따로 확인해서
+ * 결과가 "(몇 초 뒤 확인)" 묶음으로 찍힌다 — 다 찍히려면 20초쯤 걸린다.
+ */
+final class MiscTest {
+
+    /** 창 칸 — 상점 첫 화면 가공 · 퀘스트 쉬움 · 부지 목록 · 부지 지도 · 부적 켜짐 · 주문서 스폰/침대/닫기. */
+    private static final int SHOP_PROCESS = 15;
+    private static final int QUEST_EASY = 10;
+    private static final int PLOT_LIST = 11;
+    private static final int PLOT_WORLD_MAP = 20;
+    private static final int CHARM_TOGGLE = 4;
+    private static final int SCROLL_SPAWN = 11;
+    private static final int SCROLL_BED = 15;
+    private static final int SCROLL_CLOSE = 22;
+
+    private MiscTest() {
+    }
+
+    static int run(CommandSourceStack source, SelfTest.Managers m) {
+
+        Report report = new Report(source);
+        ServerLevel level = source.getServer().overworld();
+        BlockPos base = new BlockPos(5200, 300, 5000);
+        level.getChunk(base);
+        EnchantTest.clear(level, base, 10);
+
+        npcClicks(report, level, m, base);
+        wands(report, level, m.coins(), base);
+        footstepCharm(report, level, m.coins(), base);
+        Bot traveler = scrollWindow(report, level, m.coins(), base);
+        int result = report.finish("주민·지팡이·부적·귀환 주문서 창");
+
+        returnScroll(source, level, traveler);
+        overgrownLuck(source, level, m, base.offset(32, 0, 0));
+        fireworkDamage(source, level, base);
+        npcPlaces(source, level, m.npcs());
+        return result;
+    }
+
+    // =========================
+    // 주민 우클릭
+    // =========================
+
+    private static void npcClicks(Report report, ServerLevel level, SelfTest.Managers m, BlockPos base) {
+
+        Bot bot = fresh(level, m.coins(), 0, base.above());
+
+        for (NpcType type : NpcType.values()) {
+            bot.closeContainer();
+            bot.teleports.clear();
+            InteractionResult result = interact(bot, level, npc(level, type.tag()), InteractionHand.MAIN_HAND);
+            String what;
+            boolean ok;
+            switch (type) {
+                case SHOP -> {
+                    what = "상점 창";
+                    ok = shown(bot, SHOP_PROCESS).equals("가공");
+                }
+                case QUEST -> {
+                    what = "퀘스트 창";
+                    ok = shown(bot, QUEST_EASY).contains("쉬움");
+                }
+                case PLOT -> {
+                    what = "부지 관리 창";
+                    ok = shown(bot, PLOT_LIST).equals("부지 목록");
+                }
+                case PLOT_WORLD -> {
+                    what = "부지 월드 관리 창";
+                    ok = shown(bot, PLOT_WORLD_MAP).equals("부지 지도");
+                }
+                default -> {
+                    what = "부지 월드로 이동";
+                    ok = !bot.teleports.isEmpty() && bot.teleports.getLast().newLevel() == m.plotWorld().level();
+                }
+            }
+            report.check(type.displayName() + " 주민 우클릭 → " + what, result.consumesAction() && ok);
+        }
+
+        bot.closeContainer();
+        InteractionResult offHand = interact(bot, level, npc(level, NpcType.SHOP.tag()), InteractionHand.OFF_HAND);
+        InteractionResult plain = interact(bot, level, npc(level, "something_else"), InteractionHand.MAIN_HAND);
+        report.check("보조 손 신호는 막기만 하고 창은 한 번만 · 표식 없는 주민은 그냥 둠(바닐라 거래)",
+                offHand.consumesAction() && bot.containerMenu == bot.inventoryMenu && plain == InteractionResult.PASS);
+    }
+
+    private static Villager npc(ServerLevel level, String tag) {
+        Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+        villager.addTag(tag);
+        return villager;
+    }
+
+    private static InteractionResult interact(Bot bot, ServerLevel level, Villager villager, InteractionHand hand) {
+        return UseEntityCallback.EVENT.invoker().interact(bot, level, hand, villager, new EntityHitResult(villager));
+    }
+
+    // =========================
+    // 지팡이
+    // =========================
+
+    private static void wands(Report report, ServerLevel level, CoinManager coins, BlockPos base) {
+
+        Bot waver = fresh(level, coins, 0, base.above());
+        waver.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.BUBBLE_WAND));
+        use(waver, level);
+        boolean once = waver.getMainHandItem().getDamageValue() == 1
+                && waver.getCooldowns().isOnCooldown(waver.getMainHandItem());
+        use(waver, level);
+        report.check("비눗방울 막대 — 한 번 쓰면 내구도 1 닳고 0.5초 대기, 대기 중엔 안 나감", once
+                && waver.getMainHandItem().getDamageValue() == 1);
+
+        int uses = 1;
+        while (!waver.getMainHandItem().isEmpty() && uses < 200) {
+            for (int i = 0; i < 10; i++) {
+                waver.getCooldowns().tick();
+            }
+            use(waver, level);
+            uses++;
+        }
+        report.check("100번 쓰면 사라짐(" + uses + "번째에)", waver.getMainHandItem().isEmpty() && uses == 100);
+
+        waver.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.FIREWORK_WAND));
+        use(waver, level);
+        boolean fired = waver.getMainHandItem().getDamageValue() == 1
+                && waver.getCooldowns().isOnCooldown(waver.getMainHandItem());
+        for (int i = 0; i < 10; i++) {
+            waver.getCooldowns().tick();
+        }
+        boolean waiting = waver.getCooldowns().isOnCooldown(waver.getMainHandItem());
+        for (int i = 0; i < 10; i++) {
+            waver.getCooldowns().tick();
+        }
+        report.check("폭죽 지팡이 — 한 번 쓰면 내구도 1 닳고 1초 대기(0.5초엔 아직 대기)", fired && waiting
+                && !waver.getCooldowns().isOnCooldown(waver.getMainHandItem()));
+    }
+
+    private static void use(Bot bot, ServerLevel level) {
+        bot.gameMode.useItem(bot, level, bot.getMainHandItem(), InteractionHand.MAIN_HAND);
+    }
+
+    // =========================
+    // 발자국 부적 창
+    // =========================
+
+    private static void footstepCharm(Report report, ServerLevel level, CoinManager coins, BlockPos base) {
+
+        Bot walker = fresh(level, coins, 0, base.above());
+        walker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.FOOTSTEP_CHARM));
+        ItemStack charm = walker.getMainHandItem();
+        use(walker, level);
+        report.check("새 부적은 하트·켜짐, 들고 우클릭하면 설정 창", shown(walker, CHARM_TOGGLE).startsWith("켜짐")
+                && FootstepCharm.enabled(charm) && FootstepCharm.effect(charm) == FootstepEffect.HEART);
+
+        click(walker, CHARM_TOGGLE);
+        report.check("켜짐 칸을 누르면 꺼짐(반짝임도 꺼짐)", !FootstepCharm.enabled(charm)
+                && Boolean.FALSE.equals(charm.get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE))
+                && shown(walker, CHARM_TOGGLE).startsWith("꺼짐"));
+
+        FootstepEffect[] effects = FootstepEffect.values();
+        int[] slots = ChestGui.centeredSlots(effects.length, 1);
+        click(walker, slots[2]);
+        report.check("모양(" + effects[2].displayName() + ")을 고르면 그걸로 바뀌고 다시 켜짐",
+                FootstepCharm.effect(charm) == effects[2] && FootstepCharm.enabled(charm));
+
+        walker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BREAD));
+        click(walker, CHARM_TOGGLE);
+        report.check("창을 연 뒤 부적을 손에서 놓으면 아무것도 안 바뀌고 창이 닫힘",
+                walker.containerMenu == walker.inventoryMenu && FootstepCharm.enabled(charm));
+    }
+
+    // =========================
+    // 귀환 주문서
+    // =========================
+
+    private static Bot scrollWindow(Report report, ServerLevel level, CoinManager coins, BlockPos base) {
+
+        Bot traveler = fresh(level, coins, 0, base.above());
+        traveler.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.RETURN_SCROLL, 3));
+        use(traveler, level);
+        report.check("주문서 우클릭 → 창(스폰으로 · 저장된 침대 없음)", shown(traveler, SCROLL_SPAWN).startsWith("스폰으로")
+                && shown(traveler, SCROLL_BED).startsWith("저장된 침대 없음"));
+
+        click(traveler, SCROLL_BED);
+        report.check("침대가 없으면 침대 칸은 안내만(창 그대로)", shown(traveler, SCROLL_SPAWN).startsWith("스폰으로")
+                && traveler.teleports.isEmpty());
+
+        click(traveler, SCROLL_CLOSE);
+        report.check("닫기", traveler.containerMenu == traveler.inventoryMenu);
+        return traveler;
+    }
+
+    /**
+     * 접속한 사람으로 놓고 3초 뒤 이동을 끝까지 — 스폰 · 움직이면 취소 · 맞으면 취소 · 침대 · 침대가 없어지면 그대로.
+     * 단계마다 70틱(3.5초)을 둔다.
+     */
+    private static void returnScroll(CommandSourceStack source, ServerLevel level, Bot traveler) {
+
+        Report report = new Report(source);
+        Vec3 start = traveler.position();
+        BlockPos bed = BlockPos.containing(start).offset(4, 0, 4);
+
+        online(traveler, true);
+        choose(traveler, level, SCROLL_SPAWN);
+        use(traveler, level);
+        boolean busy = traveler.containerMenu == traveler.inventoryMenu;
+
+        SelfTest.later(70, () -> {
+            report.check("스폰을 고르면 3초 뒤 스폰으로, 도착할 때 주문서 한 장(3 → 2) · 가는 중에 또 쓰면 창이 안 뜸", busy
+                    && traveler.teleports.size() == 1 && traveler.teleports.getFirst().newLevel() == level
+                    && traveler.position().distanceTo(start) > 2 && scrolls(traveler) == 2);
+            back(traveler, start);
+            choose(traveler, level, SCROLL_SPAWN);
+        });
+        SelfTest.later(80, () -> traveler.setPos(start.x + 1, start.y, start.z));
+        SelfTest.later(150, () -> {
+            report.check("가는 중에 움직이면 취소 — 주문서 그대로", traveler.teleports.size() == 1 && scrolls(traveler) == 2);
+            back(traveler, start);
+            choose(traveler, level, SCROLL_SPAWN);
+        });
+        SelfTest.later(160, () -> {
+            traveler.vulnerable = true;
+            traveler.hurtServer(level, level.damageSources().generic(), 1F);
+            traveler.vulnerable = false;
+        });
+        SelfTest.later(230, () -> {
+            report.check("가는 중에 맞으면 취소 — 주문서 그대로", traveler.teleports.size() == 1 && scrolls(traveler) == 2
+                    && traveler.getHealth() < traveler.getMaxHealth());
+            placeBed(level, bed);
+            traveler.setRespawnPosition(new ServerPlayer.RespawnConfig(
+                    LevelData.RespawnData.of(level.dimension(), bed, 0F, 0F), false), false);
+            back(traveler, start);
+            use(traveler, level);
+            report.check("침대를 저장하면 창에 \"내 침대로\"", shown(traveler, SCROLL_BED).startsWith("내 침대로"));
+            click(traveler, SCROLL_BED);
+        });
+        SelfTest.later(300, () -> {
+            report.check("침대를 고르면 3초 뒤 침대 옆으로(주문서 2 → 1)", traveler.teleports.size() == 2
+                    && traveler.position().distanceTo(Vec3.atBottomCenterOf(bed)) < 3 && scrolls(traveler) == 1);
+            back(traveler, start);
+            choose(traveler, level, SCROLL_BED);
+            level.setBlock(bed, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            level.setBlock(bed.north(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        });
+        SelfTest.later(370, () -> {
+            report.check("가는 사이 침대가 없어지면 몰래 스폰으로 보내지 않고 그대로(주문서도 그대로)",
+                    traveler.teleports.size() == 2 && scrolls(traveler) == 1);
+            online(traveler, false);
+            report.finish("귀환 주문서(접속 시험, 19초 뒤 확인)");
+        });
+    }
+
+    /** 주문서를 들고 우클릭해 창에서 그 칸을 고른다. */
+    private static void choose(Bot traveler, ServerLevel level, int slot) {
+        use(traveler, level);
+        click(traveler, slot);
+    }
+
+    private static void back(Bot traveler, Vec3 start) {
+        traveler.snapTo(start.x, start.y, start.z, 0F, 0F);
+    }
+
+    private static int scrolls(Bot bot) {
+        return count(bot, ModItems.RETURN_SCROLL);
+    }
+
+    /** 북쪽을 보는 침대 — 발치가 여기, 머리가 한 칸 북쪽. */
+    private static void placeBed(ServerLevel level, BlockPos foot) {
+        BlockState state = Blocks.BED.pick(DyeColor.RED).defaultBlockState()
+                .setValue(BedBlock.FACING, Direction.NORTH).setValue(BedBlock.PART, BedPart.FOOT);
+        level.setBlock(foot, state, Block.UPDATE_CLIENTS);
+        level.setBlock(foot.north(), state.setValue(BedBlock.PART, BedPart.HEAD), Block.UPDATE_CLIENTS);
+    }
+
+    // =========================
+    // 도를 넘은 행운
+    // =========================
+
+    /**
+     * 7×7 젖은 밭 가운데에 괭이(도를 넘은 행운 III)를 들고 가만히 서 있게 한다. 사람이 없는 곳이라 바닐라 무작위 성장은 없다 —
+     * 자라면 이 인챈트 덕이다. 반경(4) 밖 밀 하나는 그대로여야 한다. 3초 서 있은 뒤부터 1초에 세 포기씩 성장 한 번을
+     * 시키는데 성장 한 번이 자랄 확률은 1/6 쯤이라, 20초를 두면 하나도 안 자랄 확률은 거의 없다.
+     */
+    private static void overgrownLuck(CommandSourceStack source, ServerLevel level, SelfTest.Managers m, BlockPos farm) {
+
+        level.getChunk(farm);
+        EnchantTest.clear(level, farm, 9);
+        BlockState soil = Blocks.FARMLAND.defaultBlockState().setValue(FarmlandBlock.MOISTURE, FarmlandBlock.MAX_MOISTURE);
+        BlockState seedling = ((CropBlock) Blocks.WHEAT).getStateForAge(0);
+        List<BlockPos> field = new ArrayList<>();
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                level.setBlockAndUpdate(farm.offset(dx, 0, dz), soil);
+                level.setBlockAndUpdate(farm.offset(dx, 1, dz), seedling);
+                field.add(farm.offset(dx, 1, dz));
+            }
+        }
+        BlockPos far = farm.offset(7, 1, 0);
+        level.setBlockAndUpdate(far.below(), soil);
+        level.setBlockAndUpdate(far, seedling);
+
+        Bot gardener = fresh(level, m.coins(), 0, farm.above());
+        ItemStack hoe = new ItemStack(Items.DIAMOND_HOE);
+        m.enchanting().enchants().apply(hoe, SpecialEnchant.OVERGROWN_LUCK, 3);
+        gardener.setItemInHand(InteractionHand.MAIN_HAND, hoe);
+        online(gardener, true);
+
+        SelfTest.later(400, () -> {
+            Report report = new Report(source);
+            int grown = 0;
+            for (BlockPos pos : field) {
+                grown += ((CropBlock) Blocks.WHEAT).getAge(level.getBlockState(pos)) > 0 ? 1 : 0;
+            }
+            int farAge = ((CropBlock) Blocks.WHEAT).getAge(level.getBlockState(far));
+            report.check("도를 넘은 행운 III — 괭이 들고 20초 가만히 서 있으면 둘레 밀이 자람(49포기 중 " + grown
+                    + "포기), 반경 밖은 그대로", grown > 0 && farAge == 0);
+            online(gardener, false);
+            report.finish("도를 넘은 행운(접속 시험, 20초 뒤 확인)");
+        });
+    }
+
+    // =========================
+    // 폭죽 지팡이 폭죽 — 아무도 안 다친다
+    // =========================
+
+    /** 엔티티가 바로 보이게 청크를 붙잡고 2초 뒤에 돼지 옆에서 터뜨려 본다. 보통 폭죽은 다쳐야 한다(대조). */
+    private static void fireworkDamage(CommandSourceStack source, ServerLevel level, BlockPos base) {
+
+        ChunkPos chunk = new ChunkPos(base.getX() >> 4, base.getZ() >> 4);
+        level.setChunkForced(chunk.x(), chunk.z(), true);
+
+        SelfTest.later(40, () -> {
+            Report report = new Report(source);
+            Pig target = EntityTypes.PIG.create(level, EntitySpawnReason.COMMAND);
+            target.setPos(base.getX() + 0.5, base.getY() + 1, base.getZ() + 3.5);
+            level.addFreshEntity(target);
+            float full = target.getHealth();
+
+            explode(level, rocket(level, base, true));
+            float afterCosmetic = target.getHealth();
+            target.invulnerableTime = 0;
+            explode(level, rocket(level, base, false));
+            float afterPlain = target.getHealth();
+
+            report.check("폭죽 지팡이 폭죽은 터져도 옆 돼지가 안 다침(" + full + " → " + afterCosmetic
+                    + "), 보통 폭죽은 다침(→ " + afterPlain + ")", afterCosmetic == full && afterPlain < full);
+            target.discard();
+            level.setChunkForced(chunk.x(), chunk.z(), false);
+            report.finish("폭죽 지팡이 피해(2초 뒤 확인)");
+        });
+    }
+
+    private static FireworkRocketEntity rocket(ServerLevel level, BlockPos base, boolean cosmetic) {
+        ItemStack stack = new ItemStack(Items.FIREWORK_ROCKET);
+        stack.set(DataComponents.FIREWORKS, new Fireworks(1, List.of(new FireworkExplosion(
+                FireworkExplosion.Shape.SMALL_BALL, IntList.of(0xFF5A5A), IntList.of(), false, false))));
+        FireworkRocketEntity rocket = new FireworkRocketEntity(level, base.getX() + 0.5, base.getY() + 1.5,
+                base.getZ() + 0.5, stack);
+        if (cosmetic) {
+            rocket.addTag(WandManager.COSMETIC_TAG);
+        }
+        return rocket;
+    }
+
+    /** 폭죽이 터질 때 주변을 다치게 하는 부분만 부른다(private — 믹스인이 여기를 막는다). */
+    private static void explode(ServerLevel level, FireworkRocketEntity rocket) {
+        try {
+            Method method = FireworkRocketEntity.class.getDeclaredMethod("dealExplosionDamage", ServerLevel.class);
+            method.setAccessible(true);
+            method.invoke(rocket, level);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    // =========================
+    // 주민 자리
+    // =========================
+
+    /**
+     * 본 월드 주민 청크를 붙잡아 두고 13초(자리 점검 두 번) 뒤에 다섯 다 서 있는지 본다. 사람이 없으면 마을 청크가
+     * 닫혀 있어 점검이 건너뛰어지기 때문이다. 부지 관리인 청크는 원래 늘 열려 있다.
+     */
+    private static void npcPlaces(CommandSourceStack source, ServerLevel level, NpcManager npcs) {
+
+        List<ChunkPos> held = new ArrayList<>();
+        for (NpcType type : NpcType.values()) {
+            NpcPosition at = npcs.positionOf(type);
+            if (type.dimension() != Level.OVERWORLD || at == null) {
+                continue;
+            }
+            ChunkPos chunk = new ChunkPos(at.blockPos().getX() >> 4, at.blockPos().getZ() >> 4);
+            if (!level.getForceLoadedChunks().contains(chunk.pack()) && !held.contains(chunk)) {
+                level.setChunkForced(chunk.x(), chunk.z(), true);
+                held.add(chunk);
+            }
+        }
+
+        SelfTest.later(260, () -> {
+            Report report = new Report(source);
+            for (NpcType type : NpcType.values()) {
+                report.check(type.displayName() + " 주민이 제자리에 서 있음(" + type.worldName() + ")", npcs.isPresent(type));
+            }
+            held.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
+            report.finish("주민 자리(13초 뒤 확인)");
+        });
+    }
+}

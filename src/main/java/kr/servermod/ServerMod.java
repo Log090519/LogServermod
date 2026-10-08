@@ -242,8 +242,9 @@ public class ServerMod implements ModInitializer {
 
             // 개발 서버 전용 — 가짜 플레이어로 창·블록·부지 경로를 시험한다
             if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
-                SelfTest.register(dispatcher, questManager, plotWorld, coinManager, seasonPass, nameStyles, snowmanWand,
-                        leafBoard, traderEvent, christmasTree);
+                SelfTest.register(dispatcher, new SelfTest.Managers(questManager, plotWorld, coinManager, seasonPass,
+                        nameStyles, snowmanWand, leafBoard, traderEvent, christmasTree, shopManager, enchantManager,
+                        reinforceManager, plotManager, auctionManager, npcManager));
             }
         });
 

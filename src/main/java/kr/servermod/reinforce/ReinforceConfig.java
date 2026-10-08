@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import kr.servermod.ConfigDefaults;
 import kr.servermod.ServerMod;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -30,6 +31,12 @@ import java.util.Map;
 public final class ReinforceConfig {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
+    /**
+     * 기본값 판 — 단계·허용 목록 기본값을 바꾸면 올린다. 파일의 판이 낮으면 옛 파일을 남기고 새 기본값으로 다시 쓴다
+     * ({@link ConfigDefaults}). 1 = 10-07(보호 최대 V — 0.13.1 에 바꿨는데 파일을 안 지운 서버엔 VI 로 남아 있었다).
+     */
+    public static final int DEFAULTS_VERSION = 1;
 
     /**
      * 한 단계 올리는 데 드는 것. 바닐라 최대에서 +1 이 0번째 단계다.
@@ -138,6 +145,15 @@ public final class ReinforceConfig {
 
         try {
             JsonObject root = GSON.fromJson(Files.readString(path, StandardCharsets.UTF_8), JsonObject.class);
+
+            if (ConfigDefaults.versionOf(root) < DEFAULTS_VERSION) {
+                Path old = ConfigDefaults.backup(path);
+                write(path, steps, maxLevels);
+                ServerMod.LOGGER.warn("추가 강화 기본값이 바뀌어(판 {} → {}) 설정을 새 값으로 다시 썼습니다. 옛 파일: {}",
+                        ConfigDefaults.versionOf(root), DEFAULTS_VERSION, old.getFileName());
+                return new ReinforceConfig(steps, maxLevels);
+            }
+
             boolean incomplete = root == null;
 
             if (root != null && root.has("steps") && root.get("steps").isJsonArray()) {
@@ -231,6 +247,7 @@ public final class ReinforceConfig {
         maxLevels.forEach(levelObject::addProperty);
 
         JsonObject root = new JsonObject();
+        root.addProperty(ConfigDefaults.KEY, DEFAULTS_VERSION);
         root.add("steps", stepArray);
         root.add("max_levels", levelObject);
 

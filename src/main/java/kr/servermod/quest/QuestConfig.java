@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import kr.servermod.ConfigDefaults;
 import kr.servermod.ServerMod;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -47,6 +48,12 @@ public final class QuestConfig {
             .disableHtmlEscaping()
             .create();
 
+    /**
+     * {@link QuestCatalog} 기본값 판 — 퀘스트 목록·보상을 바꾸면 올린다. 파일의 판이 낮으면 옛 파일을 남기고
+     * 새 기본값으로 다시 쓴다({@link ConfigDefaults}). 1 = 10-07(50개 납품 퀘스트).
+     */
+    public static final int DEFAULTS_VERSION = 1;
+
     private QuestConfig() {
     }
 
@@ -80,6 +87,15 @@ public final class QuestConfig {
 
             if (root == null) {
                 throw new IllegalStateException("설정이 비어 있습니다.");
+            }
+
+            if (ConfigDefaults.versionOf(root) < DEFAULTS_VERSION) {
+                List<Quest> defaults = QuestCatalog.defaults();
+                Path old = ConfigDefaults.backup(path);
+                write(path, defaults);
+                ServerMod.LOGGER.warn("퀘스트 기본값이 바뀌어(판 {} → {}) 설정을 새 값으로 다시 썼습니다. 옛 파일: {}",
+                        ConfigDefaults.versionOf(root), DEFAULTS_VERSION, old.getFileName());
+                return defaults;
             }
 
             List<Quest> quests = read(root);
@@ -273,6 +289,7 @@ public final class QuestConfig {
         }
 
         JsonObject root = new JsonObject();
+        root.addProperty(ConfigDefaults.KEY, DEFAULTS_VERSION);
 
         for (Map.Entry<Difficulty, JsonObject> entry : sections.entrySet()) {
             root.add(entry.getKey().key(), entry.getValue());

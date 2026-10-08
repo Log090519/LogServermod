@@ -3,6 +3,7 @@ package kr.servermod.shop;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
+import kr.servermod.ConfigDefaults;
 import kr.servermod.ServerMod;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -28,6 +29,12 @@ import java.util.Map;
 public final class ShopConfig {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
+    /**
+     * {@link ShopCatalog} 기본값 판 — 기본 가격·구간을 바꾸면 올린다. 서버가 켜질 때 파일의 판이 낮으면 옛 파일을 남기고
+     * 새 기본값으로 다시 쓴다({@link ConfigDefaults}). 1 = 10-07(판매가 20~30% 인상·2의 거듭제곱 구간이 들어간 값).
+     */
+    public static final int DEFAULTS_VERSION = 1;
 
     private final Map<Item, Long> buyPrices;
     private final Map<Item, Long> sellPrices;
@@ -78,6 +85,14 @@ public final class ShopConfig {
         try {
             String json = Files.readString(path, StandardCharsets.UTF_8);
             JsonObject root = GSON.fromJson(json, JsonObject.class);
+
+            if (ConfigDefaults.versionOf(root) < DEFAULTS_VERSION) {
+                Path old = ConfigDefaults.backup(path);
+                write(path, buy, sell, quota);
+                ServerMod.LOGGER.warn("상점 기본값이 바뀌어(판 {} → {}) 설정을 새 값으로 다시 썼습니다. 옛 파일: {}",
+                        ConfigDefaults.versionOf(root), DEFAULTS_VERSION, old.getFileName());
+                return new ShopConfig(buy, sell, quota);
+            }
 
             if (root != null) {
                 readSection(root, "buy", buy);
@@ -226,6 +241,7 @@ public final class ShopConfig {
                               Map<Item, Integer> quota) {
 
         JsonObject root = new JsonObject();
+        root.addProperty(ConfigDefaults.KEY, DEFAULTS_VERSION);
         root.add("buy", toJson(buy));
         root.add("sell", toJson(sell));
         root.add("quota", toJson(quota));

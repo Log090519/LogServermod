@@ -409,6 +409,13 @@ public class PlotManager {
         updateAllCorners();
     }
 
+    /**
+     * 이 칸과 맞닿은 칸들(앞뒤·양옆, 최대 넷)과의 경계를 다시 깐다.
+     *
+     * <p>레거시는 축마다 이웃을 하나(먼저 찾은 쪽 — 번호가 작은 쪽)만 봤다. 그래서 내 칸 둘 사이의 가운데 칸을
+     * 반납하면 반대쪽 내 칸과의 경계가 잔디로 남았고, 반대로 사면 안 터졌다. 서버를 다시 켤 때 전부 다시 깔아서
+     * 그때까지만 틀려 보였다(10-08 전체 기능 시험에서 찾음). 보호는 소유자로 판정해서 블록 모양과는 상관없었다.
+     */
     private void updateBoundaries(Plot plot) {
 
         ServerLevel level = level();
@@ -417,33 +424,29 @@ public class PlotManager {
             return;
         }
 
-        Plot xNeighbor = findAdjacentX(plot);
+        for (Plot neighbor : plots.values()) {
 
-        if (xNeighbor != null) {
+            BlockState state = boundaryState(merged(plot, neighbor));
 
-            int boundaryX = plot.getMaxX() < xNeighbor.getMinX()
-                    ? plot.getMaxX() + 1
-                    : plot.getMinX() - 1;
+            if (isAdjacentX(plot, neighbor)) {
 
-            BlockState state = boundaryState(merged(plot, xNeighbor));
+                int boundaryX = plot.getMaxX() < neighbor.getMinX()
+                        ? plot.getMaxX() + 1
+                        : plot.getMinX() - 1;
 
-            for (int z = plot.getMinZ(); z <= plot.getMaxZ(); z++) {
-                level.setBlock(new BlockPos(boundaryX, PLOT_Y, z), state, BLOCK_FLAGS);
-            }
-        }
+                for (int z = plot.getMinZ(); z <= plot.getMaxZ(); z++) {
+                    level.setBlock(new BlockPos(boundaryX, PLOT_Y, z), state, BLOCK_FLAGS);
+                }
 
-        Plot zNeighbor = findAdjacentZ(plot);
+            } else if (isAdjacentZ(plot, neighbor)) {
 
-        if (zNeighbor != null) {
+                int boundaryZ = plot.getMaxZ() < neighbor.getMinZ()
+                        ? plot.getMaxZ() + 1
+                        : plot.getMinZ() - 1;
 
-            int boundaryZ = plot.getMaxZ() < zNeighbor.getMinZ()
-                    ? plot.getMaxZ() + 1
-                    : plot.getMinZ() - 1;
-
-            BlockState state = boundaryState(merged(plot, zNeighbor));
-
-            for (int x = plot.getMinX(); x <= plot.getMaxX(); x++) {
-                level.setBlock(new BlockPos(x, PLOT_Y, boundaryZ), state, BLOCK_FLAGS);
+                for (int x = plot.getMinX(); x <= plot.getMaxX(); x++) {
+                    level.setBlock(new BlockPos(x, PLOT_Y, boundaryZ), state, BLOCK_FLAGS);
+                }
             }
         }
     }
@@ -459,44 +462,18 @@ public class PlotManager {
                 : Blocks.SMOOTH_STONE.defaultBlockState();
     }
 
-    private Plot findAdjacentX(Plot plot) {
-
-        for (Plot other : plots.values()) {
-
-            if (other == plot) {
-                continue;
-            }
-
-            if (other.getMinZ() != plot.getMinZ() || other.getMaxZ() != plot.getMaxZ()) {
-                continue;
-            }
-
-            if (other.getMaxX() + 2 == plot.getMinX() || plot.getMaxX() + 2 == other.getMinX()) {
-                return other;
-            }
-        }
-
-        return null;
+    /** 같은 z 줄에서 경계 한 칸을 사이에 두고 붙어 있는지. */
+    private static boolean isAdjacentX(Plot plot, Plot other) {
+        return other != plot
+                && other.getMinZ() == plot.getMinZ() && other.getMaxZ() == plot.getMaxZ()
+                && (other.getMaxX() + 2 == plot.getMinX() || plot.getMaxX() + 2 == other.getMinX());
     }
 
-    private Plot findAdjacentZ(Plot plot) {
-
-        for (Plot other : plots.values()) {
-
-            if (other == plot) {
-                continue;
-            }
-
-            if (other.getMinX() != plot.getMinX() || other.getMaxX() != plot.getMaxX()) {
-                continue;
-            }
-
-            if (other.getMaxZ() + 2 == plot.getMinZ() || plot.getMaxZ() + 2 == other.getMinZ()) {
-                return other;
-            }
-        }
-
-        return null;
+    /** 같은 x 줄에서 경계 한 칸을 사이에 두고 붙어 있는지. */
+    private static boolean isAdjacentZ(Plot plot, Plot other) {
+        return other != plot
+                && other.getMinX() == plot.getMinX() && other.getMaxX() == plot.getMaxX()
+                && (other.getMaxZ() + 2 == plot.getMinZ() || plot.getMaxZ() + 2 == other.getMinZ());
     }
 
     // =========================

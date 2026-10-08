@@ -9,10 +9,14 @@ import kr.servermod.coin.LeafBoard;
 import kr.servermod.event.ChristmasTree;
 import kr.servermod.event.TraderEvent;
 import kr.servermod.event.TraderEventGui;
+import kr.servermod.npc.NpcManager;
 import kr.servermod.npc.NpcPosition;
 import kr.servermod.npc.PlaceCommands;
+import kr.servermod.plot.PlotAuctionManager;
+import kr.servermod.plot.PlotManager;
 import kr.servermod.mixin.ItemDisplayAccessor;
 import kr.servermod.mixin.TextDisplayAccessor;
+import kr.servermod.enchant.EnchantManager;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.name.NameColor;
 import kr.servermod.name.NameStyleManager;
@@ -37,7 +41,10 @@ import kr.servermod.quest.QuestData;
 import kr.servermod.quest.QuestGui;
 import kr.servermod.quest.QuestManager;
 import kr.servermod.quest.QuestState;
+import kr.servermod.reinforce.ReinforceManager;
+import kr.servermod.shop.ShopManager;
 import net.fabricmc.fabric.api.entity.FakePlayer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -48,9 +55,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -67,6 +78,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -74,9 +86,11 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.IntSupplier;
 
 /**
  * 개발 서버 전용 자체 시험. 가짜 플레이어로 창 클릭·블록 놓기/캐기·부지 사고팔기를 실제 경로
@@ -96,10 +110,17 @@ import java.util.UUID;
  * /selftest board          잎 순위판 — 받침대와 함께 세우기, 순위가 바뀌면 글자도 바뀜, [황금 잎] 넘기기
  * /selftest event          떠돌이 상인 — 부탁 후보(바닐라 도전 과제), 그날 깨면 보상, 한 번만, 하루 한 번, 5% 확률
  * /selftest tree           크리스마스 트리 기부 — 잎 빠짐·합계, 모자람·마감, 칭호, 단계 오르면 모델 바뀜, 미리보기
+ * /selftest shop           상점 — 판매(1개·64개·전부, 구간별 값, 묶음, 잔돈), 구매(낱개·묶음·확인 창·잎 부족·가방 참), 가공, 진열품 못 빼 감
+ * /selftest enchant        강화석 부여·마법부여대 창, 특별 인챈트 효과(캐기·베기·피해), 추가 강화(망치·레벨·최대·[대장장이]), 모루 레벨 유지
+ * /selftest name           이름 색·칭호 — 창에서 사기·바꾸기·떼기, 잎 부족·이미 가짐·살 수 없는 것, 채팅·탭 이름, 지급·회수, DB 다시 읽기
+ * /selftest mainplot       본 월드 부지 — 사기·4칸·[지주]·보호·합친 경계·반납, 경매(신청·승인·입찰·낙찰·차순위·유찰·거절·초기화 판매)
+ * /selftest misc           주민 우클릭, 지팡이, 발자국 부적 창, 귀환 주문서(창·3초 뒤 이동·움직이거나 맞으면 취소·침대),
+ *                          도를 넘은 행운, 폭죽 지팡이 폭죽은 아무도 안 다침, 주민이 제자리에 서 있는지
  * </pre>
  *
- * 결과는 채팅과 로그에 {@code [selftest] PASS/FAIL} 로 찍힌다. 반납한 도로가 되돌아오는 건
- * 몇 틱에 걸쳐 일어나서, {@code plot} 을 부른 뒤 몇 초 있다가 블록을 직접 확인한다.
+ * 결과는 채팅과 로그에 {@code [selftest] PASS/FAIL} 로 찍힌다. 시간이 걸리는 것(반납한 도로가 되돌아오기, 귀환 주문서
+ * 3초 뒤 이동 등)은 {@link #later} 로 몇 초 뒤 따로 확인해서 "(몇 초 뒤 확인)" 묶음으로 찍힌다 — 그래서 개발 서버는
+ * 사람이 없어도 멈추지 않게 둔다({@code run/server.properties} 의 {@code pause-when-empty-seconds=0}).
  */
 public final class SelfTest {
 
@@ -113,28 +134,101 @@ public final class SelfTest {
     private SelfTest() {
     }
 
-    public static void register(CommandDispatcher<CommandSourceStack> dispatcher, QuestManager quests,
-                                PlotWorldManager plotWorld, CoinManager coins, SeasonPassManager pass,
-                                NameStyleManager styles, SnowmanWand snowmen, LeafBoard boards,
-                                TraderEvent trader, ChristmasTree christmasTree) {
+    /** 몇 틱 뒤에 할 확인(엔티티가 불러와지기를 기다릴 때 등). 서버 틱마다 하나씩 줄인다. */
+    private static final List<Later> LATER = new ArrayList<>();
+
+    private static final class Later {
+        int ticks;
+        final Runnable task;
+
+        Later(int ticks, Runnable task) {
+            this.ticks = ticks;
+            this.task = task;
+        }
+    }
+
+    static {
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (LATER.isEmpty()) {
+                return;
+            }
+            List<Later> due = new ArrayList<>();
+            for (Later each : LATER) {
+                if (--each.ticks <= 0) {
+                    due.add(each);
+                }
+            }
+            LATER.removeAll(due);
+            due.forEach(each -> {
+                // 여기서 터지면 서버 틱 전체가 멈춘다 — 로그만 남기고 다음으로
+                try {
+                    each.task.run();
+                } catch (RuntimeException e) {
+                    ServerMod.LOGGER.error("[selftest] 몇 틱 뒤 확인이 도중에 멈췄습니다", e);
+                }
+            });
+        });
+    }
+
+    /** 시험이 도중에 터지면 브리가디어가 "unexpected error" 한 줄만 남기고 삼킨다 — 어디서 터졌는지 로그에 남긴다. */
+    private static int guarded(CommandSourceStack source, String what, IntSupplier test) {
+        try {
+            return test.getAsInt();
+        } catch (RuntimeException e) {
+            ServerMod.LOGGER.error("[selftest] {} 시험이 도중에 멈췄습니다", what, e);
+            new Report(source).check(what + " 시험이 도중에 멈춤 — " + e, false);
+            return 0;
+        }
+    }
+
+    /** 이만큼 틱이 지난 뒤 서버 스레드에서 한다. */
+    static void later(int ticks, Runnable task) {
+        LATER.add(new Later(ticks, task));
+    }
+
+    /** 시험이 부르는 관리자들 — 시험이 늘 때마다 인자가 길어져서 하나로 묶었다(10-07). */
+    public record Managers(QuestManager quests, PlotWorldManager plotWorld, CoinManager coins, SeasonPassManager pass,
+                           NameStyleManager styles, SnowmanWand snowmen, LeafBoard boards, TraderEvent trader,
+                           ChristmasTree christmasTree, ShopManager shop, EnchantManager enchanting,
+                           ReinforceManager reinforce, PlotManager plots, PlotAuctionManager auctions, NpcManager npcs) {
+    }
+
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher, Managers m) {
 
         dispatcher.register(Commands.literal("selftest")
                 .requires(source -> source.permissions().hasPermission(
                         net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
                 .then(Commands.literal("quest")
-                        .executes(ctx -> quest(ctx.getSource(), quests, coins, pass)))
+                        .executes(ctx -> quest(ctx.getSource(), m.quests(), m.coins(), m.pass())))
                 .then(Commands.literal("pass")
-                        .executes(ctx -> pass(ctx.getSource(), pass, coins, styles, snowmen)))
+                        .executes(ctx -> pass(ctx.getSource(), m.pass(), m.coins(), m.styles(), m.snowmen())))
                 .then(Commands.literal("board")
-                        .executes(ctx -> board(ctx.getSource(), boards, coins, styles)))
+                        .executes(ctx -> board(ctx.getSource(), m.boards(), m.coins(), m.styles())))
                 .then(Commands.literal("event")
-                        .executes(ctx -> event(ctx.getSource(), trader, coins, pass)))
+                        .executes(ctx -> event(ctx.getSource(), m.trader(), m.coins(), m.pass())))
                 .then(Commands.literal("tree")
-                        .executes(ctx -> tree(ctx.getSource(), christmasTree, coins, styles)))
+                        .executes(ctx -> tree(ctx.getSource(), m.christmasTree(), m.coins(), m.styles())))
+                .then(Commands.literal("shop")
+                        .executes(ctx -> guarded(ctx.getSource(), "상점",
+                                () -> ShopTest.run(ctx.getSource(), m.shop(), m.coins()))))
+                .then(Commands.literal("enchant")
+                        .executes(ctx -> guarded(ctx.getSource(), "강화석·인챈트",
+                                () -> EnchantTest.run(ctx.getSource(), m.enchanting(), m.reinforce(), m.styles(),
+                                        m.coins()))))
+                .then(Commands.literal("name")
+                        .executes(ctx -> guarded(ctx.getSource(), "칭호·이름 색",
+                                () -> NameTest.run(ctx.getSource(), m.styles(), m.coins()))))
+                .then(Commands.literal("mainplot")
+                        .executes(ctx -> guarded(ctx.getSource(), "본 월드 부지",
+                                () -> MainPlotTest.run(ctx.getSource(), m.plots(), m.auctions(), m.coins(),
+                                        m.styles()))))
+                .then(Commands.literal("misc")
+                        .executes(ctx -> guarded(ctx.getSource(), "주민·지팡이·부적·귀환 주문서",
+                                () -> MiscTest.run(ctx.getSource(), m))))
                 .then(Commands.literal("plot")
-                        .executes(ctx -> plot(ctx.getSource(), plotWorld, coins))
+                        .executes(ctx -> plot(ctx.getSource(), m.plotWorld(), m.coins()))
                         .then(Commands.literal("cleanup")
-                                .executes(ctx -> plotCleanup(ctx.getSource(), plotWorld)))));
+                                .executes(ctx -> plotCleanup(ctx.getSource(), m.plotWorld())))));
     }
 
     // =========================
@@ -517,7 +611,16 @@ public final class SelfTest {
         report.check("안 합쳐진 도로는 못 부숨", !level.getBlockState(otherRoad).isAir());
 
         report.check("B 반납", plotWorld.sell(bot, CELL_B));
-        report.note("몇 초 뒤 확인: 79 65 70 공기, 80 64 70 매끄러운 돌, 78 64 70 석재 벽돌");
+
+        // 반납한 칸 쪽 도로는 몇 틱에 걸쳐 되돌아온다 — 5초 뒤에 블록을 본다
+        SelfTest.later(100, () -> {
+            Report later = new Report(source);
+            later.check("반납하면 사이 도로가 되돌아옴 — 놓은 돌은 사라지고, 부순 가운데 줄은 매끄러운 돌, 가장자리는 석재 벽돌",
+                    level.getBlockState(mergedRoad.above()).isAir()
+                            && level.getBlockState(mergedFloor).is(Blocks.SMOOTH_STONE)
+                            && level.getBlockState(new BlockPos(78, PlotWorld.SURFACE_Y, 70)).is(Blocks.STONE_BRICKS));
+            later.finish("부지(5초 뒤 확인)");
+        });
 
         return report.finish("부지");
     }
@@ -762,7 +865,7 @@ public final class SelfTest {
     }
 
     /** 이 명령 줄이 끝까지 먹고 실행할 것이 있는지 — 실행은 하지 않는다. */
-    private static boolean parses(CommandSourceStack source, String line) {
+    static boolean parses(CommandSourceStack source, String line) {
         ParseResults<CommandSourceStack> parse = source.getServer().getCommands().getDispatcher().parse(line, source);
         return !parse.getReader().canRead() && parse.getExceptions().isEmpty() && parse.getContext().getCommand() != null;
     }
@@ -776,12 +879,12 @@ public final class SelfTest {
     // =========================
 
     /** 클라이언트가 칸을 좌클릭했을 때 서버가 받는 것과 같은 호출. */
-    private static void click(Bot bot, int slot) {
+    static void click(Bot bot, int slot) {
         bot.containerMenu.clicked(slot, 0, ContainerInput.PICKUP, bot);
     }
 
     /** 열린 창 그 칸에 보이는 글자 — 이름과 설명 줄을 줄바꿈으로 이어 붙인다. */
-    private static String shown(Bot bot, int slot) {
+    static String shown(Bot bot, int slot) {
         ItemStack stack = bot.containerMenu.getSlot(slot).getItem();
         StringBuilder text = new StringBuilder(stack.getHoverName().getString());
         ItemLore lore = stack.get(DataComponents.LORE);
@@ -791,8 +894,41 @@ public final class SelfTest {
         return text.toString();
     }
 
+    /** 열린 창(가방 칸 빼고)에서 이름이 이것인 칸. 없으면 -1. */
+    static int slotNamed(Bot bot, String name) {
+        int size = bot.containerMenu.slots.size() - 36;
+        for (int slot = 0; slot < size; slot++) {
+            ItemStack stack = bot.containerMenu.getSlot(slot).getItem();
+            if (!stack.isEmpty() && stack.getHoverName().getString().equals(name)) {
+                return slot;
+            }
+        }
+        return -1;
+    }
+
+    /** 글자에 처음 칠해진 색(RGB). 색이 없으면 null. */
+    static Integer colorOf(Component text) {
+        return text.visit((style, part) -> part.isEmpty() || style.getColor() == null
+                ? Optional.<Integer>empty() : Optional.of(style.getColor().getValue()), Style.EMPTY).orElse(null);
+    }
+
+    /**
+     * 가짜 플레이어를 접속 목록에 넣는다/뺀다 — 접속한 사람만 보는 기능(귀환 주문서 3초 뒤 이동, 도를 넘은 행운)을
+     * 시험할 때. 월드의 플레이어 목록에는 넣지 않아서 몹·청크는 이 봇을 모른다. 넣었으면 끝날 때 꼭 뺀다.
+     */
+    static void online(Bot bot, boolean on) {
+        PlayerList list = bot.level().getServer().getPlayerList();
+        if (on) {
+            list.getPlayers().add(bot);
+            list.getPlayersByUUID().put(bot.getUUID(), bot);
+        } else {
+            list.getPlayers().remove(bot);
+            list.getPlayersByUUID().remove(bot.getUUID());
+        }
+    }
+
     /** 돌 한 개를 들고 이 블록 윗면을 우클릭한다. */
-    private static void place(Bot bot, ServerLevel level, BlockPos against) {
+    static void place(Bot bot, ServerLevel level, BlockPos against) {
         bot.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STONE, 1));
         bot.gameMode.useItemOn(bot, level, bot.getMainHandItem(), InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(against.above()), Direction.UP, against, false));
@@ -806,7 +942,7 @@ public final class SelfTest {
         return quests.getData(BOT_ID).progress(difficulty);
     }
 
-    private static int count(Bot bot, Item item) {
+    static int count(Bot bot, Item item) {
         return bot.getInventory().countItem(item);
     }
 
@@ -818,7 +954,7 @@ public final class SelfTest {
     }
 
     /** 가방에서 이 아이템을 전부 꺼내 하나로 돌려준다(손에 쥐여 주거나 남에게 넘기기용). */
-    private static ItemStack takeAll(Bot bot, Item item) {
+    static ItemStack takeAll(Bot bot, Item item) {
 
         ItemStack found = ItemStack.EMPTY;
 
@@ -837,16 +973,33 @@ public final class SelfTest {
      * 창이 열리는 가짜 플레이어. Fabric 의 FakePlayer 는 창 열기를 무시해서 그대로는 클릭을 시험할
      * 수 없다. 바닐라 openMenu 와 같은 순서로 창을 붙인다(동기화 연결은 빼도 된다 — 받을 클라이언트가 없다).
      */
-    private static final class Bot extends FakePlayer {
+    static final class Bot extends FakePlayer {
 
         private int menuCounter;
 
-        private Bot(ServerLevel level) {
+        /** 보내진 곳들(마지막이 가장 최근). 다른 월드로는 정말 보내지 않는다 — 가짜 플레이어가 그 월드에 남는다. */
+        final List<TeleportTransition> teleports = new ArrayList<>();
+
+        /** true 면 맞는다(귀환 주문서 "맞으면 취소" 시험). Fabric 가짜 플레이어는 원래 늘 무적이다. */
+        boolean vulnerable;
+
+        Bot(ServerLevel level) {
             this(level, BOT_ID);
         }
 
-        private Bot(ServerLevel level, UUID id) {
+        Bot(ServerLevel level, UUID id) {
             super(level, new GameProfile(id, BOT_NAME));
+        }
+
+        @Override
+        public ServerPlayer teleport(TeleportTransition transition) {
+            teleports.add(transition);
+            return transition.newLevel() == level() ? super.teleport(transition) : this;
+        }
+
+        @Override
+        public boolean isInvulnerableTo(ServerLevel level, DamageSource source) {
+            return !vulnerable;
         }
 
         @Override
@@ -872,13 +1025,13 @@ public final class SelfTest {
         }
     }
 
-    private static final class Report {
+    static final class Report {
 
         private final CommandSourceStack source;
         private int passed;
         private int failed;
 
-        private Report(CommandSourceStack source) {
+        Report(CommandSourceStack source) {
             this.source = source;
         }
 
