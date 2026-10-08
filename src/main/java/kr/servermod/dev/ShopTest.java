@@ -122,7 +122,7 @@ final class ShopTest {
                         && coins.getCoins(atOnce.getUUID()) > 0);
         report.check("어류 묶음 — 대구를 팔면 연어 판 수도 40", shop.soldToday(oneByOne, Items.SALMON) == 40);
 
-        // ---- 잔돈: 70% 구간 밀은 개당 5.6 잎 — 한 개씩 팔면 5·11·16·22·28 ----
+        // ---- 잔돈: 70% 구간 밀은 개당 11.2 잎 — 한 개씩 팔면 11·22·33·44·56 ----
         Bot change = fresh(level, coins, 0, spot);
         change.getInventory().add(new ItemStack(Items.WHEAT, quota + 5));
         shop.sell(change, Items.WHEAT, quota);

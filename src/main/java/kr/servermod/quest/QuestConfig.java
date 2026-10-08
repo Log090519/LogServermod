@@ -50,9 +50,9 @@ public final class QuestConfig {
 
     /**
      * {@link QuestCatalog} 기본값 판 — 퀘스트 목록·보상을 바꾸면 올린다. 파일의 판이 낮으면 옛 파일을 남기고
-     * 새 기본값으로 다시 쓴다({@link ConfigDefaults}). 1 = 10-07(50개 납품 퀘스트).
+     * 새 기본값으로 다시 쓴다({@link ConfigDefaults}). 1 = 10-07(50개 납품 퀘스트), 2 = 10-08(보상 두 배·원목 개수 두 배).
      */
-    public static final int DEFAULTS_VERSION = 1;
+    public static final int DEFAULTS_VERSION = 2;
 
     private QuestConfig() {
     }
