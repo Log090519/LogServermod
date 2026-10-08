@@ -367,7 +367,7 @@ public class NameStyleManager {
         return true;
     }
 
-    /** 이 칭호를 가진 사람들(접속 안 한 사람 포함). 한 사람만 갖는 칭호([황금 잎])를 넘길 때 쓴다. */
+    /** 이 칭호를 가진 사람들(접속 안 한 사람 포함). 한 사람만 갖는 칭호([잎 부자])를 넘길 때 쓴다. */
     public Set<UUID> owners(String titleId) {
 
         Set<UUID> owners = new LinkedHashSet<>();

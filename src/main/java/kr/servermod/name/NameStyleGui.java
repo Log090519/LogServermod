@@ -267,7 +267,7 @@ public final class NameStyleGui {
                 slots.put(left++, event);
             }
 
-            // 둘째 줄이 업적 + 시즌패스로 꽉 차서(10-07 [황금 잎]) 특별 칭호는 셋째 줄 오른쪽 끝부터 — 뒤로 단추(22)와 안 겹친다
+            // 둘째 줄이 업적 + 시즌패스로 꽉 차서(10-07 [잎 부자]) 특별 칭호는 셋째 줄 오른쪽 끝부터 — 뒤로 단추(22)와 안 겹친다
             int corner = 26;
             for (Title special : TitleCatalog.SPECIAL) {
                 if (styles.owns(player, special)) {

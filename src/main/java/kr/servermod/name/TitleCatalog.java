@@ -45,15 +45,18 @@ public final class TitleCatalog {
 
     public static final String BLACKSMITH = "blacksmith";
     public static final String LANDLORD = "landlord";
-    /** 잎 순위 1위만 갖는다 — 1위가 바뀌면 넘어간다({@code coin.LeafBoard}, 10-07 사용자). */
-    public static final String GOLDEN_LEAF = "golden_leaf";
+    /**
+     * 잎 순위 1위만 갖는다 — 1위가 바뀌면 넘어간다({@code coin.LeafBoard}, 10-07 사용자). 이름은 10-08 사용자가 [황금 잎] → [잎 부자].
+     * id 는 처음 이름 그대로 둔다 — DB 에 적힌 이름이라 바꾸면 가진 사람에게서 사라진다.
+     */
+    public static final String LEAF_RICH = "golden_leaf";
 
     public static final List<Title> ACHIEVEMENTS = List.of(
             new Title(BLACKSMITH, "대장장이", 0xFF7043, Items.ANVIL, 0,
                     "강화 망치로 인챈트 하나를 끝까지 강화"),
             new Title(LANDLORD, "지주", 0xBA68C8, Items.GRASS_BLOCK, 0,
                     "부지 네 칸(한 사람 최대)을 한꺼번에 갖기"),
-            new Title(GOLDEN_LEAF, "황금 잎", 0xFFC400, Items.OAK_LEAVES, 0,
+            new Title(LEAF_RICH, "잎 부자", 0xFFC400, Items.OAK_LEAVES, 0,
                     "잎 순위 1위 — 다른 사람이 10분 동안 1위면 넘어갑니다")
     );
 

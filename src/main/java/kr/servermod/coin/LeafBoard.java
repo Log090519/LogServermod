@@ -46,7 +46,7 @@ import java.util.UUID;
 /**
  * 잎 순위판 — 마을에 서 있는 위 10명 순위(아이디어 2, 10-06). 클라이언트 모드 없이 보인다.
  *
- * <p>10-07 사용자: 자리는 {@link #DEFAULT_PLACE}, <b>C자형 받침대</b>에 끼워 세우고, 1위에게 칭호 [황금 잎].
+ * <p>10-07 사용자: 자리는 {@link #DEFAULT_PLACE}, <b>C자형 받침대</b>에 끼워 세우고, 1위에게 칭호 [잎 부자].
  * <ul>
  *   <li>글자 표시 엔티티 + 받침대(아이템 표시 엔티티, 모델 {@code leaf_board_stand} — 옆에서 보면 C 자: 바닥판 · 뒤판 · 지붕,
  *       그림은 {@code tools/leafboard}). 받침대 앞에 고정이라 글자는 보는 사람을 따라 돌지 않는다.</li>
@@ -56,7 +56,7 @@ import java.util.UUID;
  *   <li>방향은 블록 결(0·90·180·270)에 맞춘다 — 사용자가 준 36.5 그대로 세웠더니 건물과 비스듬히 어긋났다.</li>
  *   <li>자리·크기는 설정 파일({@link PlaceConfig} "leaf_board", "leaf_board_scale") — 오픈 날 DB 를 새로 만들어도 남는다.
  *       그 근처가 열려 있으면 5초마다 둘 다 있는지 보고 없으면 세운다. 자리에서 벗어난 것·남는 것은 청크가 열릴 때 지운다.</li>
- *   <li>1분마다 순위를 다시 읽어 글자를 바꾸고 [황금 잎]을 맞춘다 — 아무도 없으면 바로 1위에게, 다른 사람이
+ *   <li>1분마다 순위를 다시 읽어 글자를 바꾸고 [잎 부자]를 맞춘다 — 아무도 없으면 바로 1위에게, 다른 사람이
  *       {@link #CROWN_MINUTES}분 내리 1위면 그 사람에게 넘어간다(잔고가 엎치락뒤치락할 때 알림이 쏟아지지 않게).</li>
  * </ul>
  */
@@ -126,7 +126,7 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
     private int sinceRefresh = REFRESH_TICKS;
     private int sinceEnsure;
 
-    /** [황금 잎]을 넘겨받을 사람과 내리 1위였던 분. */
+    /** [잎 부자]를 넘겨받을 사람과 내리 1위였던 분. */
     private UUID crownCandidate;
     private int candidateMinutes;
 
@@ -175,7 +175,7 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
         }
     }
 
-    /** 순위를 다시 읽어 열린 순위판에 쓰고 [황금 잎]을 맞춘다. 시험에서도 부른다. */
+    /** 순위를 다시 읽어 열린 순위판에 쓰고 [잎 부자]를 맞춘다. 시험에서도 부른다. */
     public void refresh() {
 
         sinceRefresh = 0;
@@ -475,7 +475,7 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
     }
 
     // =========================
-    // [황금 잎]
+    // [잎 부자]
     // =========================
 
     private void updateCrown(List<CoinManager.CoinEntry> top) {
@@ -485,7 +485,7 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
         }
 
         UUID first = top.getFirst().uuid();
-        Set<UUID> owners = nameStyles.owners(TitleCatalog.GOLDEN_LEAF);
+        Set<UUID> owners = nameStyles.owners(TitleCatalog.LEAF_RICH);
 
         if (owners.size() == 1 && owners.contains(first)) {
             crownCandidate = null;
@@ -512,13 +512,13 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
 
         for (UUID owner : owners) {
             if (!owner.equals(to)) {
-                nameStyles.revoke(owner, TitleCatalog.GOLDEN_LEAF);
+                nameStyles.revoke(owner, TitleCatalog.LEAF_RICH);
             }
         }
 
-        nameStyles.grant(to, TitleCatalog.GOLDEN_LEAF);
+        nameStyles.grant(to, TitleCatalog.LEAF_RICH);
         crownCandidate = null;
-        ServerMod.LOGGER.info("[황금 잎] → {}", to);
+        ServerMod.LOGGER.info("[잎 부자] → {}", to);
     }
 
     // =========================

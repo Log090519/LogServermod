@@ -107,7 +107,7 @@ import java.util.function.IntSupplier;
  *                          눈 위에선 안 녹음 · 받침이 사라지면 떨어짐 · 눈 아닌 곳에 떨어지거나 칸이 막히면 찌그러짐),
  *                          머리 장식(머리 칸에 쓰는 것, 쓴 것도 가진 것으로 침, 남이 머리에 써도 사라짐),
  *                          플레이 시간 점수(잠수면 멈춤, 나갔다 와도 이어짐)
- * /selftest board          잎 순위판 — 받침대와 함께 세우기, 순위가 바뀌면 글자도 바뀜, [황금 잎] 넘기기
+ * /selftest board          잎 순위판 — 받침대와 함께 세우기, 순위가 바뀌면 글자도 바뀜, [잎 부자] 넘기기
  * /selftest event          떠돌이 상인 — 부탁 후보(바닐라 도전 과제), 그날 깨면 보상, 한 번만, 하루 한 번, 5% 확률
  * /selftest tree           크리스마스 트리 기부 — 잎 빠짐·합계, 모자람·마감, 칭호, 단계 오르면 모델 바뀜, 미리보기
  * /selftest shop           상점 — 판매(1개·64개·전부, 구간별 값, 묶음, 잔돈), 구매(낱개·묶음·확인 창·잎 부족·가방 참), 가공, 진열품 못 빼 감
@@ -656,9 +656,9 @@ public final class SelfTest {
         NpcPosition at = new NpcPosition(5000.5, 101, 5008.5, 180);
         level.getChunk(at.blockPos());
 
-        // 지난 시험이 남긴 [황금 잎]을 걷고 시작한다
-        for (UUID owner : styles.owners(TitleCatalog.GOLDEN_LEAF)) {
-            styles.revoke(owner, TitleCatalog.GOLDEN_LEAF);
+        // 지난 시험이 남긴 [잎 부자]를 걷고 시작한다
+        for (UUID owner : styles.owners(TitleCatalog.LEAF_RICH)) {
+            styles.revoke(owner, TitleCatalog.LEAF_RICH);
         }
 
         // 시험 서버 DB 의 누구보다 많게 — 끝나면 0 으로 돌려 순위에서 빠지게 한다
@@ -684,8 +684,8 @@ public final class SelfTest {
                         && Math.abs(board.text().getZ() - (5008.5 + 0.4375 * LeafBoard.DEFAULT_SCALE)) < 1e-6
                         && Math.abs(board.text().getY()
                                 - (101 + LeafBoard.DEFAULT_SCALE * (0.5 + (3.625 - lines * 0.25) / 2))) < 1e-6);
-        report.check("[황금 잎] — 아무도 없으면 바로 1위에게",
-                styles.owners(TitleCatalog.GOLDEN_LEAF).equals(Set.of(rich)));
+        report.check("[잎 부자] — 아무도 없으면 바로 1위에게",
+                styles.owners(TitleCatalog.LEAF_RICH).equals(Set.of(rich)));
 
         coins.setCoins(richer, 5_000_000_000L);
         boards.refresh();
@@ -693,20 +693,20 @@ public final class SelfTest {
         report.check("순위가 바뀌면 글자도 바뀜(1위 SelfTestRicher, 2위 SelfTestRich)",
                 second.startsWith("잎 순위\n1위 SelfTestRicher  5,000,000,000 잎\n2위 SelfTestRich  4,000,000,000 잎"));
         report.check("10명까지만", second.split("\n").length <= 11);
-        report.check("1위가 바뀌어도 [황금 잎]은 바로 안 넘어감",
-                styles.owners(TitleCatalog.GOLDEN_LEAF).equals(Set.of(rich)));
+        report.check("1위가 바뀌어도 [잎 부자]는 바로 안 넘어감",
+                styles.owners(TitleCatalog.LEAF_RICH).equals(Set.of(rich)));
 
         for (int minute = 1; minute < LeafBoard.CROWN_MINUTES; minute++) {
             boards.refresh();
         }
-        report.check(LeafBoard.CROWN_MINUTES + "분 내리 1위면 [황금 잎]이 넘어감(전 1위는 잃음)",
-                styles.owners(TitleCatalog.GOLDEN_LEAF).equals(Set.of(richer)));
+        report.check(LeafBoard.CROWN_MINUTES + "분 내리 1위면 [잎 부자]가 넘어감(전 1위는 잃음)",
+                styles.owners(TitleCatalog.LEAF_RICH).equals(Set.of(richer)));
 
         board.text().discard();
         board.stand().discard();
         coins.setCoins(rich, 0);
         coins.setCoins(richer, 0);
-        styles.revoke(richer, TitleCatalog.GOLDEN_LEAF);
+        styles.revoke(richer, TitleCatalog.LEAF_RICH);
         return report.finish("잎 순위판");
     }
 
