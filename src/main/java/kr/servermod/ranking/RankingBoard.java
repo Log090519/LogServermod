@@ -1,13 +1,12 @@
-package kr.servermod.coin;
+package kr.servermod.ranking;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.math.Transformation;
 import kr.servermod.ServerMod;
 import kr.servermod.mixin.DisplayAccessor;
 import kr.servermod.mixin.ItemDisplayAccessor;
 import kr.servermod.mixin.TextDisplayAccessor;
-import kr.servermod.name.NameStyleManager;
-import kr.servermod.name.TitleCatalog;
 import kr.servermod.npc.NpcPosition;
 import kr.servermod.npc.PlaceCommands;
 import kr.servermod.npc.PlaceConfig;
@@ -42,39 +41,79 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
- * 잎 순위판 — 마을에 서 있는 위 10명 순위(아이디어 2, 10-06). 클라이언트 모드 없이 보인다.
+ * 마을에 서 있는 위 10명 순위판 — 잎(아이디어 2, 10-06)과 시즌 랭킹 셋(퀘스트·발전 과제·트리 기부, 10-08 사용자가 고름).
+ * 클라이언트 모드 없이 보인다. 종류({@link Kind})마다 무엇을 세는지만 다르고 모양·명령은 한 벌이다 — 잎 순위판을 만든 뒤
+ * 같은 판을 셋 더 세우게 되어 이름만 바꿔 뺐다(옛 {@code coin.LeafBoard}).
  *
- * <p>10-07 사용자: 자리는 {@link #DEFAULT_PLACE}, <b>C자형 받침대</b>에 끼워 세우고, 1위에게 칭호 [잎 부자].
  * <ul>
  *   <li>글자 표시 엔티티 + 받침대(아이템 표시 엔티티, 모델 {@code leaf_board_stand} — 옆에서 보면 C 자: 바닥판 · 뒤판 · 지붕,
  *       그림은 {@code tools/leafboard}). 받침대 앞에 고정이라 글자는 보는 사람을 따라 돌지 않는다.</li>
  *   <li>크기는 배율 하나로 받침대·글자를 같이 줄이고 키운다. 처음 6칸 너비(배율 1)로 세웠더니 정자 기둥과 화분 선반을
  *       덮어 "너무 크다"(10-07) → 기본 {@link #DEFAULT_SCALE}(너비 3칸), {@code /순위판 크기} 로 게임 안에서 바꾼다.</li>
- *   <li>관리자 명령(설치·방향·크기·원래대로·제거·정보)은 트리·떠돌이 상인과 같은 한 벌 — {@link PlaceCommands}.</li>
+ *   <li>관리자 명령(설치·방향·크기·원래대로·제거·정보)은 트리·떠돌이 상인과 같은 한 벌 — {@link PlaceCommands}.
+ *       {@code /순위판 …} 은 잎(10-07 부터 쓰던 그대로), 나머지는 {@code /순위판 퀘스트 …} 처럼 종류 이름 아래.</li>
  *   <li>방향은 블록 결(0·90·180·270)에 맞춘다 — 사용자가 준 36.5 그대로 세웠더니 건물과 비스듬히 어긋났다.</li>
- *   <li>자리·크기는 설정 파일({@link PlaceConfig} "leaf_board", "leaf_board_scale") — 오픈 날 DB 를 새로 만들어도 남는다.
+ *   <li>자리·크기는 설정 파일({@link PlaceConfig} "key", "key_scale", "key_off") — 오픈 날 DB 를 새로 만들어도 남는다.
  *       그 근처가 열려 있으면 5초마다 둘 다 있는지 보고 없으면 세운다. 자리에서 벗어난 것·남는 것은 청크가 열릴 때 지운다.</li>
- *   <li>1분마다 순위를 다시 읽어 글자를 바꾸고 [잎 부자]를 맞춘다 — 아무도 없으면 바로 1위에게, 다른 사람이
- *       {@link #CROWN_MINUTES}분 내리 1위면 그 사람에게 넘어간다(잔고가 엎치락뒤치락할 때 알림이 쏟아지지 않게).</li>
+ *   <li>1분마다 순위를 다시 읽어 글자를 바꾼다. 잎 순위판은 그때 [잎 부자]도 맞춘다({@link LeafCrown}).</li>
  * </ul>
  */
-public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Removable {
+public final class RankingBoard implements Placeable, Placeable.Sized, Placeable.Removable {
 
-    public static final String TAG = "log_servermod_leaf_board";
-    public static final String STAND_TAG = "log_servermod_leaf_board_stand";
+    /** 판의 한 줄. */
+    public record Row(UUID uuid, String name, long value) {
+    }
+
+    /**
+     * 순위판 한 종류.
+     *
+     * @param key      설정 이름(자리 key · 크기 key_scale · 꺼 둠 key_off)이자 엔티티 표식의 바탕 — 바꾸면 서 있던 판을 못 알아본다
+     * @param name     답 머리에 붙는 이름
+     * @param command  {@code /순위판} 아래 하위 명령 이름
+     * @param title    판 맨 위 제목
+     * @param color    제목 색
+     * @param unit     값 뒤에 붙는 말(띄어 쓸 것이면 앞에 빈칸까지)
+     * @param place    처음 자리 — {@code 원래대로} 가 돌아가는 곳
+     * @param startOff 처음엔 세우지 않는다 — 관리자가 {@code 설치} 해야 선다
+     */
+    public record Kind(String key, String name, String command, String title, ChatFormatting color, String unit,
+                       NpcPosition place, boolean startOff) {
+
+        public String tag() {
+            return ServerMod.MOD_ID + "_" + key;
+        }
+
+        public String standTag() {
+            return tag() + "_stand";
+        }
+    }
 
     /** 사용자가 정한 자리(10-07). 방향은 사용자가 준 36.5 를 블록 결에 맞춘 0(남쪽을 본다). */
-    public static final NpcPosition DEFAULT_PLACE = new NpcPosition(-105.5, 72.0, 150.5, 0F);
+    public static final Kind LEAF = new Kind("leaf_board", "잎 순위판", "잎", "잎 순위", ChatFormatting.GREEN, " 잎",
+            new NpcPosition(-105.5, 72.0, 150.5, 0F), false);
+
+    /*
+     * 시즌 랭킹 셋(10-08 사용자 — 추천한 넷 중 "번 잎"을 뺀 셋). 자리는 아직 안 정해서 처음엔 서 있지 않다 —
+     * /순위판 퀘스트 설치 처럼 세운다. 원래대로 자리는 잎 순위판 양옆으로 잡아 뒀다(사용자가 세우면 그 자리로 바꾼다).
+     */
+    public static final Kind QUESTS = new Kind("quest_board", "퀘스트 순위판", "퀘스트", "퀘스트 순위",
+            ChatFormatting.AQUA, "개", new NpcPosition(-101.5, 72.0, 150.5, 0F), true);
+    public static final Kind ADVANCEMENTS = new Kind("advancement_board", "발전 과제 순위판", "과제", "발전 과제 순위",
+            ChatFormatting.LIGHT_PURPLE, "개", new NpcPosition(-97.5, 72.0, 150.5, 0F), true);
+    public static final Kind DONATIONS = new Kind("donation_board", "트리 기부 순위판", "기부", "트리 기부 순위",
+            ChatFormatting.RED, " 잎", new NpcPosition(-109.5, 72.0, 150.5, 0F), true);
 
     public static final double DEFAULT_SCALE = 0.5;
     public static final double MIN_SCALE = 0.25;
     public static final double MAX_SCALE = 1.0;
 
-    public static final int CROWN_MINUTES = 10;
+    /** 판에 적는 사람 수. */
+    public static final int SIZE = 10;
 
-    private static final int SIZE = 10;
     private static final int REFRESH_TICKS = 1200;
     private static final int ENSURE_TICKS = 100;
 
@@ -108,13 +147,14 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
     public record Board(Display.TextDisplay text, Display.ItemDisplay stand) {
     }
 
-    private final CoinManager coins;
-    private final NameStyleManager nameStyles;
+    private final Kind kind;
+    private final Supplier<List<Row>> rows;
+    private final Consumer<List<Row>> afterRefresh;
 
     private MinecraftServer server;
-    private NpcPosition place = DEFAULT_PLACE;
+    private NpcPosition place;
     private double scale = DEFAULT_SCALE;
-    /** /순위판 제거 로 꺼 둠 — 세우지 않고, 나타나는 것도 지운다. 설치·원래대로 하면 다시 켜진다. */
+    /** 제거로 꺼 둠 — 세우지 않고, 나타나는 것도 지운다. 설치·원래대로 하면 다시 켜진다. */
     private boolean off;
 
     /** 지금 열린 청크에 있는 것. 한 벌만 남긴다. */
@@ -126,21 +166,27 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
     private int sinceRefresh = REFRESH_TICKS;
     private int sinceEnsure;
 
-    /** [잎 부자]를 넘겨받을 사람과 내리 1위였던 분. */
-    private UUID crownCandidate;
-    private int candidateMinutes;
+    /**
+     * @param rows         1위부터 {@link #SIZE}명 — 1분마다 부른다
+     * @param afterRefresh 순위를 읽은 뒤 할 일(잎 순위판의 [잎 부자]). 없으면 아무것도 안 하는 것
+     */
+    public RankingBoard(Kind kind, Supplier<List<Row>> rows, Consumer<List<Row>> afterRefresh) {
+        this.kind = kind;
+        this.rows = rows;
+        this.afterRefresh = afterRefresh;
+        this.place = kind.place();
+    }
 
-    public LeafBoard(CoinManager coins, NameStyleManager nameStyles) {
-        this.coins = coins;
-        this.nameStyles = nameStyles;
+    public Kind kind() {
+        return kind;
     }
 
     public void register() {
 
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-            if (entity instanceof Display.TextDisplay board && board.entityTags().contains(TAG)) {
+            if (entity instanceof Display.TextDisplay board && board.entityTags().contains(kind.tag())) {
                 adopt(board, texts, textPos(place, scale, 1));
-            } else if (entity instanceof Display.ItemDisplay stand && stand.entityTags().contains(STAND_TAG)) {
+            } else if (entity instanceof Display.ItemDisplay stand && stand.entityTags().contains(kind.standTag())) {
                 adopt(stand, stands, standPos(place, scale));
             }
         });
@@ -153,10 +199,10 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
 
     public void onServerStarted(MinecraftServer server) {
         this.server = server;
-        // 저장된 방향은 그대로 — /순위판 방향 <각도> 로 직접 준 값(36.5 등)일 수 있다
-        place = PlaceConfig.get("leaf_board", DEFAULT_PLACE);
-        scale = clampScale(PlaceConfig.number("leaf_board_scale", DEFAULT_SCALE));
-        off = PlaceConfig.number("leaf_board_off", 0) == 1;
+        // 저장된 방향은 그대로 — 방향 <각도> 로 직접 준 값(36.5 등)일 수 있다
+        place = PlaceConfig.get(kind.key(), kind.place());
+        scale = clampScale(PlaceConfig.number(kind.key() + "_scale", DEFAULT_SCALE));
+        off = PlaceConfig.number(kind.key() + "_off", kind.startOff() ? 1 : 0) == 1;
     }
 
     public void tick() {
@@ -175,12 +221,12 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
         }
     }
 
-    /** 순위를 다시 읽어 열린 순위판에 쓰고 [잎 부자]를 맞춘다. 시험에서도 부른다. */
+    /** 순위를 다시 읽어 열린 순위판에 쓰고 뒤에 할 일을 한다. 시험에서도 부른다. */
     public void refresh() {
 
         sinceRefresh = 0;
-        List<CoinManager.CoinEntry> top = coins.getTopCoins(SIZE);
-        text = render(top);
+        List<Row> top = rows.get();
+        text = render(kind, top);
 
         texts.removeIf(Entity::isRemoved);
 
@@ -188,7 +234,7 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
             write(board, text, scale);
         }
 
-        updateCrown(top);
+        afterRefresh.accept(top);
     }
 
     // =========================
@@ -213,11 +259,11 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
         stands.removeIf(Entity::isRemoved);
 
         if (texts.isEmpty()) {
-            texts.add(spawnText(level, place, scale, text != null ? text : Component.literal("잎 순위")));
+            texts.add(spawnText(level, kind, place, scale, text != null ? text : Component.literal(kind.title())));
         }
 
         if (stands.isEmpty()) {
-            stands.add(spawnStand(level, place, scale));
+            stands.add(spawnStand(level, kind, place, scale));
         }
     }
 
@@ -247,13 +293,13 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
     }
 
     /**
-     * 그 자리로 옮긴다(꺼 뒀으면 다시 켠다). 블록 가운데·블록 결 맞춤은 {@code /순위판 설치} 쪽에서 한다.
+     * 그 자리로 옮긴다(꺼 뒀으면 다시 켠다). 블록 가운데·블록 결 맞춤은 {@code 설치} 쪽에서 한다.
      * 옛 자리의 것은 지금 열려 있으면 바로, 아니면 그 청크가 열릴 때 지워진다(자리가 달라서).
      */
     @Override
     public void move(NpcPosition at) {
         place = at;
-        PlaceConfig.set("leaf_board", place);
+        PlaceConfig.set(kind.key(), place);
         setOff(false);
         rebuild();
     }
@@ -265,14 +311,14 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
     @Override
     public void turn(float yaw) {
         place = new NpcPosition(place.x(), place.y(), place.z(), ((yaw % 360) + 360) % 360);
-        PlaceConfig.set("leaf_board", place);
+        PlaceConfig.set(kind.key(), place);
         rebuild();
     }
 
     /** 원래대로 돌아갈 자리 — 실수로 설치했을 때(10-07). */
     @Override
     public NpcPosition defaultPlace() {
-        return DEFAULT_PLACE;
+        return kind.place();
     }
 
     /** 끈다 — 지금 열린 것은 바로, 나머지는 청크가 열릴 때 지운다. 다시 세우려면 설치·원래대로. */
@@ -292,14 +338,14 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
 
     private void setOff(boolean value) {
         off = value;
-        PlaceConfig.setNumber("leaf_board_off", value ? 1 : 0);
+        PlaceConfig.setNumber(kind.key() + "_off", value ? 1 : 0);
     }
 
     /** 크기를 바꾼다(받침대와 글자를 같이). 범위 밖이면 끝값으로. */
     @Override
     public double resize(double wanted) {
         scale = clampScale(wanted);
-        PlaceConfig.setNumber("leaf_board_scale", scale);
+        PlaceConfig.setNumber(kind.key() + "_scale", scale);
         rebuild();
         return scale;
     }
@@ -349,9 +395,9 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
     }
 
     /** 시험·미리보기 — 정해 둔 자리 대신 여기에 한 벌을 세운다(맡지는 않는다). 방향은 블록 결에 맞춘다. */
-    public static Board spawnAt(ServerLevel level, NpcPosition at, double scale, Component text) {
+    public static Board spawnAt(ServerLevel level, Kind kind, NpcPosition at, double scale, Component text) {
         NpcPosition snapped = snap(at);
-        return new Board(spawnText(level, snapped, scale, text), spawnStand(level, snapped, scale));
+        return new Board(spawnText(level, kind, snapped, scale, text), spawnStand(level, kind, snapped, scale));
     }
 
     // =========================
@@ -399,13 +445,14 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
         }
     }
 
-    private static Display.TextDisplay spawnText(ServerLevel level, NpcPosition at, double scale, Component text) {
+    private static Display.TextDisplay spawnText(ServerLevel level, Kind kind, NpcPosition at, double scale,
+                                                 Component text) {
 
         Display.TextDisplay board = EntityTypes.TEXT_DISPLAY.create(level, EntitySpawnReason.COMMAND);
 
         board.setPos(textPos(at, scale, lines(text)));
         board.setYRot(at.yaw() + TEXT_YAW_OFFSET);
-        board.addTag(TAG);
+        board.addTag(kind.tag());
 
         DisplayAccessor display = (DisplayAccessor) board;
         // 받침대 앞에 고정 — 보는 사람을 따라 돌면 받침대와 어긋난다
@@ -426,13 +473,13 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
         return board;
     }
 
-    private static Display.ItemDisplay spawnStand(ServerLevel level, NpcPosition at, double scale) {
+    private static Display.ItemDisplay spawnStand(ServerLevel level, Kind kind, NpcPosition at, double scale) {
 
         Display.ItemDisplay stand = EntityTypes.ITEM_DISPLAY.create(level, EntitySpawnReason.COMMAND);
 
         stand.setPos(standPos(at, scale));
         stand.setYRot(at.yaw() + STAND_YAW_OFFSET);
-        stand.addTag(STAND_TAG);
+        stand.addTag(kind.standTag());
 
         ItemStack model = new ItemStack(Items.PAPER);
         model.set(DataComponents.ITEM_MODEL, STAND_MODEL);
@@ -449,11 +496,11 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
     }
 
     /** 제목 + "1위 이름  12,345 잎" 줄들. */
-    public static Component render(List<CoinManager.CoinEntry> top) {
+    public static Component render(Kind kind, List<Row> top) {
 
-        // 빈 바탕에 하나씩 붙인다 — 제목에 붙이면 아래 줄이 제목의 굵은 초록을 물려받는다
+        // 빈 바탕에 하나씩 붙인다 — 제목에 붙이면 아래 줄이 제목의 굵은 색을 물려받는다
         MutableComponent text = Component.empty();
-        text.append(Component.literal("잎 순위").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+        text.append(Component.literal(kind.title()).withStyle(kind.color(), ChatFormatting.BOLD));
 
         if (top.isEmpty()) {
             text.append(Component.literal("\n아직 기록이 없습니다").withStyle(ChatFormatting.GRAY));
@@ -462,12 +509,12 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
 
         for (int i = 0; i < top.size(); i++) {
 
-            CoinManager.CoinEntry entry = top.get(i);
+            Row row = top.get(i);
             TextColor rank = i < MEDALS.length ? MEDALS[i] : TextColor.fromLegacyFormat(ChatFormatting.GRAY);
 
             text.append(Component.literal("\n" + (i + 1) + "위 ").withStyle(style -> style.withColor(rank)));
-            text.append(Component.literal(entry.name()).withStyle(ChatFormatting.WHITE));
-            text.append(Component.literal("  " + String.format("%,d", entry.coins()) + " 잎")
+            text.append(Component.literal(row.name() == null ? "?" : row.name()).withStyle(ChatFormatting.WHITE));
+            text.append(Component.literal("  " + String.format("%,d", row.value()) + kind.unit())
                     .withStyle(ChatFormatting.YELLOW));
         }
 
@@ -475,63 +522,32 @@ public final class LeafBoard implements Placeable, Placeable.Sized, Placeable.Re
     }
 
     // =========================
-    // [잎 부자]
-    // =========================
-
-    private void updateCrown(List<CoinManager.CoinEntry> top) {
-
-        if (top.isEmpty()) {
-            return;
-        }
-
-        UUID first = top.getFirst().uuid();
-        Set<UUID> owners = nameStyles.owners(TitleCatalog.LEAF_RICH);
-
-        if (owners.size() == 1 && owners.contains(first)) {
-            crownCandidate = null;
-            return;
-        }
-
-        // 아무도 없으면 기다릴 것 없이
-        if (owners.isEmpty()) {
-            crown(first, owners);
-            return;
-        }
-
-        if (!first.equals(crownCandidate)) {
-            crownCandidate = first;
-            candidateMinutes = 0;
-        }
-
-        if (++candidateMinutes >= CROWN_MINUTES) {
-            crown(first, owners);
-        }
-    }
-
-    private void crown(UUID to, Set<UUID> owners) {
-
-        for (UUID owner : owners) {
-            if (!owner.equals(to)) {
-                nameStyles.revoke(owner, TitleCatalog.LEAF_RICH);
-            }
-        }
-
-        nameStyles.grant(to, TitleCatalog.LEAF_RICH);
-        crownCandidate = null;
-        ServerMod.LOGGER.info("[잎 부자] → {}", to);
-    }
-
-    // =========================
     // 명령
     // =========================
 
-    /** /순위판 — 관리자 전용. 맨 명령은 정보. 하위 명령은 트리·떠돌이 상인과 같다({@link PlaceCommands}). */
-    public static void register(CommandDispatcher<CommandSourceStack> dispatcher, LeafBoard boards) {
+    /**
+     * /순위판 — 관리자 전용. 맨 명령은 잎 순위판(10-07 부터 쓰던 그대로, {@code /순위판 잎 …} 도 된다), 나머지는
+     * {@code /순위판 퀘스트 …} 처럼 종류 이름 아래 같은 한 벌({@link PlaceCommands}).
+     */
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher, RankingBoard leaf,
+                                List<RankingBoard> others) {
 
-        PlaceCommands commands = new PlaceCommands("잎 순위판", "순위판", boards, List::of);
+        String[] more = others.stream().map(board -> board.kind.command()).toArray(String[]::new);
+        PlaceCommands leafCommands = new PlaceCommands(LEAF.name(), "순위판", leaf, List::of, more);
 
-        dispatcher.register(commands.attach(Commands.literal("순위판")
+        LiteralArgumentBuilder<CommandSourceStack> root = leafCommands.attach(Commands.literal("순위판")
                 .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
-                .executes(ctx -> commands.info(ctx.getSource()))));
+                .executes(ctx -> leafCommands.info(ctx.getSource())));
+
+        root.then(leafCommands.attach(Commands.literal(LEAF.command())
+                .executes(ctx -> leafCommands.info(ctx.getSource()))));
+
+        for (RankingBoard board : others) {
+            PlaceCommands commands = new PlaceCommands(board.kind.name(), "순위판 " + board.kind.command(), board, List::of);
+            root.then(commands.attach(Commands.literal(board.kind.command())
+                    .executes(ctx -> commands.info(ctx.getSource()))));
+        }
+
+        dispatcher.register(root);
     }
 }

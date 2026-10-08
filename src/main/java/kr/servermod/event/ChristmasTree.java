@@ -44,8 +44,10 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -348,6 +350,34 @@ public final class ChristmasTree implements Placeable, Placeable.Sized, Placeabl
             ServerMod.LOGGER.error("트리 기부 기록을 읽지 못했습니다: {}", uuid, e);
             return 0;
         }
+    }
+
+    /** 기부한 사람 하나. */
+    public record Donor(UUID uuid, String name, long amount) {
+    }
+
+    /** 많이 낸 순 — 트리 기부 순위판(10-08 시즌 랭킹). 같으면 이름 순. */
+    public List<Donor> topDonors(int limit) {
+
+        List<Donor> top = new ArrayList<>();
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "SELECT uuid, name, amount FROM tree_donations WHERE amount > 0 ORDER BY amount DESC, name ASC LIMIT ?")) {
+
+            statement.setInt(1, Math.max(0, limit));
+
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    top.add(new Donor(UUID.fromString(result.getString("uuid")), result.getString("name"),
+                            result.getLong("amount")));
+                }
+            }
+
+        } catch (SQLException | IllegalArgumentException e) {
+            ServerMod.LOGGER.error("트리 기부 순위를 읽지 못했습니다.", e);
+        }
+
+        return top;
     }
 
     // =========================

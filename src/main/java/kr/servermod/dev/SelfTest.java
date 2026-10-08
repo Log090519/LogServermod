@@ -5,7 +5,6 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
-import kr.servermod.coin.LeafBoard;
 import kr.servermod.event.ChristmasTree;
 import kr.servermod.event.TraderEvent;
 import kr.servermod.event.TraderEventGui;
@@ -41,6 +40,9 @@ import kr.servermod.quest.QuestData;
 import kr.servermod.quest.QuestGui;
 import kr.servermod.quest.QuestManager;
 import kr.servermod.quest.QuestState;
+import kr.servermod.ranking.AdvancementTally;
+import kr.servermod.ranking.LeafCrown;
+import kr.servermod.ranking.RankingBoard;
 import kr.servermod.reinforce.ReinforceManager;
 import kr.servermod.shop.ShopManager;
 import net.fabricmc.fabric.api.entity.FakePlayer;
@@ -114,6 +116,7 @@ import java.util.function.IntSupplier;
  * /selftest enchant        강화석 부여·마법부여대 창, 특별 인챈트 효과(캐기·베기·피해), 추가 강화(망치·레벨·최대·[대장장이]), 모루 레벨 유지
  * /selftest name           이름 색·칭호 — 창에서 사기·바꾸기·떼기, 잎 부족·이미 가짐·살 수 없는 것, 채팅·탭 이름, 지급·회수, DB 다시 읽기
  * /selftest mainplot       본 월드 부지 — 사기·4칸·[지주]·보호·합친 경계·반납, 경매(신청·승인·입찰·낙찰·차순위·유찰·거절·초기화 판매)
+ * /selftest ranking        시즌 순위판 — 퀘스트 깬 수 · 발전 과제 수 · 트리 기부, 처음엔 꺼져 있음, /순위판 아래 명령 한 벌
  * /selftest misc           주민 우클릭, 지팡이, 발자국 부적 창, 귀환 주문서(창·3초 뒤 이동·움직이거나 맞으면 취소·침대),
  *                          도를 넘은 행운, 폭죽 지팡이 폭죽은 아무도 안 다침, 주민이 제자리에 서 있는지
  * </pre>
@@ -188,9 +191,10 @@ public final class SelfTest {
 
     /** 시험이 부르는 관리자들 — 시험이 늘 때마다 인자가 길어져서 하나로 묶었다(10-07). */
     public record Managers(QuestManager quests, PlotWorldManager plotWorld, CoinManager coins, SeasonPassManager pass,
-                           NameStyleManager styles, SnowmanWand snowmen, LeafBoard boards, TraderEvent trader,
+                           NameStyleManager styles, SnowmanWand snowmen, RankingBoard boards, TraderEvent trader,
                            ChristmasTree christmasTree, ShopManager shop, EnchantManager enchanting,
-                           ReinforceManager reinforce, PlotManager plots, PlotAuctionManager auctions, NpcManager npcs) {
+                           ReinforceManager reinforce, PlotManager plots, PlotAuctionManager auctions, NpcManager npcs,
+                           List<RankingBoard> seasonBoards, AdvancementTally advancements) {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, Managers m) {
@@ -222,6 +226,9 @@ public final class SelfTest {
                         .executes(ctx -> guarded(ctx.getSource(), "본 월드 부지",
                                 () -> MainPlotTest.run(ctx.getSource(), m.plots(), m.auctions(), m.coins(),
                                         m.styles()))))
+                .then(Commands.literal("ranking")
+                        .executes(ctx -> guarded(ctx.getSource(), "시즌 순위판",
+                                () -> RankingTest.run(ctx.getSource(), m))))
                 .then(Commands.literal("misc")
                         .executes(ctx -> guarded(ctx.getSource(), "주민·지팡이·부적·귀환 주문서",
                                 () -> MiscTest.run(ctx.getSource(), m))))
@@ -684,7 +691,7 @@ public final class SelfTest {
     // 잎 순위판
     // =========================
 
-    private static int board(CommandSourceStack source, LeafBoard boards, CoinManager coins, NameStyleManager styles) {
+    private static int board(CommandSourceStack source, RankingBoard boards, CoinManager coins, NameStyleManager styles) {
 
         Report report = new Report(source);
         ServerLevel level = source.getServer().overworld();
@@ -704,8 +711,8 @@ public final class SelfTest {
         coins.setCoins(rich, 4_000_000_000L);
 
         // 방향 170 → 블록 결에 맞춰 180
-        LeafBoard.Board board = LeafBoard.spawnAt(level, new NpcPosition(at.x(), at.y(), at.z(), 170),
-                LeafBoard.DEFAULT_SCALE, Component.literal("잎 순위"));
+        RankingBoard.Board board = RankingBoard.spawnAt(level, RankingBoard.LEAF, new NpcPosition(at.x(), at.y(), at.z(), 170),
+                RankingBoard.DEFAULT_SCALE, Component.literal("잎 순위"));
         boards.watch(board.text());
         boards.refresh();
 
@@ -713,12 +720,12 @@ public final class SelfTest {
                 boardText(board.text()).startsWith("잎 순위\n1위 SelfTestRich  4,000,000,000 잎"));
         int lines = boardText(board.text()).split("\n").length;
         report.check("방향은 블록 결로(170 → 180), 받침대는 땅에서 3칸×크기 위, 글자는 뒤판 앞 · 줄 수에 맞춰 가운데",
-                board.stand().entityTags().contains(LeafBoard.STAND_TAG)
+                board.stand().entityTags().contains(RankingBoard.LEAF.standTag())
                         && board.text().getYRot() == 180
-                        && Math.abs(board.stand().getY() - (101 + 3 * LeafBoard.DEFAULT_SCALE)) < 1e-6
-                        && Math.abs(board.text().getZ() - (5008.5 + 0.4375 * LeafBoard.DEFAULT_SCALE)) < 1e-6
+                        && Math.abs(board.stand().getY() - (101 + 3 * RankingBoard.DEFAULT_SCALE)) < 1e-6
+                        && Math.abs(board.text().getZ() - (5008.5 + 0.4375 * RankingBoard.DEFAULT_SCALE)) < 1e-6
                         && Math.abs(board.text().getY()
-                                - (101 + LeafBoard.DEFAULT_SCALE * (0.5 + (3.625 - lines * 0.25) / 2))) < 1e-6);
+                                - (101 + RankingBoard.DEFAULT_SCALE * (0.5 + (3.625 - lines * 0.25) / 2))) < 1e-6);
         report.check("[잎 부자] — 아무도 없으면 바로 1위에게",
                 styles.owners(TitleCatalog.LEAF_RICH).equals(Set.of(rich)));
 
@@ -731,10 +738,10 @@ public final class SelfTest {
         report.check("1위가 바뀌어도 [잎 부자]는 바로 안 넘어감",
                 styles.owners(TitleCatalog.LEAF_RICH).equals(Set.of(rich)));
 
-        for (int minute = 1; minute < LeafBoard.CROWN_MINUTES; minute++) {
+        for (int minute = 1; minute < LeafCrown.MINUTES; minute++) {
             boards.refresh();
         }
-        report.check(LeafBoard.CROWN_MINUTES + "분 내리 1위면 [잎 부자]가 넘어감(전 1위는 잃음)",
+        report.check(LeafCrown.MINUTES + "분 내리 1위면 [잎 부자]가 넘어감(전 1위는 잃음)",
                 styles.owners(TitleCatalog.LEAF_RICH).equals(Set.of(richer)));
 
         board.text().discard();

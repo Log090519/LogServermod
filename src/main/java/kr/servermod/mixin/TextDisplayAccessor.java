@@ -5,7 +5,7 @@ import net.minecraft.world.entity.Display;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
-/** 글자 표시 엔티티의 글자도 private 이다. 잎 순위판({@code kr.servermod.coin.LeafBoard})이 1분마다 바꾼다. */
+/** 글자 표시 엔티티의 글자도 private 이다. 순위판({@code kr.servermod.ranking.RankingBoard})이 1분마다 바꾼다. */
 @Mixin(Display.TextDisplay.class)
 public interface TextDisplayAccessor {
 

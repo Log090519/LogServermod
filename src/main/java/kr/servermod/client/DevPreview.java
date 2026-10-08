@@ -1,7 +1,6 @@
 package kr.servermod.client;
 
-import kr.servermod.coin.CoinManager;
-import kr.servermod.coin.LeafBoard;
+import kr.servermod.ranking.RankingBoard;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.event.ChristmasTree;
 import kr.servermod.mixin.ItemDisplayAccessor;
@@ -105,6 +104,8 @@ final class DevPreview {
             wingSteps();
         } else if (MODE.equals("board")) {
             boardSteps();
+        } else if (MODE.equals("boards")) {
+            boardsSteps();
         } else if (MODE.equals("tree")) {
             treeSteps();
         } else if (MODE.equals("head")) {
@@ -273,7 +274,7 @@ final class DevPreview {
     // 잎 순위판
     // =========================
 
-    private static LeafBoard.Board board;
+    private static RankingBoard.Board board;
 
     private static void boardSteps() {
 
@@ -282,7 +283,7 @@ final class DevPreview {
         // 앞(남쪽) 5칸에 이쪽(북쪽, 방향 180)을 보게 세운다 — 지난 미리보기가 남긴 것은 먼저 치운다. 화면 아래 칸·하트는 숨긴다
         STEPS.add(new Step(40, CameraType.FIRST_PERSON, -10, "board_front.png", minecraft -> {
             hideHud(minecraft, true);
-            onServer(minecraft, DevPreview::spawnSampleBoard);
+            onServer(minecraft, player -> spawnSampleBoard(player, RankingBoard.LEAF));
         }));
 
         // 왼쪽 앞에서 비스듬히 — 옆에서 본 C 자와 글자가 받침대 안에 들어앉았는지
@@ -290,6 +291,30 @@ final class DevPreview {
             onServer(minecraft, player -> player.teleportTo(player.getX() - 4, player.getY(), player.getZ() + 1));
             minecraft.player.setYRot(-45);
         }));
+
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hideHud(minecraft, false);
+            onServer(minecraft, player -> {
+                if (board != null) {
+                    board.text().discard();
+                    board.stand().discard();
+                }
+            });
+        }));
+    }
+
+    /** 순위판 넷(잎 · 시즌 랭킹 셋, 10-08)을 하나씩 앞에 세워 찍는다 — 모양은 같고 제목·색·단위만 다르다. */
+    private static void boardsSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+
+        for (RankingBoard.Kind kind : List.of(RankingBoard.LEAF, RankingBoard.QUESTS, RankingBoard.ADVANCEMENTS,
+                RankingBoard.DONATIONS)) {
+            STEPS.add(new Step(40, CameraType.FIRST_PERSON, -10, "boards_" + kind.key() + ".png", minecraft -> {
+                hideHud(minecraft, true);
+                onServer(minecraft, player -> spawnSampleBoard(player, kind));
+            }));
+        }
 
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
             hideHud(minecraft, false);
@@ -567,22 +592,30 @@ final class DevPreview {
         }
     }
 
-    private static void spawnSampleBoard(ServerPlayer player) {
+    private static void spawnSampleBoard(ServerPlayer player, RankingBoard.Kind kind) {
 
         ServerLevel level = player.level();
+        List<RankingBoard.Kind> kinds = List.of(RankingBoard.LEAF, RankingBoard.QUESTS, RankingBoard.ADVANCEMENTS,
+                RankingBoard.DONATIONS);
         level.getEntitiesOfClass(Display.class, player.getBoundingBox().inflate(48),
-                each -> each.entityTags().contains(LeafBoard.TAG) || each.entityTags().contains(LeafBoard.STAND_TAG))
+                each -> kinds.stream().anyMatch(any -> each.entityTags().contains(any.tag())
+                        || each.entityTags().contains(any.standTag())))
                 .forEach(Entity::discard);
 
-        List<CoinManager.CoinEntry> sample = new ArrayList<>();
         String[] names = {"Sunny_Farmer", "Steve", "BlockBuilder", "Alex", "LongestName_1234",
                 "Moonlight99", "Kim", "Pickaxe_Pro", "Tomato_King", "Leafy"};
-        long[] amounts = {1_284_500, 903_120, 512_000, 288_340, 150_000, 98_760, 41_200, 12_850, 7_300, 3_200};
+        long[] amounts = kind == RankingBoard.QUESTS ? new long[]{87, 64, 51, 40, 33, 25, 18, 12, 7, 3}
+                : kind == RankingBoard.ADVANCEMENTS ? new long[]{92, 77, 63, 55, 41, 38, 26, 19, 11, 6}
+                : kind == RankingBoard.DONATIONS
+                ? new long[]{520_000, 310_000, 150_000, 98_000, 60_000, 41_000, 20_000, 12_000, 5_000, 1_000}
+                : new long[]{1_284_500, 903_120, 512_000, 288_340, 150_000, 98_760, 41_200, 12_850, 7_300, 3_200};
+        List<RankingBoard.Row> sample = new ArrayList<>();
         for (int i = 0; i < names.length; i++) {
-            sample.add(new CoinManager.CoinEntry(UUID.randomUUID(), names[i], amounts[i]));
+            sample.add(new RankingBoard.Row(UUID.randomUUID(), names[i], amounts[i]));
         }
-        board = LeafBoard.spawnAt(level, new NpcPosition(player.getX(), player.getY(), player.getZ() + 3, 180),
-                LeafBoard.DEFAULT_SCALE, LeafBoard.render(sample));
+        board = RankingBoard.spawnAt(level, kind,
+                new NpcPosition(player.getX(), player.getY(), player.getZ() + 3, 180),
+                RankingBoard.DEFAULT_SCALE, RankingBoard.render(kind, sample));
     }
 
     /** 하늘(지금 자리 위 y 200)에 눈 발판을 깔고 옮긴다 — 뒤가 하늘이라 사진이 깔끔하다. */

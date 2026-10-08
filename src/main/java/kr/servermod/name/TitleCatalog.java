@@ -46,7 +46,7 @@ public final class TitleCatalog {
     public static final String BLACKSMITH = "blacksmith";
     public static final String LANDLORD = "landlord";
     /**
-     * 잎 순위 1위만 갖는다 — 1위가 바뀌면 넘어간다({@code coin.LeafBoard}, 10-07 사용자). 이름은 10-08 사용자가 [황금 잎] → [잎 부자].
+     * 잎 순위 1위만 갖는다 — 1위가 바뀌면 넘어간다({@code ranking.LeafCrown}, 10-07 사용자). 이름은 10-08 사용자가 [황금 잎] → [잎 부자].
      * id 는 처음 이름 그대로 둔다 — DB 에 적힌 이름이라 바꾸면 가진 사람에게서 사라진다.
      */
     public static final String LEAF_RICH = "golden_leaf";

@@ -3,7 +3,6 @@ package kr.servermod;
 import kr.servermod.coin.CoinCommand;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.coin.CoinsPayload;
-import kr.servermod.coin.LeafBoard;
 import kr.servermod.event.ChristmasTree;
 import kr.servermod.event.ChristmasTreeCommand;
 import kr.servermod.event.TraderEvent;
@@ -38,6 +37,9 @@ import kr.servermod.plotworld.PlotWorldManager;
 import kr.servermod.quest.QuestCommand;
 import kr.servermod.quest.QuestGui;
 import kr.servermod.quest.QuestManager;
+import kr.servermod.ranking.AdvancementTally;
+import kr.servermod.ranking.LeafCrown;
+import kr.servermod.ranking.RankingBoard;
 import kr.servermod.reinforce.ReinforceManager;
 import kr.servermod.shop.SellLedger;
 import kr.servermod.shop.ShopManager;
@@ -54,6 +56,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.List;
 
 public class ServerMod implements ModInitializer {
 
@@ -79,7 +83,13 @@ public class ServerMod implements ModInitializer {
     private final ReinforceManager reinforceManager = new ReinforceManager();
     private final WandManager wandManager = new WandManager();
     private final SnowmanWand snowmanWand = new SnowmanWand();
-    private final LeafBoard leafBoard = new LeafBoard(coinManager, nameStyles);
+    private final RankingBoard leafBoard = new RankingBoard(RankingBoard.LEAF,
+            () -> coinManager.getTopCoins(RankingBoard.SIZE).stream()
+                    .map(entry -> new RankingBoard.Row(entry.uuid(), entry.name(), entry.coins())).toList(),
+            new LeafCrown(nameStyles)::update);
+    private final AdvancementTally advancementTally = new AdvancementTally(database);
+    /** 시즌 랭킹 순위판 셋(10-08 사용자) — 퀘스트 · 발전 과제 · 트리 기부. 서버에서만 만든다. */
+    private List<RankingBoard> seasonBoards = List.of();
     private final ReturnScrollManager returnScrolls = new ReturnScrollManager();
     private final PlotWorldManager plotWorld = new PlotWorldManager(database, coinManager);
 
@@ -123,6 +133,16 @@ public class ServerMod implements ModInitializer {
         traderEvent = new TraderEvent(database, coinManager, seasonPass);
         christmasTree = new ChristmasTree(database, coinManager, nameStyles);
         npcManager = new NpcManager(shopManager, plotManager, auctionManager, questManager, plotWorld);
+        seasonBoards = List.of(
+                new RankingBoard(RankingBoard.QUESTS, () -> questManager.topCompleted(RankingBoard.SIZE).stream()
+                        .map(count -> new RankingBoard.Row(count.uuid(), coinManager.getName(count.uuid()), count.completed()))
+                        .toList(), rows -> {
+                }),
+                new RankingBoard(RankingBoard.ADVANCEMENTS, () -> advancementTally.top(RankingBoard.SIZE), rows -> {
+                }),
+                new RankingBoard(RankingBoard.DONATIONS, () -> christmasTree.topDonors(RankingBoard.SIZE).stream()
+                        .map(donor -> new RankingBoard.Row(donor.uuid(), donor.name(), donor.amount())).toList(), rows -> {
+                }));
 
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             // 가격표는 FD 아이템을 찾으므로 모든 모드가 초기화된 뒤에 읽는다 (이유는 loadConfig 주석)
@@ -144,6 +164,8 @@ public class ServerMod implements ModInitializer {
             traderEvent.onServerStarted(server);
             christmasTree.onServerStarted(server);
             leafBoard.onServerStarted(server);
+            seasonBoards.forEach(board -> board.onServerStarted(server));
+            advancementTally.onServerStarted(server);
             winterCosmetics.onServerStarted(server);
             sellLedger.onServerStarted();
             // 인챈트는 데이터팩 레지스트리라 서버가 뜬 뒤에야 조회할 수 있다
@@ -172,6 +194,8 @@ public class ServerMod implements ModInitializer {
             winterCosmetics.tick();
             snowmanWand.tick();
             leafBoard.tick();
+            seasonBoards.forEach(RankingBoard::tick);
+            advancementTally.tick();
             traderEvent.tick();
             christmasTree.tick();
             footstepManager.tick();
@@ -192,6 +216,8 @@ public class ServerMod implements ModInitializer {
         wandManager.register();
         snowmanWand.register();
         leafBoard.register();
+        seasonBoards.forEach(RankingBoard::register);
+        advancementTally.register();
         traderEvent.register();
         christmasTree.register();
         nameStyles.register();
@@ -241,7 +267,7 @@ public class ServerMod implements ModInitializer {
             NpcCommand.register(dispatcher, npcManager);
             NameStyleCommand.register(dispatcher, nameStyles);
             SeasonPassCommand.register(dispatcher, seasonPass);
-            LeafBoard.register(dispatcher, leafBoard);
+            RankingBoard.register(dispatcher, leafBoard, seasonBoards);
             TraderEventCommand.register(dispatcher, traderEvent);
             ChristmasTreeCommand.register(dispatcher, christmasTree);
 
@@ -249,7 +275,7 @@ public class ServerMod implements ModInitializer {
             if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
                 SelfTest.register(dispatcher, new SelfTest.Managers(questManager, plotWorld, coinManager, seasonPass,
                         nameStyles, snowmanWand, leafBoard, traderEvent, christmasTree, shopManager, enchantManager,
-                        reinforceManager, plotManager, auctionManager, npcManager));
+                        reinforceManager, plotManager, auctionManager, npcManager, seasonBoards, advancementTally));
             }
         });
 

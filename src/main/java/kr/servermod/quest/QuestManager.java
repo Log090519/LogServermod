@@ -240,6 +240,84 @@ public class QuestManager {
         } catch (SQLException e) {
             ServerMod.LOGGER.error("퀘스트 완주 날 표 생성에 실패했습니다.", e);
         }
+
+        // 시즌 내내 보상까지 받은 퀘스트 수 — 퀘스트 순위판(10-08 시즌 랭킹)
+        String counts = """
+                CREATE TABLE IF NOT EXISTS quest_counts (
+                    uuid TEXT PRIMARY KEY,
+                    completed INTEGER NOT NULL DEFAULT 0
+                )
+                """;
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(counts)) {
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("퀘스트 수 표 생성에 실패했습니다.", e);
+        }
+    }
+
+    // =========================
+    // 깬 퀘스트 수 — 퀘스트 순위판
+    // =========================
+
+    /** 한 사람의 깬 퀘스트 수. */
+    public record Count(UUID uuid, long completed) {
+    }
+
+    /** 시즌 동안 보상까지 받은 퀘스트 수. 없으면 0. */
+    public int completedCount(UUID uuid) {
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "SELECT completed FROM quest_counts WHERE uuid = ?")) {
+
+            statement.setString(1, uuid.toString());
+
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? result.getInt("completed") : 0;
+            }
+
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("깬 퀘스트 수 조회 실패: {}", uuid, e);
+            return 0;
+        }
+    }
+
+    /** 많이 깬 순. 이름은 부르는 쪽이 붙인다(이름은 코인 표에 있다). */
+    public List<Count> topCompleted(int limit) {
+
+        List<Count> top = new ArrayList<>();
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "SELECT uuid, completed FROM quest_counts WHERE completed > 0 ORDER BY completed DESC LIMIT ?")) {
+
+            statement.setInt(1, Math.max(0, limit));
+
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    top.add(new Count(UUID.fromString(result.getString("uuid")), result.getLong("completed")));
+                }
+            }
+
+        } catch (SQLException | IllegalArgumentException e) {
+            ServerMod.LOGGER.error("퀘스트 순위 조회 실패", e);
+        }
+
+        return top;
+    }
+
+    private void addCompleted(UUID uuid) {
+
+        String sql = """
+                INSERT INTO quest_counts (uuid, completed) VALUES (?, 1)
+                ON CONFLICT(uuid) DO UPDATE SET completed = completed + 1
+                """;
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
+            statement.setString(1, uuid.toString());
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("깬 퀘스트 수 기록 실패: {}", uuid, e);
+        }
     }
 
     // =========================
@@ -754,6 +832,7 @@ public class QuestManager {
         }
 
         coinManager.addCoins(player.getUUID(), quest.reward());
+        addCompleted(player.getUUID());
         onCompleted.accept(player, difficulty);
 
         data.setState(difficulty, QuestState.COMPLETED);
