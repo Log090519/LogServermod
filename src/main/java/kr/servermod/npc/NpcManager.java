@@ -10,6 +10,7 @@ import kr.servermod.plotworld.PlotWorldManager;
 import kr.servermod.quest.QuestGui;
 import kr.servermod.quest.QuestManager;
 import kr.servermod.shop.ShopGui;
+import kr.servermod.shop.ShopWindow;
 import kr.servermod.shop.ShopManager;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.core.BlockPos;
@@ -169,7 +170,12 @@ public class NpcManager {
         Sounds.greet(player);
 
         switch (type) {
-            case SHOP -> ShopGui.open(player, shop);
+            // 우리 모드가 있으면 전용 상점 창(10-09), 아니면 예전 상자 창
+            case SHOP -> {
+                if (!ShopWindow.open(player)) {
+                    ShopGui.open(player, shop);
+                }
+            }
             case QUEST -> QuestGui.open(player, quests);
             case PLOT -> PlotGui.open(player, plots, auctions);
             case PLOT_TRAVEL -> plotWorld.enter(player);

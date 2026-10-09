@@ -58,12 +58,7 @@ public final class ShopGui implements GuiPage {
 
         switch (slot) {
             case SLOT_BUY -> gui.setPage(new BuyGui.Categories(shop));
-            // 우리 모드가 있으면 전용 판매 창(10-09), 아니면 예전 상자 창
-            case SLOT_SELL -> {
-                if (!SellScreen.open(player, shop)) {
-                    gui.setPage(new SellGui.Categories(shop));
-                }
-            }
+            case SLOT_SELL -> gui.setPage(new SellGui.Categories(shop));
             case SLOT_PROCESS -> gui.setPage(new Process(shop));
             case SLOT_CLOSE -> player.closeContainer();
             default -> {
@@ -138,19 +133,21 @@ public final class ShopGui implements GuiPage {
                 return;
             }
 
+            process(player, shop);
+            gui.refresh();
+        }
+    }
+
+    /** 강화석 하나를 가공하고 소리·안내를 낸다. 전용 상점 창({@link ShopWindow})도 같은 것을 쓴다. */
+    static void process(ServerPlayer player, ShopManager shop) {
+
             ShopManager.ProcessResult result = shop.processEnchantStone(player);
 
-
             if (result == ShopManager.ProcessResult.SUCCESS) {
-
                 Sounds.craft(player);
-
             } else {
-
                 Sounds.deny(player);
-
             }
-
 
             switch (result) {
 
@@ -170,8 +167,5 @@ public final class ShopGui implements GuiPage {
                         GuiItems.text("가공에 실패했습니다. 잎은 돌려드렸습니다.",
                                 ChatFormatting.RED));
             }
-
-            gui.refresh();
-        }
     }
 }

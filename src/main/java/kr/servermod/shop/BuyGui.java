@@ -57,12 +57,7 @@ public final class BuyGui {
      * 16색을 늘어놓는 순서. 바닐라 창작 인벤토리 순서라 무채색 → 갈색 → 무지개로 이어진다.
      * {@link DyeColor} 선언 순서(하양·주황·자홍…)는 색이 뒤죽박죽이다.
      */
-    private static final List<DyeColor> COLOR_ORDER = List.of(
-            DyeColor.WHITE, DyeColor.LIGHT_GRAY, DyeColor.GRAY, DyeColor.BLACK,
-            DyeColor.BROWN, DyeColor.RED, DyeColor.ORANGE, DyeColor.YELLOW,
-            DyeColor.LIME, DyeColor.GREEN, DyeColor.CYAN, DyeColor.LIGHT_BLUE,
-            DyeColor.BLUE, DyeColor.PURPLE, DyeColor.MAGENTA, DyeColor.PINK
-    );
+    private static final List<DyeColor> COLOR_ORDER = ShopCatalog.COLOR_ORDER;
 
     /** 한 줄에 아홉 칸이라 아홉·일곱으로 나눈다. 일곱은 가운데 정렬이 딱 맞는다. */
     private static final List<List<DyeColor>> COLOR_ROWS = List.of(
@@ -850,7 +845,8 @@ public final class BuyGui {
         return lore == null ? List.of() : lore.lines();
     }
 
-    private static void buy(ServerPlayer player, ShopManager shop, Item item, int amount) {
+    /** 사고 안내한다. 전용 상점 창({@link ShopWindow})도 같은 것을 쓴다. */
+    static void buy(ServerPlayer player, ShopManager shop, Item item, int amount) {
 
         long cost = shop.buy(player, item, amount);
 

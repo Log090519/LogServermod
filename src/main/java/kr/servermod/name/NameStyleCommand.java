@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import kr.servermod.gui.ChestGui;
+import kr.servermod.shop.ShopWindow;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -37,8 +38,11 @@ public final class NameStyleCommand {
         dispatcher.register(
                 Commands.literal("칭호")
                         .executes(ctx -> {
-                            ChestGui.open(ctx.getSource().getPlayerOrException(),
-                                    new NameStyleGui.Main(styles, null));
+                            // 우리 모드가 있으면 전용 상점 창의 이름 꾸미기(10-09), 아니면 예전 상자 창
+                            var player = ctx.getSource().getPlayerOrException();
+                            if (!ShopWindow.openNames(player)) {
+                                ChestGui.open(player, new NameStyleGui.Main(styles, null));
+                            }
                             return 1;
                         })
                         .then(Commands.literal("grant")

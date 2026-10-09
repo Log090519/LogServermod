@@ -218,10 +218,7 @@ public final class NameStyleGui {
                 return;
             }
 
-            styles.setColor(player, color);
-            Sounds.select(player);
-            player.sendSystemMessage(GuiItems.text("이름 색을 바꿨습니다: ", ChatFormatting.GREEN)
-                    .copy().append(white(styles.currentName(player))));
+            wear(player, styles, color);
             gui.refresh();
         }
     }
@@ -355,12 +352,38 @@ public final class NameStyleGui {
                 return;
             }
 
-            styles.setTitle(player, title);
-            Sounds.select(player);
-            player.sendSystemMessage(GuiItems.text(title == null ? "칭호를 뗐습니다: " : "칭호를 바꿨습니다: ",
-                    ChatFormatting.GREEN).copy().append(white(styles.currentName(player))));
+            wear(player, styles, title);
             gui.refresh();
         }
+    }
+
+    // =========================
+    // 바꿔 끼기 · 사기 — 상자 창과 전용 상점 창(shop/ShopWindow)이 같이 쓴다
+    // =========================
+
+    /** 가진 색으로 바꾼다(null = 기본). */
+    public static void wear(ServerPlayer player, NameStyleManager styles, NameColor color) {
+        styles.setColor(player, color);
+        Sounds.select(player);
+        player.sendSystemMessage(GuiItems.text("이름 색을 바꿨습니다: ", ChatFormatting.GREEN)
+                .copy().append(white(styles.currentName(player))));
+    }
+
+    /** 가진 칭호로 바꾼다(null = 떼기). */
+    public static void wear(ServerPlayer player, NameStyleManager styles, Title title) {
+        styles.setTitle(player, title);
+        Sounds.select(player);
+        player.sendSystemMessage(GuiItems.text(title == null ? "칭호를 뗐습니다: " : "칭호를 바꿨습니다: ",
+                ChatFormatting.GREEN).copy().append(white(styles.currentName(player))));
+    }
+
+    /** 사고 바로 그 색으로(NameStyleManager.buy). 소리·안내는 구매 확인 화면과 같다. */
+    public static void purchase(ServerPlayer player, NameStyleManager styles, NameColor color) {
+        purchase(player, styles, new ColorProduct(color));
+    }
+
+    public static void purchase(ServerPlayer player, NameStyleManager styles, Title title) {
+        purchase(player, styles, new TitleProduct(title));
     }
 
     // =========================
@@ -494,7 +517,7 @@ public final class NameStyleGui {
 
             switch (slot) {
                 case SLOT_CONFIRM -> {
-                    buy(player);
+                    purchase(player, styles, product);
                     gui.setPage(back);
                 }
                 case SLOT_CANCEL -> gui.setPage(back);
@@ -503,7 +526,9 @@ public final class NameStyleGui {
             }
         }
 
-        private void buy(ServerPlayer player) {
+    }
+
+    private static void purchase(ServerPlayer player, NameStyleManager styles, Product product) {
 
             NameStyleManager.Result result = product.buy(styles, player);
 
@@ -532,7 +557,6 @@ public final class NameStyleGui {
                 case FAILED -> player.sendSystemMessage(
                         GuiItems.text("구매하지 못했습니다. 잎은 빠지지 않았습니다.", ChatFormatting.RED));
             }
-        }
     }
 
     // =========================

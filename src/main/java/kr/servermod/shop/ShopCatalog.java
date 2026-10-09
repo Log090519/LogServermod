@@ -5,6 +5,7 @@ import kr.servermod.enchant.ModItems;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -312,6 +313,17 @@ public final class ShopCatalog {
             List.of(Items.BAMBOO_BLOCK, Items.CRIMSON_STEM, Items.WARPED_STEM));
 
     /** 색 블록. 종류마다 16색이라 화면에서는 종류를 먼저 고르고 색은 따로 고른다. */
+    /**
+     * 16색을 늘어놓는 순서. 바닐라 창작 인벤토리 순서라 무채색 → 갈색 → 무지개로 이어진다.
+     * {@link DyeColor} 선언 순서(하양·주황·자홍…)는 색이 뒤죽박죽이다. 상자 창과 전용 창의 색 고르기가 같이 쓴다.
+     */
+    public static final List<DyeColor> COLOR_ORDER = List.of(
+            DyeColor.WHITE, DyeColor.LIGHT_GRAY, DyeColor.GRAY, DyeColor.BLACK,
+            DyeColor.BROWN, DyeColor.RED, DyeColor.ORANGE, DyeColor.YELLOW,
+            DyeColor.LIME, DyeColor.GREEN, DyeColor.CYAN, DyeColor.LIGHT_BLUE,
+            DyeColor.BLUE, DyeColor.PURPLE, DyeColor.MAGENTA, DyeColor.PINK
+    );
+
     public static final List<ColorCollection<Item>> COLOR_BLOCKS = List.of(
             Items.WOOL,
             Items.DYED_TERRACOTTA,
