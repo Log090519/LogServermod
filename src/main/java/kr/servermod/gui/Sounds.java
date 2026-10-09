@@ -34,6 +34,11 @@ public final class Sounds {
         play(player, SoundEvents.VILLAGER_AMBIENT, 0.5f, 1.0f);
     }
 
+    /** 크리스마스 트리를 눌렀다 — 딸랑 종소리(10-10 주민 소리가 나서 "트리에서 주민 소리 남"). */
+    public static void jingle(ServerPlayer player) {
+        play(player, SoundEvents.NOTE_BLOCK_CHIME, 0.6f, 1.2f);
+    }
+
     /** 물건을 샀다 — 손에 들어오는 소리. */
     public static void buy(ServerPlayer player) {
         play(player, SoundEvents.ITEM_PICKUP, 0.7f, 1.0f);

@@ -38,9 +38,9 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, long co
     /** 판매 카테고리 — 창 왼쪽 책갈피 순서. */
     public static final List<String> SELL_CATEGORIES = List.of("광물", "농작물", "야생 작물", "어류", "요리", "음료·간식");
 
-    /** 구매 카테고리 — 예전 건축자재 여섯 + 특수 아이템 + 씨앗. */
+    /** 구매 카테고리 — 예전 건축자재 여섯 + 씨앗 + 특수 아이템(10-10 사용자: 둘 자리 바꾸기 — 특수 아이템이 맨 아래). */
     public static final List<String> BUY_CATEGORIES = List.of(
-            "기본 자재", "목재", "색 블록", "구리", "조명·장식", "특수 블록", "특수 아이템", "씨앗");
+            "기본 자재", "목재", "색 블록", "구리", "조명·장식", "특수 블록", "씨앗", "특수 아이템");
 
     /**
      * 판매 품목 한 줄.

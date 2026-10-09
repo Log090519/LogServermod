@@ -60,8 +60,8 @@ public final class ShopWindow {
                 ShopCatalog.COPPER,
                 ShopCatalog.LIGHTING,
                 ShopCatalog.SPECIAL_BLOCKS,
-                ShopCatalog.SPECIAL,
-                ShopCatalog.SEEDS);
+                ShopCatalog.SEEDS,
+                ShopCatalog.SPECIAL);
     }
 
     /**

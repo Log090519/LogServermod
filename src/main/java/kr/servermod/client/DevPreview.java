@@ -775,7 +775,7 @@ final class DevPreview {
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "shop_buy_special.png", minecraft -> {
             ShopScreen screen = shop(minecraft);
-            press(screen, screen.previewTab(6));
+            press(screen, screen.previewTab(7));
             screen.previewScroll(140);
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "shop_buy_confirm.png", minecraft -> {
@@ -1036,7 +1036,7 @@ final class DevPreview {
                 ShopCatalog.WOOD_ROWS.stream().flatMap(List::stream).toList(),
                 ShopCatalog.COLOR_BLOCKS.stream().flatMap(colors -> colors.asList().stream()).toList(),
                 ShopCatalog.COPPER, ShopCatalog.LIGHTING, ShopCatalog.SPECIAL_BLOCKS,
-                ShopCatalog.SPECIAL, ShopCatalog.SEEDS);
+                ShopCatalog.SEEDS, ShopCatalog.SPECIAL);
         int[] buyHeld = {0, 0, 128, 0, 17, 0, 1, 0};
         List<ShopWindowPayload.BuyEntry> buy = new ArrayList<>();
 

@@ -145,7 +145,7 @@ public final class ChristmasTree implements Placeable, Placeable.Sized, Placeabl
                 return InteractionResult.PASS;
             }
             if (hand == InteractionHand.MAIN_HAND) {
-                Sounds.greet(serverPlayer);
+                Sounds.jingle(serverPlayer);
                 ChristmasTreeGui.open(serverPlayer, this);
             }
             return InteractionResult.SUCCESS;

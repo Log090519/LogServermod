@@ -308,7 +308,7 @@ public final class NameStyleGui {
                     // 업적 · 시즌패스 칭호 — 살 수 없고 얻는 법만 알려준다
                     lore.add(GuiItems.text(TitleCatalog.PASS.contains(title) ? "시즌패스 칭호"
                             : TitleCatalog.EVENT.contains(title) ? "이벤트 칭호" : "업적 칭호", ChatFormatting.GOLD));
-                    lore.add(GuiItems.gray("얻는 법: " + title.hint()));
+                    lore.add(GuiItems.gray("획득 방법: " + title.hint()));
                 }
 
                 ItemStack icon = title == null

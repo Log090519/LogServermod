@@ -223,6 +223,14 @@ final class MiscTest {
         report.check("모양(" + effects[2].displayName() + ")을 고르면 그걸로 바뀌고 다시 켜짐",
                 FootstepCharm.effect(charm) == effects[2] && FootstepCharm.enabled(charm));
 
+        // 시즌패스 줄(10-10) — 패스를 안 산 사람에겐 넷 다 잠김, 몇 단계 보상인지 보인다
+        report.check("시즌패스 줄 — 안 받은 발도장 넷은 잠김(1단계 눈 장화 자국)", shown(walker, 18).startsWith("시즌패스")
+                && shown(walker, 21).contains("(잠김)") && shown(walker, 21).contains("시즌패스 1단계 (유료)")
+                && shown(walker, 24).contains("(잠김)"));
+        click(walker, 21);
+        report.check("안 받은 발도장은 눌러도 그대로", FootstepCharm.seasonStep(charm) == null
+                && FootstepCharm.effect(charm) == effects[2]);
+
         walker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BREAD));
         click(walker, CHARM_TOGGLE);
         report.check("창을 연 뒤 부적을 손에서 놓으면 아무것도 안 바뀌고 창이 닫힘",

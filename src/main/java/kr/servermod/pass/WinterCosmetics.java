@@ -34,6 +34,9 @@ import java.util.UUID;
  * <p>상점 발자국 부적과 달리 아이템이 없다. 사람에게 붙어서 잃어버리거나 남에게 넘어갈 일이 없고,
  * 패스 창의 "겨울 꾸미기"에서 종류마다 하나씩 켠다. 가진 것과 켠 것은 DB 에 남는다.
  *
+ * <p>발도장만 예외 — 10-10 부터 발자국 부적의 "시즌패스" 줄에서 고른다(사용자: "발자국 부적에 합류").
+ * 여기서는 받은 기록만 지키고, 찍는 건 부적({@code FootstepManager})이 한다.
+ *
  * <p>손에 드는 것·머리 장식은 진짜 아이템이라 "켜기" 대신 "꺼내기"다. 받은 사람에게 귀속되고({@link WinterItem}),
  * 남의 가방에 들어간 것은 {@link #checkItems} 가 지운다.
  */
@@ -80,10 +83,6 @@ public class WinterCosmetics {
         }
     }
 
-    /** 걸음 확인 간격·문턱 — 상점 발자국 부적({@code FootstepManager})과 같다. */
-    private static final int STEP_TICKS = 3;
-    private static final double MIN_STEP = 0.1;
-
     /** 오라는 2틱마다 — 도는 것들이 끊겨 보이지 않을 만큼. */
     private static final int AURA_TICKS = 2;
 
@@ -100,10 +99,6 @@ public class WinterCosmetics {
 
     private final Database database;
     private final Map<UUID, Profile> profiles = new HashMap<>();
-    private final Map<UUID, Vec3> lastPositions = new HashMap<>();
-
-    /** 다음에 찍을 발이 왼발인지. 번갈아 찍는다. */
-    private final Map<UUID, Boolean> leftFoot = new HashMap<>();
 
     /** 여러 틱에 걸쳐 그리는 입장 연출. */
     private static final class Running {
@@ -137,9 +132,9 @@ public class WinterCosmetics {
         return instance != null && instance.chosen(player, Kind.ENTRANCE) != null;
     }
 
-    /** 발도장을 켠 사람이면 상점 발자국 부적은 쉰다 — 두 겹으로 나오지 않게(10-05 사용자). */
-    public static boolean hidesShopFootsteps(ServerPlayer player) {
-        return instance != null && instance.chosen(player, Kind.FOOTSTEP) != null;
+    /** 이 발도장을 받았는지 — 발자국 부적이 시즌패스 줄을 보여 주고 찍을 때 묻는다. */
+    public static boolean ownsFootstep(ServerPlayer player, WinterFootstep step) {
+        return instance != null && instance.owns(player, Kind.FOOTSTEP, step);
     }
 
     public void register() {
@@ -170,8 +165,6 @@ public class WinterCosmetics {
                 }
             }
             profiles.remove(handler.getPlayer().getUUID());
-            lastPositions.remove(handler.getPlayer().getUUID());
-            leftFoot.remove(handler.getPlayer().getUUID());
         });
     }
 
@@ -222,10 +215,7 @@ public class WinterCosmetics {
             }
         }
 
-        boolean stepTick = ticks % STEP_TICKS == 0;
-        boolean auraTick = ticks % AURA_TICKS == 0;
-
-        if (!stepTick && !auraTick) {
+        if (ticks % AURA_TICKS != 0) {
             return;
         }
 
@@ -241,11 +231,7 @@ public class WinterCosmetics {
                 continue;
             }
 
-            if (stepTick && profile.chosen.get(Kind.FOOTSTEP) != null) {
-                footstep(player, profile);
-            }
-
-            if (auraTick && Kind.AURA.byId(profile.chosen.get(Kind.AURA)) instanceof WinterAura aura) {
+            if (Kind.AURA.byId(profile.chosen.get(Kind.AURA)) instanceof WinterAura aura) {
                 aura.tick(player.level(), player.position(), ticks / AURA_TICKS);
             }
         }
@@ -272,28 +258,6 @@ public class WinterCosmetics {
     private static void send(ServerPlayer to, UUID who, WinterCosmetic wings) {
         if (ServerPlayNetworking.canSend(to, WingsPayload.TYPE)) {
             ServerPlayNetworking.send(to, new WingsPayload(who, wings == null ? "" : wings.id()));
-        }
-    }
-
-    private void footstep(ServerPlayer player, Profile profile) {
-
-        Vec3 now = player.position();
-        Vec3 before = lastPositions.put(player.getUUID(), now);
-
-        if (before == null || player.isPassenger() || player.isInWater()) {
-            return;
-        }
-
-        double dx = now.x - before.x;
-        double dz = now.z - before.z;
-        double length = Math.sqrt(dx * dx + dz * dz);
-
-        if (length >= MIN_STEP
-                && Kind.FOOTSTEP.byId(profile.chosen.get(Kind.FOOTSTEP)) instanceof WinterFootstep step) {
-
-            boolean left = leftFoot.getOrDefault(player.getUUID(), true);
-            leftFoot.put(player.getUUID(), !left);
-            step.stamp(player.level(), now, dx / length, dz / length, left);
         }
     }
 
@@ -336,7 +300,7 @@ public class WinterCosmetics {
 
     /**
      * 시즌패스 보상으로 준다. 이미 가졌으면 false. 그 종류에 켠 게 없으면 바로 켜 준다 —
-     * 받자마자 보이는 게 낫다.
+     * 받자마자 보이는 게 낫다. 발도장은 켜지 않는다 — 부적에서 고른다(10-10).
      */
     public boolean unlock(ServerPlayer player, Kind kind, String id) {
 
@@ -356,6 +320,15 @@ public class WinterCosmetics {
             player.sendSystemMessage(Component.literal("[겨울 꾸미기] ").withStyle(ChatFormatting.AQUA)
                     .append(Component.literal(item.displayName() + "을(를) 받았습니다. ").withStyle(ChatFormatting.WHITE))
                     .append(Component.literal("잃어버려도 시즌패스 창의 \"겨울 꾸미기\"에서 다시 꺼낼 수 있습니다.")
+                            .withStyle(ChatFormatting.GRAY)));
+            return true;
+        }
+
+        if (kind == Kind.FOOTSTEP) {
+            player.sendSystemMessage(Component.literal("[겨울 꾸미기] ").withStyle(ChatFormatting.AQUA)
+                    .append(Component.literal("발도장 " + kind.byId(id).displayName() + "을(를) 받았습니다. ")
+                            .withStyle(ChatFormatting.WHITE))
+                    .append(Component.literal("발자국 부적을 들고 우클릭해 \"시즌패스\" 줄에서 고를 수 있습니다.")
                             .withStyle(ChatFormatting.GRAY)));
             return true;
         }

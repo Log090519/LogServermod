@@ -16,7 +16,11 @@ import kr.servermod.plot.PlotManager;
 import kr.servermod.mixin.ItemDisplayAccessor;
 import kr.servermod.mixin.TextDisplayAccessor;
 import kr.servermod.enchant.EnchantManager;
+import kr.servermod.cosmetic.FootstepCharm;
+import kr.servermod.cosmetic.FootstepEffect;
+import kr.servermod.cosmetic.FootstepManager;
 import kr.servermod.enchant.ModItems;
+import kr.servermod.gui.ChestGui;
 import kr.servermod.name.NameColor;
 import kr.servermod.name.NameStyleManager;
 import kr.servermod.name.Title;
@@ -351,10 +355,10 @@ public final class SelfTest {
         report.check("모두 합쳐 30일이면 [삼시세퀘](연속 아니어도 됨)", quests.fullDays(dailyId) == QuestManager.TITLE_DAYS
                 && styles.owns(daily, threeQuests));
 
+        // 퀘스트 창엔 [삼시세퀘] 칸이 없다 — 상점 창 이름 꾸미기에만(10-10 사용자 "이미 상점 창에 있다")
         QuestGui.open(daily, quests);
-        String shownDays = shown(daily, 18);
-        report.check("퀘스트 창 왼쪽 아래에 \"[삼시세퀘] 30 / 30일 · 칭호를 받았습니다\"", shownDays.startsWith("[삼시세퀘]")
-                && shownDays.contains("30 / 30일") && shownDays.contains("칭호를 받았습니다"));
+        report.check("퀘스트 창에 [삼시세퀘] 칸 없음(상점 창에만)", slotNamed(daily, "[삼시세퀘]") == -1
+                && daily.containerMenu.getSlot(18).getItem().isEmpty());
         daily.closeContainer();
 
         return report.finish("퀘스트");
@@ -398,10 +402,11 @@ public final class SelfTest {
 
         pass.setPremium(id, true);
         click(bot, 27);
-        report.check("유료 열면 1단계 눈 장화 발도장, 받자마자 켜짐",
+        // 발도장은 받기만 — 켜는 건 발자국 부적의 "시즌패스" 줄에서(10-10)
+        report.check("유료 열면 1단계 눈 장화 발도장을 받음(켜는 건 발자국 부적에서)",
                 cosmetics.owns(bot, WinterCosmetics.Kind.FOOTSTEP, WinterFootstep.SNOW_BOOT)
-                        && cosmetics.chosen(bot, WinterCosmetics.Kind.FOOTSTEP) == WinterFootstep.SNOW_BOOT);
-        report.check("발도장을 켜면 상점 발자국 부적은 쉼", WinterCosmetics.hidesShopFootsteps(bot));
+                        && WinterCosmetics.ownsFootstep(bot, WinterFootstep.SNOW_BOOT)
+                        && cosmetics.chosen(bot, WinterCosmetics.Kind.FOOTSTEP) == null);
 
         click(bot, 28);
         report.check("2단계 사탕 지팡이 — 가방에 들어오고 내 이름이 붙음",
@@ -445,31 +450,29 @@ public final class SelfTest {
         report.check("머리 장식 넷이 가방에 하나씩, 모두 머리 칸에 쓰는 것", heads);
         report.check("입장 연출을 켜면 바닐라 입장 문구를 건너뜀", WinterCosmetics.replacesJoinMessage(bot));
 
-        // 겨울 꾸미기 창 — 줄마다 한 종류: 0 발도장 · 1 오라 · 2 입장 · 3 날개 · 4 손에 드는 것 · 5 머리 장식.
-        // 칸: 2 = 끄기, 3 부터 하나씩, 53 = 뒤로
+        // 겨울 꾸미기 창 — 줄마다 한 종류: 0 오라 · 1 입장 · 2 날개 · 3 손에 드는 것 · 4 머리 장식
+        // (발도장 줄은 10-10 에 발자국 부적으로). 칸: 2 = 끄기, 3 부터 하나씩, 53 = 뒤로
         click(bot, 46);
-        click(bot, 9 + 3 + 1);
+        report.check("겨울 꾸미기 창에 발도장 줄 없음(맨 윗줄은 오라)", shown(bot, 0).startsWith("오라")
+                && slotNamed(bot, "발도장") == -1);
+        click(bot, 3 + 1);
         report.check("창에서 오라를 별빛 고리로", cosmetics.chosen(bot, WinterCosmetics.Kind.AURA) == WinterAura.STAR_RING);
-        click(bot, 9 + 2);
+        click(bot, 2);
         report.check("창에서 오라 끄기", cosmetics.chosen(bot, WinterCosmetics.Kind.AURA) == null);
         // 입장 셋째 = 오로라 — 고르면 30틱짜리 연출이 돈다(틱 중에 터지면 로그에 남는다)
-        click(bot, 18 + 3 + 2);
+        click(bot, 9 + 3 + 2);
         report.check("창에서 입장 연출을 오로라로",
                 cosmetics.chosen(bot, WinterCosmetics.Kind.ENTRANCE) == WinterEntrance.AURORA);
         // 날개 둘째 = 흰올빼미
-        click(bot, 27 + 3 + 1);
+        click(bot, 18 + 3 + 1);
         report.check("창에서 날개를 흰올빼미로", cosmetics.chosen(bot, WinterCosmetics.Kind.WINGS) == WinterWings.OWL);
-        // 발도장 넷째 = 순록 — 미리보기로 네 걸음을 찍는다
-        click(bot, 3 + 3);
-        report.check("창에서 발도장을 순록으로",
-                cosmetics.chosen(bot, WinterCosmetics.Kind.FOOTSTEP) == WinterFootstep.REINDEER);
 
         // ---- 손에 드는 것: 다시 꺼내기 · 귀속 ----
-        click(bot, 36 + 3);
+        click(bot, 27 + 3);
         report.check("이미 가방에 있으면 또 꺼내지 않음", WinterCosmetics.countItem(bot, WinterHeld.CANDY_CANE) == 1);
 
         ItemStack cane = takeAll(bot, ModItems.CANDY_CANE);
-        click(bot, 36 + 3);
+        click(bot, 27 + 3);
         report.check("잃어버린 사탕 지팡이를 창에서 다시 꺼냄", WinterCosmetics.countItem(bot, WinterHeld.CANDY_CANE) == 1);
 
         Bot stranger = new Bot(source.getServer().overworld(), UUID.randomUUID());
@@ -483,17 +486,41 @@ public final class SelfTest {
         // ---- 머리 장식: 머리에 쓴 것도 내 것으로 치고, 남이 머리에 쓰면 사라진다 ----
         ItemStack hat = takeAll(bot, ModItems.SANTA_HAT);
         bot.setItemSlot(EquipmentSlot.HEAD, hat);
-        click(bot, 45 + 3);
+        click(bot, 36 + 3);
         report.check("머리에 쓴 산타 모자도 가진 것으로 침(또 꺼내지 않음)",
                 WinterCosmetics.countItem(bot, WinterHead.SANTA_HAT) == 1 && bot.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SANTA_HAT));
         ItemStack worn = bot.getItemBySlot(EquipmentSlot.HEAD).copy();
         bot.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
-        click(bot, 45 + 3);
+        click(bot, 36 + 3);
         report.check("잃어버린 산타 모자를 창에서 다시 꺼냄", WinterCosmetics.countItem(bot, WinterHead.SANTA_HAT) == 1);
         stranger.setItemSlot(EquipmentSlot.HEAD, worn);
         report.check("남의 산타 모자는 머리에 써도 사라짐",
                 cosmetics.checkItems(stranger) == 1 && stranger.getItemBySlot(EquipmentSlot.HEAD).isEmpty());
         click(bot, 53);
+        bot.closeContainer();
+
+        // ---- 발자국 부적의 "시즌패스" 줄(10-10): 받은 발도장을 골라 찍는다. 18 = 이름표, 21~24 = 발도장 넷, 31 = 닫기 ----
+        ItemStack held = bot.getMainHandItem().copy();
+        ItemStack charm = new ItemStack(ModItems.FOOTSTEP_CHARM);
+        bot.setItemInHand(InteractionHand.MAIN_HAND, charm);
+        charm = bot.getMainHandItem();
+        bot.gameMode.useItem(bot, source.getServer().overworld(), charm, InteractionHand.MAIN_HAND);
+        report.check("부적 창에 시즌패스 줄 — 받은 발도장은 잠기지 않음", shown(bot, 18).startsWith("시즌패스")
+                && shown(bot, 21).startsWith(WinterFootstep.SNOW_BOOT.displayName()) && !shown(bot, 24).contains("(잠김)"));
+        click(bot, 24);
+        report.check("부적 창에서 발도장을 순록으로 — 걸으면 순록 발굽이 찍힘",
+                FootstepCharm.seasonStep(charm) == WinterFootstep.REINDEER
+                        && FootstepManager.seasonFor(bot, charm) == WinterFootstep.REINDEER && FootstepCharm.enabled(charm));
+        report.check("발도장을 안 받은 사람이 그 부적을 지니면 발도장 대신 하트",
+                FootstepManager.seasonFor(stranger, charm) == null && FootstepCharm.effect(charm) == FootstepEffect.HEART);
+        click(bot, ChestGui.centeredSlots(FootstepEffect.values().length, 1)[1]);
+        report.check("상점 모양(음표)을 고르면 발도장은 빠짐", FootstepCharm.seasonStep(charm) == null
+                && FootstepCharm.effect(charm) == FootstepEffect.NOTE);
+        click(bot, 31);
+        report.check("부적 창 닫기는 31번 칸", bot.containerMenu == bot.inventoryMenu);
+        bot.setItemInHand(InteractionHand.MAIN_HAND, held);
+        // 아래 쪽 넘기기 시험은 패스 창이 열려 있어야 한다
+        SeasonPassGui.open(bot, pass);
 
         // ---- 눈사람 지팡이: 앞 바닥을 보고 우클릭 → 눈사람, 녹으면 사라짐 ----
         ServerLevel level = source.getServer().overworld();

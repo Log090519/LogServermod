@@ -14,18 +14,20 @@ OUT = pathlib.Path(__file__).parent
 S = 16                      # 슈퍼샘플 배율
 SIZE = 16                   # 최종 텍스처 크기
 # 360도를 다 그린다. 처음엔 "날개 네 개라 90도마다 같은 모양"이라며 90도만 그렸는데,
-# 무지개는 날개 색이 전부 달라서 90도 돌고 원래 자리로 튀어 돌아갔다. 한 색짜리도 중심이
-# 픽셀 격자와 어긋나 있어 90도 돌린 모양이 첫 장과 픽셀 단위로 안 맞았다.
+# 무지개는 날개 색이 전부 달라서 90도 돌고 원래 자리로 튀어 돌아갔다.
 FRAMES = 32                 # 11.25도씩. 1틱씩 넘기면 한 바퀴 1.6초
 
-# 바퀴 중심은 반드시 픽셀 한가운데(x.5, y.5)에 둔다. 그래야 90도 회전이 픽셀 격자를
-# 그대로 옮겨서 네 방향 모양이 똑같이 떨어진다. 막대(1.5,14.5)→중심이 정확히 45도가 되고
-# 가운데 핀도 정중앙에 온다.
-CENTER = (9.5, 6.5)
+# 바퀴 중심 — 처음(0.10.0) 그림 그대로. 0.10.1 에서 90도 회전이 격자에 딱 맞게 픽셀 한가운데(9.5, 6.5)로
+# 옮겼더니 날개가 돌면서 커졌다 작아졌다 했다(날개 칸 37~53) — 10-10 사용자 "처음 것보다 어색하다".
+# 360도를 다 그리면 마지막 장 다음이 첫 장이라 중심이 격자에 맞을 필요가 없다.
+CENTER = (10.0, 5.5)
 RADIUS = 5.6
 BLADE_SPAN = 56      # 날개 하나가 차지하는 각도. 90 에 가까우면 틈이 없어져 돌 때 뭉개진다
 EDGE = 0.72
-FILL = 0.45
+FILL = 0.45          # 막대: 이만큼 칠해진 칸만 칠한다
+# 날개는 장마다 똑같이 이 칸 수만 칠한다(많이 덮인 칸부터) — 문턱 하나로 자르면 각도에 따라 칸 수가
+# 들쭉날쭉해 돌 때 숨 쉬듯 보인다. 42 는 처음 그림 여덟 장의 평균
+BLADE_PIXELS = 42
 
 STICK = {'dark': (74, 53, 23), 'mid': (107, 78, 40), 'light': (140, 106, 55)}
 PIN = (250, 236, 180)
@@ -73,10 +75,28 @@ def blade(theta, k):
     return front, back
 
 
+def coverage(big):
+    """칸마다 (칠해진 비율, 가장 많이 칠해진 색)."""
+    px = big.load()
+    cells = {}
+    for y in range(SIZE):
+        for x in range(SIZE):
+            counts = Counter()
+            for yy in range(y * S, (y + 1) * S):
+                for xx in range(x * S, (x + 1) * S):
+                    if px[xx, yy][3] > 0:
+                        counts[px[xx, yy]] += 1
+            if counts:
+                cells[(x, y)] = (sum(counts.values()) / (S * S), counts.most_common(1)[0][0])
+    return cells
+
+
 def render(theta, colors):
-    big = Image.new('RGBA', (SIZE * S, SIZE * S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(big)
-    draw_stick(d)
+    stick = Image.new('RGBA', (SIZE * S, SIZE * S), (0, 0, 0, 0))
+    draw_stick(ImageDraw.Draw(stick))
+
+    blades = Image.new('RGBA', (SIZE * S, SIZE * S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(blades)
     for k in range(4):
         base, light = colors[k]
         front, back = blade(theta, k)
@@ -84,19 +104,13 @@ def render(theta, colors):
         d.polygon([(x * S, y * S) for x, y in front], fill=light + (255,))
 
     small = Image.new('RGBA', (SIZE, SIZE), (0, 0, 0, 0))
-    px = big.load()
-    for y in range(SIZE):
-        for x in range(SIZE):
-            counts = Counter()
-            for yy in range(y * S, (y + 1) * S):
-                for xx in range(x * S, (x + 1) * S):
-                    counts[px[xx, yy]] += 1
-            total = S * S
-            opaque = [(c, n) for c, n in counts.items() if c[3] > 0]
-            filled = sum(n for _, n in opaque)
-            # 40% 이상 칠해졌으면 칠한다 — 작은 그림이라 조금 두껍게 떨어지는 편이 잘 보인다
-            if filled >= total * FILL:
-                small.putpixel((x, y), max(opaque, key=lambda t: t[1])[0])
+    for at, (filled, color) in coverage(stick).items():
+        if filled >= FILL:
+            small.putpixel(at, color)
+    # 날개는 막대 위에 — 많이 덮인 칸부터 BLADE_PIXELS 칸
+    cells = sorted(coverage(blades).items(), key=lambda t: -t[1][0])
+    for at, (_, color) in cells[:BLADE_PIXELS]:
+        small.putpixel(at, color)
 
     # 가운데 핀
     small.putpixel((int(CENTER[0]), int(CENTER[1])), PIN + (255,))

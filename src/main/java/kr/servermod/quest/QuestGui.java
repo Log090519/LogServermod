@@ -4,7 +4,6 @@ import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.gui.GuiPage;
 import kr.servermod.gui.Sounds;
-import kr.servermod.name.TitleCatalog;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,8 +27,7 @@ public final class QuestGui {
     private static final int SLOT_HARD = 16;
     private static final int SLOT_BOTTOM = 22;
     private static final int SLOT_PASS = 26;
-    /** [삼시세퀘]까지 쌓인 날 — 시즌패스 단추(26)와 마주 보게 왼쪽 아래. */
-    private static final int SLOT_FULL_DAYS = 18;
+    // [삼시세퀘]까지 쌓인 날을 왼쪽 아래(18)에 두던 칸은 뺐다 — 상점 창 이름 꾸미기에 이미 있다(10-10 사용자)
 
     /** 시즌패스 창 열기. 퀘스트가 패스 점수의 대부분이라 여기서도 열게 했다. 없으면 단추를 안 놓는다. */
     private static Consumer<ServerPlayer> passOpener;
@@ -81,16 +79,6 @@ public final class QuestGui {
 
             gui.set(SLOT_BOTTOM, GuiItems.of(Items.BARRIER,
                     GuiItems.text("닫기", ChatFormatting.RED)));
-
-            int days = quests.fullDays(player.getUUID());
-            gui.set(SLOT_FULL_DAYS, GuiItems.of(Items.MUSHROOM_STEW,
-                    TitleCatalog.byId(TitleCatalog.THREE_QUESTS).tag(), List.of(
-                            GuiItems.blank(),
-                            GuiItems.gray("세 개를 다 깬 날: ").copy().append(Component.literal(
-                                    days + " / " + QuestManager.TITLE_DAYS + "일").withStyle(ChatFormatting.WHITE)),
-                            days >= QuestManager.TITLE_DAYS
-                                    ? GuiItems.text("칭호를 받았습니다", ChatFormatting.GREEN)
-                                    : GuiItems.gray("모두 합쳐 " + QuestManager.TITLE_DAYS + "일이면 칭호"))));
 
             if (passOpener != null) {
                 gui.set(SLOT_PASS, GuiItems.of(Items.NETHER_STAR, GuiItems.text("시즌패스", ChatFormatting.GOLD),

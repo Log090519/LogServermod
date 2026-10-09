@@ -20,13 +20,15 @@ import java.util.List;
  * 겨울 꾸미기 설정 — 시즌패스 창에서 들어온다(같은 6줄이라 커서가 튀지 않는다).
  *
  * <pre>
- *   [발도장       끄기  눈장화 북극여우 펭귄 순록      안내]
- *   [오라         끄기  …                                 ]
+ *   [오라         끄기  …                                  안내]
  *   [입장 연출    끄기  …                                 ]
  *   [등 날개      끄기  …                                 ]
  *   [손에 드는 것       사탕 지팡이 눈꽃 바람개비 눈사람 지팡이 ]
- *   [머리 장식          산타 모자 방울 털모자 루돌프 머리띠 눈꽃 왕관   뒤로]
+ *   [머리 장식          산타 모자 방울 털모자 루돌프 머리띠 눈꽃 왕관 ]
+ *   [                                                     뒤로]
  * </pre>
+ *
+ * <p>발도장 줄은 10-10 에 발자국 부적 창의 "시즌패스" 줄로 옮겼다(사용자: "발자국 부적에 합류").
  *
  * <p>종류마다 하나만 켠다. 손에 드는 것·머리 장식은 진짜 아이템이라 켜는 대신 누르면 가방으로 꺼낸다.
  * 안 가진 것은 몇 단계에서 얻는지 보여 준다. 처음엔 맨 윗줄이 제목이었는데, 종류가 다섯(머리 장식까지
@@ -41,11 +43,11 @@ final class WinterCosmeticsGui implements GuiPage {
     private static final int COL_FIRST = 3;
 
     private static final WinterCosmetics.Kind[] ROWS = {
-            WinterCosmetics.Kind.FOOTSTEP, WinterCosmetics.Kind.AURA, WinterCosmetics.Kind.ENTRANCE,
+            WinterCosmetics.Kind.AURA, WinterCosmetics.Kind.ENTRANCE,
             WinterCosmetics.Kind.WINGS, WinterCosmetics.Kind.HELD, WinterCosmetics.Kind.HEAD};
 
     private static final Item[] LABELS = {
-            Items.LEATHER_BOOTS, Items.END_ROD, Items.BELL, Items.FEATHER, Items.STICK, Items.LEATHER_HELMET};
+            Items.END_ROD, Items.BELL, Items.FEATHER, Items.STICK, Items.LEATHER_HELMET};
 
     private final WinterCosmetics cosmetics;
     private final GuiPage back;
@@ -73,6 +75,7 @@ final class WinterCosmeticsGui implements GuiPage {
                 GuiItems.gray("시즌패스 유료 줄에서만 얻는 것입니다"),
                 GuiItems.gray("종류마다 하나씩 켤 수 있습니다"),
                 GuiItems.gray("손에 드는 것·머리 장식은 눌러서 가방으로 꺼냅니다"),
+                GuiItems.gray("발도장은 발자국 부적의 \"시즌패스\" 줄에서 고릅니다"),
                 GuiItems.gray("투명 상태 · 관전 중에는 보이지 않습니다"))));
 
         for (int row = 0; row < ROWS.length; row++) {
@@ -103,7 +106,7 @@ final class WinterCosmeticsGui implements GuiPage {
 
     private static String describe(WinterCosmetics.Kind kind) {
         return switch (kind) {
-            case FOOTSTEP -> "걸을 때 바닥에 찍힙니다 (켜 두면 상점 발자국 부적은 쉽니다)";
+            case FOOTSTEP -> "발자국 부적의 \"시즌패스\" 줄에서 고릅니다";
             case AURA -> "늘 몸 주위에 떠 있습니다";
             case ENTRANCE -> "접속하면 모두에게 전용 문구가 뜹니다";
             case WINGS -> "등 뒤에 펼쳐져 천천히 퍼덕입니다";

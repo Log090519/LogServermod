@@ -2,6 +2,7 @@ package kr.servermod.cosmetic;
 
 import kr.servermod.gui.ChestGui;
 import kr.servermod.pass.WinterCosmetics;
+import kr.servermod.pass.WinterFootstep;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.server.MinecraftServer;
@@ -32,6 +33,9 @@ import java.util.UUID;
  * <p><b>공중에서도 남긴다.</b> 처음엔 "발자국이니 땅을 밟을 때만"으로 막았는데, 뛰면서
  * 점프하면 대부분 공중이라 자국이 뚝뚝 끊겨 고장 난 것처럼 보였다. 수직으로만 떨어질 때는
  * 가로로 안 움직이니 어차피 안 나온다.
+ *
+ * <p>시즌패스 발도장(10-10 부터 부적의 "시즌패스" 줄)은 걷는 방향으로 왼발·오른발을 번갈아 찍는다.
+ * 그 발도장을 받은 사람이 지녔을 때만 — 남에게 넘어간 부적은 하트로 남는다.
  */
 public class FootstepManager {
 
@@ -42,6 +46,9 @@ public class FootstepManager {
     private static final double MIN_STEP = 0.1;
 
     private final Map<UUID, Vec3> lastPositions = new HashMap<>();
+
+    /** 발도장의 다음 발이 왼발인지. 번갈아 찍는다. */
+    private final Map<UUID, Boolean> leftFoot = new HashMap<>();
 
     private MinecraftServer server;
     private int sinceLastCheck;
@@ -62,8 +69,10 @@ public class FootstepManager {
             return InteractionResult.SUCCESS;
         });
 
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
-                lastPositions.remove(handler.getPlayer().getUUID()));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            lastPositions.remove(handler.getPlayer().getUUID());
+            leftFoot.remove(handler.getPlayer().getUUID());
+        });
     }
 
     public void onServerStarted(MinecraftServer server) {
@@ -94,17 +103,33 @@ public class FootstepManager {
                 continue;
             }
 
-            // 시즌패스 발도장을 켠 사람은 발도장만 — 두 겹으로 나오면 지저분하다
-            if (!canLeaveFootsteps(player) || WinterCosmetics.hidesShopFootsteps(player)) {
+            if (!canLeaveFootsteps(player)) {
                 continue;
             }
 
             ItemStack charm = activeCharm(player);
 
-            if (charm != null) {
+            if (charm == null) {
+                continue;
+            }
+
+            WinterFootstep season = seasonFor(player, charm);
+
+            if (season != null) {
+                double length = Math.sqrt(dx * dx + dz * dz);
+                boolean left = leftFoot.getOrDefault(player.getUUID(), true);
+                leftFoot.put(player.getUUID(), !left);
+                season.stamp(player.level(), now, dx / length, dz / length, left);
+            } else {
                 FootstepCharm.effect(charm).step(player.level(), now);
             }
         }
+    }
+
+    /** 이 사람이 이 부적으로 찍을 시즌패스 발도장. 상점 모양이거나 그 발도장을 안 받았으면 null. */
+    public static WinterFootstep seasonFor(ServerPlayer player, ItemStack charm) {
+        WinterFootstep season = FootstepCharm.seasonStep(charm);
+        return season != null && WinterCosmetics.ownsFootstep(player, season) ? season : null;
     }
 
     private static boolean canLeaveFootsteps(ServerPlayer player) {

@@ -11,7 +11,8 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p>처음엔 발밑에 색 먼지가 퐁퐁 나는 발자국이었는데, 상점 발자국 부적(5만)과 종류가 같고 얼음 결정 ·
  * 모닥불 불씨는 부적의 눈송이 · 불꽃과 닮아서 겹친다는 말을 듣고 모양 있는 발도장으로 바꿨다(10-05).
- * 켜 두면 상점 부적은 쉰다({@link WinterCosmetics#hidesShopFootsteps}) — 두 겹으로 나오지 않게.
+ * 10-10 부터는 따로 켜지 않고 <b>발자국 부적</b>의 "시즌패스" 줄에서 고른다(사용자: "시즌패스 발도장은 발자국 부적에 합류").
+ * 부적을 남에게 줘도 받은 사람만 찍힌다({@code FootstepManager}).
  *
  * <p>모양은 발 하나 기준 점들이다. x 는 오른쪽, z 는 앞(블록 단위). 걷는 방향으로 돌려서 찍는다.
  * 점 하나가 먼지 한 알이라 여섯~여덟 알이면 모양이 읽힌다.
@@ -77,7 +78,7 @@ public enum WinterFootstep implements WinterCosmetic {
      * @param dirX,dirZ 걷는 방향(길이 1)
      * @param left      왼발이면 true
      */
-    void stamp(ServerLevel level, Vec3 feet, double dirX, double dirZ, boolean left) {
+    public void stamp(ServerLevel level, Vec3 feet, double dirX, double dirZ, boolean left) {
 
         // 오른쪽 = 앞을 시계 방향으로 90도. 마크 좌표에서 앞이 (0, 1) 이면 오른쪽은 (-1, 0)
         double rightX = -dirZ;

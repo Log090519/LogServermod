@@ -82,7 +82,7 @@ public sealed interface PassReward {
         }
     }
 
-    /** 겨울 꾸미기 — 발도장 · 오라 · 입장 연출 · 등 날개 · 손에 드는 것 · 머리 장식. 패스 창의 "겨울 꾸미기"에서 켠다(꺼낸다). */
+    /** 겨울 꾸미기 — 발도장 · 오라 · 입장 연출 · 등 날개 · 손에 드는 것 · 머리 장식. 패스 창의 "겨울 꾸미기"에서 켠다(꺼낸다) — 발도장만 발자국 부적에서. */
     record Effect(WinterCosmetics.Kind kind, String id) implements PassReward {
 
         public WinterCosmetic cosmetic() {

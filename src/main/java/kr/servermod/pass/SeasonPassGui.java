@@ -115,8 +115,8 @@ public final class SeasonPassGui implements GuiPage {
         gui.set(SLOT_CLOSE, GuiItems.of(Items.BARRIER, GuiItems.text("닫기", ChatFormatting.RED)));
 
         gui.set(SLOT_COSMETICS, GuiItems.of(Items.SNOWBALL, GuiItems.text("겨울 꾸미기", ChatFormatting.AQUA),
-                List.of(GuiItems.blank(), GuiItems.gray("유료 줄에서 받은 발자국 · 오라 · 입장 연출을"),
-                        GuiItems.gray("켜고 끕니다"))));
+                List.of(GuiItems.blank(), GuiItems.gray("유료 줄에서 받은 오라 · 입장 연출 · 날개를"),
+                        GuiItems.gray("켜고 끕니다 (발도장은 발자국 부적에서)"))));
     }
 
     private ItemStack status(ServerPlayer player) {
@@ -141,7 +141,7 @@ public final class SeasonPassGui implements GuiPage {
                 ? GuiItems.text("열림", ChatFormatting.GREEN)
                 : GuiItems.text("잠김 — 후원하면 열립니다", ChatFormatting.RED)));
         lore.add(GuiItems.blank());
-        lore.add(GuiItems.gray("점수 얻는 법"));
+        lore.add(GuiItems.gray("점수 획득 방법"));
         lore.add(GuiItems.gray(" 출석(하루 첫 접속) +" + SeasonPass.ATTENDANCE_POINTS));
         lore.add(GuiItems.gray(" 퀘스트 쉬움 +10 · 보통 +20 · 어려움 +30"));
         lore.add(GuiItems.gray(" 플레이 1시간마다 +" + SeasonPass.PLAY_POINTS));

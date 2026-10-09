@@ -236,8 +236,8 @@ public final class ShopScreen extends Screen {
     private final List<ItemStack> buyTabs = List.of(
             new ItemStack(Items.BRICKS), new ItemStack(Items.OAK_LOG), new ItemStack(Items.WOOL.pick(DyeColor.ORANGE)),
             new ItemStack(ShopCatalog.COPPER.getFirst()), new ItemStack(Items.LANTERN),
-            new ItemStack(Items.AMETHYST_BLOCK), new ItemStack(ModItems.PINWHEEL_RAINBOW),
-            new ItemStack(Items.WHEAT_SEEDS));
+            new ItemStack(Items.AMETHYST_BLOCK), new ItemStack(Items.WHEAT_SEEDS),
+            new ItemStack(ModItems.PINWHEEL_RAINBOW));
 
     private Mode mode;
     private final int[] tabs = LAST_TAB.clone();
@@ -593,7 +593,7 @@ public final class ShopScreen extends Screen {
             if (owned || each.purchasable()) {
                 row.plate = NameStyleManager.compose(myName(), color, each);
             } else {
-                row.second = Component.literal("얻는 법: " + each.hint());
+                row.second = Component.literal("획득 방법: " + each.hint());
                 row.secondColor = C_SUB;
             }
 
@@ -618,7 +618,7 @@ public final class ShopScreen extends Screen {
             tip.add(gray("미리보기: ").append(NameStyleManager.compose(myName(), color, each)));
             if (each != null && !owned) {
                 tip.add(each.purchasable() ? priceLine(each.price())
-                        : Component.literal(row.tag + " 칭호 — 얻는 법: " + each.hint()).withStyle(ChatFormatting.GOLD));
+                        : Component.literal(row.tag + " 칭호 — 획득 방법: " + each.hint()).withStyle(ChatFormatting.GOLD));
             }
             row.tooltip = tip;
 
@@ -871,7 +871,7 @@ public final class ShopScreen extends Screen {
     }
 
     private int[] processButton() {
-        return new int[]{processX() + 35, processY() + 104, 80, 18};
+        return new int[]{processX() + 35, processY() + 114, 80, 18};
     }
 
     // =========================
@@ -1135,29 +1135,26 @@ public final class ShopScreen extends Screen {
         int y = processY();
         long cost = ShopManager.PROCESS_COST;
 
-        box(g, x, y, 150, 128, 3, C_CARD, C_CARD_EDGE);
+        box(g, x, y, 150, 138, 3, C_CARD, C_CARD_EDGE);
 
-        // 강화석 → 가공된 강화석
-        drawBig(g, new ItemStack(ModItems.ENCHANT_STONE), x + 24, y + 10);
-        drawBig(g, new ItemStack(ModItems.PROCESSED_ENCHANT_STONE), x + 94, y + 10);
-        int ax = x + 66;
-        int ay = y + 26;
-        g.fill(ax, ay, ax + 14, ay + 2, C_SUB);
-        for (int i = 0; i < 4; i++) {
-            g.fill(ax + 14 + i, ay - 3 + i, ax + 15 + i, ay + 5 - i, C_SUB);
-        }
+        // 강화석 · 모루 · 가공된 강화석, 위로 강화석에서 가공된 강화석으로 넘어가는 둥근 화살표
+        // (10-10 사용자 그림: 화살표는 위로 올리고 화살표 자리에 모루)
+        drawBig(g, new ItemStack(ModItems.ENCHANT_STONE), x + 15, y + 20);
+        drawBig(g, new ItemStack(Items.ANVIL), x + 59, y + 20);
+        drawBig(g, new ItemStack(ModItems.PROCESSED_ENCHANT_STONE), x + 103, y + 20);
+        drawArcArrow(g, x + 75, y + 15, 44, 9);
 
         if (stones > 0) {
             String count = String.format("%,d", stones);
-            int cx = x + 56 - font.width(count);
-            round(g, cx - 2, y + 32, font.width(count) + 3, 11, 1, C_BADGE);
-            g.text(font, count, cx, y + 34, C_TEXT, false);
+            int cx = x + 47 - font.width(count);
+            round(g, cx - 2, y + 42, font.width(count) + 3, 11, 1, C_BADGE);
+            g.text(font, count, cx, y + 44, C_TEXT, false);
         }
 
-        centered(g, String.format("강화석 1개 + %,d 잎", cost), x + 75, y + 50, C_TEXT);
-        centered(g, "→ 가공된 강화석 1개", x + 75, y + 61, C_TEXT);
-        centered(g, String.format("가진 강화석 %,d개", stones), x + 75, y + 76, stones > 0 ? C_GOOD : C_BAD);
-        centered(g, "더 좋은 결과가 잘 나와요", x + 75, y + 87, C_SUB);
+        centered(g, String.format("강화석 1개 + %,d 잎", cost), x + 75, y + 60, C_TEXT);
+        centered(g, "→ 가공된 강화석 1개", x + 75, y + 71, C_TEXT);
+        centered(g, String.format("가진 강화석 %,d개", stones), x + 75, y + 86, stones > 0 ? C_GOOD : C_BAD);
+        centered(g, "더 좋은 결과가 잘 나와요", x + 75, y + 97, C_SUB);
 
         int[] b = processButton();
         boolean ok = stones > 0 && coins >= cost;
@@ -1167,6 +1164,31 @@ public final class ShopScreen extends Screen {
         if (!ok && inside(mouseX, mouseY, b[0], b[1], b[2], b[3])) {
             g.setTooltipForNextFrame(font, Component.literal(stones <= 0 ? "강화석이 없어요"
                     : String.format("잎이 %,d 부족해요", cost - coins)), mouseX, mouseY);
+        }
+    }
+
+    /**
+     * 위로 볼록한 반원 화살표 — 왼쪽 끝(가운데 - a)에서 올라가 오른쪽 끝(가운데 + a)으로 내려와 아래를 가리킨다.
+     * 굵기 2칸, 끝의 화살촉은 예전 → 화살표와 같은 꼴을 아래로 돌린 것.
+     *
+     * @param cx 가운데 x
+     * @param base 양 끝 높이(y)
+     * @param a 가로 반지름
+     * @param b 세로 반지름(꼭대기 = base - b)
+     */
+    private void drawArcArrow(GuiGraphicsExtractor g, int cx, int base, int a, int b) {
+        int steps = a * 4;
+        for (int i = 0; i <= steps; i++) {
+            double angle = Math.PI * i / steps;
+            int px = (int) Math.round(cx - a * Math.cos(angle)) - 1;
+            int py = (int) Math.round(base - b * Math.sin(angle));
+            g.fill(px, py, px + 2, py + 2, C_SUB);
+        }
+        // 왼쪽 끝은 강화석 바로 위까지 내려 거기서 떠나는 것처럼
+        g.fill(cx - a - 1, base, cx - a + 1, base + 4, C_SUB);
+        int ex = cx + a - 1;
+        for (int i = 0; i < 4; i++) {
+            g.fill(ex - 3 + i, base + 2 + i, ex + 5 - i, base + 3 + i, C_SUB);
         }
     }
 

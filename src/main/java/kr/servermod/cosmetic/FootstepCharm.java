@@ -1,6 +1,7 @@
 package kr.servermod.cosmetic;
 
 import kr.servermod.enchant.ModItems;
+import kr.servermod.pass.WinterFootstep;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
@@ -14,6 +15,9 @@ import net.minecraft.world.item.component.CustomData;
  * 걸어두고 바꿔 들 수도 있다.
  *
  * <p>아무것도 저장되지 않은 새 부적은 "하트, 켜짐"이다. 사자마자 바로 보이는 게 낫다.
+ *
+ * <p>시즌패스 발도장(10-10)도 같은 값에 그 id 를 넣는다 — 부적 하나에 모양 하나. 상점 모양 id 와 겹치지 않아서
+ * {@link #effect} 는 발도장 id 를 모르는 값으로 보고 하트를 돌려준다(발도장을 안 받은 사람이 든 부적이 그렇게 보인다).
  */
 public final class FootstepCharm {
 
@@ -35,12 +39,21 @@ public final class FootstepCharm {
         return FootstepEffect.byId(data(stack).getStringOr(KEY_EFFECT, FootstepEffect.HEART.id()));
     }
 
+    /** 시즌패스 발도장을 골라 둔 부적이면 그 발도장. 상점 모양이면 null. */
+    public static WinterFootstep seasonStep(ItemStack stack) {
+        return WinterFootstep.byId(data(stack).getStringOr(KEY_EFFECT, ""));
+    }
+
     public static boolean enabled(ItemStack stack) {
         return data(stack).getBooleanOr(KEY_ON, true);
     }
 
     public static void setEffect(ItemStack stack, FootstepEffect effect) {
         CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putString(KEY_EFFECT, effect.id()));
+    }
+
+    public static void setSeasonStep(ItemStack stack, WinterFootstep step) {
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putString(KEY_EFFECT, step.id()));
     }
 
     /**
