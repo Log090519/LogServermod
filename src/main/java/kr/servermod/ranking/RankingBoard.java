@@ -97,15 +97,17 @@ public final class RankingBoard implements Placeable, Placeable.Sized, Placeable
             new NpcPosition(-105.5, 72.0, 150.5, 0F), false);
 
     /*
-     * 시즌 랭킹 셋(10-08 사용자 — 추천한 넷 중 "번 잎"을 뺀 셋). 자리는 아직 안 정해서 처음엔 서 있지 않다 —
-     * /순위판 퀘스트 설치 처럼 세운다. 원래대로 자리는 잎 순위판 양옆으로 잡아 뒀다(사용자가 세우면 그 자리로 바꾼다).
+     * 시즌 랭킹 셋(10-08 사용자 — 추천한 넷 중 "번 잎"을 뺀 셋). 자리는 10-10 사용자가 준 -99.5 70 181 · 방향 180 에서
+     * 한 칸씩 띄워 쭉(판 너비 3칸이라 4칸 간격). 준 자리를 가운데로 두면 서쪽 판이 빨간 문 안쪽을 가려서
+     * "오른쪽으로 한 칸씩" — 준 자리가 문 기둥 바로 옆 판이고 동쪽으로 선다. z 는 설치 명령처럼 블록 가운데(181.5).
+     * 앞에서 보면 왼쪽부터 퀘스트 · 발전 과제 · 트리 기부(문 쪽). 미리보기 DevPreview "site".
      */
     public static final Kind QUESTS = new Kind("quest_board", "퀘스트 순위판", "퀘스트", "퀘스트 순위",
-            ChatFormatting.AQUA, "개", new NpcPosition(-101.5, 72.0, 150.5, 0F), true);
+            ChatFormatting.AQUA, "개", new NpcPosition(-91.5, 70.0, 181.5, 180F), false);
     public static final Kind ADVANCEMENTS = new Kind("advancement_board", "발전 과제 순위판", "과제", "발전 과제 순위",
-            ChatFormatting.LIGHT_PURPLE, "개", new NpcPosition(-97.5, 72.0, 150.5, 0F), true);
+            ChatFormatting.LIGHT_PURPLE, "개", new NpcPosition(-95.5, 70.0, 181.5, 180F), false);
     public static final Kind DONATIONS = new Kind("donation_board", "트리 기부 순위판", "기부", "트리 기부 순위",
-            ChatFormatting.RED, " 잎", new NpcPosition(-109.5, 72.0, 150.5, 0F), true);
+            ChatFormatting.RED, " 잎", new NpcPosition(-99.5, 70.0, 181.5, 180F), false);
 
     public static final double DEFAULT_SCALE = 0.5;
     public static final double MIN_SCALE = 0.25;

@@ -121,6 +121,8 @@ final class DevPreview {
             boardSteps();
         } else if (MODE.equals("boards")) {
             boardsSteps();
+        } else if (MODE.equals("site")) {
+            siteSteps();
         } else if (MODE.equals("tree")) {
             treeSteps();
         } else if (MODE.equals("head")) {
@@ -346,6 +348,62 @@ final class DevPreview {
                 }
             });
         }));
+    }
+
+    /*
+     * 시즌 순위판 셋을 진짜 마을(서버 월드 사본 run/saves/boardsite — 09-27 백업의 world)에 세워 본다.
+     * 자리는 RankingBoard 의 처음 자리 그대로(가운데 = 발전 과제 판). 보는 사람은 북쪽에서 남쪽을 본다.
+     */
+    private static final double SITE_X = RankingBoard.ADVANCEMENTS.place().x();
+    private static final double SITE_Y = RankingBoard.ADVANCEMENTS.place().y();
+    private static final double SITE_Z = RankingBoard.ADVANCEMENTS.place().z();
+    private static final List<Display> siteBoards = new ArrayList<>();
+
+    private static void siteSteps() {
+
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 5, "site_empty.png", minecraft -> {
+            hideHud(minecraft, true);
+            onServer(minecraft, player -> {
+                command(player, "gamemode spectator " + player.getName().getString());
+                command(player, "time set noon");
+                command(player, "weather clear");
+            });
+            siteView(minecraft, SITE_X, SITE_Y + 1, SITE_Z - 9, 0);
+        }));
+
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 5, "site_front.png", minecraft -> onServer(minecraft, player -> {
+            for (RankingBoard.Kind kind : List.of(RankingBoard.QUESTS, RankingBoard.ADVANCEMENTS, RankingBoard.DONATIONS)) {
+                RankingBoard.Board each = RankingBoard.spawnAt(player.level(), kind, kind.place(),
+                        RankingBoard.DEFAULT_SCALE, RankingBoard.render(kind, sampleRows(kind)));
+                siteBoards.add(each.text());
+                siteBoards.add(each.stand());
+            }
+        })));
+
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 12, "site_far.png",
+                minecraft -> siteView(minecraft, SITE_X, SITE_Y + 3, SITE_Z - 16, 0)));
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 8, "site_left.png",
+                minecraft -> siteView(minecraft, SITE_X + 9, SITE_Y + 1.5, SITE_Z - 7, 45)));
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 8, "site_right.png",
+                minecraft -> siteView(minecraft, SITE_X - 9, SITE_Y + 1.5, SITE_Z - 7, -45)));
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 55, "site_top.png",
+                minecraft -> siteView(minecraft, SITE_X, SITE_Y + 14, SITE_Z - 7, 0)));
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 8, "site_back.png",
+                minecraft -> siteView(minecraft, SITE_X, SITE_Y + 1.5, SITE_Z + 9, 180)));
+
+        // 사본 월드라도 다음 촬영에 겹쳐 찍히지 않게 치운다
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hideHud(minecraft, false);
+            onServer(minecraft, player -> {
+                siteBoards.forEach(Entity::discard);
+                siteBoards.clear();
+            });
+        }));
+    }
+
+    private static void siteView(Minecraft minecraft, double x, double y, double z, float yaw) {
+        onServer(minecraft, player -> player.teleportTo(x, y, z));
+        minecraft.player.setYRot(yaw);
     }
 
     // =========================
@@ -623,6 +681,12 @@ final class DevPreview {
                         || each.entityTags().contains(any.standTag())))
                 .forEach(Entity::discard);
 
+        board = RankingBoard.spawnAt(level, kind,
+                new NpcPosition(player.getX(), player.getY(), player.getZ() + 3, 180),
+                RankingBoard.DEFAULT_SCALE, RankingBoard.render(kind, sampleRows(kind)));
+    }
+
+    private static List<RankingBoard.Row> sampleRows(RankingBoard.Kind kind) {
         String[] names = {"Sunny_Farmer", "Steve", "BlockBuilder", "Alex", "LongestName_1234",
                 "Moonlight99", "Kim", "Pickaxe_Pro", "Tomato_King", "Leafy"};
         long[] amounts = kind == RankingBoard.QUESTS ? new long[]{87, 64, 51, 40, 33, 25, 18, 12, 7, 3}
@@ -634,9 +698,7 @@ final class DevPreview {
         for (int i = 0; i < names.length; i++) {
             sample.add(new RankingBoard.Row(UUID.randomUUID(), names[i], amounts[i]));
         }
-        board = RankingBoard.spawnAt(level, kind,
-                new NpcPosition(player.getX(), player.getY(), player.getZ() + 3, 180),
-                RankingBoard.DEFAULT_SCALE, RankingBoard.render(kind, sample));
+        return sample;
     }
 
     /** 하늘(지금 자리 위 y 200)에 눈 발판을 깔고 옮긴다 — 뒤가 하늘이라 사진이 깔끔하다. */

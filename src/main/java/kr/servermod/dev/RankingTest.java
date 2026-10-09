@@ -40,9 +40,14 @@ final class RankingTest {
         RankingBoard advancementBoard = board(m, RankingBoard.ADVANCEMENTS);
         RankingBoard donationBoard = board(m, RankingBoard.DONATIONS);
 
-        report.check("시즌 순위판 셋은 처음엔 안 섬(설치해야 선다), 잎 순위판은 처음부터",
-                RankingBoard.QUESTS.startOff() && RankingBoard.ADVANCEMENTS.startOff() && RankingBoard.DONATIONS.startOff()
-                        && !RankingBoard.LEAF.startOff());
+        // 10-10 사용자가 자리를 줘서 시즌 순위판도 처음부터 선다 — 4칸 간격 한 줄, 같은 방향
+        report.check("순위판 넷 다 처음부터 섬, 시즌 셋은 한 줄로 4칸 간격",
+                !RankingBoard.QUESTS.startOff() && !RankingBoard.ADVANCEMENTS.startOff() && !RankingBoard.DONATIONS.startOff()
+                        && !RankingBoard.LEAF.startOff()
+                        && RankingBoard.QUESTS.place().x() - RankingBoard.ADVANCEMENTS.place().x() == 4
+                        && RankingBoard.ADVANCEMENTS.place().x() - RankingBoard.DONATIONS.place().x() == 4
+                        && RankingBoard.QUESTS.place().z() == RankingBoard.DONATIONS.place().z()
+                        && RankingBoard.QUESTS.place().yaw() == 180F && RankingBoard.DONATIONS.place().yaw() == 180F);
         report.check("판마다 표식이 다름(서로의 판을 지우지 않게)", !RankingBoard.QUESTS.tag().equals(RankingBoard.LEAF.tag())
                 && !RankingBoard.QUESTS.standTag().equals(RankingBoard.DONATIONS.standTag())
                 && RankingBoard.LEAF.tag().equals("log_servermod_leaf_board"));
