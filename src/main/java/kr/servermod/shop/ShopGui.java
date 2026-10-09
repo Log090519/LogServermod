@@ -58,7 +58,12 @@ public final class ShopGui implements GuiPage {
 
         switch (slot) {
             case SLOT_BUY -> gui.setPage(new BuyGui.Categories(shop));
-            case SLOT_SELL -> gui.setPage(new SellGui.Categories(shop));
+            // 우리 모드가 있으면 전용 판매 창(10-09), 아니면 예전 상자 창
+            case SLOT_SELL -> {
+                if (!SellScreen.open(player, shop)) {
+                    gui.setPage(new SellGui.Categories(shop));
+                }
+            }
             case SLOT_PROCESS -> gui.setPage(new Process(shop));
             case SLOT_CLOSE -> player.closeContainer();
             default -> {

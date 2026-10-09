@@ -52,6 +52,8 @@ public class ServerModClient implements ClientModInitializer {
         PassButton.register();
         // 인벤토리 화면 위에 내 잎(서버가 알려 준 값, 우리 서버에서만)
         CoinsHud.register();
+        // 전용 판매 창 — 상점 주민 → 판매를 누르면 서버가 연다(10-09)
+        SellShopScreen.register();
 
         // 겨울 창 꾸미기(아이디어 3) — 바닐라 창 그림에 눈·호랑가시·전구(tools/wintergui). 기본으로 켜지고 리소스팩 목록에서
         // 끌 수 있다. 서버 리소스팩과 달리 접속할 때 받기 창이 안 뜬다. 시즌 1(겨울)이 끝나면 이 등록을 지운다

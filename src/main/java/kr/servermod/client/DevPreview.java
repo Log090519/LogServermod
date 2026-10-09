@@ -1,5 +1,6 @@
 package kr.servermod.client;
 
+import kr.servermod.ServerMod;
 import kr.servermod.ranking.RankingBoard;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.event.ChristmasTree;
@@ -7,6 +8,10 @@ import kr.servermod.mixin.ItemDisplayAccessor;
 import kr.servermod.npc.NpcPosition;
 import kr.servermod.pass.SnowmanWand;
 import kr.servermod.pass.WinterWings;
+import kr.servermod.shop.SellActionPayload;
+import kr.servermod.shop.SellLedger;
+import kr.servermod.shop.SellScreenPayload;
+import kr.servermod.shop.ShopCatalog;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -15,12 +20,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.ImageButton;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -43,6 +50,7 @@ import net.minecraft.world.level.block.Blocks;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -63,6 +71,9 @@ import java.util.function.Consumer;
  *   <li>{@code head} — 머리 장식 넷을 마네킹 넷에 씌워 한 줄로, 하나씩 앞·옆·뒤·비스듬히, 밤(빛나는 왕관·코),
  *       내 머리에 쓴 3인칭, 가방 아이콘({@code head_*.png})</li>
  *   <li>{@code gui} — 겨울 창 꾸미기: 핫바, 6줄·3줄 상자, 화로, 제작대, 인벤토리(위에 내 잎 칸)({@code gui_*.png})</li>
+ *   <li>{@code shop} — 전용 판매 창: 농작물·줄에 마우스·수량 고르기·어류·요리(스크롤)·광물(잎 들어옴)({@code shop_*.png})</li>
+ *   <li>{@code shoplive} — 개발 서버에 접속해 진짜로 판다: 서버가 창을 열면({@code /selftest sellopen}) 당근 1개 → 전부 →
+ *       "상점 처음으로"를 누르고 잎·가진 수가 창에 보인 값대로 바뀌는지 로그 {@code [shoplive]} 에({@code live_*.png})</li>
  * </ul>
  *
  * 스크린샷은 {@code run/screenshots/} 에 쌓이고, 다 찍으면 게임을 끈다. 혼자 하는 월드라 서버 기능(날개 알림·
@@ -112,6 +123,12 @@ final class DevPreview {
             headSteps();
         } else if (MODE.equals("gui")) {
             guiSteps();
+        } else if (MODE.equals("shop")) {
+            shopSteps();
+        } else if (MODE.equals("shoplive")) {
+            // 진짜 서버에 접속해 누르는 시험 — 장면 목록 대신 따로 돈다
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::shopLive);
+            return;
         } else if (MODE.equals("held")) {
             heldSteps();
             // 진짜 서버처럼 등록한다 — 안 그러면 지난 미리보기가 남긴 눈사람이 월드에 저장된 채 다시 나와
@@ -642,6 +659,219 @@ final class DevPreview {
                     "time set noon");
         });
         minecraft.player.setYRot(0);
+    }
+
+    // =========================
+    // 전용 판매 창
+    // =========================
+
+    /**
+     * 혼자 월드라 서버가 창 내용을 안 보내 준다 — 기본 값표로 예시를 만들어 창을 직접 연다.
+     * 책갈피·줄·바깥 누르기는 진짜 {@code mouseClicked} 로 해서 누르기 처리도 같이 본다.
+     */
+    private static void shopSteps() {
+
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "shop_crops.png", minecraft -> {
+            onServer(minecraft, player -> command(player, "time set noon"));
+            minecraft.gui.setScreen(new SellShopScreen(samplePayload()));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "shop_tooltip.png",
+                minecraft -> hover(shop(minecraft).previewRow(1))));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "shop_popup.png", minecraft -> {
+            SellShopScreen screen = shop(minecraft);
+            press(screen, screen.previewRow(1));
+            hover(screen.previewOption(2));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "shop_fish.png", minecraft -> {
+            SellShopScreen screen = shop(minecraft);
+            // 바깥을 누르면 수량 고르기만 닫힌다
+            press(screen, new int[]{2, 2});
+            press(screen, screen.previewTab(3));
+            hover(new int[]{-1, -1});
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "shop_meals.png", minecraft -> {
+            SellShopScreen screen = shop(minecraft);
+            press(screen, screen.previewTab(4));
+            screen.previewScroll(70);
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "shop_ores_gain.png", minecraft -> {
+            SellShopScreen screen = shop(minecraft);
+            press(screen, screen.previewTab(0));
+            screen.previewGain(1_920);
+        }));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> minecraft.gui.setScreen(null)));
+    }
+
+    private static int livePhase;
+    private static int liveTicks;
+    private static long liveCoins;
+    private static int liveHeld;
+    private static long liveQuote;
+
+    /**
+     * 진짜 서버에서 판매 창 — 서버가 창을 열어 주면 당근 1개 팔기 → 전부 팔기 → "상점 처음으로"를 진짜로 누르고,
+     * 잎·가진 수가 창에 보였던 값대로 바뀌는지 적는다. 신호가 오가는 길(등록·열기·바꿔 그리기·팔기)을 한 번에 본다.
+     */
+    private static void shopLive(Minecraft minecraft) {
+
+        if (minecraft.player == null) {
+            return;
+        }
+
+        minecraft.gui.toastManager().clear();
+        liveTicks++;
+        Screen screen = minecraft.gui.screen();
+
+        switch (livePhase) {
+            case 0 -> {
+                if (screen instanceof SellShopScreen) {
+                    nextLive();
+                } else if (liveTicks > 20 * 180) {
+                    live(false, "3분 안에 판매 창이 안 열림");
+                    minecraft.stop();
+                }
+            }
+            case 1 -> {
+                if (liveTicks == 20 && screen instanceof SellShopScreen shop) {
+                    shot(minecraft, "live_open.png");
+                    live(shop.previewEntry(Items.CARROT) != null && shop.previewEntry(Items.CARROT).held() >= 300,
+                            "서버가 연 판매 창에 당근 " + shop.previewEntry(Items.CARROT).held() + "개 · 잎 "
+                                    + shop.previewCoins());
+                    remember(shop, 0);
+                    press(shop, shop.previewRow(1));
+                    press(shop, shop.previewOption(0));
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                if (liveTicks == 30 && screen instanceof SellShopScreen shop) {
+                    shot(minecraft, "live_sold_one.png");
+                    check(shop, 1);
+                    remember(shop, 3);
+                    press(shop, shop.previewRow(1));
+                    press(shop, shop.previewOption(3));
+                    nextLive();
+                }
+            }
+            case 3 -> {
+                if (liveTicks == 30 && screen instanceof SellShopScreen shop) {
+                    shot(minecraft, "live_sold_all.png");
+                    check(shop, liveHeld);
+                    press(shop, shop.previewBack());
+                    nextLive();
+                }
+            }
+            case 4 -> {
+                if (liveTicks == 30) {
+                    shot(minecraft, "live_back.png");
+                    String title = screen == null ? "없음" : screen.getTitle().getString();
+                    live(screen != null && !(screen instanceof SellShopScreen) && title.equals("상점"),
+                            "\"상점 처음으로\" → 상점 첫 화면(" + title + ")");
+                    nextLive();
+                }
+            }
+            case 5 -> {
+                if (liveTicks == 10) {
+                    ServerMod.LOGGER.info("[shoplive] 끝");
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void nextLive() {
+        livePhase++;
+        liveTicks = 0;
+    }
+
+    /** 누르기 전 값 — 잎, 당근 가진 수, 누를 수량 단추의 받을 잎. */
+    private static void remember(SellShopScreen shop, int option) {
+        SellScreenPayload.Entry carrot = shop.previewEntry(Items.CARROT);
+        liveCoins = shop.previewCoins();
+        liveHeld = carrot.held();
+        liveQuote = carrot.quotes()[option];
+    }
+
+    private static void check(SellShopScreen shop, int sold) {
+        SellScreenPayload.Entry carrot = shop.previewEntry(Items.CARROT);
+        long got = shop.previewCoins() - liveCoins;
+        live(carrot.held() == liveHeld - sold && got == liveQuote, "당근 " + sold + "개 팔기: 가진 수 " + liveHeld + " → "
+                + carrot.held() + " · 잎 +" + got + "(창에 보인 값 " + liveQuote + ")");
+    }
+
+    private static void live(boolean ok, String text) {
+        ServerMod.LOGGER.info("[shoplive] {} {}", ok ? "PASS" : "FAIL", text);
+    }
+
+    private static void shot(Minecraft minecraft, String name) {
+        Screenshot.grab(minecraft.gameDirectory, name, minecraft.gameRenderer.mainRenderTarget(), 1, message -> {
+        });
+    }
+
+    private static SellShopScreen shop(Minecraft minecraft) {
+        return (SellShopScreen) minecraft.gui.screen();
+    }
+
+    private static void hover(int[] point) {
+        SellShopScreen.previewMouseX = point[0];
+        SellShopScreen.previewMouseY = point[1];
+    }
+
+    private static void press(SellShopScreen screen, int[] point) {
+        screen.mouseClicked(new MouseButtonEvent(point[0], point[1], new MouseButtonInfo(0, 0)), false);
+    }
+
+    /** 기본 값표 + 줄마다 다른 모습(없음 · 제값 · 70% · 40% · 깊은 구간 …) — 카테고리 안 순서로 돌린다. */
+    private static SellScreenPayload samplePayload() {
+
+        Map<Item, Long> prices = ShopCatalog.defaultSellPrices();
+        Map<Item, Integer> quotas = ShopCatalog.defaultQuotas();
+        List<List<Item>> categories = List.of(ShopCatalog.ORES, ShopCatalog.CROPS, ShopCatalog.WILD,
+                ShopCatalog.FISH, ShopCatalog.MEALS, ShopCatalog.TREATS);
+
+        int[] held = {0, 230, 64, 12, 640, 5, 31};
+        double[] soldRatio = {0, 0.3, 1.4, 2.5, 9, 0.9, 0};
+        List<SellScreenPayload.Entry> entries = new ArrayList<>();
+
+        for (int c = 0; c < categories.size(); c++) {
+
+            List<Item> items = categories.get(c);
+
+            for (int k = 0; k < items.size(); k++) {
+
+                Item item = items.get(k);
+                long base = prices.getOrDefault(item, 0L);
+
+                if (base <= 0) {
+                    continue;
+                }
+
+                int quota = quotas.getOrDefault(item, 0);
+                int have = held[k % held.length];
+                int sold = (int) (quota * soldRatio[k % soldRatio.length]);
+                int percent = SellLedger.percentAt(quota, sold);
+                long[] quotes = new long[SellScreenPayload.AMOUNTS.length];
+                int[] after = new int[quotes.length];
+
+                for (int i = 0; i < quotes.length; i++) {
+                    int amount = Math.max(0, SellScreenPayload.AMOUNTS[i] == SellActionPayload.ALL
+                            ? have : SellScreenPayload.AMOUNTS[i]);
+                    quotes[i] = SellLedger.revenueCents(base, quota, sold, amount) / 100;
+                    after[i] = SellLedger.percentAt(quota, sold + amount);
+                }
+
+                String ingredients = ShopCatalog.ingredients(item);
+                String group = ShopCatalog.groupName(item);
+
+                entries.add(new SellScreenPayload.Entry(BuiltInRegistries.ITEM.getKey(item), c, base, quota, sold,
+                        percent, SellLedger.unitPrice(base, percent), have, ingredients == null ? "" : ingredients,
+                        group == null ? "" : group, quotes, after));
+            }
+        }
+
+        return new SellScreenPayload(0, true, 123_456, entries);
     }
 
     private static void onServer(Minecraft minecraft, Consumer<ServerPlayer> action) {

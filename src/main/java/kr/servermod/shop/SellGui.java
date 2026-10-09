@@ -395,7 +395,8 @@ public final class SellGui {
         return ChatFormatting.RED;
     }
 
-    private static boolean sell(ServerPlayer player, ShopManager shop, Item item, int amount) {
+    /** 팔고 안내한다. 전용 판매 창({@link SellScreen})도 같은 것을 쓴다. */
+    static boolean sell(ServerPlayer player, ShopManager shop, Item item, int amount) {
 
         int before = shop.pricePercent(player, item);
 

@@ -118,7 +118,7 @@ public final class SellLedger {
      * <p>한 번의 판매가 구간을 넘어갈 수 있어서 필요하다. 64개를 파는데 앞 10개만
      * 제값이면 그 10개는 제값으로 쳐줘야 한다.
      */
-    private static int nextBoundary(int quota, int sold) {
+    public static int nextBoundary(int quota, int sold) {
 
         if (quota <= 0) {
             return Integer.MAX_VALUE;

@@ -41,7 +41,10 @@ import kr.servermod.ranking.AdvancementTally;
 import kr.servermod.ranking.LeafCrown;
 import kr.servermod.ranking.RankingBoard;
 import kr.servermod.reinforce.ReinforceManager;
+import kr.servermod.shop.SellActionPayload;
 import kr.servermod.shop.SellLedger;
+import kr.servermod.shop.SellScreen;
+import kr.servermod.shop.SellScreenPayload;
 import kr.servermod.shop.ShopManager;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.ModInitializer;
@@ -113,6 +116,9 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(CoinsPayload.TYPE, CoinsPayload.CODEC);
         // 클라 → 서버 "시즌패스 창 열어 줘"(인벤토리 단추). 받는 쪽은 아래 서버 전용 부분에서 건다
         PayloadTypeRegistry.serverboundPlay().register(OpenPassPayload.TYPE, OpenPassPayload.CODEC);
+        // 전용 판매 창 — 서버 → 클라 "창에 그릴 것", 클라 → 서버 "팔기·돌아가기·닫음"(10-09)
+        PayloadTypeRegistry.clientboundPlay().register(SellScreenPayload.TYPE, SellScreenPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(SellActionPayload.TYPE, SellActionPayload.CODEC);
 
         // 나머지는 전용 서버에서만 켠다.
         //
@@ -231,6 +237,10 @@ public class ServerMod implements ModInitializer {
         // "이 서버엔 단추를 띄워도 된다"를 안다. 처리는 서버 스레드에서 돈다
         ServerPlayNetworking.registerGlobalReceiver(OpenPassPayload.TYPE,
                 (payload, context) -> SeasonPassGui.open(context.player(), seasonPass));
+        // 전용 판매 창에서 누른 것. 이 신호를 받는 서버여야 상점이 창을 연다(SellScreen.open)
+        ServerPlayNetworking.registerGlobalReceiver(SellActionPayload.TYPE,
+                (payload, context) -> SellScreen.handle(context.player(), shopManager, payload));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> SellScreen.forget(handler.getPlayer()));
 
         // 업적 칭호 — 해낸 순간 저절로 들어온다. 새 퀘스트가 생기면 여기에 더 건다.
         reinforceManager.onMaxed(player -> nameStyles.grant(player.getUUID(), TitleCatalog.BLACKSMITH));

@@ -215,6 +215,12 @@ public final class SelfTest {
                 .then(Commands.literal("shop")
                         .executes(ctx -> guarded(ctx.getSource(), "상점",
                                 () -> ShopTest.run(ctx.getSource(), m.shop(), m.coins()))))
+                .then(Commands.literal("sellopen")
+                        .executes(ctx -> guarded(ctx.getSource(), "전용 판매 창 열기(진짜 접속)",
+                                () -> SellScreenTest.openForPlayers(ctx.getSource(), m.shop()))))
+                .then(Commands.literal("sellscreen")
+                        .executes(ctx -> guarded(ctx.getSource(), "전용 판매 창",
+                                () -> SellScreenTest.run(ctx.getSource(), m.shop(), m.coins()))))
                 .then(Commands.literal("enchant")
                         .executes(ctx -> guarded(ctx.getSource(), "강화석·인챈트",
                                 () -> EnchantTest.run(ctx.getSource(), m.enchanting(), m.reinforce(), m.styles(),
