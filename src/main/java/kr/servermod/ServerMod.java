@@ -43,6 +43,9 @@ import kr.servermod.quest.QuestWindowPayload;
 import kr.servermod.reinforce.ReinforceActionPayload;
 import kr.servermod.reinforce.ReinforceWindow;
 import kr.servermod.reinforce.ReinforceWindowPayload;
+import kr.servermod.plot.PlotActionPayload;
+import kr.servermod.plot.PlotWindow;
+import kr.servermod.plot.PlotWindowPayload;
 import kr.servermod.ranking.AdvancementTally;
 import kr.servermod.ranking.LeafCrown;
 import kr.servermod.ranking.RankingBoard;
@@ -130,6 +133,8 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(QuestActionPayload.TYPE, QuestActionPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ReinforceWindowPayload.TYPE, ReinforceWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ReinforceActionPayload.TYPE, ReinforceActionPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(PlotWindowPayload.TYPE, PlotWindowPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(PlotActionPayload.TYPE, PlotActionPayload.CODEC);
 
         // 나머지는 전용 서버에서만 켠다.
         //
@@ -263,6 +268,11 @@ public class ServerMod implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(ReinforceActionPayload.TYPE,
                 (payload, context) -> ReinforceWindow.handle(context.player(), payload));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ReinforceWindow.forget(handler.getPlayer()));
+        // 부지 관리 창(10-10)
+        PlotWindow.init(plotManager, auctionManager, coinManager);
+        ServerPlayNetworking.registerGlobalReceiver(PlotActionPayload.TYPE,
+                (payload, context) -> PlotWindow.handle(context.player(), payload));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PlotWindow.forget(handler.getPlayer()));
 
         // 업적 칭호 — 해낸 순간 저절로 들어온다. 새 퀘스트가 생기면 여기에 더 건다.
         reinforceManager.onMaxed(player -> nameStyles.grant(player.getUUID(), TitleCatalog.BLACKSMITH));

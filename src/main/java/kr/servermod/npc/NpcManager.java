@@ -10,6 +10,7 @@ import kr.servermod.plotworld.PlotWorldManager;
 import kr.servermod.quest.QuestGui;
 import kr.servermod.quest.QuestManager;
 import kr.servermod.quest.QuestWindow;
+import kr.servermod.plot.PlotWindow;
 import kr.servermod.shop.ShopGui;
 import kr.servermod.shop.ShopWindow;
 import kr.servermod.shop.ShopManager;
@@ -182,7 +183,11 @@ public class NpcManager {
                     QuestGui.open(player, quests);
                 }
             }
-            case PLOT -> PlotGui.open(player, plots, auctions);
+            case PLOT -> {
+                if (!PlotWindow.open(player)) {
+                    PlotGui.open(player, plots, auctions);
+                }
+            }
             case PLOT_TRAVEL -> plotWorld.enter(player);
             case PLOT_WORLD -> PlotWorldGui.open(player, plotWorld);
         }

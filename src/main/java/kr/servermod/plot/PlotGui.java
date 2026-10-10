@@ -15,7 +15,8 @@ import net.minecraft.world.item.Items;
 import java.util.List;
 
 /**
- * 부지 관리 화면. 레거시 PlotGUI 배치를 그대로 옮겼다.
+ * 부지 관리 화면(상자 창). 레거시 PlotGUI 배치를 그대로 옮겼다. 우리 모드가 있으면 직접 그린 창({@link PlotWindow}, 10-10)이
+ * 먼저 열리고, 이건 그게 안 될 때. 경매 화면들은 아직 상자 창이라 새 창에서도 여기로 들어온다.
  *
  * 모든 화면을 4줄(36칸)로 맞췄다 — 부지 목록이 32칸을 써야 해서인데, 줄 수가 같아야
  * 화면을 옮길 때 창을 새로 열지 않아 마우스 커서가 튀지 않는다.
@@ -39,6 +40,101 @@ public final class PlotGui {
 
     static GuiPage myPlotsPage(PlotManager plots, PlotAuctionManager auctions) {
         return new MyPlots(plots, auctions);
+    }
+
+    /**
+     * 경매 화면의 "뒤로가기" — 우리 모드가 있으면 부지 관리 새 창(10-10)으로, 아니면 상자 창의 그 쪽으로.
+     * 새 창에서 경매장·경매 등록으로 들어왔다가 돌아갈 때 예전 상자 창 메뉴가 나오지 않게.
+     */
+    static void back(ServerPlayer player, ChestGui gui, GuiPage chestPage) {
+        if (!PlotWindow.open(player)) {
+            gui.setPage(chestPage);
+        }
+    }
+
+    // =========================
+    // 사기 · 반납 — 상자 창과 새 창({@link PlotWindow})이 같이 쓴다(안내·소리까지 같게)
+    // =========================
+
+    /** 빈 부지를 산다. 됐으면 true. */
+    static boolean buy(ServerPlayer player, PlotManager plots, int plotId) {
+
+        Plot plot = plots.getPlot(plotId);
+
+        if (plot == null) {
+            return false;
+        }
+
+        if (plot.isOwned()) {
+
+            player.sendSystemMessage(plot.isOwner(player.getUUID())
+                    ? GuiItems.text("이미 당신이 소유한 부지입니다. '내 부지'에서 반납할 수 있습니다.",
+                            ChatFormatting.YELLOW)
+                    : GuiItems.text("이미 다른 플레이어가 소유한 부지입니다.", ChatFormatting.RED));
+            Sounds.deny(player);
+
+            return false;
+        }
+
+        if (plots.ownedCount(player.getUUID()) >= PlotManager.MAX_PLOTS_PER_PLAYER) {
+
+            player.sendSystemMessage(GuiItems.text(
+                    "부지는 한 사람당 " + PlotManager.MAX_PLOTS_PER_PLAYER
+                            + "칸까지만 가질 수 있습니다.", ChatFormatting.RED));
+            Sounds.deny(player);
+
+            return false;
+        }
+
+        if (!plots.buyPlot(player.getUUID(), plotId)) {
+
+            player.sendSystemMessage(GuiItems.text(
+                    "부지 구매에 실패했습니다. 필요 잎: " + PlotManager.PLOT_PRICE,
+                    ChatFormatting.RED));
+            Sounds.deny(player);
+
+            return false;
+        }
+
+        player.sendSystemMessage(
+                Component.literal(plotId + "번 부지를 구매했습니다! ")
+                        .withStyle(ChatFormatting.GREEN)
+                        .append(Component.literal("-" + PlotManager.PLOT_PRICE + " 잎")
+                                .withStyle(ChatFormatting.YELLOW)));
+        Sounds.bigBuy(player);
+
+        return true;
+    }
+
+    /** 내 부지를 반납한다(건물 초기화 · 환급). 경매가 걸려 있으면 안 된다. 됐으면 true. */
+    static boolean release(ServerPlayer player, PlotManager plots, PlotAuctionManager auctions, int plotId) {
+
+        if (auctions.isInProgress(plotId)) {
+
+            player.sendSystemMessage(GuiItems.text(
+                    "경매가 진행 중인 부지는 반납할 수 없습니다.", ChatFormatting.RED));
+            Sounds.deny(player);
+
+            return false;
+        }
+
+        if (!plots.sellPlot(player.getUUID(), plotId)) {
+            player.sendSystemMessage(GuiItems.text("부지 반납에 실패했습니다.", ChatFormatting.RED));
+            Sounds.deny(player);
+            return false;
+        }
+
+        // 유찰 쿨다운 기록이 남아 있으면 다음 주인이 애먼 재등록 대기에 걸린다
+        auctions.onPlotReleased(plotId);
+
+        player.sendSystemMessage(
+                Component.literal(plotId + "번 부지를 반납했습니다! ")
+                        .withStyle(ChatFormatting.GREEN)
+                        .append(Component.literal("+" + PlotManager.SELL_REFUND + " 잎")
+                                .withStyle(ChatFormatting.YELLOW)));
+        Sounds.sell(player);
+
+        return true;
     }
 
     // =========================
@@ -193,52 +289,9 @@ public final class PlotGui {
                 return;
             }
 
-            int plotId = slot + 1;
-            Plot plot = plots.getPlot(plotId);
-
-            if (plot == null) {
-                return;
+            if (buy(player, plots, slot + 1)) {
+                gui.refresh();
             }
-
-            if (plot.isOwned()) {
-
-                player.sendSystemMessage(plot.isOwner(player.getUUID())
-                        ? GuiItems.text("이미 당신이 소유한 부지입니다. '내 부지'에서 반납할 수 있습니다.",
-                                ChatFormatting.YELLOW)
-                        : GuiItems.text("이미 다른 플레이어가 소유한 부지입니다.", ChatFormatting.RED));
-                Sounds.deny(player);
-
-                return;
-            }
-
-            if (plots.ownedCount(player.getUUID()) >= PlotManager.MAX_PLOTS_PER_PLAYER) {
-
-                player.sendSystemMessage(GuiItems.text(
-                        "부지는 한 사람당 " + PlotManager.MAX_PLOTS_PER_PLAYER
-                                + "칸까지만 가질 수 있습니다.", ChatFormatting.RED));
-                Sounds.deny(player);
-
-                return;
-            }
-
-            if (!plots.buyPlot(player.getUUID(), plotId)) {
-
-                player.sendSystemMessage(GuiItems.text(
-                        "부지 구매에 실패했습니다. 필요 잎: " + PlotManager.PLOT_PRICE,
-                        ChatFormatting.RED));
-                Sounds.deny(player);
-
-                return;
-            }
-
-            player.sendSystemMessage(
-                    Component.literal(plotId + "번 부지를 구매했습니다! ")
-                            .withStyle(ChatFormatting.GREEN)
-                            .append(Component.literal("-" + PlotManager.PLOT_PRICE + " 잎")
-                                    .withStyle(ChatFormatting.YELLOW)));
-            Sounds.bigBuy(player);
-
-            gui.refresh();
         }
     }
 
@@ -420,33 +473,7 @@ public final class PlotGui {
                 return;
             }
 
-            if (auctions.isInProgress(plotId)) {
-
-                player.sendSystemMessage(GuiItems.text(
-                        "경매가 진행 중인 부지는 반납할 수 없습니다.", ChatFormatting.RED));
-                Sounds.deny(player);
-
-                gui.setPage(new MyPlots(plots, auctions));
-                return;
-            }
-
-            if (!plots.sellPlot(player.getUUID(), plotId)) {
-                player.sendSystemMessage(GuiItems.text("부지 반납에 실패했습니다.", ChatFormatting.RED));
-                Sounds.deny(player);
-                player.closeContainer();
-                return;
-            }
-
-            // 유찰 쿨다운 기록이 남아 있으면 다음 주인이 애먼 재등록 대기에 걸린다
-            auctions.onPlotReleased(plotId);
-
-            player.sendSystemMessage(
-                    Component.literal(plotId + "번 부지를 반납했습니다! ")
-                            .withStyle(ChatFormatting.GREEN)
-                            .append(Component.literal("+" + PlotManager.SELL_REFUND + " 잎")
-                                    .withStyle(ChatFormatting.YELLOW)));
-            Sounds.sell(player);
-
+            release(player, plots, auctions, plotId);
             gui.setPage(new MyPlots(plots, auctions));
         }
     }

@@ -120,7 +120,7 @@ public final class PlotAuctionGui {
         public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
 
             if (slot == SLOT_BACK) {
-                gui.setPage(PlotGui.mainPage(plots, auctions));
+                PlotGui.back(player, gui, PlotGui.mainPage(plots, auctions));
                 return;
             }
 
@@ -329,7 +329,7 @@ public final class PlotAuctionGui {
             switch (slot) {
                 case SLOT_KEEP -> gui.setPage(new ListingConfirm(plots, auctions, plotId, false));
                 case SLOT_RESET -> gui.setPage(new ListingConfirm(plots, auctions, plotId, true));
-                case SLOT_BACK -> gui.setPage(PlotGui.myPlotsPage(plots, auctions));
+                case SLOT_BACK -> PlotGui.back(player, gui, PlotGui.myPlotsPage(plots, auctions));
                 default -> {
                 }
             }
@@ -397,7 +397,7 @@ public final class PlotAuctionGui {
         public void onClick(ServerPlayer player, ChestGui gui, int slot, boolean rightClick) {
 
             if (slot == SLOT_NO) {
-                gui.setPage(PlotGui.myPlotsPage(plots, auctions));
+                PlotGui.back(player, gui, PlotGui.myPlotsPage(plots, auctions));
                 return;
             }
 
@@ -417,7 +417,7 @@ public final class PlotAuctionGui {
                         "등록비(" + PlotAuctionManager.LISTING_FEE + " 잎)가 부족합니다.", ChatFormatting.RED);
             }
 
-            gui.setPage(PlotGui.myPlotsPage(plots, auctions));
+            PlotGui.back(player, gui, PlotGui.myPlotsPage(plots, auctions));
         }
     }
 
@@ -496,7 +496,7 @@ public final class PlotAuctionGui {
             }
 
             if (slot == SLOT_BACK) {
-                gui.setPage(PlotGui.mainPage(plots, auctions));
+                PlotGui.back(player, gui, PlotGui.mainPage(plots, auctions));
                 return;
             }
 

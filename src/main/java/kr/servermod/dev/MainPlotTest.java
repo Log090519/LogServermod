@@ -371,7 +371,8 @@ final class MainPlotTest {
     }
 
     /** 주인이 없고, 바닥(y 69)이 단단하고 그 위 세 칸이 비어 있는지. */
-    private static boolean isBare(ServerLevel level, Plot plot) {
+    /** 땅(y 69)이 다 깔렸고 위 세 칸이 비었는지 — 반납하면 위를 다 지우니 시험은 이런 칸만 쓴다. 부지 창 시험도 쓴다. */
+    static boolean isBare(ServerLevel level, Plot plot) {
         for (int x = plot.getMinX(); x <= plot.getMaxX(); x++) {
             for (int z = plot.getMinZ(); z <= plot.getMaxZ(); z++) {
                 BlockState ground = level.getBlockState(new BlockPos(x, PLOT_Y, z));

@@ -5,6 +5,7 @@ import kr.servermod.ranking.RankingBoard;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.quest.QuestWindowPayload;
 import kr.servermod.reinforce.ReinforceWindowPayload;
+import kr.servermod.plot.PlotWindowPayload;
 import kr.servermod.event.ChristmasTree;
 import kr.servermod.mixin.ItemDisplayAccessor;
 import kr.servermod.npc.NpcPosition;
@@ -132,6 +133,8 @@ final class DevPreview {
             questSteps();
         } else if (MODE.equals("reinforce")) {
             reinforceSteps();
+        } else if (MODE.equals("plot")) {
+            plotSteps();
         } else if (MODE.equals("tree")) {
             treeSteps();
         } else if (MODE.equals("head")) {
@@ -149,6 +152,9 @@ final class DevPreview {
             return;
         } else if (MODE.equals("reinforcelive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::reinforceLive);
+            return;
+        } else if (MODE.equals("plotlive")) {
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::plotLive);
             return;
         } else if (MODE.equals("held")) {
             heldSteps();
@@ -1172,6 +1178,180 @@ final class DevPreview {
 
     private static ReinforceScreen reinforce(Minecraft minecraft) {
         return (ReinforceScreen) minecraft.gui.screen();
+    }
+
+    // =========================
+    // 부지 관리 창(10-10)
+    // =========================
+
+    /** 지도만 → 빈 땅 고름 → 내 땅 → 반납 확인 → 경매 중인 남의 땅 → 지도 말풍선 → 잎이 모자라 못 삼. */
+    private static void plotSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "plot_map.png", minecraft -> {
+            hover(new int[]{0, 0});
+            minecraft.gui.setScreen(new PlotScreen(samplePlots(123_456)));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "plot_free.png", minecraft -> {
+            PlotScreen screen = plot(minecraft);
+            pressAt(screen, screen.previewCell(12));
+            hover(screen.previewMain());
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "plot_mine.png", minecraft -> {
+            PlotScreen screen = plot(minecraft);
+            pressAt(screen, screen.previewCell(3));
+            hover(new int[]{0, 0});
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "plot_confirm.png", minecraft -> {
+            PlotScreen screen = plot(minecraft);
+            pressAt(screen, screen.previewMain());
+            hover(screen.previewYes());
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "plot_other.png", minecraft -> {
+            PlotScreen screen = plot(minecraft);
+            pressAt(screen, new int[]{0, 0});
+            pressAt(screen, screen.previewCell(18));
+            hover(new int[]{0, 0});
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "plot_hover.png",
+                minecraft -> hover(plot(minecraft).previewCell(25))));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "plot_blocked.png", minecraft -> {
+            PlotScreen screen = plot(minecraft);
+            screen.update(samplePlots(5_000));
+            pressAt(screen, screen.previewCell(12));
+            hover(screen.previewMain());
+        }));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hover(new int[]{-1, -1});
+            minecraft.gui.setScreen(null);
+        }));
+    }
+
+    private static PlotScreen plot(Minecraft minecraft) {
+        return (PlotScreen) minecraft.gui.screen();
+    }
+
+    /** 본 월드 32칸(자리는 PlotManager 와 같은 식) — 내 땅 3·4(11 은 경매 중), 남의 땅 몇 칸(18 은 경매 중), 나머지 빈 땅. */
+    private static PlotWindowPayload samplePlots(long coins) {
+
+        java.util.Map<Integer, String> others = java.util.Map.of(1, "Steve", 2, "Steve", 9, "Moonlight99", 10, "Kim",
+                17, "Tomato_King", 18, "Pickaxe_Pro", 25, "Alex", 26, "Alex", 31, "Leafy");
+        java.util.Set<Integer> mine = java.util.Set.of(3, 4, 11);
+        List<PlotWindowPayload.Entry> entries = new ArrayList<>();
+        int id = 1;
+        for (int row = 0; row < 4; row++) {
+            int minX = -52 - row * 9;
+            for (int column = 0; column < 8; column++) {
+                int minZ = 119 + column * 9;
+                int status = mine.contains(id) ? PlotWindowPayload.MINE
+                        : others.containsKey(id) ? PlotWindowPayload.OTHER : PlotWindowPayload.FREE;
+                boolean auction = id == 11 || id == 18;
+                entries.add(new PlotWindowPayload.Entry(id, minX, minX + 7, minZ, minZ + 7, status,
+                        mine.contains(id) ? "Player" : others.getOrDefault(id, ""), auction,
+                        auction ? "입찰 진행 중" : ""));
+                id++;
+            }
+        }
+        return new PlotWindowPayload(0, true, coins, true, 3, 4, 20_000, 5_000, entries);
+    }
+
+    /**
+     * 부지 관리 창 진짜 접속 시험(10-10) — 서버 콘솔 {@code selftest plotopen} 이 잎 10만으로 창을 열고 시험 칸 번호를 경험치 레벨로
+     * 알려 주면: 그 칸 고르기 → 구매하기(잎 -2만, 내 땅) → 반납하기 → 확인(잎 +5천, 빈 땅) → 경매장 단추로 경매 상자 창이 열리는지.
+     */
+    private static void plotLive(Minecraft minecraft) {
+
+        if (minecraft.player == null) {
+            return;
+        }
+
+        minecraft.gui.toastManager().clear();
+        liveTicks++;
+        PlotScreen screen = minecraft.gui.screen() instanceof PlotScreen open ? open : null;
+
+        switch (livePhase) {
+            case 0 -> {
+                if (screen != null) {
+                    nextLive();
+                } else if (liveTicks > 20 * 180) {
+                    plotLog(false, "3분 안에 부지 관리 창이 안 열림");
+                    minecraft.stop();
+                }
+            }
+            case 1 -> {
+                if (liveTicks == 20 && screen != null) {
+                    liveRow = minecraft.player.experienceLevel;
+                    PlotWindowPayload.Entry target = screen.previewEntry(liveRow);
+                    shot(minecraft, "live_plot_open.png");
+                    plotLog(target != null && target.status() == PlotWindowPayload.FREE,
+                            "서버가 연 창: 시험 칸 " + liveRow + "번 " + (target == null ? "없음" : "빈 땅")
+                                    + " · 잎 " + screen.previewCoins());
+                    if (target == null) {
+                        minecraft.stop();
+                        return;
+                    }
+                    liveCoins = screen.previewCoins();
+                    pressAt(screen, screen.previewCell(liveRow));
+                    plotLog(screen.previewSelected() == liveRow, "지도에서 칸을 누르면 그 칸을 고름");
+                    pressAt(screen, screen.previewMain());
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                if (liveTicks == 30 && screen != null) {
+                    PlotWindowPayload.Entry target = screen.previewEntry(liveRow);
+                    long moved = screen.previewCoins() - liveCoins;
+                    shot(minecraft, "live_plot_bought.png");
+                    plotLog(target.status() == PlotWindowPayload.MINE && moved == -20_000,
+                            "구매하기 → 내 땅 · 잎 " + moved);
+                    liveCoins = screen.previewCoins();
+                    pressAt(screen, screen.previewMain());
+                    plotLog(screen.previewConfirming(), "반납하기 → 확인 칸");
+                    pressAt(screen, screen.previewYes());
+                    nextLive();
+                }
+            }
+            case 3 -> {
+                if (liveTicks == 30 && screen != null) {
+                    PlotWindowPayload.Entry target = screen.previewEntry(liveRow);
+                    long moved = screen.previewCoins() - liveCoins;
+                    plotLog(target.status() == PlotWindowPayload.FREE && moved == 5_000,
+                            "반납 확인 → 빈 땅 · 잎 +" + moved);
+                    pressAt(screen, screen.previewMarket());
+                    nextLive();
+                }
+            }
+            case 4 -> {
+                if (liveTicks == 30) {
+                    shot(minecraft, "live_plot_market.png");
+                    plotLog(!(minecraft.gui.screen() instanceof PlotScreen) && minecraft.gui.screen() != null,
+                            "경매장 단추 → 경매 상자 창이 열리고 부지 창은 닫힘(" + (minecraft.gui.screen() == null ? "창 없음"
+                                    : minecraft.gui.screen().getClass().getSimpleName()) + ")");
+                    // 경매장의 "뒤로가기"(35번 칸) — 예전 상자 메뉴가 아니라 이 새 창으로 돌아와야 한다
+                    minecraft.gameMode.handleContainerInput(minecraft.player.containerMenu.containerId, 35, 0,
+                            net.minecraft.world.inventory.ContainerInput.PICKUP, minecraft.player);
+                    nextLive();
+                }
+            }
+            case 5 -> {
+                if (liveTicks == 30) {
+                    plotLog(minecraft.gui.screen() instanceof PlotScreen,
+                            "경매장 뒤로가기 → 부지 관리 새 창으로 돌아옴(" + (minecraft.gui.screen() == null ? "창 없음"
+                                    : minecraft.gui.screen().getClass().getSimpleName()) + ")");
+                    if (minecraft.gui.screen() != null) {
+                        minecraft.gui.screen().onClose();
+                    }
+                    ServerMod.LOGGER.info("[plotlive] 끝");
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void plotLog(boolean ok, String text) {
+        ServerMod.LOGGER.info("[plotlive] {} {}", ok ? "PASS" : "FAIL", text);
     }
 
     /** 0 = 처음 · 1 = 내구성 실패 · 2 = 내구성 IV 성공 · 3 = 망치 없음 · 4 = 올릴 게 없는 도구. */
