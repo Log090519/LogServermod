@@ -245,16 +245,16 @@ final class MiscTest {
 
         Bot traveler = fresh(level, coins, 0, base.above());
         traveler.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.RETURN_SCROLL, 3));
+        // 침대가 없으면 창 없이 바로 스폰으로 가므로(10-10) 창은 침대를 저장해 두고 본다 — 바로 가는 건 접속 시험에서
+        traveler.setRespawnPosition(new ServerPlayer.RespawnConfig(
+                LevelData.RespawnData.of(level.dimension(), base, 0F, 0F), false), false);
         use(traveler, level);
-        report.check("주문서 우클릭 → 창(스폰으로 · 저장된 침대 없음)", shown(traveler, SCROLL_SPAWN).startsWith("스폰으로")
-                && shown(traveler, SCROLL_BED).startsWith("저장된 침대 없음"));
-
-        click(traveler, SCROLL_BED);
-        report.check("침대가 없으면 침대 칸은 안내만(창 그대로)", shown(traveler, SCROLL_SPAWN).startsWith("스폰으로")
-                && traveler.teleports.isEmpty());
+        report.check("침대가 있으면 주문서 우클릭 → 창(스폰으로 · 내 침대로)", shown(traveler, SCROLL_SPAWN).startsWith("스폰으로")
+                && shown(traveler, SCROLL_BED).startsWith("내 침대로"));
 
         click(traveler, SCROLL_CLOSE);
-        report.check("닫기", traveler.containerMenu == traveler.inventoryMenu);
+        report.check("닫기", traveler.containerMenu == traveler.inventoryMenu && traveler.teleports.isEmpty());
+        traveler.setRespawnPosition(null, false);
         return traveler;
     }
 
@@ -269,22 +269,24 @@ final class MiscTest {
         BlockPos bed = BlockPos.containing(start).offset(4, 0, 4);
 
         online(traveler, true);
-        choose(traveler, level, SCROLL_SPAWN);
+        use(traveler, level);
+        boolean direct = traveler.containerMenu == traveler.inventoryMenu;
         use(traveler, level);
         boolean busy = traveler.containerMenu == traveler.inventoryMenu;
 
         SelfTest.later(70, () -> {
-            report.check("스폰을 고르면 3초 뒤 스폰으로, 도착할 때 주문서 한 장(3 → 2) · 가는 중에 또 쓰면 창이 안 뜸", busy
+            report.check("침대가 없으면 창 없이 3초 뒤 스폰으로, 도착할 때 주문서 한 장(3 → 2) · 가는 중에 또 써도 창이 안 뜸",
+                    direct && busy
                     && traveler.teleports.size() == 1 && traveler.teleports.getFirst().newLevel() == level
                     && traveler.position().distanceTo(start) > 2 && scrolls(traveler) == 2);
             back(traveler, start);
-            choose(traveler, level, SCROLL_SPAWN);
+            use(traveler, level);
         });
         SelfTest.later(80, () -> traveler.setPos(start.x + 1, start.y, start.z));
         SelfTest.later(150, () -> {
             report.check("가는 중에 움직이면 취소 — 주문서 그대로", traveler.teleports.size() == 1 && scrolls(traveler) == 2);
             back(traveler, start);
-            choose(traveler, level, SCROLL_SPAWN);
+            use(traveler, level);
         });
         SelfTest.later(160, () -> {
             traveler.vulnerable = true;

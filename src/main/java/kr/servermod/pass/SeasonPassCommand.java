@@ -14,7 +14,7 @@ import net.minecraft.server.players.NameAndId;
 
 /**
  * <pre>
- * /시즌패스 (/패스)                      패스 창 (누구나)
+ * /시즌패스 (/패스)                      패스 창 (관리자 — 플레이어는 인벤토리 단추로 연다, 10-10 사용자)
  * /시즌패스 지급 &lt;플레이어&gt;               유료 줄 열기 (관리자)
  * /시즌패스 회수 &lt;플레이어&gt;               유료 줄 닫기 (관리자)
  * /시즌패스 점수 &lt;플레이어&gt; &lt;점수&gt;        점수 더하기·빼기 (관리자, 보상·시험용)
@@ -30,6 +30,7 @@ public final class SeasonPassCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, SeasonPassManager pass) {
 
         dispatcher.register(Commands.literal("시즌패스")
+                .requires(SeasonPassCommand::isAdmin)
                 .executes(ctx -> open(ctx, pass))
                 .then(Commands.literal("지급")
                         .requires(SeasonPassCommand::isAdmin)
@@ -46,7 +47,7 @@ public final class SeasonPassCommand {
                                                 -SeasonPass.MAX_POINTS, SeasonPass.MAX_POINTS))
                                         .executes(ctx -> points(ctx, pass))))));
 
-        dispatcher.register(Commands.literal("패스").executes(ctx -> open(ctx, pass)));
+        dispatcher.register(Commands.literal("패스").requires(SeasonPassCommand::isAdmin).executes(ctx -> open(ctx, pass)));
     }
 
     private static boolean isAdmin(CommandSourceStack source) {

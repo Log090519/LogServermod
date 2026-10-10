@@ -171,7 +171,7 @@ public final class NameStyleGui {
                             .copy().append(GuiItems.gray("- 이 색으로")));
                 } else if (color.passOnly()) {
                     lore.add(GuiItems.text("시즌패스 보상", ChatFormatting.GOLD));
-                    lore.add(GuiItems.gray("/시즌패스 유료 줄에서 받습니다"));
+                    lore.add(GuiItems.gray("시즌패스 유료 줄에서 받습니다"));
                 } else {
                     lore.add(priceLine(NameStyleManager.price(color), coins));
                     lore.add(GuiItems.text("클릭 ", ChatFormatting.GREEN)

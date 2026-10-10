@@ -532,9 +532,7 @@ public final class ShopCatalog {
      *
      * <p>쌀은 그대로 심는 작물이라 인벤토리 이름만으로는 판매용 이삭과 헷갈린다.
      */
-    private static final Map<Item, String> BUY_NOTES = Map.of(
-            RICE, "(심는 용)"
-    );
+    private static final Map<Item, String> BUY_NOTES = Map.of();  // 쌀의 "(심는 용)" 은 10-10 사용자 요청으로 뺐다
 
     /** 구매 화면용 이름. 꼬리표가 필요한 품목에만 붙는다. */
     public static Component buyName(Item item) {

@@ -78,7 +78,7 @@ public final class ModItems {
     /** 날개마다 색이 다른 바람개비. 이름도 글자마다 무지개색이다. */
     public static final Item PINWHEEL_RAINBOW = register(
             "pinwheel_rainbow", multicolor("무지개 바람개비", RAINBOW), 1,
-            List.of("들고 있으면 바람을 받아 돌아갑니다.", "일곱 빛깔을 한데 모은 바람개비."));
+            List.of("들고 있으면 바람을 받아 돌아갑니다."));
 
     /** 상점 진열 순서 그대로다 — 빨주노초파남보, 그리고 무지개. */
     public static final List<Item> PINWHEELS = List.of(
@@ -222,8 +222,7 @@ public final class ModItems {
     /** 기능은 kr.servermod.consumable.ReturnScrollManager (우클릭 → 스폰/침대 고르기 → 3초 뒤 이동). */
     public static final Item RETURN_SCROLL = register(
             "return_scroll", Component.literal("귀환 주문서").withStyle(style -> style.withColor(0x8FA8FF)), 64,
-            List.of("우클릭 - 스폰이나 내 침대로 돌아갑니다", "3초 동안 움직이거나 맞으면 취소됩니다.",
-                    "도착해야 한 장이 사라집니다."));
+            List.of("우클릭 - 스폰이나 내 침대로 돌아갑니다", "3초 동안 움직이거나 맞으면 취소됩니다."));
 
     /** 한 병에 오르는 레벨. 강화·마법부여대·모루 비용이 전부 레벨이라 점수가 아니라 레벨로 준다. */
     public static final int EXP_BOTTLE_LEVELS = 5;

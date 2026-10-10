@@ -491,11 +491,11 @@ public final class ShopScreen extends Screen {
                 row.button = "사용 중";
                 row.buttonStyle = BUTTON_USED;
             } else if (owned) {
-                row.button = "바꾸기";
+                row.button = "사용";
                 row.onClick = () -> send(ShopActionPayload.name(session, ShopActionPayload.SET_COLOR,
                         each == null ? "" : each.id()));
             } else if (price <= 0) {
-                row.button = "패스";
+                row.button = "잠김";
                 row.buttonStyle = BUTTON_OFF;
             } else {
                 row.button = "구매";
@@ -507,7 +507,7 @@ public final class ShopScreen extends Screen {
             tip.add(each == null ? Component.literal("기본") : each.paint(each.displayName()));
             tip.add(gray("미리보기: ").append(row.plate));
             if (!owned) {
-                tip.add(price > 0 ? priceLine(price) : Component.literal("시즌패스 보상 — /시즌패스 유료 줄에서 받아요")
+                tip.add(price > 0 ? priceLine(price) : Component.literal("시즌패스 보상 — 시즌패스 유료 줄에서 받아요")
                         .withStyle(ChatFormatting.GOLD));
             }
             row.tooltip = tip;
@@ -559,7 +559,7 @@ public final class ShopScreen extends Screen {
                 row.button = "사용 중";
                 row.buttonStyle = BUTTON_USED;
             } else if (owned) {
-                row.button = each == null ? "떼기" : "달기";
+                row.button = "사용";
                 row.onClick = () -> send(ShopActionPayload.name(session, ShopActionPayload.SET_TITLE,
                         each == null ? "" : each.id()));
             } else if (each.purchasable()) {

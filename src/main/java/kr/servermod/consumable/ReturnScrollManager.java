@@ -80,6 +80,9 @@ public class ReturnScrollManager {
 
             if (casts.containsKey(serverPlayer.getUUID())) {
                 serverPlayer.sendSystemMessage(GuiItems.text("이미 귀환하는 중입니다.", ChatFormatting.YELLOW));
+            } else if (!hasBed(serverPlayer)) {
+                // 고를 게 스폰 하나뿐이면 창 없이 바로(10-10 사용자)
+                start(serverPlayer, Destination.SPAWN);
             } else {
                 ChestGui.open(serverPlayer, new ReturnScrollGui(this));
             }
@@ -104,7 +107,7 @@ public class ReturnScrollManager {
         return player.getRespawnConfig() != null;
     }
 
-    /** 창에서 목적지를 고르면 부른다. */
+    /** 창에서 목적지를 고르면 부른다. 침대가 없으면 우클릭에서 바로 스폰으로. */
     void start(ServerPlayer player, Destination destination) {
 
         if (countScrolls(player) < 1) {

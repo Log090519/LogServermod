@@ -9,6 +9,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.WidgetSprites;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -23,6 +24,9 @@ import java.util.List;
  *
  * <p>레시피북을 열고 닫으면 인벤토리가 옆으로 밀리며 레시피북 단추도 따라 옮겨진다. 그래서 그리기 직전마다
  * 레시피북 단추 자리를 보고 그 오른쪽에 붙인다. 그림은 {@code tools/passbutton/draw.py}.
+ *
+ * <p>창작 모드 인벤토리엔 레시피북 단추가 없어서 창 오른쪽 바깥 위에 붙인다(10-10 사용자: "/시즌패스" 를 관리자 전용으로
+ * 돌리며 창작 화면에도 들어가는 길이 필요했다).
  */
 final class PassButton {
 
@@ -33,6 +37,10 @@ final class PassButton {
     /** 레시피북 단추(20 × 18)와의 간격 포함 — 바로 옆 2칸 띄움. */
     private static final int OFFSET_X = 22;
 
+    /** 창작 인벤토리 창 크기(바닐라 {@code CreativeModeInventoryScreen} 의 imageWidth·imageHeight). */
+    private static final int CREATIVE_W = 195;
+    private static final int CREATIVE_H = 136;
+
     private PassButton() {
     }
 
@@ -40,11 +48,17 @@ final class PassButton {
 
         ScreenEvents.AFTER_INIT.register((minecraft, screen, width, height) -> {
 
-            if (!(screen instanceof InventoryScreen)) {
+            if (!(screen instanceof InventoryScreen) && !(screen instanceof CreativeModeInventoryScreen)) {
                 return;
             }
 
             if (!ClientPlayNetworking.canSend(OpenPassPayload.TYPE) && DevPreview.MODE == null) {
+                return;
+            }
+
+            if (screen instanceof CreativeModeInventoryScreen) {
+                Screens.getWidgets(screen).add(button((width - CREATIVE_W) / 2 + CREATIVE_W + 2,
+                        (height - CREATIVE_H) / 2));
                 return;
             }
 
@@ -55,14 +69,7 @@ final class PassButton {
                 return;
             }
 
-            ImageButton pass = new ImageButton(recipeBook.getX() + OFFSET_X, recipeBook.getY(), 20, 18, SPRITES,
-                    button -> {
-                        if (ClientPlayNetworking.canSend(OpenPassPayload.TYPE)) {
-                            ClientPlayNetworking.send(OpenPassPayload.INSTANCE);
-                        }
-                    },
-                    Component.literal("시즌패스"));
-            pass.setTooltip(Tooltip.create(Component.literal("시즌패스")));
+            ImageButton pass = button(recipeBook.getX() + OFFSET_X, recipeBook.getY());
             widgets.add(pass);
 
             // 레시피북을 여닫으면 그 단추가 옮겨진다 — 그릴 때마다 옆에 다시 붙인다
@@ -74,6 +81,18 @@ final class PassButton {
                 }
             });
         });
+    }
+
+    private static ImageButton button(int x, int y) {
+        ImageButton pass = new ImageButton(x, y, 20, 18, SPRITES,
+                button -> {
+                    if (ClientPlayNetworking.canSend(OpenPassPayload.TYPE)) {
+                        ClientPlayNetworking.send(OpenPassPayload.INSTANCE);
+                    }
+                },
+                Component.literal("시즌패스"));
+        pass.setTooltip(Tooltip.create(Component.literal("시즌패스")));
+        return pass;
     }
 
     /** 인벤토리 화면의 그림 단추는 레시피북 단추 하나뿐이다(우리 것은 빼고 찾는다). */

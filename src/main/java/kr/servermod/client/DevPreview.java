@@ -27,6 +27,7 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -312,6 +313,19 @@ final class DevPreview {
             });
             minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
         }));
+
+        // 창작 화면의 시즌패스 단추 — 레시피북 단추가 없어 창 오른쪽 바깥 위(10-10)
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            minecraft.gui.setScreen(null);
+            onServer(minecraft, player -> {
+                var server = player.level().getServer();
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                        "gamemode creative " + player.getName().getString());
+            });
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_button_creative.png",
+                minecraft -> minecraft.gui.setScreen(new CreativeModeInventoryScreen(minecraft.player,
+                        minecraft.player.connection.enabledFeatures(), false))));
     }
 
     // =========================

@@ -8,9 +8,7 @@ import kr.servermod.name.NameStyleManager;
 import kr.servermod.quest.Difficulty;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Input;
@@ -283,10 +281,7 @@ public class SeasonPassManager {
 
         player.sendSystemMessage(Component.literal("[시즌패스] ").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(tier + "단계 달성! ").withStyle(ChatFormatting.YELLOW))
-                .append(Component.literal("[보상 받기]").withStyle(style -> style
-                        .withColor(ChatFormatting.GREEN)
-                        .withClickEvent(new ClickEvent.RunCommand("/시즌패스"))
-                        .withHoverEvent(new HoverEvent.ShowText(Component.literal("/시즌패스"))))));
+                .append(Component.literal("인벤토리의 시즌패스 단추에서 받으세요.").withStyle(ChatFormatting.GRAY)));
         Sounds.ding(player);
     }
 
@@ -321,10 +316,7 @@ public class SeasonPassManager {
 
         if (player != null && premium) {
             player.sendSystemMessage(Component.literal("[시즌패스] ").withStyle(ChatFormatting.GOLD)
-                    .append(Component.literal("유료 줄이 열렸습니다. 후원 감사합니다! ").withStyle(ChatFormatting.YELLOW))
-                    .append(Component.literal("[열기]").withStyle(style -> style
-                            .withColor(ChatFormatting.GREEN)
-                            .withClickEvent(new ClickEvent.RunCommand("/시즌패스")))));
+                    .append(Component.literal("유료 줄이 열렸습니다. 후원 감사합니다!").withStyle(ChatFormatting.YELLOW)));
             Sounds.achievement(player);
         }
 
