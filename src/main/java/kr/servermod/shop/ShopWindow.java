@@ -350,7 +350,7 @@ public final class ShopWindow {
                 long price = shop.buyPrice(item);
                 if (price > 0) {
                     entries.add(new ShopWindowPayload.BuyEntry(BuiltInRegistries.ITEM.getKey(item), category, price,
-                            shop.countItems(player, item)));
+                            shop.held(player, item)));
                 }
             }
         }

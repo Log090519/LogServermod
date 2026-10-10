@@ -27,6 +27,7 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -156,6 +157,9 @@ final class DevPreview {
             return;
         } else if (MODE.equals("plotlive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::plotLive);
+            return;
+        } else if (MODE.equals("footsteplive")) {
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::footstepLive);
             return;
         } else if (MODE.equals("held")) {
             heldSteps();
@@ -304,6 +308,8 @@ final class DevPreview {
             }
         }));
 
+        // 발자국 단추를 눌러 창이 열리는 것은 혼자 하는 월드에선 못 본다(서버 기능이 꺼져 있다) — footsteplive 에서
+
         // 가방 화면 — 칸에 놓인 아이콘
         STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "held_gui.png", minecraft -> {
             onServer(minecraft, player -> {
@@ -314,7 +320,7 @@ final class DevPreview {
             minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
         }));
 
-        // 창작 화면의 시즌패스 단추 — 레시피북 단추가 없어 창 오른쪽 바깥 위(10-10)
+        // 창작 화면의 시즌패스 · 발자국 단추 — 레시피북 단추가 없어 창 오른쪽 바깥에 세로로(10-10)
         STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> {
             minecraft.gui.setScreen(null);
             onServer(minecraft, player -> {
@@ -867,6 +873,8 @@ final class DevPreview {
     }
 
     private static int livePhase;
+    /** footsteplive — 창을 처음 열었을 때 켜져 있었는지(누른 뒤 반대로 바뀌어야 한다). */
+    private static boolean liveOn;
     private static int liveTicks;
     private static long liveCoins;
     private static int liveHeld;
@@ -1065,6 +1073,101 @@ final class DevPreview {
             default -> {
             }
         }
+    }
+
+    /**
+     * 발자국 부적 단추 진짜 접속 시험(10-11) — 서버 콘솔 {@code selftest footstepopen} 이 부적을 해금해 두면: 인벤토리를 열어
+     * 시즌패스 · 발자국 단추가 나란히 붙었는지 → 발자국 단추를 누르면 서버가 부적 창을 여는지 → 켜짐 칸을 누르면 서버가 바꿔
+     * 다시 보내는지(다시 눌러 원래대로). 혼자 하는 월드는 서버 기능이 꺼져 있어 단추 신호를 받을 쪽이 없다 — 그래서 접속해서 본다.
+     * 결과는 로그 {@code [footsteplive]}.
+     */
+    private static void footstepLive(Minecraft minecraft) {
+
+        if (minecraft.player == null) {
+            return;
+        }
+
+        minecraft.gui.toastManager().clear();
+        liveTicks++;
+
+        switch (livePhase) {
+            case 0 -> {
+                // 서버가 부적을 해금할 때까지(접속 6초 뒤 명령) 기다렸다가 인벤토리를 연다
+                if (liveTicks == 20 * 15) {
+                    minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
+                    nextLive();
+                }
+            }
+            case 1 -> {
+                if (liveTicks == 20) {
+                    shot(minecraft, "live_footstep_buttons.png");
+                    ImageButton pass = ourButton(minecraft, "시즌패스");
+                    ImageButton footstep = ourButton(minecraft, "발자국 부적");
+                    footstepLog(pass != null && footstep != null && footstep.getX() == pass.getX() + 22
+                            && footstep.getY() == pass.getY(), "인벤토리에 시즌패스 · 발자국 단추가 나란히");
+                    if (footstep != null) {
+                        footstep.onPress(new MouseButtonEvent(footstep.getX(), footstep.getY(), new MouseButtonInfo(0, 0)));
+                    }
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                if (liveTicks == 30) {
+                    Screen screen = minecraft.gui.screen();
+                    String toggle = slotName(minecraft, 4);
+                    liveOn = toggle.startsWith("켜짐");
+                    footstepLog(screen instanceof AbstractContainerScreen<?> && !(screen instanceof InventoryScreen)
+                                    && screen.getTitle().getString().equals("발자국 부적")
+                                    && (toggle.startsWith("켜짐") || toggle.startsWith("꺼짐")),
+                            "발자국 단추 → 서버가 부적 창을 엶(4번 칸 \"" + toggle + "\")");
+                    clickSlot(minecraft, 4);
+                    nextLive();
+                }
+            }
+            case 3 -> {
+                if (liveTicks == 30) {
+                    shot(minecraft, "live_footstep_window.png");
+                    String toggle = slotName(minecraft, 4);
+                    footstepLog(toggle.startsWith(liveOn ? "꺼짐" : "켜짐"),
+                            "켜짐 칸을 누르면 서버가 바꿔 보냄(\"" + toggle + "\")");
+                    clickSlot(minecraft, 4);
+                    nextLive();
+                }
+            }
+            case 4 -> {
+                if (liveTicks == 20) {
+                    footstepLog(slotName(minecraft, 4).startsWith(liveOn ? "켜짐" : "꺼짐"), "다시 누르면 원래대로");
+                    minecraft.player.closeContainer();
+                    ServerMod.LOGGER.info("[footsteplive] 끝");
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void footstepLog(boolean ok, String text) {
+        ServerMod.LOGGER.info("[footsteplive] {} {}", ok ? "PASS" : "FAIL", text);
+    }
+
+    /** 지금 화면에서 이 이름의 우리 단추(InventoryButtons). 없으면 null. */
+    private static ImageButton ourButton(Minecraft minecraft, String name) {
+        for (AbstractWidget widget : Screens.getWidgets(minecraft.gui.screen())) {
+            if (widget instanceof ImageButton button && button.getMessage().getString().equals(name)) {
+                return button;
+            }
+        }
+        return null;
+    }
+
+    private static String slotName(Minecraft minecraft, int slot) {
+        return minecraft.player.containerMenu.getSlot(slot).getItem().getHoverName().getString();
+    }
+
+    private static void clickSlot(Minecraft minecraft, int slot) {
+        minecraft.gameMode.handleContainerInput(minecraft.player.containerMenu.containerId, slot, 0,
+                net.minecraft.world.inventory.ContainerInput.PICKUP, minecraft.player);
     }
 
     private static void questLog(boolean ok, String text) {

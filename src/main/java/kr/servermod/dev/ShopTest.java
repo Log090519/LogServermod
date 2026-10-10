@@ -1,6 +1,7 @@
 package kr.servermod.dev;
 
 import kr.servermod.coin.CoinManager;
+import kr.servermod.cosmetic.FootstepManager;
 import kr.servermod.dev.SelfTest.Bot;
 import kr.servermod.dev.SelfTest.Report;
 import kr.servermod.enchant.ModItems;
@@ -174,6 +175,28 @@ final class ShopTest {
         report.check("확인을 누르면 왕관(" + crown + " 잎)", count(buyer, ModItems.CROWN) == 1
                 && coins.getCoins(buyer.getUUID()) == 7);
         buyer.closeContainer();
+
+        // ---- 발자국 부적은 아이템 대신 해금, 사람에게 하나(0.7.0) ----
+        long charm = shop.buyPrice(ModItems.FOOTSTEP_CHARM);
+        Bot walker = fresh(level, coins, charm * 2, spot);
+        for (int round = 0; round < 2; round++) {
+            ShopGui.open(walker, shop);
+            click(walker, MAIN_BUY);
+            click(walker, BUY_SPECIAL);
+            if (round == 1) {
+                report.check("산 부적은 진열 칸에 \"보유 중\"", shown(walker, slotOf(walker, ModItems.FOOTSTEP_CHARM)).contains("보유 중"));
+            }
+            click(walker, slotOf(walker, ModItems.FOOTSTEP_CHARM));
+            click(walker, CONFIRM);
+            walker.closeContainer();
+            if (round == 0) {
+                report.check("발자국 부적을 사면 아이템 대신 해금(" + charm + " 잎)", FootstepManager.owns(walker)
+                        && count(walker, ModItems.FOOTSTEP_CHARM) == 0 && coins.getCoins(walker.getUUID()) == charm);
+            }
+        }
+        report.check("이미 있으면 다시 못 삼 — 잎 그대로", FootstepManager.owns(walker)
+                && coins.getCoins(walker.getUUID()) == charm && shop.buy(walker, ModItems.FOOTSTEP_CHARM, 1) == -1
+                && coins.getCoins(walker.getUUID()) == charm && count(walker, ModItems.FOOTSTEP_CHARM) == 0);
 
         // ---- 가방이 차 있으면 발밑에 — 떨군 아이템을 세려면 그 청크의 엔티티가 불러와져 있어야 해서
         //      (개발 서버엔 사람이 없다) 청크를 붙잡아 두고 2초 뒤에 따로 확인한다 ----

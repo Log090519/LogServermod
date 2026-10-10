@@ -9,6 +9,7 @@ import kr.servermod.event.TraderEvent;
 import kr.servermod.event.TraderEventCommand;
 import kr.servermod.consumable.ReturnScrollManager;
 import kr.servermod.cosmetic.FootstepManager;
+import kr.servermod.cosmetic.OpenFootstepPayload;
 import kr.servermod.cosmetic.ModParticles;
 import kr.servermod.cosmetic.WandManager;
 import kr.servermod.database.Database;
@@ -91,7 +92,7 @@ public class ServerMod implements ModInitializer {
     private WinterCosmetics winterCosmetics;
     private NpcManager npcManager;
     private final EnchantManager enchantManager = new EnchantManager();
-    private final FootstepManager footstepManager = new FootstepManager();
+    private final FootstepManager footstepManager = new FootstepManager(database);
     private final ReinforceManager reinforceManager = new ReinforceManager();
     private final WandManager wandManager = new WandManager();
     private final SnowmanWand snowmanWand = new SnowmanWand();
@@ -125,6 +126,8 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(CoinsPayload.TYPE, CoinsPayload.CODEC);
         // 클라 → 서버 "시즌패스 창 열어 줘"(인벤토리 단추). 받는 쪽은 아래 서버 전용 부분에서 건다
         PayloadTypeRegistry.serverboundPlay().register(OpenPassPayload.TYPE, OpenPassPayload.CODEC);
+        // 클라 → 서버 "발자국 부적 창 열어 줘"(그 옆 단추, 10-11)
+        PayloadTypeRegistry.serverboundPlay().register(OpenFootstepPayload.TYPE, OpenFootstepPayload.CODEC);
         // 전용 상점 창 — 서버 → 클라 "창에 그릴 것", 클라 → 서버 "누른 것"(10-09)
         PayloadTypeRegistry.clientboundPlay().register(ShopWindowPayload.TYPE, ShopWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ShopActionPayload.TYPE, ShopActionPayload.CODEC);
@@ -249,10 +252,13 @@ public class ServerMod implements ModInitializer {
         // 시즌패스 점수 — 퀘스트 보상을 받을 때마다. 퀘스트 창에도 패스 단추를 단다
         questManager.onCompleted(seasonPass::onQuestCompleted);
         QuestGui.setPassOpener(player -> SeasonPassGui.open(player, seasonPass));
-        // 인벤토리 화면의 시즌패스 단추(클라이언트 PassButton)가 보낸 신호 — 받는 것만으로 클라이언트가
+        // 인벤토리 화면의 시즌패스 단추(클라이언트 InventoryButtons)가 보낸 신호 — 받는 것만으로 클라이언트가
         // "이 서버엔 단추를 띄워도 된다"를 안다. 처리는 서버 스레드에서 돈다
         ServerPlayNetworking.registerGlobalReceiver(OpenPassPayload.TYPE,
                 (payload, context) -> SeasonPassGui.open(context.player(), seasonPass));
+        // 그 옆 발자국 단추(10-11) — 부적이 아이템이 아니라 사람에게 붙으면서 생겼다
+        ServerPlayNetworking.registerGlobalReceiver(OpenFootstepPayload.TYPE,
+                (payload, context) -> footstepManager.open(context.player()));
         // 전용 상점 창에서 누른 것. 이 신호를 받는 서버여야 클라이언트가 창 신호를 알아듣는다(ShopWindow.open)
         ShopWindow.init(shopManager, questManager::fullDays);
         ServerPlayNetworking.registerGlobalReceiver(ShopActionPayload.TYPE,

@@ -2,6 +2,7 @@ package kr.servermod.shop;
 
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
+import kr.servermod.cosmetic.FootstepManager;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.name.NameStyleManager;
 import net.minecraft.server.level.ServerPlayer;
@@ -113,6 +114,13 @@ public class ShopManager {
             return -1;
         }
 
+        // 발자국 부적은 아이템이 아니라 사람에게 붙는다(0.7.0) — 하나만, 이미 있으면 못 산다
+        boolean charm = item == ModItems.FOOTSTEP_CHARM;
+
+        if (charm && (amount != 1 || FootstepManager.owns(player))) {
+            return -1;
+        }
+
         long cost = price * amount;
 
         if (coinManager.getCoins(player.getUUID()) < cost) {
@@ -123,7 +131,15 @@ public class ShopManager {
             return -1;
         }
 
-        giveItems(player, item, amount);
+        if (charm) {
+            // 저장에 실패하면 잎을 돌려준다 — 받은 것 없이 잎만 빠지면 안 된다
+            if (!FootstepManager.unlock(player)) {
+                coinManager.addCoins(player.getUUID(), cost);
+                return -1;
+            }
+        } else {
+            giveItems(player, item, amount);
+        }
 
         return cost;
     }
@@ -183,6 +199,14 @@ public class ShopManager {
         giveItems(player, ModItems.PROCESSED_ENCHANT_STONE, 1);
 
         return ProcessResult.SUCCESS;
+    }
+
+    /** 상점에 보이는 "가진 수". 발자국 부적은 아이템이 아니라 해금이라 샀으면 1(0.7.0). */
+    public int held(ServerPlayer player, Item item) {
+        if (item == ModItems.FOOTSTEP_CHARM) {
+            return FootstepManager.owns(player) ? 1 : 0;
+        }
+        return countItems(player, item);
     }
 
     public int countItems(ServerPlayer player, Item item) {

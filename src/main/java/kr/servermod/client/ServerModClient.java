@@ -48,8 +48,8 @@ public class ServerModClient implements ClientModInitializer {
         WingsClient.register();
         DevPreview.register();
 
-        // 인벤토리 화면 레시피북 단추 옆의 시즌패스 단추(우리 서버에서만)
-        PassButton.register();
+        // 인벤토리 화면 레시피북 단추 옆의 시즌패스 · 발자국 부적 단추(우리 서버에서만)
+        InventoryButtons.register();
         // 인벤토리 화면 위에 내 잎(서버가 알려 준 값, 우리 서버에서만)
         CoinsHud.register();
         // 전용 상점 창 — 상점 주민·/칭호 를 누르면 서버가 연다(10-09)

@@ -418,8 +418,14 @@ public final class ShopScreen extends Screen {
         if (single && entry.held() > 0) {
             row.barLabel = "보유 중";
         }
-        row.button = "구매";
         row.tooltip = buyDetails(stack, entry);
+        // 발자국 부적은 사람에게 하나(0.7.0) — 샀으면 더 못 산다
+        if (item == ModItems.FOOTSTEP_CHARM && entry.held() > 0) {
+            row.button = "보유 중";
+            row.buttonStyle = BUTTON_USED;
+            return row;
+        }
+        row.button = "구매";
         row.onClick = () -> popup = single ? confirmPopup(row, entry) : buyPopup(row, entry);
 
         return row;

@@ -16,7 +16,6 @@ import kr.servermod.plot.PlotManager;
 import kr.servermod.mixin.ItemDisplayAccessor;
 import kr.servermod.mixin.TextDisplayAccessor;
 import kr.servermod.enchant.EnchantManager;
-import kr.servermod.cosmetic.FootstepCharm;
 import kr.servermod.cosmetic.FootstepEffect;
 import kr.servermod.cosmetic.FootstepManager;
 import kr.servermod.enchant.ModItems;
@@ -129,6 +128,7 @@ import java.util.function.IntSupplier;
  * /selftest reinforceopen  접속한 사람에게 효율 V 곡괭이·망치·레벨을 주고 추가 강화 창 열기(reinforcelive 용)
  * /selftest plotwindow     부지 관리 창(10-10) — 창 내용·신호, 사기·반납, 또 사기·남의 칸·멀리서·관리자 아님·지난 창 거절
  * /selftest plotopen       접속한 사람에게 잎을 주고 부지 관리 창 열기(plotlive 용, 시험 칸 번호 = 경험치 레벨)
+ * /selftest footstepopen   접속한 사람에게 발자국 부적 해금(footsteplive 용 — 창은 클라이언트가 인벤토리 단추로 연다)
  * </pre>
  *
  * 결과는 채팅과 로그에 {@code [selftest] PASS/FAIL} 로 찍힌다. 시간이 걸리는 것(반납한 도로가 되돌아오기, 귀환 주문서
@@ -249,6 +249,9 @@ public final class SelfTest {
                 .then(Commands.literal("plotopen")
                         .executes(ctx -> guarded(ctx.getSource(), "부지 관리 창 열기(진짜 접속)",
                                 () -> PlotWindowTest.openForPlayers(ctx.getSource(), m.plots(), m.coins()))))
+                .then(Commands.literal("footstepopen")
+                        .executes(ctx -> guarded(ctx.getSource(), "발자국 부적 해금(진짜 접속)",
+                                () -> MiscTest.unlockForPlayers(ctx.getSource()))))
                 .then(Commands.literal("enchant")
                         .executes(ctx -> guarded(ctx.getSource(), "강화석·인챈트",
                                 () -> EnchantTest.run(ctx.getSource(), m.enchanting(), m.reinforce(), m.styles(),
@@ -524,25 +527,26 @@ public final class SelfTest {
         bot.closeContainer();
 
         // ---- 발자국 부적의 "시즌패스" 줄(10-10): 받은 발도장을 골라 찍는다. 18 = 이름표, 21~24 = 발도장 넷, 31 = 닫기 ----
-        ItemStack held = bot.getMainHandItem().copy();
-        ItemStack charm = new ItemStack(ModItems.FOOTSTEP_CHARM);
-        bot.setItemInHand(InteractionHand.MAIN_HAND, charm);
-        charm = bot.getMainHandItem();
-        bot.gameMode.useItem(bot, source.getServer().overworld(), charm, InteractionHand.MAIN_HAND);
+        // 0.7.0 부터 부적은 사람에게 붙고 발자국 단추로 연다. 받은 발도장도 부적을 사야 쓴다(10-10 사용자)
+        FootstepManager footsteps = FootstepManager.get();
+        footsteps.open(bot);
+        report.check("부적을 안 샀으면 받은 발도장도 잠김", shown(bot, 24).contains("(잠김)")
+                && !footsteps.setSeasonStep(bot, WinterFootstep.REINDEER));
+        FootstepManager.unlock(bot);
+        footsteps.open(bot);
         report.check("부적 창에 시즌패스 줄 — 받은 발도장은 잠기지 않음", shown(bot, 18).startsWith("시즌패스")
                 && shown(bot, 21).startsWith(WinterFootstep.SNOW_BOOT.displayName()) && !shown(bot, 24).contains("(잠김)"));
         click(bot, 24);
         report.check("부적 창에서 발도장을 순록으로 — 걸으면 순록 발굽이 찍힘",
-                FootstepCharm.seasonStep(charm) == WinterFootstep.REINDEER
-                        && FootstepManager.seasonFor(bot, charm) == WinterFootstep.REINDEER && FootstepCharm.enabled(charm));
-        report.check("발도장을 안 받은 사람이 그 부적을 지니면 발도장 대신 하트",
-                FootstepManager.seasonFor(stranger, charm) == null && FootstepCharm.effect(charm) == FootstepEffect.HEART);
+                footsteps.seasonFor(bot) == WinterFootstep.REINDEER && footsteps.enabled(bot));
+        FootstepManager.unlock(stranger);
+        report.check("발도장을 안 받은 사람은 부적이 있어도 순록을 못 고름",
+                !footsteps.setSeasonStep(stranger, WinterFootstep.REINDEER) && footsteps.seasonFor(stranger) == null);
         click(bot, ChestGui.centeredSlots(FootstepEffect.values().length, 1)[1]);
-        report.check("상점 모양(음표)을 고르면 발도장은 빠짐", FootstepCharm.seasonStep(charm) == null
-                && FootstepCharm.effect(charm) == FootstepEffect.NOTE);
+        report.check("상점 모양(음표)을 고르면 발도장은 빠짐", footsteps.seasonFor(bot) == null
+                && footsteps.effect(bot) == FootstepEffect.NOTE);
         click(bot, 31);
         report.check("부적 창 닫기는 31번 칸", bot.containerMenu == bot.inventoryMenu);
-        bot.setItemInHand(InteractionHand.MAIN_HAND, held);
         // 아래 쪽 넘기기 시험은 패스 창이 열려 있어야 한다
         SeasonPassGui.open(bot, pass);
 

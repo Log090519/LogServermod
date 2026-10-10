@@ -1,10 +1,14 @@
 package kr.servermod.cosmetic;
 
+import kr.servermod.ServerMod;
+import kr.servermod.database.Database;
 import kr.servermod.gui.ChestGui;
+import kr.servermod.gui.GuiItems;
 import kr.servermod.pass.WinterCosmetics;
 import kr.servermod.pass.WinterFootstep;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.ChatFormatting;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -12,16 +16,23 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * 발자국 부적. 켜진 부적이 인벤토리에 있으면 걸을 때 발밑에 파티클이 남는다.
+ * 발자국 부적. 산 사람이 켜 두면 걸을 때 발밑에 파티클이 남는다.
  *
- * <p>보조손이 아니라 <b>인벤토리 어디에 있든</b> 작동한다. 보조손을 차지하면 횃불이나
- * 방패를 못 들고, 농사기계 인챈트는 보조손의 씨앗을 쓰기 때문이다. 그 대신 끌 수 있게
- * 했다(부적을 들고 우클릭 → 설정 창).
+ * <p><b>0.7.0 부터 부적은 아이템이 아니라 사람에게 붙는다</b>(10-10 사용자: 하나만 갖게 하고 상자에 못 넣게 막는 대신
+ * "인벤토리의 시즌패스 단추처럼 옆에 발자국 부적 탭"). 상점에서 사면 해금되고({@link #unlock}), 인벤토리 화면의
+ * 발자국 단추({@code client/InventoryButtons} → {@link OpenFootstepPayload})로 설정 창을 연다. 잃어버리거나 남에게
+ * 넘어갈 일이 없으니 막을 것도 없다. 산 것·고른 모양·켜짐은 DB 표 {@code footstep_charms} 에 남는다.
+ *
+ * <p>그 전에 산 부적 아이템은 우클릭하거나 단추를 누르면 해금으로 옮기고 아이템을 없앤다({@link #migrate}) —
+ * 설정(모양·켜짐)도 그대로 옮긴다. 이미 해금했으면 아이템은 건드리지 않는다(남에게 줄 수 있다).
  *
  * <p>발자국을 남기지 않는 때:
  * <ul>
@@ -34,8 +45,8 @@ import java.util.UUID;
  * 점프하면 대부분 공중이라 자국이 뚝뚝 끊겨 고장 난 것처럼 보였다. 수직으로만 떨어질 때는
  * 가로로 안 움직이니 어차피 안 나온다.
  *
- * <p>시즌패스 발도장(10-10 부터 부적의 "시즌패스" 줄)은 걷는 방향으로 왼발·오른발을 번갈아 찍는다.
- * 그 발도장을 받은 사람이 지녔을 때만 — 남에게 넘어간 부적은 하트로 남는다.
+ * <p>시즌패스 발도장(10-10 부터 부적 창의 "시즌패스" 줄)은 걷는 방향으로 왼발·오른발을 번갈아 찍는다.
+ * 부적을 산 사람이 그 발도장을 받았을 때만(10-10 사용자: 발도장도 부적을 사야 쓴다).
  */
 public class FootstepManager {
 
@@ -45,6 +56,23 @@ public class FootstepManager {
     /** 그 사이에 이만큼(블록) 이상 움직였어야 걸은 것으로 친다. 웅크려 걷기(3틱에 0.2)도 들어간다. */
     private static final double MIN_STEP = 0.1;
 
+    private static FootstepManager instance;
+
+    /**
+     * 한 사람의 부적. 고른 모양은 상점 모양({@link FootstepEffect}) 또는 시즌패스 발도장({@link WinterFootstep})의 id —
+     * 둘이 겹치지 않아서 한 칸에 담는다. 새로 산 부적은 "하트, 켜짐"이다(사자마자 바로 보이는 게 낫다).
+     */
+    private static final class Charm {
+        boolean owned;
+        String effect = FootstepEffect.HEART.id();
+        boolean on = true;
+    }
+
+    private final Database database;
+
+    /** 접속한 사람의 부적. 걸을 때마다 묻기 때문에 DB 는 처음 한 번만 읽는다. */
+    private final Map<UUID, Charm> charms = new HashMap<>();
+
     private final Map<UUID, Vec3> lastPositions = new HashMap<>();
 
     /** 발도장의 다음 발이 왼발인지. 번갈아 찍는다. */
@@ -53,8 +81,18 @@ public class FootstepManager {
     private MinecraftServer server;
     private int sinceLastCheck;
 
+    public FootstepManager(Database database) {
+        this.database = database;
+        instance = this;
+    }
+
+    public static FootstepManager get() {
+        return instance;
+    }
+
     public void register() {
 
+        // 0.7.0 전에 산 부적 아이템 — 우클릭하면 예전처럼 설정 창이 열리면서 해금으로 옮겨진다
         UseItemCallback.EVENT.register((player, level, hand) -> {
 
             if (level.isClientSide() || !(player instanceof ServerPlayer serverPlayer)) {
@@ -65,19 +103,137 @@ public class FootstepManager {
                 return InteractionResult.PASS;
             }
 
-            ChestGui.open(serverPlayer, new FootstepGui(hand));
+            open(serverPlayer);
             return InteractionResult.SUCCESS;
         });
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            lastPositions.remove(handler.getPlayer().getUUID());
-            leftFoot.remove(handler.getPlayer().getUUID());
+            UUID uuid = handler.getPlayer().getUUID();
+            lastPositions.remove(uuid);
+            leftFoot.remove(uuid);
+            charms.remove(uuid);
         });
     }
 
     public void onServerStarted(MinecraftServer server) {
         this.server = server;
+        createTable();
     }
+
+    // =========================
+    // 창
+    // =========================
+
+    /** 발자국 단추·옛 부적 우클릭. 아직 해금 전인데 옛 부적 아이템을 가졌으면 먼저 옮긴다. */
+    public void open(ServerPlayer player) {
+
+        if (!owns(player)) {
+            migrate(player);
+        }
+
+        ChestGui.open(player, new FootstepGui(this));
+    }
+
+    /** 인벤토리에서 처음 찾은 옛 부적을 해금으로 바꾼다 — 설정을 옮기고 그 아이템은 없앤다. */
+    private void migrate(ServerPlayer player) {
+
+        Inventory inventory = player.getInventory();
+
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+
+            ItemStack stack = inventory.getItem(slot);
+
+            if (!FootstepCharm.is(stack)) {
+                continue;
+            }
+
+            if (!insert(player.getUUID(), FootstepCharm.effectId(stack), FootstepCharm.enabled(stack))) {
+                return;
+            }
+
+            stack.shrink(1);
+            inventory.setChanged();
+            player.sendSystemMessage(GuiItems.text("발자국 부적이 인벤토리 화면의 발자국 단추로 옮겨졌습니다.",
+                    ChatFormatting.GREEN));
+            return;
+        }
+    }
+
+    // =========================
+    // 가진 것 · 고른 것
+    // =========================
+
+    /** 부적을 샀는지. */
+    public static boolean owns(ServerPlayer player) {
+        return instance != null && instance.charm(player.getUUID()).owned;
+    }
+
+    /** 상점에서 샀다. 이미 있거나 저장에 실패하면 false — 코인을 돌려줘야 한다. */
+    public static boolean unlock(ServerPlayer player) {
+        return instance != null && !owns(player)
+                && instance.insert(player.getUUID(), FootstepEffect.HEART.id(), true);
+    }
+
+    public boolean enabled(ServerPlayer player) {
+        Charm charm = charm(player.getUUID());
+        return charm.owned && charm.on;
+    }
+
+    /** 고른 상점 모양. 발도장을 골랐으면 하트(시즌패스 줄이 고른 것으로 보인다). */
+    public FootstepEffect effect(ServerPlayer player) {
+        return FootstepEffect.byId(charm(player.getUUID()).effect);
+    }
+
+    /** 찍을 시즌패스 발도장. 상점 모양을 골랐거나, 부적이 없거나, 그 발도장을 안 받았으면 null. */
+    public WinterFootstep seasonFor(ServerPlayer player) {
+
+        Charm charm = charm(player.getUUID());
+        WinterFootstep season = WinterFootstep.byId(charm.effect);
+
+        return charm.owned && season != null && WinterCosmetics.ownsFootstep(player, season) ? season : null;
+    }
+
+    /** 켜고 끈다. 부적이 없으면 false. */
+    public boolean setEnabled(ServerPlayer player, boolean on) {
+
+        Charm charm = charm(player.getUUID());
+
+        if (!charm.owned) {
+            return false;
+        }
+
+        charm.on = on;
+        save(player.getUUID(), charm);
+        return true;
+    }
+
+    /** 상점 모양을 고른다 — 고른 건 쓰려는 것이라 꺼져 있었으면 같이 켠다. 부적이 없으면 false. */
+    public boolean setEffect(ServerPlayer player, FootstepEffect effect) {
+        return choose(player, effect.id());
+    }
+
+    /** 시즌패스 발도장을 고른다. 부적이 없거나 그 발도장을 안 받았으면 false. */
+    public boolean setSeasonStep(ServerPlayer player, WinterFootstep step) {
+        return WinterCosmetics.ownsFootstep(player, step) && choose(player, step.id());
+    }
+
+    private boolean choose(ServerPlayer player, String id) {
+
+        Charm charm = charm(player.getUUID());
+
+        if (!charm.owned) {
+            return false;
+        }
+
+        charm.effect = id;
+        charm.on = true;
+        save(player.getUUID(), charm);
+        return true;
+    }
+
+    // =========================
+    // 걸음
+    // =========================
 
     public void tick() {
 
@@ -103,17 +259,11 @@ public class FootstepManager {
                 continue;
             }
 
-            if (!canLeaveFootsteps(player)) {
+            if (!canLeaveFootsteps(player) || !enabled(player)) {
                 continue;
             }
 
-            ItemStack charm = activeCharm(player);
-
-            if (charm == null) {
-                continue;
-            }
-
-            WinterFootstep season = seasonFor(player, charm);
+            WinterFootstep season = seasonFor(player);
 
             if (season != null) {
                 double length = Math.sqrt(dx * dx + dz * dz);
@@ -121,15 +271,9 @@ public class FootstepManager {
                 leftFoot.put(player.getUUID(), !left);
                 season.stamp(player.level(), now, dx / length, dz / length, left);
             } else {
-                FootstepCharm.effect(charm).step(player.level(), now);
+                effect(player).step(player.level(), now);
             }
         }
-    }
-
-    /** 이 사람이 이 부적으로 찍을 시즌패스 발도장. 상점 모양이거나 그 발도장을 안 받았으면 null. */
-    public static WinterFootstep seasonFor(ServerPlayer player, ItemStack charm) {
-        WinterFootstep season = FootstepCharm.seasonStep(charm);
-        return season != null && WinterCosmetics.ownsFootstep(player, season) ? season : null;
     }
 
     private static boolean canLeaveFootsteps(ServerPlayer player) {
@@ -139,20 +283,93 @@ public class FootstepManager {
                 && !player.isInWater();
     }
 
-    /** 인벤토리(보조손 포함)에서 처음 찾은 켜진 부적. 여러 개면 앞 칸 것이 이긴다. */
-    private static ItemStack activeCharm(ServerPlayer player) {
+    // =========================
+    // DB
+    // =========================
 
-        Inventory inventory = player.getInventory();
+    private Charm charm(UUID uuid) {
+        return charms.computeIfAbsent(uuid, this::load);
+    }
 
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+    private void createTable() {
 
-            ItemStack stack = inventory.getItem(slot);
+        String sql = """
+                CREATE TABLE IF NOT EXISTS footstep_charms (
+                    uuid TEXT PRIMARY KEY,
+                    -- 상점 모양 id(heart, note …) 또는 시즌패스 발도장 id(snow_boot …)
+                    effect TEXT NOT NULL,
+                    enabled INTEGER NOT NULL,
+                    bought_at INTEGER NOT NULL
+                )
+                """;
 
-            if (FootstepCharm.is(stack) && FootstepCharm.enabled(stack)) {
-                return stack;
+        try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("발자국 부적 표 생성에 실패했습니다.", e);
+        }
+    }
+
+    private Charm load(UUID uuid) {
+
+        Charm charm = new Charm();
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "SELECT effect, enabled FROM footstep_charms WHERE uuid = ?")) {
+
+            statement.setString(1, uuid.toString());
+
+            try (ResultSet result = statement.executeQuery()) {
+                if (result.next()) {
+                    charm.owned = true;
+                    charm.effect = result.getString("effect");
+                    charm.on = result.getInt("enabled") != 0;
+                }
             }
+
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("발자국 부적을 읽지 못했습니다: {}", uuid, e);
         }
 
-        return null;
+        return charm;
+    }
+
+    /** 해금. 이미 있으면(표에 줄이 있으면) false. */
+    private boolean insert(UUID uuid, String effect, boolean on) {
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "INSERT INTO footstep_charms (uuid, effect, enabled, bought_at) VALUES (?, ?, ?, ?)")) {
+
+            statement.setString(1, uuid.toString());
+            statement.setString(2, effect);
+            statement.setInt(3, on ? 1 : 0);
+            statement.setLong(4, System.currentTimeMillis());
+            statement.executeUpdate();
+
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("발자국 부적 해금에 실패했습니다: {}", uuid, e);
+            return false;
+        }
+
+        Charm charm = charm(uuid);
+        charm.owned = true;
+        charm.effect = effect;
+        charm.on = on;
+        return true;
+    }
+
+    private void save(UUID uuid, Charm charm) {
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "UPDATE footstep_charms SET effect = ?, enabled = ? WHERE uuid = ?")) {
+
+            statement.setString(1, charm.effect);
+            statement.setInt(2, charm.on ? 1 : 0);
+            statement.setString(3, uuid.toString());
+            statement.executeUpdate();
+
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("발자국 부적 설정을 저장하지 못했습니다: {}", uuid, e);
+        }
     }
 }

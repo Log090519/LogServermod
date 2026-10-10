@@ -3,6 +3,7 @@ package kr.servermod.dev;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import kr.servermod.coin.CoinManager;
+import kr.servermod.cosmetic.FootstepManager;
 import kr.servermod.dev.SelfTest.Bot;
 import kr.servermod.dev.SelfTest.Report;
 import kr.servermod.enchant.ModItems;
@@ -94,6 +95,12 @@ final class ShopWindowTest {
                         + sellEntry(payload, ShopCatalog.MEALS_ICON).ingredients() + "\")",
                 glass.category() == 0 && glass.price() == shop.buyPrice(Items.GLASS)
                         && !sellEntry(payload, ShopCatalog.MEALS_ICON).ingredients().isEmpty());
+
+        // 발자국 부적은 아이템이 아니라 해금 — 창의 가진 수는 샀는지(0.7.0, 창은 1이면 "보유 중"으로 못 사게 한다)
+        boolean noCharm = buyEntry(payload, ModItems.FOOTSTEP_CHARM).held() == 0;
+        FootstepManager.unlock(bot);
+        report.check("발자국 부적 줄의 가진 수 = 샀는지(아이템 없이 0 → 1)", noCharm
+                && buyEntry(ShopWindow.payload(bot, session, true), ModItems.FOOTSTEP_CHARM).held() == 1);
 
         // ---- 신호를 쓰고 읽어도 같다 ----
         ByteBuf buf = Unpooled.buffer();

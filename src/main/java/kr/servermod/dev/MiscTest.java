@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.cosmetic.FootstepCharm;
 import kr.servermod.cosmetic.FootstepEffect;
+import kr.servermod.cosmetic.FootstepManager;
 import kr.servermod.cosmetic.WandManager;
 import kr.servermod.dev.SelfTest.Bot;
 import kr.servermod.dev.SelfTest.Report;
@@ -13,6 +14,7 @@ import kr.servermod.gui.ChestGui;
 import kr.servermod.npc.NpcManager;
 import kr.servermod.npc.NpcPosition;
 import kr.servermod.npc.NpcType;
+import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -203,38 +205,78 @@ final class MiscTest {
     // 발자국 부적 창
     // =========================
 
+    /**
+     * 진짜 접속 시험 {@code footsteplive} 용(10-11) — 접속한 사람에게 발자국 부적을 해금해 둔다(이미 있으면 그대로).
+     * 창은 클라이언트가 인벤토리의 발자국 단추로 연다 — 그 신호가 진짜로 오가는지가 시험이다.
+     */
+    static int unlockForPlayers(CommandSourceStack source) {
+
+        Report report = new Report(source);
+
+        for (ServerPlayer player : source.getServer().getPlayerList().getPlayers()) {
+
+            if (player instanceof FakePlayer) {
+                continue;
+            }
+
+            FootstepManager.unlock(player);
+            report.check(player.getName().getString() + " 의 발자국 부적 해금", FootstepManager.owns(player));
+        }
+
+        return report.finish("발자국 부적 해금(진짜 접속)");
+    }
+
     private static void footstepCharm(Report report, ServerLevel level, CoinManager coins, BlockPos base) {
 
-        Bot walker = fresh(level, coins, 0, base.above());
-        walker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.FOOTSTEP_CHARM));
-        ItemStack charm = walker.getMainHandItem();
-        use(walker, level);
-        report.check("새 부적은 하트·켜짐, 들고 우클릭하면 설정 창", shown(walker, CHARM_TOGGLE).startsWith("켜짐")
-                && FootstepCharm.enabled(charm) && FootstepCharm.effect(charm) == FootstepEffect.HEART);
-
-        click(walker, CHARM_TOGGLE);
-        report.check("켜짐 칸을 누르면 꺼짐(반짝임도 꺼짐)", !FootstepCharm.enabled(charm)
-                && Boolean.FALSE.equals(charm.get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE))
-                && shown(walker, CHARM_TOGGLE).startsWith("꺼짐"));
-
+        FootstepManager footsteps = FootstepManager.get();
         FootstepEffect[] effects = FootstepEffect.values();
         int[] slots = ChestGui.centeredSlots(effects.length, 1);
+
+        // 0.7.0 — 부적은 아이템이 아니라 사람에게 붙는다. 안 샀어도 창은 열리되 잠김
+        Bot walker = fresh(level, coins, 0, base.above());
+        footsteps.open(walker);
+        click(walker, slots[2]);
+        report.check("부적이 없으면 창은 잠김 — 모양을 눌러도 그대로", shown(walker, CHARM_TOGGLE).contains("(잠김)")
+                && !FootstepManager.owns(walker) && !footsteps.enabled(walker));
+
+        FootstepManager.unlock(walker);
+        footsteps.open(walker);
+        report.check("산 부적은 하트·켜짐 · 두 번은 못 삼", shown(walker, CHARM_TOGGLE).startsWith("켜짐")
+                && footsteps.enabled(walker) && footsteps.effect(walker) == FootstepEffect.HEART
+                && !FootstepManager.unlock(walker));
+
+        click(walker, CHARM_TOGGLE);
+        report.check("켜짐 칸을 누르면 꺼짐", !footsteps.enabled(walker) && shown(walker, CHARM_TOGGLE).startsWith("꺼짐"));
+
         click(walker, slots[2]);
         report.check("모양(" + effects[2].displayName() + ")을 고르면 그걸로 바뀌고 다시 켜짐",
-                FootstepCharm.effect(charm) == effects[2] && FootstepCharm.enabled(charm));
+                footsteps.effect(walker) == effects[2] && footsteps.enabled(walker));
 
         // 시즌패스 줄(10-10) — 패스를 안 산 사람에겐 넷 다 잠김, 몇 단계 보상인지 보인다
         report.check("시즌패스 줄 — 안 받은 발도장 넷은 잠김(1단계 눈 장화 자국)", shown(walker, 18).startsWith("시즌패스")
                 && shown(walker, 21).contains("(잠김)") && shown(walker, 21).contains("시즌패스 1단계 (유료)")
                 && shown(walker, 24).contains("(잠김)"));
         click(walker, 21);
-        report.check("안 받은 발도장은 눌러도 그대로", FootstepCharm.seasonStep(charm) == null
-                && FootstepCharm.effect(charm) == effects[2]);
+        report.check("안 받은 발도장은 눌러도 그대로", footsteps.seasonFor(walker) == null
+                && footsteps.effect(walker) == effects[2]);
 
-        walker.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BREAD));
-        click(walker, CHARM_TOGGLE);
-        report.check("창을 연 뒤 부적을 손에서 놓으면 아무것도 안 바뀌고 창이 닫힘",
-                walker.containerMenu == walker.inventoryMenu && FootstepCharm.enabled(charm));
+        click(walker, 31);
+        report.check("닫기는 31번 칸", walker.containerMenu == walker.inventoryMenu);
+
+        // 0.7.0 전에 산 부적 아이템 — 우클릭하면 설정째 해금으로 옮기고 아이템은 사라진다
+        Bot old = fresh(level, coins, 0, base.above());
+        old.setItemInHand(InteractionHand.MAIN_HAND, FootstepCharm.legacy(FootstepEffect.NOTE.id(), false));
+        use(old, level);
+        report.check("옛 부적 아이템을 우클릭하면 설정째(음표·꺼짐) 해금으로 옮기고 아이템은 사라짐, 창이 열림",
+                FootstepManager.owns(old) && footsteps.effect(old) == FootstepEffect.NOTE && !footsteps.enabled(old)
+                        && count(old, ModItems.FOOTSTEP_CHARM) == 0 && shown(old, CHARM_TOGGLE).startsWith("꺼짐"));
+        old.closeContainer();
+
+        old.setItemInHand(InteractionHand.MAIN_HAND, FootstepCharm.legacy(FootstepEffect.HEART.id(), true));
+        use(old, level);
+        report.check("이미 해금했으면 옛 부적은 건드리지 않음(남에게 줄 수 있다)", count(old, ModItems.FOOTSTEP_CHARM) == 1
+                && footsteps.effect(old) == FootstepEffect.NOTE && !footsteps.enabled(old));
+        old.closeContainer();
     }
 
     // =========================

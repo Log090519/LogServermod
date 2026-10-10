@@ -1,5 +1,6 @@
 package kr.servermod.shop;
 
+import kr.servermod.cosmetic.FootstepManager;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.gui.GuiItems;
@@ -490,7 +491,7 @@ public final class BuyGui {
 
             long cheapest = items.stream().mapToLong(shop::buyPrice).min().orElse(0);
             long dearest = items.stream().mapToLong(shop::buyPrice).max().orElse(0);
-            long owned = items.stream().filter(item -> shop.countItems(player, item) > 0).count();
+            long owned = items.stream().filter(item -> shop.held(player, item) > 0).count();
 
             return GuiItems.of(group.icon(), GuiItems.text(group.name(), ChatFormatting.GOLD), List.of(
                     GuiItems.blank(),
@@ -583,7 +584,7 @@ public final class BuyGui {
         lore.add(priceLine("구매 가격: ", shop.buyPrice(item), coins));
 
         // 모으는 물건이라 뭘 이미 가졌는지 보여준다
-        if (shop.countItems(player, item) > 0) {
+        if (shop.held(player, item) > 0) {
             lore.add(GuiItems.text("보유 중", ChatFormatting.GREEN));
         }
 
@@ -847,6 +848,13 @@ public final class BuyGui {
 
     /** 사고 안내한다. 전용 상점 창({@link ShopWindow})도 같은 것을 쓴다. */
     static void buy(ServerPlayer player, ShopManager shop, Item item, int amount) {
+
+        // 발자국 부적은 사람에게 하나(0.7.0) — 잎이 모자란 것과 구별해 알려 준다
+        if (item == ModItems.FOOTSTEP_CHARM && FootstepManager.owns(player)) {
+            player.sendSystemMessage(GuiItems.text("이미 발자국 부적이 있습니다.", ChatFormatting.RED));
+            Sounds.deny(player);
+            return;
+        }
 
         long cost = shop.buy(player, item, amount);
 

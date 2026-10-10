@@ -7,7 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
 /**
- * 클라이언트 → 서버: "시즌패스 창 열어 줘". 인벤토리 화면의 시즌패스 단추({@code client/PassButton})가 보낸다.
+ * 클라이언트 → 서버: "시즌패스 창 열어 줘". 인벤토리 화면의 시즌패스 단추({@code client/InventoryButtons})가 보낸다.
  * 담을 것이 없어 빈 신호다.
  *
  * <p>명령어(/시즌패스)를 대신 보내도 되지만, 이 신호를 받는 서버인지 클라이언트가 알 수 있어서
