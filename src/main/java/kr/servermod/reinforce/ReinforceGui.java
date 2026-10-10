@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 추가 강화 화면.
+ * 추가 강화 화면(상자 창). 우리 모드가 있으면 직접 그린 창({@link ReinforceWindow}, 10-10)이 먼저 열리고, 이건 그게 안 될 때.
  *
  * <pre>
  *   [        도구         ]      ← 4번 칸: 주 손에 든 것
@@ -188,6 +188,91 @@ final class ReinforceGui implements GuiPage {
     }
 
     // =========================
+    // 강화 한 번 — 상자 창과 새 창({@link ReinforceWindow})이 같이 쓴다(안내·소리까지 같게)
+    // =========================
+
+    /** 지금 도구에서 이 인챈트가 그 레벨로 붙어 있고 올릴 수 있으면 그 칸. 창을 연 사이 바뀌었으면 null. */
+    static ReinforceManager.Entry upgradable(ReinforceManager manager, ServerPlayer player,
+                                             Holder<Enchantment> enchantment, int level) {
+
+        for (ReinforceManager.Entry entry : manager.entries(player.getMainHandItem())) {
+            if (entry.enchantment().equals(enchantment) && entry.level() == level
+                    && entry.state() == ReinforceManager.State.UPGRADABLE) {
+                return entry;
+            }
+        }
+
+        return null;
+    }
+
+    /** 주 손 도구의 이 인챈트를 한 단계 올려 본다. 결과마다 안내와 소리를 낸다. */
+    static ReinforceManager.Outcome attempt(ServerPlayer player, ReinforceManager manager,
+                                            Holder<Enchantment> enchantment, int level) {
+
+        ReinforceManager.Entry entry = upgradable(manager, player, enchantment, level);
+
+        if (entry == null) {
+            Sounds.deny(player);
+            player.sendSystemMessage(GuiItems.text("도구가 바뀌었습니다. 다시 골라주세요.", ChatFormatting.RED));
+            return ReinforceManager.Outcome.CHANGED;
+        }
+
+        ReinforceConfig.Step step = entry.step();
+        ReinforceManager.Outcome outcome = manager.attempt(player, enchantment, level);
+
+        switch (outcome) {
+
+            case SUCCESS -> {
+                player.sendSystemMessage(Component.literal("강화 성공! ").withStyle(ChatFormatting.GREEN)
+                        .append(fullname(entry, level + 1).copy().withStyle(ChatFormatting.AQUA)));
+                sound(player, true);
+            }
+
+            case FAILURE -> {
+                player.sendSystemMessage(GuiItems.text(
+                        "강화 실패 — 망치 " + step.hammers() + "개와 경험치 " + step.levels()
+                                + "레벨이 사라졌습니다.", ChatFormatting.RED));
+                sound(player, false);
+            }
+
+            case NO_HAMMERS -> {
+                player.sendSystemMessage(GuiItems.text(
+                        "강화 망치가 부족합니다. (" + step.hammers() + "개 필요)", ChatFormatting.RED));
+                Sounds.deny(player);
+            }
+
+            case NO_LEVELS -> {
+                player.sendSystemMessage(GuiItems.text(
+                        "경험치 레벨이 부족합니다. (" + step.levels() + "레벨 필요)", ChatFormatting.RED));
+                Sounds.deny(player);
+            }
+
+            case CHANGED -> {
+                Sounds.deny(player);
+                player.sendSystemMessage(GuiItems.text("도구가 바뀌었습니다. 다시 골라주세요.", ChatFormatting.RED));
+            }
+        }
+
+        return outcome;
+    }
+
+    /** 성공은 모루 소리 + 레벨업, 실패는 모루 떨어지는 소리. 주변 사람도 듣는다. */
+    private static void sound(ServerPlayer player, boolean success) {
+
+        var level = player.level();
+
+        if (success) {
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1.0f, 1.0f);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.2f);
+        } else {
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.6f, 0.8f);
+        }
+    }
+
+    // =========================
     // 시도 화면 — 강화 11 / 정보 13 / 뒤로 15 (구매 확인과 같은 배치)
     // =========================
 
@@ -214,23 +299,10 @@ final class ReinforceGui implements GuiPage {
                             .withStyle(ChatFormatting.DARK_GRAY));
         }
 
-        /** 지금 도구에서 이 인챈트의 상태. 창을 연 사이 바뀌었으면 null. */
-        private ReinforceManager.Entry current(ServerPlayer player) {
-
-            for (ReinforceManager.Entry entry : manager.entries(player.getMainHandItem())) {
-                if (entry.enchantment().equals(enchantment) && entry.level() == level
-                        && entry.state() == ReinforceManager.State.UPGRADABLE) {
-                    return entry;
-                }
-            }
-
-            return null;
-        }
-
         @Override
         public void build(ServerPlayer player, ChestGui gui) {
 
-            ReinforceManager.Entry entry = current(player);
+            ReinforceManager.Entry entry = upgradable(manager, player, enchantment, level);
 
             gui.set(SLOT_BACK, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
 
@@ -266,66 +338,13 @@ final class ReinforceGui implements GuiPage {
                 return;
             }
 
-            ReinforceManager.Entry entry = current(player);
-
-            if (entry == null) {
-                player.sendSystemMessage(GuiItems.text("도구가 바뀌었습니다. 다시 골라주세요.", ChatFormatting.RED));
-                gui.setPage(new ReinforceGui(manager));
-                return;
-            }
-
-            ReinforceConfig.Step step = entry.step();
-
-            switch (manager.attempt(player, enchantment, level)) {
-
-                case SUCCESS -> {
-                    player.sendSystemMessage(Component.literal("강화 성공! ").withStyle(ChatFormatting.GREEN)
-                            .append(fullname(entry, level + 1).copy().withStyle(ChatFormatting.AQUA)));
-                    sound(player, true);
-                    gui.setPage(new ReinforceGui(manager));
+            switch (attempt(player, manager, enchantment, level)) {
+                // 성공하면 목록으로 — 그대로 두면 다음 단계(더 비싼)를 모르고 눌러버린다
+                case SUCCESS, CHANGED -> gui.setPage(new ReinforceGui(manager));
+                // 실패하면 그 자리에서 한 번 더 누를 수 있게
+                case FAILURE -> gui.refresh();
+                default -> {
                 }
-
-                case FAILURE -> {
-                    player.sendSystemMessage(GuiItems.text(
-                            "강화 실패 — 망치 " + step.hammers() + "개와 경험치 " + step.levels()
-                                    + "레벨이 사라졌습니다.", ChatFormatting.RED));
-                    sound(player, false);
-                    gui.refresh();
-                }
-
-                case NO_HAMMERS -> {
-                    player.sendSystemMessage(GuiItems.text(
-                            "강화 망치가 부족합니다. (" + step.hammers() + "개 필요)", ChatFormatting.RED));
-                    Sounds.deny(player);
-                }
-
-                case NO_LEVELS -> {
-                    player.sendSystemMessage(GuiItems.text(
-                            "경험치 레벨이 부족합니다. (" + step.levels() + "레벨 필요)", ChatFormatting.RED));
-                    Sounds.deny(player);
-                }
-
-                case CHANGED -> {
-                    Sounds.deny(player);
-                    player.sendSystemMessage(GuiItems.text("도구가 바뀌었습니다. 다시 골라주세요.", ChatFormatting.RED));
-                    gui.setPage(new ReinforceGui(manager));
-                }
-            }
-        }
-
-        /** 성공은 모루 소리 + 레벨업, 실패는 모루 떨어지는 소리. 주변 사람도 듣는다. */
-        private static void sound(ServerPlayer player, boolean success) {
-
-            var level = player.level();
-
-            if (success) {
-                level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1.0f, 1.0f);
-                level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.2f);
-            } else {
-                level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.6f, 0.8f);
             }
         }
     }

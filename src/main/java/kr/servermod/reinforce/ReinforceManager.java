@@ -67,7 +67,10 @@ public class ReinforceManager {
                 return InteractionResult.PASS;
             }
 
-            ChestGui.open(serverPlayer, new ReinforceGui(this));
+            // 우리 모드가 있으면 직접 그린 창(10-10), 아니면 예전 상자 창
+            if (!ReinforceWindow.open(serverPlayer)) {
+                ChestGui.open(serverPlayer, new ReinforceGui(this));
+            }
 
             return InteractionResult.SUCCESS;
         });

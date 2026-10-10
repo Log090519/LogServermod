@@ -4,6 +4,7 @@ import kr.servermod.ServerMod;
 import kr.servermod.ranking.RankingBoard;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.quest.QuestWindowPayload;
+import kr.servermod.reinforce.ReinforceWindowPayload;
 import kr.servermod.event.ChristmasTree;
 import kr.servermod.mixin.ItemDisplayAccessor;
 import kr.servermod.npc.NpcPosition;
@@ -35,6 +36,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
@@ -49,6 +52,7 @@ import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.FurnaceMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
@@ -126,6 +130,8 @@ final class DevPreview {
             siteSteps();
         } else if (MODE.equals("quest")) {
             questSteps();
+        } else if (MODE.equals("reinforce")) {
+            reinforceSteps();
         } else if (MODE.equals("tree")) {
             treeSteps();
         } else if (MODE.equals("head")) {
@@ -140,6 +146,9 @@ final class DevPreview {
             return;
         } else if (MODE.equals("questlive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::questLive);
+            return;
+        } else if (MODE.equals("reinforcelive")) {
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::reinforceLive);
             return;
         } else if (MODE.equals("held")) {
             heldSteps();
@@ -843,6 +852,8 @@ final class DevPreview {
     private static int liveHeld;
     private static long liveCost;
     private static String liveTitle;
+    private static int liveRow;
+    private static int liveTries;
 
     /**
      * 진짜 서버에서 상점 창 — 서버가 창을 열어 주면({@code /selftest shopopen}) 당근 1개 팔기 → 유리 16개 사기 → 강화석 가공 →
@@ -1104,6 +1115,178 @@ final class DevPreview {
 
     private static QuestScreen quest(Minecraft minecraft) {
         return (QuestScreen) minecraft.gui.screen();
+    }
+
+    // =========================
+    // 추가 강화 창(10-10)
+    // =========================
+
+    /**
+     * 다이아몬드 검(날카로움 VII 최대 · 내구성 III · 약탈 II 바닐라 최대 전 · 발화 II)을 손에 들고: 목록 → 말풍선 → 내구성 강화 확인 칸 →
+     * 실패(칸이 남음) → 성공(칸이 닫히고 띠) → 망치가 없으면 막힘 → 올릴 게 없는 도구.
+     */
+    private static void reinforceSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            var enchantments = player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+            ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+            sword.enchant(enchantments.getOrThrow(Enchantments.SHARPNESS), 7);
+            sword.enchant(enchantments.getOrThrow(Enchantments.UNBREAKING), 3);
+            sword.enchant(enchantments.getOrThrow(Enchantments.LOOTING), 2);
+            sword.enchant(enchantments.getOrThrow(Enchantments.FIRE_ASPECT), 2);
+            player.setItemInHand(InteractionHand.MAIN_HAND, sword);
+        })));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "reinforce_list.png", minecraft -> {
+            hover(new int[]{0, 0});
+            minecraft.gui.setScreen(new ReinforceScreen(sampleReinforce(0)));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "reinforce_hover.png",
+                minecraft -> hover(reinforce(minecraft).previewRow(1))));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "reinforce_confirm.png", minecraft -> {
+            ReinforceScreen screen = reinforce(minecraft);
+            pressAt(screen, screen.previewRowButton(1));
+            hover(screen.previewTry());
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "reinforce_failed.png",
+                minecraft -> reinforce(minecraft).update(sampleReinforce(1))));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "reinforce_success.png", 8, minecraft -> {
+            reinforce(minecraft).update(sampleReinforce(2));
+            hover(new int[]{0, 0});
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "reinforce_blocked.png", minecraft -> {
+            ReinforceScreen screen = reinforce(minecraft);
+            screen.update(sampleReinforce(3));
+            hover(screen.previewRowButton(1));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "reinforce_empty.png", minecraft -> {
+            onServer(minecraft, player -> player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SHOVEL)));
+            hover(new int[]{0, 0});
+            minecraft.gui.setScreen(new ReinforceScreen(sampleReinforce(4)));
+        }));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hover(new int[]{-1, -1});
+            minecraft.gui.setScreen(null);
+        }));
+    }
+
+    private static ReinforceScreen reinforce(Minecraft minecraft) {
+        return (ReinforceScreen) minecraft.gui.screen();
+    }
+
+    /** 0 = 처음 · 1 = 내구성 실패 · 2 = 내구성 IV 성공 · 3 = 망치 없음 · 4 = 올릴 게 없는 도구. */
+    private static ReinforceWindowPayload sampleReinforce(int stage) {
+
+        Identifier sharpness = Identifier.withDefaultNamespace("sharpness");
+        Identifier unbreaking = Identifier.withDefaultNamespace("unbreaking");
+        Identifier looting = Identifier.withDefaultNamespace("looting");
+        Identifier fireAspect = Identifier.withDefaultNamespace("fire_aspect");
+        int unbreakingLevel = stage >= 2 ? 4 : 3;
+        int hammers = stage == 3 ? 0 : stage == 0 ? 12 : stage == 1 ? 11 : 10;
+        int levels = stage == 0 ? 95 : stage == 1 ? 65 : 35;
+
+        List<ReinforceWindowPayload.Entry> entries = stage == 4 ? List.of() : List.of(
+                new ReinforceWindowPayload.Entry(sharpness, 7, 5, 7, 2, 0, 0, 0),
+                unbreakingLevel == 3
+                        ? new ReinforceWindowPayload.Entry(unbreaking, 3, 3, 6, 1, 1, 30, 60)
+                        : new ReinforceWindowPayload.Entry(unbreaking, 4, 3, 6, 1, 3, 35, 35),
+                new ReinforceWindowPayload.Entry(looting, 2, 3, 4, 0, 0, 0, 0),
+                new ReinforceWindowPayload.Entry(fireAspect, 2, 2, 4, 1, 1, 30, 60));
+        List<ReinforceWindowPayload.Allowed> allowed = List.of(
+                new ReinforceWindowPayload.Allowed(Identifier.withDefaultNamespace("efficiency"), 7),
+                new ReinforceWindowPayload.Allowed(unbreaking, 6),
+                new ReinforceWindowPayload.Allowed(sharpness, 7),
+                new ReinforceWindowPayload.Allowed(Identifier.withDefaultNamespace("smite"), 7),
+                new ReinforceWindowPayload.Allowed(Identifier.withDefaultNamespace("bane_of_arthropods"), 7),
+                new ReinforceWindowPayload.Allowed(looting, 4),
+                new ReinforceWindowPayload.Allowed(fireAspect, 4),
+                new ReinforceWindowPayload.Allowed(Identifier.withDefaultNamespace("power"), 8),
+                new ReinforceWindowPayload.Allowed(Identifier.withDefaultNamespace("protection"), 5));
+        int result = stage == 1 ? 2 : stage == 2 ? 1 : 0;
+
+        return new ReinforceWindowPayload(0, stage == 0 || stage == 4, hammers, levels, result, entries, allowed);
+    }
+
+    /**
+     * 추가 강화 창 진짜 접속 시험(10-10) — 서버 콘솔 {@code selftest reinforceopen} 이 효율 V 곡괭이·망치 32·200레벨로 창을 열면:
+     * 효율 줄의 강화 → 확인 칸 → 강화하기를 성공할 때까지(실패하면 칸이 남는지) → 효율 VI 이고 망치·레벨이 누른 만큼 빠졌는지.
+     */
+    private static void reinforceLive(Minecraft minecraft) {
+
+        if (minecraft.player == null) {
+            return;
+        }
+
+        minecraft.gui.toastManager().clear();
+        liveTicks++;
+        ReinforceScreen screen = minecraft.gui.screen() instanceof ReinforceScreen open ? open : null;
+
+        switch (livePhase) {
+            case 0 -> {
+                if (screen != null) {
+                    nextLive();
+                } else if (liveTicks > 20 * 180) {
+                    reinforceLog(false, "3분 안에 추가 강화 창이 안 열림");
+                    minecraft.stop();
+                }
+            }
+            case 1 -> {
+                if (liveTicks == 20 && screen != null) {
+                    shot(minecraft, "live_reinforce_open.png");
+                    liveRow = -1;
+                    for (int i = 0; i < screen.previewEntryCount(); i++) {
+                        if (screen.previewEntry(i).enchantment().getPath().equals("efficiency")) {
+                            liveRow = i;
+                        }
+                    }
+                    ReinforceWindowPayload.Entry eff = liveRow < 0 ? null : screen.previewEntry(liveRow);
+                    reinforceLog(eff != null && eff.level() == 5 && eff.state() == 1, "서버가 연 창: 효율 "
+                            + (eff == null ? "없음" : eff.level()) + " · 망치 " + screen.previewHammers()
+                            + " · 레벨 " + screen.previewLevels());
+                    if (eff == null) {
+                        minecraft.stop();
+                        return;
+                    }
+                    liveHeld = screen.previewHammers();
+                    liveCoins = screen.previewLevels();
+                    liveTries = 0;
+                    pressAt(screen, screen.previewRowButton(liveRow));
+                    reinforceLog(screen.previewConfirming(), "강화 → 확인 칸이 뜸");
+                    pressAt(screen, screen.previewTry());
+                    liveTries++;
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                if (liveTicks % 30 == 0 && screen != null) {
+                    ReinforceWindowPayload.Entry eff = screen.previewEntry(liveRow);
+                    if (eff.level() == 6) {
+                        shot(minecraft, "live_reinforce_done.png");
+                        reinforceLog(!screen.previewConfirming() && screen.previewHammers() == liveHeld - liveTries
+                                        && screen.previewLevels() == liveCoins - 30L * liveTries,
+                                liveTries + "번 만에 효율 VI · 확인 칸 닫힘 · 망치 " + liveHeld + " → " + screen.previewHammers()
+                                        + " · 레벨 " + liveCoins + " → " + screen.previewLevels());
+                        screen.onClose();
+                        ServerMod.LOGGER.info("[reinforcelive] 끝");
+                        minecraft.stop();
+                    } else if (screen.previewConfirming() && liveTries < 15) {
+                        // 실패 — 확인 칸이 남아 있어야 한 번 더 누를 수 있다
+                        pressAt(screen, screen.previewTry());
+                        liveTries++;
+                    } else {
+                        reinforceLog(false, "실패 뒤 확인 칸이 없음 또는 15번 넘게 실패(" + liveTries + ")");
+                        ServerMod.LOGGER.info("[reinforcelive] 끝");
+                        minecraft.stop();
+                    }
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void reinforceLog(boolean ok, String text) {
+        ServerMod.LOGGER.info("[reinforcelive] {} {}", ok ? "PASS" : "FAIL", text);
     }
 
     /** 0 = 수락 전 · 1 = 쉬움 납품 진행 중 · 2 = 쉬움 끝, 보통 처치 진행 중, 어려움 보상 대기. */

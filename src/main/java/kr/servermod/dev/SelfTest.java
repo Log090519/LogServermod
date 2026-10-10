@@ -125,6 +125,8 @@ import java.util.function.IntSupplier;
  *                          도를 넘은 행운, 폭죽 지팡이 폭죽은 아무도 안 다침, 주민이 제자리에 서 있는지
  * /selftest questwindow    퀘스트 창(10-10) — 창 내용·신호, 수락·납품·보상, 한 번에 하나·상태·멀리서·지난 창 거절
  * /selftest questopen      접속한 사람에게 퀘스트를 정해 주고 퀘스트 창 열기(진짜 접속 시험 questlive 용)
+ * /selftest reinforcewindow 추가 강화 창(10-10) — 창 내용·신호, 강화(단계만큼 거둠), 지난 레벨·허용 밖·멀리서·지난 창 거절
+ * /selftest reinforceopen  접속한 사람에게 효율 V 곡괭이·망치·레벨을 주고 추가 강화 창 열기(reinforcelive 용)
  * </pre>
  *
  * 결과는 채팅과 로그에 {@code [selftest] PASS/FAIL} 로 찍힌다. 시간이 걸리는 것(반납한 도로가 되돌아오기, 귀환 주문서
@@ -233,6 +235,12 @@ public final class SelfTest {
                 .then(Commands.literal("questopen")
                         .executes(ctx -> guarded(ctx.getSource(), "퀘스트 창 열기(진짜 접속)",
                                 () -> QuestWindowTest.openForPlayers(ctx.getSource(), m.quests(), m.coins()))))
+                .then(Commands.literal("reinforcewindow")
+                        .executes(ctx -> guarded(ctx.getSource(), "추가 강화 창",
+                                () -> ReinforceWindowTest.run(ctx.getSource(), m.reinforce(), m.coins()))))
+                .then(Commands.literal("reinforceopen")
+                        .executes(ctx -> guarded(ctx.getSource(), "추가 강화 창 열기(진짜 접속)",
+                                () -> ReinforceWindowTest.openForPlayers(ctx.getSource(), m.reinforce()))))
                 .then(Commands.literal("enchant")
                         .executes(ctx -> guarded(ctx.getSource(), "강화석·인챈트",
                                 () -> EnchantTest.run(ctx.getSource(), m.enchanting(), m.reinforce(), m.styles(),
