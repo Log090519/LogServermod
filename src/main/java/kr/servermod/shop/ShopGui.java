@@ -109,9 +109,7 @@ public final class ShopGui implements GuiPage {
                                             ? ChatFormatting.GREEN : ChatFormatting.RED)),
                             GuiItems.blank(),
                             GuiItems.gray("필요: 강화석 1개 + "
-                                    + ShopManager.PROCESS_COST + " 잎"),
-                            GuiItems.blank(),
-                            GuiItems.gray("가공된 강화석은 더 좋은 결과가 잘 나옵니다"))));
+                                    + ShopManager.PROCESS_COST + " 잎"))));
 
             // 모루(10-07 사용자) — 할 수 있는지는 글자 색(초록/회색)으로
             gui.set(SLOT_CONFIRM, GuiItems.of(Items.ANVIL,

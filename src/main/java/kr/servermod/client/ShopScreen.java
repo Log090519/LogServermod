@@ -1103,7 +1103,6 @@ public final class ShopScreen extends Screen {
         centered(g, String.format("강화석 1개 + %,d 잎", cost), x + 75, y + 60, C_TEXT);
         centered(g, "→ 가공된 강화석 1개", x + 75, y + 71, C_TEXT);
         centered(g, String.format("가진 강화석 %,d개", stones), x + 75, y + 86, stones > 0 ? C_GOOD : C_BAD);
-        centered(g, "더 좋은 결과가 잘 나와요", x + 75, y + 97, C_SUB);
 
         int[] b = processButton();
         boolean ok = stones > 0 && coins >= cost;

@@ -31,7 +31,7 @@ import static kr.servermod.client.LeafUi.*;
  *   [ ▬▬▬    ] [ ▬▬▬    ] [ ▬▬▬    ]   ← 진행 막대 · 12 / 30
  *   [ +1,080잎] …                       ← 보상
  *   [  수락  ] [  납품  ] [보상 받기]   ← 상태마다 단추
- *   [오늘 수락 1 / 3 · 한 번에 하나씩        시즌패스]
+ *   [오늘 수락 1 / 3]
  * </pre>
  *
  * <p>값은 전부 서버가 보낸다({@link QuestWindowPayload}) — 누를 때마다 새 값이 오면 그 자리에서 바꿔 그린다.
@@ -52,8 +52,6 @@ public final class QuestScreen extends Screen {
     private static final int CARD_H = 130;
     private static final int BAND_H = 14;
     private static final int BTN_H = 15;
-    private static final int PASS_W = 54;
-    private static final int PASS_H = 14;
 
     /** 난이도 띠 색 — 쉬움 초록 · 보통 노랑 · 어려움 빨강(상자 창의 염료 색과 같은 뜻). */
     private static final int[] BAND = {0xFF5AA83C, 0xFFD39B1E, 0xFFC9483C};
@@ -143,8 +141,9 @@ public final class QuestScreen extends Screen {
         return new int[]{cardX(index) + 6, cardY() + CARD_H - BTN_H - 6, CARD_W - 12, BTN_H};
     }
 
-    private int[] passButton() {
-        return new int[]{left + W - PAD - PASS_W, cardY() + CARD_H + 5, PASS_W, PASS_H};
+    /** 맨 아래 "오늘 수락" 줄의 글자 높이. */
+    private int bottomTextY() {
+        return cardY() + CARD_H + 8;
     }
 
     private int cardAt(double mx, double my) {
@@ -213,12 +212,9 @@ public final class QuestScreen extends Screen {
             drawCard(g, i, cards.get(i), mouseX, mouseY);
         }
 
-        // 아래 — 오늘 수락한 수 · 시즌패스(퀘스트가 패스 점수의 대부분이라 여기서도 연다)
-        g.text(font, String.format("오늘 수락 %d / %d · 한 번에 하나씩", Math.min(accepted, limit), limit),
-                left + PAD + 2, passButton()[1] + 3, C_SUB, false);
-        int[] pass = passButton();
-        drawButton(g, font, pass[0], pass[1], pass[2], pass[3], "시즌패스", BUTTON_ON,
-                inside(mouseX, mouseY, pass[0], pass[1], pass[2], pass[3]));
+        // 아래 — 오늘 수락한 수. 시즌패스 단추는 10-11 에 뺐다(사용자: 인벤토리 단추로 연다, "한 번에 하나씩"도 삭제)
+        g.text(font, String.format("오늘 수락 %d / %d", Math.min(accepted, limit), limit),
+                left + PAD + 2, bottomTextY(), C_SUB, false);
 
         LeafUi.drawDelta(g, font, left + W - PAD, top + HEADER - 1, delta, deltaTicks);
 
@@ -338,13 +334,6 @@ public final class QuestScreen extends Screen {
         double mx = event.x();
         double my = event.y();
 
-        int[] pass = passButton();
-        if (inside(mx, my, pass[0], pass[1], pass[2], pass[3])) {
-            send(QuestActionPayload.pass(session));
-            click();
-            return true;
-        }
-
         for (int i = 0; i < cards.size() && i < Difficulty.values().length; i++) {
             Action action = action(cards.get(i));
             int[] b = button(i);
@@ -401,11 +390,6 @@ public final class QuestScreen extends Screen {
 
     int[] previewCard(int index) {
         return new int[]{cardX(index) + CARD_W / 2, cardY() + 40};
-    }
-
-    int[] previewPass() {
-        int[] b = passButton();
-        return new int[]{b[0] + b[2] / 2, b[1] + b[3] / 2};
     }
 
     QuestWindowPayload.Card previewCardData(int index) {

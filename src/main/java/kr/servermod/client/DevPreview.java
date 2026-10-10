@@ -1004,8 +1004,7 @@ final class DevPreview {
 
     /**
      * 퀘스트 창 진짜 접속 시험(10-10) — 서버 콘솔 {@code selftest questopen} 이 오늘 퀘스트를 정하고(쉬움 밀 납품) 밀 40·잎 0 으로
-     * 창을 열면: 수락 → 납품(32개 → 다 채워 보상까지) → 잎이 창에 보인 보상만큼 늘었는지 → 시즌패스 단추로 패스 창이 열리며
-     * 이 창이 닫히는지. 결과는 로그 {@code [questlive]}.
+     * 창을 열면: 수락 → 납품(32개 → 다 채워 보상까지) → 잎이 창에 보인 보상만큼 늘었는지. 결과는 로그 {@code [questlive]}.
      */
     private static void questLive(Minecraft minecraft) {
 
@@ -1053,19 +1052,7 @@ final class DevPreview {
                     long gained = quest.previewCoins() - liveCoins;
                     questLog(easy.state() == 3 && gained == -liveCost, "납품 → 다 채워 보상까지(상태 " + easy.state()
                             + ") · 잎 +" + gained + "(창에 보인 보상 " + (-liveCost) + ")");
-                    pressAt(quest, quest.previewPass());
-                    nextLive();
-                }
-            }
-            case 4 -> {
-                if (liveTicks == 30) {
-                    shot(minecraft, "live_quest_pass.png");
-                    questLog(!(minecraft.gui.screen() instanceof QuestScreen) && minecraft.gui.screen() != null,
-                            "시즌패스 단추 → 패스 창이 열리고 퀘스트 창은 닫힘(" + (minecraft.gui.screen() == null ? "창 없음"
-                                    : minecraft.gui.screen().getClass().getSimpleName()) + ")");
-                    if (minecraft.player != null) {
-                        minecraft.player.closeContainer();
-                    }
+                    minecraft.gui.setScreen(null);
                     ServerMod.LOGGER.info("[questlive] 끝");
                     minecraft.stop();
                 }

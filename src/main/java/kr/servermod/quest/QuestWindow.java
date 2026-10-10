@@ -73,7 +73,7 @@ public final class QuestWindow {
         SESSIONS.remove(player.getUUID());
     }
 
-    /** 클라이언트가 누른 것. 서버 스레드에서 돈다. 무엇을 누르든 끝나면 새 값을 보낸다(시즌패스 열기는 빼고). */
+    /** 클라이언트가 누른 것. 서버 스레드에서 돈다. 무엇을 누르든 끝나면 새 값을 보낸다. */
     public static void handle(ServerPlayer player, QuestActionPayload action) {
 
         UUID uuid = player.getUUID();
@@ -86,12 +86,6 @@ public final class QuestWindow {
 
         if (action.action() == QuestActionPayload.CLOSE) {
             SESSIONS.remove(uuid);
-            return;
-        }
-
-        if (action.action() == QuestActionPayload.PASS) {
-            // 시즌패스는 아직 상자 창 — 열리면 클라이언트가 이 창을 닫고 닫았다고 알려 온다
-            QuestGui.openPass(player);
             return;
         }
 

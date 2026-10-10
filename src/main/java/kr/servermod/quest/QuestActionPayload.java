@@ -8,7 +8,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
 /**
- * 클라이언트 → 서버: 퀘스트 창에서 누른 것 — 수락·납품·보상 받기·시즌패스 열기, 창 닫음.
+ * 클라이언트 → 서버: 퀘스트 창에서 누른 것 — 수락·납품·보상 받기, 창 닫음.
  *
  * <p>서버는 이 값을 믿지 않는다: 지금 열린 창인지·연 자리 근처인지({@code session}), 그 난이도가 그 상태인지는
  * 상자 창과 같은 {@link QuestManager} 가 다시 본다({@link QuestWindow}).
@@ -20,15 +20,11 @@ public record QuestActionPayload(int session, int action, int difficulty) implem
     public static final int ACCEPT = 0;
     public static final int DELIVER = 1;
     public static final int CLAIM = 2;
-    public static final int PASS = 3;
+    // 3 은 비워 둔다 — 시즌패스 열기 단추였다(10-11 사용자: 퀘스트 창이 아니라 인벤토리 단추로 연다)
     public static final int CLOSE = 4;
 
     public static QuestActionPayload of(int session, int action, Difficulty difficulty) {
         return new QuestActionPayload(session, action, difficulty.ordinal());
-    }
-
-    public static QuestActionPayload pass(int session) {
-        return new QuestActionPayload(session, PASS, 0);
     }
 
     public static QuestActionPayload close(int session) {

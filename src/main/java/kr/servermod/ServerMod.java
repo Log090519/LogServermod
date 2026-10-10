@@ -36,7 +36,6 @@ import kr.servermod.plot.PlotProtection;
 import kr.servermod.plotworld.PlotWorldGenerator;
 import kr.servermod.plotworld.PlotWorldManager;
 import kr.servermod.quest.QuestCommand;
-import kr.servermod.quest.QuestGui;
 import kr.servermod.quest.QuestManager;
 import kr.servermod.quest.QuestActionPayload;
 import kr.servermod.quest.QuestWindow;
@@ -249,9 +248,8 @@ public class ServerMod implements ModInitializer {
         returnScrolls.register();
         plotWorld.register();
 
-        // 시즌패스 점수 — 퀘스트 보상을 받을 때마다. 퀘스트 창에도 패스 단추를 단다
+        // 시즌패스 점수 — 퀘스트 보상을 받을 때마다(패스 창은 인벤토리 단추로만 연다, 10-11 사용자)
         questManager.onCompleted(seasonPass::onQuestCompleted);
-        QuestGui.setPassOpener(player -> SeasonPassGui.open(player, seasonPass));
         // 인벤토리 화면의 시즌패스 단추(클라이언트 InventoryButtons)가 보낸 신호 — 받는 것만으로 클라이언트가
         // "이 서버엔 단추를 띄워도 된다"를 안다. 처리는 서버 스레드에서 돈다
         ServerPlayNetworking.registerGlobalReceiver(OpenPassPayload.TYPE,
