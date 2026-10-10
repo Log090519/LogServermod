@@ -27,6 +27,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -54,7 +55,12 @@ import java.util.UUID;
  *       눈 층을 치우는 식으로 발밑만 바뀌면 그때부터 10초 뒤 녹는다.</li>
  *   <li><b>받침이 사라지면 떨어진다</b>(10-05 사용자: 눈 블록을 치우니 공중에 떠 있었다). 중력은 여기서 직접 —
  *       매 틱 아래 받침 윗면까지 내려 보낸다. 눈·얼음에 떨어지면 거기서 다시 녹지 않고 서 있고, 다른 블록에 떨어지면
- *       <b>찌그러져 사라진다</b>. 서 있는 칸에 누가 블록을 놓아도 찌그러진다.</li>
+ *       <b>찌그러져 사라진다</b> — 단 <b>반 칸 미만</b>이면 살짝 내려앉기만 한다(10-11 사용자: 다락문을 열자 0.19칸
+ *       내려앉았는데 부서졌다). 서 있는 칸에 누가 블록을 놓아도 찌그러진다.</li>
+ *   <li>받침·막힘은 <b>칸 가운데 기둥</b>으로 본다 — 열린 다락문처럼 칸 가장자리에 붙은 판은 받침도 막힘도 아니다
+ *       (전엔 칸 전체 모양으로 봐서, 다락문을 열면 "누가 블록을 놓았다"로 읽고 바로 찌그러뜨렸다).</li>
+ *   <li><b>사람이 밟으면 찌그러진다</b>(10-11 사용자). 부딪히지 않는 엔티티라 사람 몸이 눈사람 몸에 닿으면 밟은 것으로 친다.
+ *       세울 때 그 자리에 서 있던 사람(제 발밑에 세움)은 한 번 비켜선 뒤부터 센다. 접속 목록의 사람만 본다.</li>
  * </ul>
  *
  * <p>ChatGPT 가 떨어지는 아이템 엔티티로 바꾼 판을 시험해 봤는데(10-05), 아이템 엔티티는 바닥에서 늘 빙글빙글 돌고
@@ -95,6 +101,13 @@ public class SnowmanWand {
     /** 받침을 찾아 아래로 보는 칸 수. 그보다 깊으면 받침 없이 계속 떨어진다. */
     private static final int SUPPORT_SCAN = 64;
 
+    /** 이보다 낮게 떨어지면(블록) 눈·얼음이 아니어도 부서지지 않는다(10-11 사용자: "0.5칸 미만 낙하는 안 부서지게"). */
+    private static final double SAFE_DROP = 0.5;
+
+    /** 밟힘을 보는 눈사람 몸 — 가운데에서 가로 ±, 발에서 위로(블록). 모델 몸통(나뭇가지 팔 빼고)을 대강 덮는다. */
+    private static final double BODY_HALF = 0.2;
+    private static final double BODY_HEIGHT = 0.9;
+
     /** 위치가 바뀔 때 클라이언트가 이만큼에 걸쳐 부드럽게 옮긴다(틱). */
     private static final int MOVE_SMOOTH_TICKS = 2;
 
@@ -109,6 +122,10 @@ public class SnowmanWand {
         int meltEnd = -1;
         /** 아래로 떨어지는 속도. 0 이면 서 있다. */
         double fallSpeed;
+        /** 떨어지기 시작한 높이 — 닿을 때 얼마나 떨어졌는지 잰다. */
+        double fallFrom;
+        /** 세울 때 이미 몸이 닿아 있던 사람 — 비켜서기 전까지는 밟은 것으로 치지 않는다. */
+        final Set<UUID> standers = new HashSet<>();
 
         Snowman(Display.ItemDisplay entity, UUID owner, boolean onSnow) {
             this.entity = entity;
@@ -211,6 +228,12 @@ public class SnowmanWand {
         accessor.servermod$setPosRotInterpolationDuration(MOVE_SMOOTH_TICKS);
 
         Snowman snowman = new Snowman(display, player.getUUID(), onSnow(level, display.getX(), ground, display.getZ()));
+        AABB body = body(display);
+        for (ServerPlayer other : level.getServer().getPlayerList().getPlayers()) {
+            if (other.level() == level && other.getBoundingBox().intersects(body)) {
+                snowman.standers.add(other.getUUID());
+            }
+        }
         live.add(display.getUUID());
         snowmen.add(snowman);
         byOwner.put(player.getUUID(), snowman);
@@ -248,6 +271,10 @@ public class SnowmanWand {
                 fall(level, snowman);
             }
 
+            if (snowman.meltEnd < 0 && snowman.entity.level() instanceof ServerLevel level && trampled(level, snowman)) {
+                squash(level, snowman);
+            }
+
             // 눈 위 눈사람 — 발밑 눈 층만 치워지는 등(떨어지지 않고) 발밑이 바뀌면 지금부터 10초
             if (snowman.meltEnd < 0 && snowman.meltAt < 0 && snowman.fallSpeed == 0
                     && snowman.age % SNOW_CHECK_TICKS == 0
@@ -270,7 +297,7 @@ public class SnowmanWand {
 
     /**
      * 한 틱 중력. 발밑 받침까지 틈이 있으면 내려가고, 닿는 순간 받침이 눈·얼음이면 녹지 않는 눈사람으로,
-     * 아니면 찌그러뜨린다. 서 있는 칸이 블록으로 막혔어도 찌그러뜨린다.
+     * 반 칸 미만 떨어졌으면 그냥 서고, 아니면 찌그러뜨린다. 서 있는 칸이 블록으로 막혔어도 찌그러뜨린다.
      */
     private void fall(ServerLevel level, Snowman snowman) {
 
@@ -290,6 +317,10 @@ public class SnowmanWand {
             return;
         }
 
+        if (snowman.fallSpeed == 0) {
+            snowman.fallFrom = y;
+        }
+
         snowman.fallSpeed = Math.min(snowman.fallSpeed + GRAVITY, MAX_FALL);
         double next = y - snowman.fallSpeed;
 
@@ -301,6 +332,9 @@ public class SnowmanWand {
             if (onSnow(level, x, top, z)) {
                 snowman.meltAt = -1;
                 level.playSound(null, x, top, z, SoundEvents.SNOW_STEP, SoundSource.PLAYERS, 0.8f, 1.0f);
+            } else if (snowman.fallFrom - top < SAFE_DROP) {
+                // 반 칸이 안 되게 내려앉았다(열린 다락문 · 치운 카펫 · 눈 층) — 그 자리에 서서 원래대로 녹는다
+                level.playSound(null, x, top, z, SoundEvents.SNOW_STEP, SoundSource.PLAYERS, 0.6f, 1.2f);
             } else {
                 squash(level, snowman);
             }
@@ -316,7 +350,38 @@ public class SnowmanWand {
         entity.setPos(x, next, z);
     }
 
-    /** 떨어져 납작해진다 — 녹는 것과 같은 모양을 훨씬 빠르게, 소리·눈가루는 크게. */
+    /**
+     * 누가 밟았는지 — 사람 몸이 눈사람 몸에 닿았다. 세울 때부터 닿아 있던 사람은 한 번 떨어진 뒤부터 센다.
+     * 가짜 플레이어(자가 시험)도 접속 목록에 넣으면 잡히도록 레벨이 아니라 접속 목록에서 찾는다.
+     */
+    private static boolean trampled(ServerLevel level, Snowman snowman) {
+
+        AABB body = body(snowman.entity);
+        boolean hit = false;
+
+        for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
+
+            if (player.level() != level || player.isSpectator()) {
+                continue;
+            }
+
+            if (!player.getBoundingBox().intersects(body)) {
+                snowman.standers.remove(player.getUUID());
+            } else if (!snowman.standers.contains(player.getUUID())) {
+                hit = true;
+            }
+        }
+
+        return hit;
+    }
+
+    /** 눈사람 몸 — 발 가운데에서 가로 ±{@link #BODY_HALF}, 높이 {@link #BODY_HEIGHT}. */
+    private static AABB body(Display.ItemDisplay entity) {
+        return new AABB(entity.getX() - BODY_HALF, entity.getY(), entity.getZ() - BODY_HALF,
+                entity.getX() + BODY_HALF, entity.getY() + BODY_HEIGHT, entity.getZ() + BODY_HALF);
+    }
+
+    /** 떨어지거나 밟혀 납작해진다 — 녹는 것과 같은 모양을 훨씬 빠르게, 소리·눈가루는 크게. */
     private void squash(ServerLevel level, Snowman snowman) {
 
         Display.ItemDisplay entity = snowman.entity;
@@ -397,13 +462,40 @@ public class SnowmanWand {
                 new Vector3f(wide, tall, wide), new Quaternionf());
     }
 
-    /** 이 칸에 서면 발이 닿는 높이 — 아래 블록 윗면. 아래가 비었으면 null. */
+    /** 이 칸에 서면 발이 닿는 높이 — 아래 블록의 가운데 기둥 윗면. 가운데가 비었으면 null. */
     private static Double groundY(ServerLevel level, BlockPos spot) {
 
         BlockPos below = spot.below();
-        VoxelShape shape = level.getBlockState(below).getCollisionShape(level, below);
+        double top = Double.NaN;
 
-        return shape.isEmpty() ? null : below.getY() + shape.max(Direction.Axis.Y);
+        for (AABB box : centerBoxes(level, below)) {
+            top = Double.isNaN(top) ? box.maxY : Math.max(top, box.maxY);
+        }
+
+        return Double.isNaN(top) ? null : below.getY() + top;
+    }
+
+    /**
+     * 이 칸의 부딪히는 모양 중 칸 가운데 세로 기둥에 걸치는 상자들(칸 안 좌표 0~1). 눈사람은 늘 칸 가운데에 서므로
+     * 열린 다락문·사다리처럼 가장자리에 붙은 판은 받침도 막힘도 아니다(10-11).
+     */
+    private static List<AABB> centerBoxes(ServerLevel level, BlockPos pos) {
+
+        VoxelShape shape = level.getBlockState(pos).getCollisionShape(level, pos);
+
+        if (shape.isEmpty()) {
+            return List.of();
+        }
+
+        List<AABB> boxes = new ArrayList<>();
+
+        for (AABB box : shape.toAabbs()) {
+            if (box.minX <= 0.5 + EPS && box.maxX >= 0.5 - EPS && box.minZ <= 0.5 + EPS && box.maxZ >= 0.5 - EPS) {
+                boxes.add(box);
+            }
+        }
+
+        return boxes;
     }
 
     /**
@@ -420,20 +512,19 @@ public class SnowmanWand {
         for (int by = feet; by > feet - SUPPORT_SCAN && by >= level.getMinY(); by--) {
 
             pos.set(bx, by, bz);
-            VoxelShape shape = level.getBlockState(pos).getCollisionShape(level, pos);
+            double top = Double.NaN;
 
-            if (shape.isEmpty()) {
-                continue;
+            for (AABB box : centerBoxes(level, pos)) {
+
+                if (by + box.maxY <= y + EPS) {
+                    top = Double.isNaN(top) ? by + box.maxY : Math.max(top, by + box.maxY);
+                } else if (by == feet && by + box.minY < y + 0.5) {
+                    return Double.POSITIVE_INFINITY;
+                }
             }
 
-            double top = by + shape.max(Direction.Axis.Y);
-
-            if (top <= y + EPS) {
+            if (!Double.isNaN(top)) {
                 return top;
-            }
-
-            if (by == feet && shape.min(Direction.Axis.Y) + by < y + 0.5) {
-                return Double.POSITIVE_INFINITY;
             }
         }
 
@@ -456,8 +547,8 @@ public class SnowmanWand {
         return state.is(BlockTags.SNOW) || state.is(BlockTags.ICE);
     }
 
-    /** 몸이 들어갈 수 있는 칸인지(공기·풀·눈 한 겹처럼 부딪히지 않는 것). */
+    /** 몸이 들어갈 수 있는 칸인지 — 가운데 기둥에 부딪히는 게 없다(공기·풀·눈 한 겹·열린 다락문 옆자리). */
     private static boolean isOpen(ServerLevel level, BlockPos spot) {
-        return level.getBlockState(spot).getCollisionShape(level, spot).isEmpty();
+        return centerBoxes(level, spot).isEmpty();
     }
 }

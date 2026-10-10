@@ -83,6 +83,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -610,6 +611,42 @@ public final class SelfTest {
         tick(snowmen, 10);
         report.check("서 있는 칸에 블록을 놓으면 찌그러짐", boxed != null && boxed.isRemoved() && snowmen.count() == before);
         level.setBlockAndUpdate(floor.above(), Blocks.AIR.defaultBlockState());
+
+        // 다락문 위 눈사람 — 다락문을 열면 0.19칸 내려앉기만 한다(반 칸 미만은 안 부서짐, 10-11 사용자)
+        BlockPos hatch = floor.above();
+        level.setBlockAndUpdate(hatch, Blocks.OAK_TRAPDOOR.defaultBlockState());
+        snowmen.summon(bot);
+        Display.ItemDisplay hatched = snowmen.of(bot.getUUID());
+        boolean onHatch = hatched != null && Math.abs(hatched.getY() - (hatch.getY() + 3 / 16.0)) < 1.0E-3;
+        level.setBlockAndUpdate(hatch, Blocks.OAK_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.OPEN, true));
+        tick(snowmen, 20);
+        report.check("다락문 위 눈사람 — 다락문을 열면 0.19칸 내려앉고 안 부서짐(반 칸 미만)", onHatch
+                && !hatched.isRemoved() && Math.abs(hatched.getY() - hatch.getY()) < 1.0E-3);
+        level.setBlockAndUpdate(hatch, Blocks.AIR.defaultBlockState());
+
+        // 짓밟으면 부서진다(10-11 사용자) — 접속 목록의 사람만 보므로 봇을 잠깐 넣는다
+        Bot stomper = new Bot(level, UUID.randomUUID());
+        stomper.setPos(hatch.getX() + 0.5, hatch.getY() + 2, hatch.getZ() + 0.5);
+        online(stomper, true);
+        tick(snowmen, 2);
+        boolean above = !hatched.isRemoved();
+        stomper.setPos(hatch.getX() + 0.5, hatch.getY() + 0.4, hatch.getZ() + 0.5);
+        tick(snowmen, 10);
+        report.check("머리 위에 있을 땐 그대로, 내려와 밟으면 찌그러져 사라짐", above && hatched.isRemoved());
+
+        // 세울 때 그 자리에 서 있던 사람(제 발밑에 세움)은 비켜섰다가 다시 밟아야 부서진다
+        stomper.setPos(hatch.getX() + 0.5, hatch.getY(), hatch.getZ() + 0.5);
+        snowmen.summon(bot);
+        Display.ItemDisplay under = snowmen.of(bot.getUUID());
+        tick(snowmen, 10);
+        boolean spared = under != null && !under.isRemoved();
+        stomper.setPos(hatch.getX() + 0.5, hatch.getY(), hatch.getZ() + 2.5);
+        tick(snowmen, 2);
+        stomper.setPos(hatch.getX() + 0.5, hatch.getY(), hatch.getZ() + 0.5);
+        tick(snowmen, 10);
+        online(stomper, false);
+        report.check("세울 때 서 있던 사람은 그대로 — 비켜섰다 다시 밟으면 찌그러짐", spared && under.isRemoved()
+                && snowmen.count() == before);
 
         click(bot, 53);
         click(bot, 45);
