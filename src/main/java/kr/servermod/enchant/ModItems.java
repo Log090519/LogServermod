@@ -149,10 +149,13 @@ public final class ModItems {
     // kr.servermod.pass.SnowmanWand. 그림은 tools/held — 사탕 지팡이·눈사람 지팡이는 두께가 있는 입체다.
     // =========================
 
-    /** 갈고리를 쥐고 뾰족한 끝으로 찌르는 무기 — 공격력·속도는 나무 검과 같다(10-05 사용자: 기능이 없다). */
+    /**
+     * 곧은 쪽을 쥐고 휜 갈고리 끝으로 도끼처럼 내려찍는 무기(10-11 사용자 — 그 전엔 거꾸로 쥐고 찌르는 그림이었다).
+     * 공격력·속도는 나무 검과 같다(10-05 사용자: 기능이 없다).
+     */
     public static final Item CANDY_CANE = register(
             "candy_cane", multicolor("사탕 지팡이", 0xFF6A6A, 0xFFFFFF), candyCaneProperties(), 1,
-            List.of("뾰족한 끝으로 찌르는 겨울 무기.", "공격력과 공격 속도는 나무 검과 같습니다."));
+            List.of("휜 끝으로 내려찍는 겨울 무기.", "공격력과 공격 속도는 나무 검과 같습니다."));
 
     public static final Item SNOWFLAKE_PINWHEEL = register(
             "snowflake_pinwheel", Component.literal("눈꽃 바람개비").withStyle(style -> style.withColor(0xBFE6FF)), 1,
