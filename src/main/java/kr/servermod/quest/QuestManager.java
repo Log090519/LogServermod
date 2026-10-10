@@ -51,7 +51,7 @@ import java.util.function.ToLongFunction;
 public class QuestManager {
 
     /** 하루에 수락할 수 있는 횟수. 난이도가 셋이라 사실상 전부. */
-    private static final int DAILY_ACCEPT_LIMIT = 3;
+    static final int DAILY_ACCEPT_LIMIT = 3;
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
@@ -325,6 +325,11 @@ public class QuestManager {
     // =========================
 
     /** 하루 퀘스트 세 개를 다 깬 날 수(모두 합쳐). 없으면 0. */
+    /** 가진 잎 — 퀘스트 창 머리에 보인다. */
+    public long coins(ServerPlayer player) {
+        return coinManager.getCoins(player.getUUID());
+    }
+
     public int fullDays(UUID uuid) {
 
         try (PreparedStatement statement = database.getConnection().prepareStatement(

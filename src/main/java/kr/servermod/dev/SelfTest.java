@@ -123,6 +123,8 @@ import java.util.function.IntSupplier;
  * /selftest ranking        시즌 순위판 — 퀘스트 깬 수 · 발전 과제 수 · 트리 기부, 처음엔 꺼져 있음, /순위판 아래 명령 한 벌
  * /selftest misc           주민 우클릭, 지팡이, 발자국 부적 창, 귀환 주문서(창·3초 뒤 이동·움직이거나 맞으면 취소·침대),
  *                          도를 넘은 행운, 폭죽 지팡이 폭죽은 아무도 안 다침, 주민이 제자리에 서 있는지
+ * /selftest questwindow    퀘스트 창(10-10) — 창 내용·신호, 수락·납품·보상, 한 번에 하나·상태·멀리서·지난 창 거절
+ * /selftest questopen      접속한 사람에게 퀘스트를 정해 주고 퀘스트 창 열기(진짜 접속 시험 questlive 용)
  * </pre>
  *
  * 결과는 채팅과 로그에 {@code [selftest] PASS/FAIL} 로 찍힌다. 시간이 걸리는 것(반납한 도로가 되돌아오기, 귀환 주문서
@@ -225,6 +227,12 @@ public final class SelfTest {
                 .then(Commands.literal("shopwindow")
                         .executes(ctx -> guarded(ctx.getSource(), "전용 상점 창",
                                 () -> ShopWindowTest.run(ctx.getSource(), m.shop(), m.coins(), m.quests()))))
+                .then(Commands.literal("questwindow")
+                        .executes(ctx -> guarded(ctx.getSource(), "퀘스트 창",
+                                () -> QuestWindowTest.run(ctx.getSource(), m.quests(), m.coins()))))
+                .then(Commands.literal("questopen")
+                        .executes(ctx -> guarded(ctx.getSource(), "퀘스트 창 열기(진짜 접속)",
+                                () -> QuestWindowTest.openForPlayers(ctx.getSource(), m.quests(), m.coins()))))
                 .then(Commands.literal("enchant")
                         .executes(ctx -> guarded(ctx.getSource(), "강화석·인챈트",
                                 () -> EnchantTest.run(ctx.getSource(), m.enchanting(), m.reinforce(), m.styles(),

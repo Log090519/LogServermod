@@ -3,6 +3,7 @@ package kr.servermod.client;
 import kr.servermod.ServerMod;
 import kr.servermod.ranking.RankingBoard;
 import kr.servermod.enchant.ModItems;
+import kr.servermod.quest.QuestWindowPayload;
 import kr.servermod.event.ChristmasTree;
 import kr.servermod.mixin.ItemDisplayAccessor;
 import kr.servermod.npc.NpcPosition;
@@ -123,6 +124,8 @@ final class DevPreview {
             boardsSteps();
         } else if (MODE.equals("site")) {
             siteSteps();
+        } else if (MODE.equals("quest")) {
+            questSteps();
         } else if (MODE.equals("tree")) {
             treeSteps();
         } else if (MODE.equals("head")) {
@@ -134,6 +137,9 @@ final class DevPreview {
         } else if (MODE.equals("shoplive")) {
             // 진짜 서버에 접속해 누르는 시험 — 장면 목록 대신 따로 돈다
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::shopLive);
+            return;
+        } else if (MODE.equals("questlive")) {
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::questLive);
             return;
         } else if (MODE.equals("held")) {
             heldSteps();
@@ -957,6 +963,87 @@ final class DevPreview {
         }
     }
 
+    /**
+     * 퀘스트 창 진짜 접속 시험(10-10) — 서버 콘솔 {@code selftest questopen} 이 오늘 퀘스트를 정하고(쉬움 밀 납품) 밀 40·잎 0 으로
+     * 창을 열면: 수락 → 납품(32개 → 다 채워 보상까지) → 잎이 창에 보인 보상만큼 늘었는지 → 시즌패스 단추로 패스 창이 열리며
+     * 이 창이 닫히는지. 결과는 로그 {@code [questlive]}.
+     */
+    private static void questLive(Minecraft minecraft) {
+
+        if (minecraft.player == null) {
+            return;
+        }
+
+        minecraft.gui.toastManager().clear();
+        liveTicks++;
+        QuestScreen quest = minecraft.gui.screen() instanceof QuestScreen open ? open : null;
+
+        switch (livePhase) {
+            case 0 -> {
+                if (quest != null) {
+                    nextLive();
+                } else if (liveTicks > 20 * 180) {
+                    questLog(false, "3분 안에 퀘스트 창이 안 열림");
+                    minecraft.stop();
+                }
+            }
+            case 1 -> {
+                if (liveTicks == 20 && quest != null) {
+                    shot(minecraft, "live_quest_open.png");
+                    QuestWindowPayload.Card easy = quest.previewCardData(0);
+                    questLog(easy.assigned() && easy.state() == 0 && easy.inBag() == 40,
+                            "서버가 연 퀘스트 창: 쉬움 " + easy.title() + " · 가방 " + easy.inBag() + " · 상태 " + easy.state());
+                    liveCoins = quest.previewCoins();
+                    liveCost = -easy.reward();
+                    pressAt(quest, quest.previewButton(0));
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                if (liveTicks == 30 && quest != null) {
+                    QuestWindowPayload.Card easy = quest.previewCardData(0);
+                    questLog(easy.state() == 1, "수락 → 진행 중(상태 " + easy.state() + ")");
+                    pressAt(quest, quest.previewButton(0));
+                    nextLive();
+                }
+            }
+            case 3 -> {
+                if (liveTicks == 30 && quest != null) {
+                    shot(minecraft, "live_quest_done.png");
+                    QuestWindowPayload.Card easy = quest.previewCardData(0);
+                    long gained = quest.previewCoins() - liveCoins;
+                    questLog(easy.state() == 3 && gained == -liveCost, "납품 → 다 채워 보상까지(상태 " + easy.state()
+                            + ") · 잎 +" + gained + "(창에 보인 보상 " + (-liveCost) + ")");
+                    pressAt(quest, quest.previewPass());
+                    nextLive();
+                }
+            }
+            case 4 -> {
+                if (liveTicks == 30) {
+                    shot(minecraft, "live_quest_pass.png");
+                    questLog(!(minecraft.gui.screen() instanceof QuestScreen) && minecraft.gui.screen() != null,
+                            "시즌패스 단추 → 패스 창이 열리고 퀘스트 창은 닫힘(" + (minecraft.gui.screen() == null ? "창 없음"
+                                    : minecraft.gui.screen().getClass().getSimpleName()) + ")");
+                    if (minecraft.player != null) {
+                        minecraft.player.closeContainer();
+                    }
+                    ServerMod.LOGGER.info("[questlive] 끝");
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void questLog(boolean ok, String text) {
+        ServerMod.LOGGER.info("[questlive] {} {}", ok ? "PASS" : "FAIL", text);
+    }
+
+    private static void pressAt(Screen screen, int[] point) {
+        screen.mouseClicked(new MouseButtonEvent(point[0], point[1], new MouseButtonInfo(0, 0)), false);
+    }
+
     private static void nextLive() {
         livePhase++;
         liveTicks = 0;
@@ -982,9 +1069,63 @@ final class DevPreview {
         return (ShopScreen) minecraft.gui.screen();
     }
 
+    // =========================
+    // 퀘스트 창(10-10)
+    // =========================
+
+    /** 수락 전 → 쉬움 진행 중(보통 수락은 막힘) → 쉬움 끝 · 보통 처치 진행 중 · 어려움 보상 대기(+잎). */
+    private static void questSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "quest_start.png", minecraft -> {
+            // 창 밖 왼쪽 위 — 진짜 마우스 자리에 따라 말풍선이 찍히지 않게
+            hover(new int[]{0, 0});
+            minecraft.gui.setScreen(new QuestScreen(sampleQuests(0)));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "quest_start_hover.png",
+                minecraft -> hover(quest(minecraft).previewButton(0))));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "quest_tooltip.png",
+                minecraft -> hover(quest(minecraft).previewCard(0))));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "quest_active.png", minecraft -> {
+            quest(minecraft).update(sampleQuests(1));
+            hover(quest(minecraft).previewButton(1));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "quest_mixed.png", 6, minecraft -> {
+            quest(minecraft).update(sampleQuests(2));
+            hover(quest(minecraft).previewButton(2));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "quest_kill_tip.png",
+                minecraft -> hover(quest(minecraft).previewCard(1))));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hover(new int[]{-1, -1});
+            minecraft.gui.setScreen(null);
+        }));
+    }
+
+    private static QuestScreen quest(Minecraft minecraft) {
+        return (QuestScreen) minecraft.gui.screen();
+    }
+
+    /** 0 = 수락 전 · 1 = 쉬움 납품 진행 중 · 2 = 쉬움 끝, 보통 처치 진행 중, 어려움 보상 대기. */
+    private static QuestWindowPayload sampleQuests(int stage) {
+
+        int easyState = stage == 0 ? 0 : stage == 1 ? 1 : 3;
+        int easyProgress = stage == 0 ? 0 : stage == 1 ? 20 : 32;
+        QuestWindowPayload.Card easy = new QuestWindowPayload.Card(true, "밀 수확", "밀 32개를 모아 납품하세요.", 0,
+                BuiltInRegistries.ITEM.getKey(Items.WHEAT), 32, easyProgress, stage == 0 ? 40 : 12, 1_080, 10, easyState);
+        QuestWindowPayload.Card normal = new QuestWindowPayload.Card(true, "좀비 처치", "좀비 30마리를 처치하세요.", 2,
+                BuiltInRegistries.ITEM.getKey(Items.IRON_SWORD), 30, stage == 2 ? 12 : 0, 0, 3_240, 20,
+                stage == 2 ? 1 : 0);
+        QuestWindowPayload.Card hard = new QuestWindowPayload.Card(true, "다이아몬드 수집", "다이아몬드 8개를 모아 납품하세요.", 0,
+                BuiltInRegistries.ITEM.getKey(Items.DIAMOND), 8, stage == 2 ? 8 : 0, 0, 7_200, 30, stage == 2 ? 2 : 0);
+
+        return new QuestWindowPayload(0, true, stage == 2 ? 124_536 : 123_456, stage == 0 ? 0 : stage == 1 ? 1 : 3, 3,
+                List.of(easy, normal, hard));
+    }
+
     private static void hover(int[] point) {
-        ShopScreen.previewMouseX = point[0];
-        ShopScreen.previewMouseY = point[1];
+        LeafUi.previewMouseX = point[0];
+        LeafUi.previewMouseY = point[1];
     }
 
     private static void press(ShopScreen screen, int[] point) {

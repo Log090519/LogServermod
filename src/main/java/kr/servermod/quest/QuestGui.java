@@ -126,11 +126,7 @@ public final class QuestGui {
                 case SLOT_NORMAL -> gui.setPage(new Detail(quests, Difficulty.NORMAL));
                 case SLOT_HARD -> gui.setPage(new Detail(quests, Difficulty.HARD));
                 case SLOT_BOTTOM -> player.closeContainer();
-                case SLOT_PASS -> {
-                    if (passOpener != null) {
-                        passOpener.accept(player);
-                    }
-                }
+                case SLOT_PASS -> openPass(player);
                 default -> {
                 }
             }
@@ -234,99 +230,131 @@ public final class QuestGui {
 
             switch (data.state(difficulty)) {
 
-                case NONE -> accept(player, gui);
+                case NONE -> {
+                    if (accept(player, quests, difficulty)) {
+                        gui.refresh();
+                    }
+                }
 
-                case ACTIVE -> deliver(player, gui);
+                case ACTIVE -> {
+                    switch (deliver(player, quests, difficulty)) {
+                        case PARTIAL -> gui.refresh();
+                        case CLAIMED -> gui.setPage(new Main(quests));
+                        case NOTHING -> {
+                        }
+                    }
+                }
 
-                case COMPLETABLE -> claim(player, gui);
+                case COMPLETABLE -> {
+                    if (claim(player, quests, difficulty)) {
+                        gui.setPage(new Main(quests));
+                    }
+                }
 
                 case COMPLETED -> tell(player, "오늘 이미 완료한 난이도입니다.", ChatFormatting.RED);
             }
         }
+    }
 
-        private void accept(ServerPlayer player, ChestGui gui) {
+    // =========================
+    // 수락 · 납품 · 보상 — 상자 창과 새 창({@link QuestWindow})이 같이 쓴다(안내·소리까지 같게)
+    // =========================
 
-            switch (quests.acceptQuest(player, difficulty)) {
+    /** 시즌패스 창 열기. 연결이 안 됐으면 아무 일도 없다. */
+    static void openPass(ServerPlayer player) {
+        if (passOpener != null) {
+            passOpener.accept(player);
+        }
+    }
 
-                case SUCCESS -> {
-                    Sounds.select(player);
-                    tell(player, difficulty.displayName() + " 퀘스트를 수락했습니다.",
-                            ChatFormatting.GREEN);
-                    gui.refresh();
-                }
+    /** 수락. 됐으면 true. */
+    static boolean accept(ServerPlayer player, QuestManager quests, Difficulty difficulty) {
 
-                case ALREADY_COMPLETED -> tell(player,
-                        "오늘 이미 완료한 난이도입니다.", ChatFormatting.RED);
+        switch (quests.acceptQuest(player, difficulty)) {
 
-                case ALREADY_TAKEN -> tell(player,
-                        "이미 진행 중이거나 완료한 퀘스트입니다.", ChatFormatting.RED);
-
-                case LIMIT_REACHED -> tell(player,
-                        "오늘 수락할 수 있는 퀘스트를 모두 수락했습니다.", ChatFormatting.RED);
-
-                case OTHER_ACTIVE -> tell(player,
-                        "이미 진행 중인 퀘스트가 있습니다. 먼저 완료해주세요.", ChatFormatting.RED);
-
-                case NO_QUEST -> tell(player,
-                        "오늘 배정된 퀘스트가 없습니다.", ChatFormatting.RED);
+            case SUCCESS -> {
+                Sounds.select(player);
+                tell(player, difficulty.displayName() + " 퀘스트를 수락했습니다.",
+                        ChatFormatting.GREEN);
+                return true;
             }
+
+            case ALREADY_COMPLETED -> tell(player,
+                    "오늘 이미 완료한 난이도입니다.", ChatFormatting.RED);
+
+            case ALREADY_TAKEN -> tell(player,
+                    "이미 진행 중이거나 완료한 퀘스트입니다.", ChatFormatting.RED);
+
+            case LIMIT_REACHED -> tell(player,
+                    "오늘 수락할 수 있는 퀘스트를 모두 수락했습니다.", ChatFormatting.RED);
+
+            case OTHER_ACTIVE -> tell(player,
+                    "이미 진행 중인 퀘스트가 있습니다. 먼저 완료해주세요.", ChatFormatting.RED);
+
+            case NO_QUEST -> tell(player,
+                    "오늘 배정된 퀘스트가 없습니다.", ChatFormatting.RED);
         }
 
-        /** 납품 퀘스트면 가방에서 낸다. 다 채우면 바로 보상까지 받는다. */
-        private void deliver(ServerPlayer player, ChestGui gui) {
+        return false;
+    }
 
-            Quest quest = quests.getQuest(quests.getData(player.getUUID()), difficulty);
+    /** 납품 결과 — 낸 게 없음 · 일부 냄 · 다 채워 보상까지 받음. */
+    enum Delivered { NOTHING, PARTIAL, CLAIMED }
 
-            if (quest == null || quest.type() != Quest.Type.DELIVER) {
-                tell(player, "이미 진행 중인 퀘스트입니다.", ChatFormatting.YELLOW);
-                return;
-            }
+    /** 납품 퀘스트면 가방에서 낸다. 다 채우면 바로 보상까지 받는다. */
+    static Delivered deliver(ServerPlayer player, QuestManager quests, Difficulty difficulty) {
 
-            int taken = quests.deliver(player, difficulty);
+        Quest quest = quests.getQuest(quests.getData(player.getUUID()), difficulty);
 
-            if (taken == 0) {
-                tell(player, "가방에 낼 물건이 없습니다. (" + quest.target() + ")", ChatFormatting.RED);
-                return;
-            }
-
-            QuestData after = quests.getData(player.getUUID());
-
-            if (after.state(difficulty) == QuestState.COMPLETABLE) {
-                claim(player, gui);
-                return;
-            }
-
-            Sounds.sell(player);
-            player.sendSystemMessage(Component.literal("[퀘스트] ").withStyle(ChatFormatting.AQUA)
-                    .append(Component.literal(taken + "개를 냈습니다. ").withStyle(ChatFormatting.GREEN))
-                    .append(GuiItems.gray("(" + after.progress(difficulty) + " / " + quest.amount() + ")")));
-            gui.refresh();
+        if (quest == null || quest.type() != Quest.Type.DELIVER) {
+            tell(player, "이미 진행 중인 퀘스트입니다.", ChatFormatting.YELLOW);
+            return Delivered.NOTHING;
         }
 
-        private void claim(ServerPlayer player, ChestGui gui) {
+        int taken = quests.deliver(player, difficulty);
 
-            Quest quest = quests.getQuest(quests.getData(player.getUUID()), difficulty);
-
-            if (!quests.claimQuest(player, difficulty)) {
-                tell(player, "보상을 받을 수 없는 상태입니다.", ChatFormatting.RED);
-                return;
-            }
-
-            player.sendSystemMessage(Component
-                    .literal("[퀘스트] ").withStyle(ChatFormatting.AQUA)
-                    .append(Component.literal("보상을 받았습니다! ").withStyle(ChatFormatting.GREEN))
-                    .append(Component.literal("+" + (quest == null ? 0 : quest.reward()) + " 잎")
-                            .withStyle(ChatFormatting.YELLOW)));
-
-            Sounds.achievement(player);
-
-            if (quests.getData(player.getUUID()).allCompleted()) {
-                tell(player, "오늘 퀘스트를 모두 완료했습니다. 내일 다시 오세요!",
-                        ChatFormatting.GOLD);
-            }
-
-            gui.setPage(new Main(quests));
+        if (taken == 0) {
+            tell(player, "가방에 낼 물건이 없습니다. (" + quest.target() + ")", ChatFormatting.RED);
+            return Delivered.NOTHING;
         }
+
+        QuestData after = quests.getData(player.getUUID());
+
+        if (after.state(difficulty) == QuestState.COMPLETABLE) {
+            return claim(player, quests, difficulty) ? Delivered.CLAIMED : Delivered.PARTIAL;
+        }
+
+        Sounds.sell(player);
+        player.sendSystemMessage(Component.literal("[퀘스트] ").withStyle(ChatFormatting.AQUA)
+                .append(Component.literal(taken + "개를 냈습니다. ").withStyle(ChatFormatting.GREEN))
+                .append(GuiItems.gray("(" + after.progress(difficulty) + " / " + quest.amount() + ")")));
+        return Delivered.PARTIAL;
+    }
+
+    /** 보상 받기. 됐으면 true. */
+    static boolean claim(ServerPlayer player, QuestManager quests, Difficulty difficulty) {
+
+        Quest quest = quests.getQuest(quests.getData(player.getUUID()), difficulty);
+
+        if (!quests.claimQuest(player, difficulty)) {
+            tell(player, "보상을 받을 수 없는 상태입니다.", ChatFormatting.RED);
+            return false;
+        }
+
+        player.sendSystemMessage(Component
+                .literal("[퀘스트] ").withStyle(ChatFormatting.AQUA)
+                .append(Component.literal("보상을 받았습니다! ").withStyle(ChatFormatting.GREEN))
+                .append(Component.literal("+" + (quest == null ? 0 : quest.reward()) + " 잎")
+                        .withStyle(ChatFormatting.YELLOW)));
+
+        Sounds.achievement(player);
+
+        if (quests.getData(player.getUUID()).allCompleted()) {
+            tell(player, "오늘 퀘스트를 모두 완료했습니다. 내일 다시 오세요!",
+                    ChatFormatting.GOLD);
+        }
+
+        return true;
     }
 
     // =========================

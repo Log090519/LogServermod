@@ -37,6 +37,9 @@ import kr.servermod.plotworld.PlotWorldManager;
 import kr.servermod.quest.QuestCommand;
 import kr.servermod.quest.QuestGui;
 import kr.servermod.quest.QuestManager;
+import kr.servermod.quest.QuestActionPayload;
+import kr.servermod.quest.QuestWindow;
+import kr.servermod.quest.QuestWindowPayload;
 import kr.servermod.ranking.AdvancementTally;
 import kr.servermod.ranking.LeafCrown;
 import kr.servermod.ranking.RankingBoard;
@@ -119,6 +122,8 @@ public class ServerMod implements ModInitializer {
         // 전용 상점 창 — 서버 → 클라 "창에 그릴 것", 클라 → 서버 "누른 것"(10-09)
         PayloadTypeRegistry.clientboundPlay().register(ShopWindowPayload.TYPE, ShopWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ShopActionPayload.TYPE, ShopActionPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(QuestWindowPayload.TYPE, QuestWindowPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(QuestActionPayload.TYPE, QuestActionPayload.CODEC);
 
         // 나머지는 전용 서버에서만 켠다.
         //
@@ -242,6 +247,11 @@ public class ServerMod implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(ShopActionPayload.TYPE,
                 (payload, context) -> ShopWindow.handle(context.player(), payload));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ShopWindow.forget(handler.getPlayer()));
+        // 퀘스트 창(10-10) — 상점 창과 같은 틀
+        QuestWindow.init(questManager);
+        ServerPlayNetworking.registerGlobalReceiver(QuestActionPayload.TYPE,
+                (payload, context) -> QuestWindow.handle(context.player(), payload));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> QuestWindow.forget(handler.getPlayer()));
 
         // 업적 칭호 — 해낸 순간 저절로 들어온다. 새 퀘스트가 생기면 여기에 더 건다.
         reinforceManager.onMaxed(player -> nameStyles.grant(player.getUUID(), TitleCatalog.BLACKSMITH));

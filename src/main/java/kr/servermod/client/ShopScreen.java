@@ -1,6 +1,5 @@
 package kr.servermod.client;
 
-import kr.servermod.ServerMod;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.name.NameColor;
 import kr.servermod.name.NameStyleManager;
@@ -19,15 +18,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -42,6 +37,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.IntConsumer;
+
+import static kr.servermod.client.LeafUi.*;
 
 /**
  * 전용 상점 창 — 판매·구매·가공·이름 꾸미기를 한 창에서(10-09 사용자: "새 창 하나로 합치기", "이름 꾸미기도 새 모양으로").
@@ -79,48 +76,8 @@ public final class ShopScreen extends Screen {
     private static final int OPT_H = 16;
     private static final int CELL = 20;
     private static final int PILL_H = 14;
-    private static final int DELTA_TICKS = 30;
 
-    // =========================
-    // 색 — 잎(초록) 계열
-    // =========================
-
-    private static final int C_OUTLINE = 0xFF3B5A2B;
-    private static final int C_PANEL = 0xFFE7EFD9;
-    private static final int C_PANEL_LIGHT = 0xFFF4F8EC;
-    private static final int C_PANEL_SHADE = 0xFFCCDAB6;
-    private static final int C_TAB = 0xFFC3D5AA;
-    private static final int C_TAB_HOVER = 0xFFD2E1BC;
-    private static final int C_CARD = 0xFFF8FBF1;
-    private static final int C_CARD_HOVER = 0xFFFFFFFF;
-    private static final int C_CARD_EDGE = 0xFFBCCFA2;
-    private static final int C_TEXT = 0xFF2E3A25;
-    private static final int C_SUB = 0xFF6E7E60;
-    private static final int C_BUTTON = 0xFF4E9A37;
-    private static final int C_BUTTON_HOVER = 0xFF6CC04F;
-    private static final int C_BUTTON_EDGE = 0xFF2D6620;
-    private static final int C_BUTTON_SHADE = 0xFF3F822B;
-    private static final int C_BUTTON_OFF = 0xFFB7C1AA;
-    private static final int C_BUTTON_OFF_EDGE = 0xFF97A28A;
-    private static final int C_OFF_TEXT = 0xFFEEF1E8;
-    private static final int C_WHITE = 0xFFFFFFFF;
-    private static final int C_TRACK = 0xFFD3E0C0;
-    private static final int C_THUMB = 0xFF7DA35C;
-    private static final int C_THUMB_HOVER = 0xFF6A9049;
-    private static final int C_FADE = 0xA0E7EFD9;
-    private static final int C_BADGE = 0xE6FFFFFF;
-    private static final int C_SHADOW = 0x50000000;
-    private static final int C_PLATE = 0xB0000000;
-
-    private static final int C_GOOD = 0xFF3F8F2C;
-    private static final int C_OK = 0xFFB8901A;
-    private static final int C_LOW = 0xFFD07A22;
-    private static final int C_BAD = 0xFFC2443A;
-
-    private static final Identifier LEAF = Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "coins/leaf");
-
-    /** 모서리 깎기 — 반지름마다 줄별로 안으로 들이는 칸 수. */
-    private static final int[][] INSETS = {{}, {1}, {2, 1}, {3, 1, 1}};
+    // 색 · 단추 모양 · 모서리는 공용 LeafUi(퀘스트·추가 강화·부지 창과 같이 쓴다, 10-10)
 
     /** 시세 막대 다섯 칸 — 시세가 이 값 이상이면 그 칸까지 켠다. */
     private static final int[] BAR_STEPS = {5, 20, 40, 70, 100};
@@ -155,10 +112,6 @@ public final class ShopScreen extends Screen {
     // 줄 · 작은 칸
     // =========================
 
-    private static final int BUTTON_ON = 0;
-    private static final int BUTTON_OFF = 1;
-    /** "사용 중" — 테두리만. */
-    private static final int BUTTON_USED = 2;
 
     /** 목록 한 줄. 판매·구매·이름 꾸미기가 같은 틀에 값만 다르게 채운다. */
     private static final class Row {
@@ -258,9 +211,6 @@ public final class ShopScreen extends Screen {
     private int left;
     private int top;
 
-    /** 미리보기({@link DevPreview})가 마우스 자리를 대신 정할 때. 평소엔 -1. */
-    static int previewMouseX = -1;
-    static int previewMouseY = -1;
 
     ShopScreen(ShopWindowPayload payload) {
         super(Component.literal("상점"));
@@ -823,10 +773,6 @@ public final class ShopScreen extends Screen {
         return popupY + 15 + info + index * (OPT_H + 2);
     }
 
-    private static boolean inside(double mx, double my, int x, int y, int w, int h) {
-        return mx >= x && mx < x + w && my >= y && my < y + h;
-    }
-
     private boolean inList(double mx, double my) {
         return inside(mx, my, listX(), listY(), listW(), listH());
     }
@@ -932,12 +878,7 @@ public final class ShopScreen extends Screen {
     }
 
     private void drawPanel(GuiGraphicsExtractor g) {
-
-        round(g, left + 2, top + 3, W, H, 3, C_SHADOW);
-        box(g, left, top, W, H, 3, C_PANEL, C_OUTLINE);
-        g.fill(left + 3, top + 1, left + W - 3, top + 2, C_PANEL_LIGHT);
-        g.fill(left + 3, top + H - 2, left + W - 3, top + H - 1, C_PANEL_SHADE);
-        g.fill(left + PAD, top + HEADER, left + W - PAD, top + HEADER + 1, C_PANEL_SHADE);
+        panel(g, left, top, W, H, HEADER, PAD);
     }
 
     /** 왼쪽 책갈피. 고른 것은 판 위에 그려 판과 이어 붙이고, 나머지는 판 뒤에 그려 끝이 판에 묻히게. */
@@ -995,10 +936,7 @@ public final class ShopScreen extends Screen {
         }
 
         // 내 잎 — 오른쪽 끝에 잎 그림과 숫자
-        String text = String.format("%,d", coins);
-        int tx = left + W - PAD - font.width(text);
-        g.text(font, text, tx, top + 8, C_TEXT, false);
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, LEAF, tx - 17, top + 4, 14, 15);
+        drawLeaves(g, font, left + W - PAD, top, coins);
 
     }
 
@@ -1007,21 +945,7 @@ public final class ShopScreen extends Screen {
      * 잎 왼쪽에 두면 "이름 꾸미기"와 겹친다. 줄보다 위에 오게 줄을 그린 뒤에 그린다.
      */
     private void drawDelta(GuiGraphicsExtractor g) {
-
-        if (deltaTicks <= 0) {
-            return;
-        }
-
-        String sign = (delta > 0 ? "+" : "-") + String.format("%,d 잎", Math.abs(delta));
-        int alpha = Math.max(8, 255 * deltaTicks / DELTA_TICKS);
-        int rise = (DELTA_TICKS - deltaTicks) / 8;
-        int w = font.width(sign) + 6;
-        int x = left + W - PAD - w;
-        int y = top + HEADER - 1 - rise;
-        int rgb = (delta > 0 ? C_GOOD : C_BAD) & 0xFFFFFF;
-
-        round(g, x, y, w, 11, 1, (Math.min(alpha, 0xE6) << 24) | (C_CARD_HOVER & 0xFFFFFF));
-        g.text(font, sign, x + 3, y + 2, (alpha << 24) | rgb, false);
+        LeafUi.drawDelta(g, font, left + W - PAD, top + HEADER - 1, delta, deltaTicks);
     }
 
     private void drawRows(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -1211,16 +1135,8 @@ public final class ShopScreen extends Screen {
         }
     }
 
-    private void drawBig(GuiGraphicsExtractor g, ItemStack stack, int x, int y) {
-        g.pose().pushMatrix();
-        g.pose().translate(x, y);
-        g.pose().scale(2f, 2f);
-        g.item(stack, 0, 0);
-        g.pose().popMatrix();
-    }
-
     private void centered(GuiGraphicsExtractor g, String text, int cx, int y, int color) {
-        g.text(font, text, cx - font.width(text) / 2, y, color, false);
+        LeafUi.centered(g, font, text, cx, y, color);
     }
 
     private void drawPopup(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -1280,30 +1196,9 @@ public final class ShopScreen extends Screen {
         }
     }
 
-    /** 초록 단추 · 꺼진 단추 · "사용 중"(테두리만). 글자가 null 이면 바탕만. */
     private void drawButton(GuiGraphicsExtractor g, int x, int y, int w, int h, String label, int style,
                             boolean hover) {
-
-        if (style == BUTTON_USED) {
-            box(g, x, y, w, h, 2, C_CARD, C_BUTTON);
-            if (label != null) {
-                g.text(font, label, x + (w - font.width(label)) / 2, y + (h - 8) / 2, C_GOOD, false);
-            }
-            return;
-        }
-
-        boolean on = style == BUTTON_ON;
-        int fill = !on ? C_BUTTON_OFF : hover ? C_BUTTON_HOVER : C_BUTTON;
-        box(g, x, y, w, h, 2, fill, on ? C_BUTTON_EDGE : C_BUTTON_OFF_EDGE);
-
-        if (on) {
-            // 아래쪽 한 줄 어둡게 — 눌리는 단추처럼
-            g.fill(x + 2, y + h - 2, x + w - 2, y + h - 1, hover ? C_BUTTON : C_BUTTON_SHADE);
-        }
-
-        if (label != null) {
-            g.text(font, label, x + (w - font.width(label)) / 2, y + (h - 8) / 2, on ? C_WHITE : C_OFF_TEXT, false);
-        }
+        LeafUi.drawButton(g, font, x, y, w, h, label, style, hover);
     }
 
     private void tooltips(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -1657,28 +1552,8 @@ public final class ShopScreen extends Screen {
     // 도우미
     // =========================
 
-    private static void send(CustomPacketPayload payload) {
-        if (ClientPlayNetworking.canSend(payload.type())) {
-            ClientPlayNetworking.send(payload);
-        }
-    }
-
-    private static void click() {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
-    }
-
-    /** 칸에 안 들어가면 뒤를 자르고 "…". */
     private String fit(String text, int width) {
-
-        if (font.width(text) <= width) {
-            return text;
-        }
-
-        return font.plainSubstrByWidth(text, Math.max(0, width - font.width("…"))) + "…";
-    }
-
-    private static MutableComponent gray(String text) {
-        return Component.literal(text).withStyle(ChatFormatting.GRAY);
+        return LeafUi.fit(font, text, width);
     }
 
     private static int tierColor(int percent) {
@@ -1688,24 +1563,5 @@ public final class ShopScreen extends Screen {
     private static ChatFormatting tierFormat(int percent) {
         return percent >= 100 ? ChatFormatting.GREEN : percent >= 70 ? ChatFormatting.YELLOW
                 : percent >= 40 ? ChatFormatting.GOLD : ChatFormatting.RED;
-    }
-
-    /** 모서리를 깎은 사각형 하나. */
-    private static void round(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
-
-        int[] inset = INSETS[Math.min(r, INSETS.length - 1)];
-
-        for (int i = 0; i < inset.length; i++) {
-            g.fill(x + inset[i], y + i, x + w - inset[i], y + i + 1, color);
-            g.fill(x + inset[i], y + h - 1 - i, x + w - inset[i], y + h - i, color);
-        }
-
-        g.fill(x, y + inset.length, x + w, y + h - inset.length, color);
-    }
-
-    /** 테두리 한 칸이 있는 둥근 상자. */
-    private static void box(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int fill, int edge) {
-        round(g, x, y, w, h, r, edge);
-        round(g, x + 1, y + 1, w - 2, h - 2, Math.max(r - 1, 0), fill);
     }
 }
