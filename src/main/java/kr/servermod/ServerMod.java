@@ -238,7 +238,7 @@ public class ServerMod implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(OpenPassPayload.TYPE,
                 (payload, context) -> SeasonPassGui.open(context.player(), seasonPass));
         // 전용 상점 창에서 누른 것. 이 신호를 받는 서버여야 클라이언트가 창 신호를 알아듣는다(ShopWindow.open)
-        ShopWindow.init(shopManager);
+        ShopWindow.init(shopManager, questManager::fullDays);
         ServerPlayNetworking.registerGlobalReceiver(ShopActionPayload.TYPE,
                 (payload, context) -> ShopWindow.handle(context.player(), payload));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ShopWindow.forget(handler.getPlayer()));

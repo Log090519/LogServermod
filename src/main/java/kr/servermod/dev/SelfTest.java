@@ -224,7 +224,7 @@ public final class SelfTest {
                                 () -> ShopWindowTest.openForPlayers(ctx.getSource(), m.shop(), m.coins()))))
                 .then(Commands.literal("shopwindow")
                         .executes(ctx -> guarded(ctx.getSource(), "전용 상점 창",
-                                () -> ShopWindowTest.run(ctx.getSource(), m.shop(), m.coins()))))
+                                () -> ShopWindowTest.run(ctx.getSource(), m.shop(), m.coins(), m.quests()))))
                 .then(Commands.literal("enchant")
                         .executes(ctx -> guarded(ctx.getSource(), "강화석·인챈트",
                                 () -> EnchantTest.run(ctx.getSource(), m.enchanting(), m.reinforce(), m.styles(),

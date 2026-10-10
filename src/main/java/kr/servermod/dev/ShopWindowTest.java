@@ -10,6 +10,7 @@ import kr.servermod.name.NameColor;
 import kr.servermod.name.NameStyleManager;
 import kr.servermod.name.Title;
 import kr.servermod.name.TitleCatalog;
+import kr.servermod.quest.QuestManager;
 import kr.servermod.shop.ShopActionPayload;
 import kr.servermod.shop.ShopCatalog;
 import kr.servermod.shop.ShopManager;
@@ -49,7 +50,7 @@ final class ShopWindowTest {
     private ShopWindowTest() {
     }
 
-    static int run(CommandSourceStack source, ShopManager shop, CoinManager coins) {
+    static int run(CommandSourceStack source, ShopManager shop, CoinManager coins, QuestManager quests) {
 
         Report report = new Report(source);
         ServerLevel level = source.getServer().overworld();
@@ -207,6 +208,13 @@ final class ShopWindowTest {
                 names.colors().contains(color.id()) && names.titles().contains(shopTitle.id())
                         && names.color().isEmpty() && names.title().isEmpty());
 
+        // [삼시세퀘]까지 쌓인 날 — 칭호 줄에 n / 30일(10-10 사용자, 퀘스트 창에서 옮김)
+        boolean noDays = names.questDays() == 0;
+        quests.countFullDay(bot, "2099-03-01");
+        quests.countFullDay(bot, "2099-03-02");
+        report.check("창 내용의 [삼시세퀘] 날 = 퀘스트 기록(처음 0 → 이틀 깨면 2)", noDays
+                && ShopWindow.payload(bot, session, false).questDays() == 2 && quests.fullDays(uuid) == 2);
+
         // ---- /칭호 로 연 창: 이름 꾸미기만 ----
         int namesOnly = ShopWindow.begin(bot, false);
         ShopWindowPayload titleWindow = ShopWindow.payload(bot, namesOnly, true);
@@ -283,6 +291,7 @@ final class ShopWindowTest {
 
         if (a.session() != b.session() || a.open() != b.open() || a.shop() != b.shop() || a.coins() != b.coins()
                 || a.stones() != b.stones() || !a.color().equals(b.color()) || !a.title().equals(b.title())
+                || a.questDays() != b.questDays()
                 || !a.colors().equals(b.colors()) || !a.titles().equals(b.titles()) || !a.buy().equals(b.buy())
                 || a.sell().size() != b.sell().size()) {
             return false;

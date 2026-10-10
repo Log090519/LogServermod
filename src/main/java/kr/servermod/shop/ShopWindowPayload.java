@@ -24,10 +24,11 @@ import java.util.List;
  * @param title  지금 칭호 id(없으면 빈 글자)
  * @param colors 가진 이름 색 id
  * @param titles 가진 칭호 id
+ * @param questDays [삼시세퀘]까지 쌓인 날 — 하루 퀘스트 셋을 다 깬 날(모두 합쳐). 칭호 줄에 n / 30일(10-10 사용자)
  */
 public record ShopWindowPayload(int session, boolean open, boolean shop, long coins, List<SellEntry> sell,
                                 List<BuyEntry> buy, int stones, String color, String title, List<String> colors,
-                                List<String> titles) implements CustomPacketPayload {
+                                List<String> titles, int questDays) implements CustomPacketPayload {
 
     /** 판매 수량 단추. 마지막은 "전부"(가진 만큼). */
     public static final int[] SELL_AMOUNTS = {1, 16, 64, ShopActionPayload.ALL};
@@ -106,6 +107,7 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, long co
         ByteBufCodecs.STRING_UTF8.encode(buf, title);
         writeStrings(buf, colors);
         writeStrings(buf, titles);
+        ByteBufCodecs.VAR_INT.encode(buf, questDays);
     }
 
     private static ShopWindowPayload read(ByteBuf buf) {
@@ -150,8 +152,10 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, long co
         String title = ByteBufCodecs.STRING_UTF8.decode(buf);
         List<String> colors = readStrings(buf);
         List<String> titles = readStrings(buf);
+        int questDays = ByteBufCodecs.VAR_INT.decode(buf);
 
-        return new ShopWindowPayload(session, open, shop, coins, sell, buy, stones, color, title, colors, titles);
+        return new ShopWindowPayload(session, open, shop, coins, sell, buy, stones, color, title, colors, titles,
+                questDays);
     }
 
     private static void writeStrings(ByteBuf buf, List<String> list) {

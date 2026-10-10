@@ -806,6 +806,18 @@ final class DevPreview {
             press(screen, screen.previewTab(1));
             hover(screen.previewRow(2));
         }));
+        // 맨 아래 [삼시세퀘] — 쌓인 날(예시 12일)이 칭호 줄과 말풍선에(10-10)
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "shop_names_progress_row.png", minecraft -> {
+            shop(minecraft).previewScroll(100_000);
+            hover(new int[]{-1, -1});
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "shop_names_progress.png", minecraft -> {
+            ShopScreen screen = shop(minecraft);
+            screen.previewScroll(100_000);
+            int threeQuests = 1 + TitleCatalog.SHOP.size() + TitleCatalog.PASS.size() + TitleCatalog.EVENT.size()
+                    + TitleCatalog.ACHIEVEMENTS.indexOf(TitleCatalog.byId(TitleCatalog.THREE_QUESTS));
+            hover(screen.previewRow(threeQuests));
+        }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "shop_titlecmd.png", minecraft -> {
             hover(new int[]{-1, -1});
             minecraft.gui.setScreen(new ShopScreen(samplePayload(false)));
@@ -1057,7 +1069,7 @@ final class DevPreview {
         List<String> ownedTitles = List.of(TitleCatalog.SHOP.getFirst().id(), TitleCatalog.ACHIEVEMENTS.getFirst().id());
 
         return new ShopWindowPayload(0, true, atShop, 123_456, sell, buy, atShop ? 3 : 0, "",
-                TitleCatalog.SHOP.getFirst().id(), ownedColors, ownedTitles);
+                TitleCatalog.SHOP.getFirst().id(), ownedColors, ownedTitles, 12);
     }
 
     private static void onServer(Minecraft minecraft, Consumer<ServerPlayer> action) {

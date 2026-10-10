@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.ToIntFunction;
 
 /**
  * 전용 상점 창의 서버 쪽 — 창 열기, 누른 것 받기, 누른 뒤 새 값 보내기(10-09 사용자: "새 창 하나로 합치기",
@@ -77,12 +78,16 @@ public final class ShopWindow {
 
     private static ShopManager shop;
 
+    /** [삼시세퀘]까지 쌓인 날({@code QuestManager#fullDays}) — 이름 꾸미기 칭호 줄에 보인다. */
+    private static ToIntFunction<UUID> questDays = uuid -> 0;
+
     private ShopWindow() {
     }
 
     /** 서버가 시작될 때 — 이름 꾸미기 명령({@code /칭호})도 이 창을 열어서 상점을 여기 둔다. */
-    public static void init(ShopManager manager) {
+    public static void init(ShopManager manager, ToIntFunction<UUID> fullDays) {
         shop = manager;
+        questDays = fullDays;
     }
 
     /** 상점 주민 — 우리 모드가 있는 클라이언트면 창을 연다. 못 열면 false(부르는 쪽이 상자 창으로). */
@@ -287,7 +292,8 @@ public final class ShopWindow {
                 atShop ? sellEntries(player) : List.of(),
                 atShop ? buyEntries(player) : List.of(),
                 atShop ? shop.countItems(player, ModItems.ENCHANT_STONE) : 0,
-                color == null ? "" : color.id(), title == null ? "" : title.id(), colors, titles);
+                color == null ? "" : color.id(), title == null ? "" : title.id(), colors, titles,
+                questDays.applyAsInt(player.getUUID()));
     }
 
     /** 판매 품목마다 지금 시세·가진 수·수량 단추별 받을 잎. */

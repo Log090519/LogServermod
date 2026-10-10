@@ -6,6 +6,7 @@ import kr.servermod.name.NameColor;
 import kr.servermod.name.NameStyleManager;
 import kr.servermod.name.Title;
 import kr.servermod.name.TitleCatalog;
+import kr.servermod.quest.QuestManager;
 import kr.servermod.shop.SellLedger;
 import kr.servermod.shop.ShopActionPayload;
 import kr.servermod.shop.ShopCatalog;
@@ -224,6 +225,8 @@ public final class ShopScreen extends Screen {
     private Title title;
     private Set<String> ownedColors = Set.of();
     private Set<String> ownedTitles = Set.of();
+    /** [삼시세퀘]까지 쌓인 날 — 칭호 줄에 n / 30일(10-10 사용자, 퀘스트 창에서 옮겨 왔다). */
+    private int questDays;
 
     /**
      * 책갈피 아이콘 — 창을 열 때 만든다. 클래스가 처음 읽힐 때(게임이 켜지며 {@link #register}) 만들면 아이템 값이 아직 안
@@ -307,6 +310,7 @@ public final class ShopScreen extends Screen {
         title = payload.title().isEmpty() ? null : TitleCatalog.byId(payload.title());
         ownedColors = new HashSet<>(payload.colors());
         ownedTitles = new HashSet<>(payload.titles());
+        questDays = payload.questDays();
 
         if (!atShop) {
             mode = Mode.NAMES;
@@ -592,6 +596,10 @@ public final class ShopScreen extends Screen {
 
             if (owned || each.purchasable()) {
                 row.plate = NameStyleManager.compose(myName(), color, each);
+            } else if (isThreeQuests(each)) {
+                // 쌓인 날을 앞에 — 줄이 좁아 뒤의 획득 방법이 잘려도 진행은 보인다(전부는 말풍선에)
+                row.second = Component.literal("진행 " + questDaysText() + " · 획득 방법: " + each.hint());
+                row.secondColor = C_TEXT;
             } else {
                 row.second = Component.literal("획득 방법: " + each.hint());
                 row.secondColor = C_SUB;
@@ -619,6 +627,9 @@ public final class ShopScreen extends Screen {
             if (each != null && !owned) {
                 tip.add(each.purchasable() ? priceLine(each.price())
                         : Component.literal(row.tag + " 칭호 — 획득 방법: " + each.hint()).withStyle(ChatFormatting.GOLD));
+                if (isThreeQuests(each)) {
+                    tip.add(gray("세 개를 다 깬 날: ").append(Component.literal(questDaysText()).withStyle(ChatFormatting.WHITE)));
+                }
             }
             row.tooltip = tip;
 
@@ -626,6 +637,14 @@ public final class ShopScreen extends Screen {
         }
 
         return list;
+    }
+
+    private static boolean isThreeQuests(Title title) {
+        return title != null && title.id().equals(TitleCatalog.THREE_QUESTS);
+    }
+
+    private String questDaysText() {
+        return Math.min(questDays, QuestManager.TITLE_DAYS) + " / " + QuestManager.TITLE_DAYS + "일";
     }
 
     private static String kindOf(Title title) {
