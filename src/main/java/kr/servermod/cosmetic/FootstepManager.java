@@ -47,7 +47,9 @@ import java.util.UUID;
  * 가로로 안 움직이니 어차피 안 나온다.
  *
  * <p>시즌패스 발도장(10-10 부터 부적 창의 "시즌패스" 줄)은 걷는 방향으로 왼발·오른발을 번갈아 찍는다.
- * 부적을 산 사람이 그 발도장을 받았을 때만(10-10 사용자: 발도장도 부적을 사야 쓴다).
+ * 부적을 산 사람이 그 발도장을 받았을 때만(10-10 사용자: 발도장도 부적을 사야 쓴다). 0.8.1 부터 발도장은 바닥에 눕는
+ * 그림이라 <b>땅을 디딜 때만</b>(공중에 찍으면 허공에 뜬다 — 뛰어서 점프하면 내려앉는 자리에 찍힌다), 그리고
+ * <b>걸음 폭({@link #STRIDE})마다</b> 찍는다(웅크려 걸어도 겹쳐 찍히지 않게).
  */
 public class FootstepManager {
 
@@ -56,6 +58,9 @@ public class FootstepManager {
 
     /** 그 사이에 이만큼(블록) 이상 움직였어야 걸은 것으로 친다. 웅크려 걷기(3틱에 0.2)도 들어간다. */
     private static final double MIN_STEP = 0.1;
+
+    /** 시즌패스 발도장의 걸음 폭(블록) — 걸으면 확인마다(3틱에 약 0.65), 웅크리면 세 번에 한 발. */
+    private static final double STRIDE = 0.55;
 
     private static FootstepManager instance;
 
@@ -78,6 +83,9 @@ public class FootstepManager {
 
     /** 발도장의 다음 발이 왼발인지. 번갈아 찍는다. */
     private final Map<UUID, Boolean> leftFoot = new HashMap<>();
+
+    /** 발도장을 마지막으로 찍은 뒤 걸은 거리. */
+    private final Map<UUID, Double> walked = new HashMap<>();
 
     private MinecraftServer server;
     private int sinceLastCheck;
@@ -115,6 +123,7 @@ public class FootstepManager {
             UUID uuid = handler.getPlayer().getUUID();
             lastPositions.remove(uuid);
             leftFoot.remove(uuid);
+            walked.remove(uuid);
             charms.remove(uuid);
         });
     }
@@ -273,6 +282,11 @@ public class FootstepManager {
 
             if (season != null) {
                 double length = Math.sqrt(dx * dx + dz * dz);
+                double sinceStamp = walked.merge(player.getUUID(), length, Double::sum);
+                if (!player.onGround() || sinceStamp < STRIDE) {
+                    continue;
+                }
+                walked.put(player.getUUID(), 0.0);
                 boolean left = leftFoot.getOrDefault(player.getUUID(), true);
                 leftFoot.put(player.getUUID(), !left);
                 season.stamp(player.level(), now, dx / length, dz / length, left);

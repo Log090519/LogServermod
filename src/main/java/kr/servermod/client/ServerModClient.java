@@ -37,6 +37,15 @@ public class ServerModClient implements ClientModInitializer {
 
         // 비눗방울 막대가 뿌리는 파티클을 어떻게 그릴지
         ParticleProviderRegistry.getInstance().register(ModParticles.SOAP_BUBBLE, SoapBubbleParticle.Provider::new);
+        // 시즌패스 발도장 — 바닥에 눕는 발자국 그림(10-11). 크기는 반 너비(블록): 장화가 가장 크고 여우 발이 가장 작다
+        ParticleProviderRegistry.getInstance().register(ModParticles.FOOTPRINT_SNOW_BOOT,
+                sprites -> new FootprintParticle.Provider(sprites, 0.2f));
+        ParticleProviderRegistry.getInstance().register(ModParticles.FOOTPRINT_FOX_PAW,
+                sprites -> new FootprintParticle.Provider(sprites, 0.11f));
+        ParticleProviderRegistry.getInstance().register(ModParticles.FOOTPRINT_PENGUIN,
+                sprites -> new FootprintParticle.Provider(sprites, 0.135f));
+        ParticleProviderRegistry.getInstance().register(ModParticles.FOOTPRINT_REINDEER,
+                sprites -> new FootprintParticle.Provider(sprites, 0.135f));
 
         // 시즌패스 등 날개 — 플레이어를 그릴 때 등에 얹는다. 누가 무슨 날개인지는 서버가 알려 준다
         ModelLayerRegistry.registerModelLayer(WingsModel.LAYER, WingsModel::createLayer);

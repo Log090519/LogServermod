@@ -25,7 +25,22 @@ public final class ModParticles {
             Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "soap_bubble"),
             FabricParticleTypes.simple());
 
+    /**
+     * 시즌패스 발도장 — 바닥에 납작하게 붙는 발자국 그림(10-11 사용자: 먼지 알갱이 발도장이 "퀄리티가 개판").
+     * 종류마다 그림이 달라 넷이다. 서버는 수를 0 으로 보내 속도 칸에 걷는 방향 · 왼발을 싣는다({@code WinterFootstep#stamp}),
+     * 그리는 쪽은 {@code kr.servermod.client.FootprintParticle}.
+     */
+    public static final SimpleParticleType FOOTPRINT_SNOW_BOOT = footprint("snow_boot");
+    public static final SimpleParticleType FOOTPRINT_FOX_PAW = footprint("fox_paw");
+    public static final SimpleParticleType FOOTPRINT_PENGUIN = footprint("penguin");
+    public static final SimpleParticleType FOOTPRINT_REINDEER = footprint("reindeer");
+
     private ModParticles() {
+    }
+
+    private static SimpleParticleType footprint(String id) {
+        return Registry.register(BuiltInRegistries.PARTICLE_TYPE,
+                Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "footprint_" + id), FabricParticleTypes.simple());
     }
 
     /** 정적 필드 초기화를 강제해 등록을 일으킨다. */

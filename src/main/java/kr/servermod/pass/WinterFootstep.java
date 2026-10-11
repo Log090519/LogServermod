@@ -1,6 +1,7 @@
 package kr.servermod.pass;
 
-import net.minecraft.core.particles.DustParticleOptions;
+import kr.servermod.cosmetic.ModParticles;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -14,47 +15,40 @@ import net.minecraft.world.phys.Vec3;
  * 10-10 부터는 따로 켜지 않고 <b>발자국 부적</b>의 "시즌패스" 줄에서 고른다(사용자: "시즌패스 발도장은 발자국 부적에 합류").
  * 부적을 산 사람 중에서도 받은 사람만 찍힌다({@code FootstepManager}).
  *
- * <p>모양은 발 하나 기준 점들이다. x 는 오른쪽, z 는 앞(블록 단위). 걷는 방향으로 돌려서 찍는다.
- * 점 하나가 먼지 한 알이라 여섯~여덟 알이면 모양이 읽힌다.
+ * <p>10-11 사용자: "돈 주고 쓰기 너무하다 싶을 정도로 퀄리티가 개판" — 먼지 알갱이 6~8개로 모양을 흉내 내던 것을
+ * <b>바닥에 납작하게 붙는 발자국 그림</b>({@link ModParticles} 의 FOOTPRINT_*, 그림 {@code tools/footprint/draw.py})으로
+ * 바꿨다. 한 발이 그림 한 장이고, 걷는 방향으로 돌아가고, 왼발은 좌우를 뒤집어 그린다. 5초 뒤 옅어지며 사라진다.
  *
  * <p>{@link #id} 는 DB 에 저장된다. 배포한 뒤로는 바꾸지 말 것.
  */
 public enum WinterFootstep implements WinterCosmetic {
 
-    /** 둥근 앞창 + 굽. */
-    SNOW_BOOT("snow_boot", "눈 장화 자국", Items.LEATHER_BOOTS, 0xFFFFFF, new double[][]{
-            {0, 0.11}, {-0.05, 0.07}, {0.05, 0.07}, {-0.055, 0.01}, {0.055, 0.01},
-            {-0.04, -0.11}, {0.04, -0.11}, {0, -0.14}}),
+    /** 두툼한 겨울 장화 밑창 — 둥근 앞코 · 따로 찍힌 굽 · 갈매기 무늬 돌기. */
+    SNOW_BOOT("snow_boot", "눈 장화 자국", Items.LEATHER_BOOTS),
 
-    /** 발바닥 패드 하나 + 발가락 넷. */
-    FOX_PAW("fox_paw", "북극여우 발바닥", Items.SWEET_BERRIES, 0xFFB0C8, new double[][]{
-            {0, -0.05}, {-0.045, -0.07}, {0.045, -0.07},
-            {-0.085, 0.04}, {-0.03, 0.09}, {0.03, 0.09}, {0.085, 0.04}}),
+    /** 분홍 젤리 — 아래가 오목한 큰 발바닥 + 발가락 넷 + 작은 발톱. */
+    FOX_PAW("fox_paw", "북극여우 발바닥", Items.SWEET_BERRIES),
 
-    /** 앞으로 벌어진 발가락 셋. */
-    PENGUIN("penguin", "펭귄 발", Items.COD, 0xFF9A2E, new double[][]{
-            {0, -0.07}, {-0.035, 0.0}, {-0.075, 0.07}, {0, 0.02}, {0, 0.1}, {0.035, 0.0}, {0.075, 0.07}}),
+    /** 주황 물갈퀴 — 앞으로 벌어진 발가락 셋 사이에 막, 끝에 검은 발톱. */
+    PENGUIN("penguin", "펭귄 발", Items.COD),
 
-    /** 둘로 갈라진 굽 — 마주 보는 초승달 두 개. */
-    REINDEER("reindeer", "순록 발굽", Items.DEAD_BUSH, 0x8B5A2B, new double[][]{
-            {-0.035, 0.07}, {-0.065, 0.0}, {-0.04, -0.07},
-            {0.035, 0.07}, {0.065, 0.0}, {0.04, -0.07}});
+    /** 둘로 갈라진 굽 — 마주 보는 반달 둘 + 뒤쪽 며느리발톱. */
+    REINDEER("reindeer", "순록 발굽", Items.DEAD_BUSH);
 
     /** 왼발·오른발이 몸 가운데서 떨어진 거리. */
     private static final double SIDE = 0.13;
 
+    /** 바닥에서 띄우는 높이 — 바닥과 겹쳐 깜박이지 않게. */
+    private static final double LIFT = 0.012;
+
     private final String id;
     private final String displayName;
     private final Item icon;
-    private final DustParticleOptions dust;
-    private final double[][] shape;
 
-    WinterFootstep(String id, String displayName, Item icon, int color, double[][] shape) {
+    WinterFootstep(String id, String displayName, Item icon) {
         this.id = id;
         this.displayName = displayName;
         this.icon = icon;
-        this.dust = new DustParticleOptions(color, 0.7f);
-        this.shape = shape;
     }
 
     @Override
@@ -72,33 +66,43 @@ public enum WinterFootstep implements WinterCosmetic {
         return icon;
     }
 
+    /** 이 발도장의 그림(파티클 종류). */
+    public SimpleParticleType particle() {
+        return switch (this) {
+            case SNOW_BOOT -> ModParticles.FOOTPRINT_SNOW_BOOT;
+            case FOX_PAW -> ModParticles.FOOTPRINT_FOX_PAW;
+            case PENGUIN -> ModParticles.FOOTPRINT_PENGUIN;
+            case REINDEER -> ModParticles.FOOTPRINT_REINDEER;
+        };
+    }
+
     /**
-     * 발 하나를 찍는다.
+     * 발 하나를 찍는다 — 바닥에 눕는 그림 한 장. 수를 0 으로 보내면 클라이언트에 속도 칸이 그대로 가므로 걷는 방향과
+     * 왼발(y 가 -1)을 거기 싣는다({@code client/FootprintParticle}).
      *
+     * @param feet      발이 닿은 바닥(사람 위치)
      * @param dirX,dirZ 걷는 방향(길이 1)
      * @param left      왼발이면 true
      */
     public void stamp(ServerLevel level, Vec3 feet, double dirX, double dirZ, boolean left) {
 
         // 오른쪽 = 앞을 시계 방향으로 90도. 마크 좌표에서 앞이 (0, 1) 이면 오른쪽은 (-1, 0)
-        double rightX = -dirZ;
-        double rightZ = dirX;
         double side = left ? -SIDE : SIDE;
-        double y = feet.y + 0.03;
-
-        for (double[] point : shape) {
-            double x = (left ? -point[0] : point[0]) + side;
-            double z = point[1];
-            level.sendParticles(dust, feet.x + rightX * x + dirX * z, y, feet.z + rightZ * x + dirZ * z,
-                    1, 0, 0, 0, 0);
-        }
+        level.sendParticles(particle(), feet.x - dirZ * side, feet.y + LIFT, feet.z + dirX * side,
+                0, dirX, left ? -1 : 1, dirZ, 1);
     }
 
-    /** 앞으로 걸어가는 네 걸음. */
+    /** 앞(남쪽)으로 걸어가는 네 걸음. */
     @Override
     public void preview(ServerLevel level, Vec3 feet) {
+        preview(level, feet, 0, 1);
+    }
+
+    /** 바라보는 쪽으로 걸어가는 네 걸음 — 발자국 창에서 고를 때. */
+    public void preview(ServerLevel level, Vec3 feet, double dirX, double dirZ) {
         for (int step = 0; step < 4; step++) {
-            stamp(level, feet.add(0, 0, 0.6 + step * 0.45), 0, 1, step % 2 == 0);
+            double ahead = 0.8 + step * 0.55;
+            stamp(level, feet.add(dirX * ahead, 0, dirZ * ahead), dirX, dirZ, step % 2 == 0);
         }
     }
 

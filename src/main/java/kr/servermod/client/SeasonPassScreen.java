@@ -14,6 +14,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -454,7 +455,13 @@ public final class SeasonPassScreen extends Screen {
             g.fill(c[0] + 1, c[1] + c[3] - 2, c[0] + c[2] - 1, c[1] + c[3] - 1, blink ? C_GOLD : C_GOLD_EDGE);
         }
 
-        g.item(new ItemStack(reward(tier, paid).icon()), c[0] + (c[2] - 16) / 2, c[1] + (c[3] - 16) / 2);
+        // 발도장은 아이템 대신 바닥에 찍히는 그 발자국 그림
+        if (reward(tier, paid) instanceof PassReward.Effect effect && effect.kind() == WinterCosmetics.Kind.FOOTSTEP) {
+            g.blitSprite(RenderPipelines.GUI_TEXTURED, FootstepScreen.footprintSprite(effect.id()),
+                    c[0] + (c[2] - 16) / 2, c[1] + (c[3] - 16) / 2, 16, 16);
+        } else {
+            g.item(new ItemStack(reward(tier, paid).icon()), c[0] + (c[2] - 16) / 2, c[1] + (c[3] - 16) / 2);
+        }
 
         if (slot != Slot.CLAIMABLE) {
             g.fill(c[0] + 1, c[1] + 1, c[0] + c[2] - 1, c[1] + c[3] - 1, C_FADE);

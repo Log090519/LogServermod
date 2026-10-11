@@ -1,5 +1,6 @@
 package kr.servermod.client;
 
+import kr.servermod.ServerMod;
 import kr.servermod.cosmetic.FootstepActionPayload;
 import kr.servermod.cosmetic.FootstepEffect;
 import kr.servermod.cosmetic.FootstepWindowPayload;
@@ -13,7 +14,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -149,6 +152,11 @@ public final class FootstepScreen extends Screen {
         return SeasonPass.tierOf(WinterCosmetics.Kind.FOOTSTEP, step);
     }
 
+    /** 시즌패스 발도장의 실제 발자국 그림(GUI 칸) — 바닥에 찍히는 그림과 같다({@code tools/footprint/draw.py}). */
+    static Identifier footprintSprite(String id) {
+        return Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "footprint/" + id);
+    }
+
     // =========================
     // 그리기
     // =========================
@@ -171,7 +179,7 @@ public final class FootstepScreen extends Screen {
         FootstepEffect[] effects = FootstepEffect.values();
         for (int i = 0; i < effects.length; i++) {
             int[] c = shapeCard(i);
-            drawCard(g, c, new ItemStack(effects[i].icon()), effects[i].displayName(), null,
+            drawCard(g, c, new ItemStack(effects[i].icon()), null, effects[i].displayName(), null,
                     effects[i].id().equals(selected), !owned, inside(mouseX, mouseY, c[0], c[1], c[2], c[3]));
         }
 
@@ -180,7 +188,7 @@ public final class FootstepScreen extends Screen {
         for (int i = 0; i < steps.length; i++) {
             int[] c = seasonCard(i);
             boolean have = ownsSeason(i);
-            drawCard(g, c, new ItemStack(steps[i].icon()), steps[i].displayName(),
+            drawCard(g, c, null, footprintSprite(steps[i].id()), steps[i].displayName(),
                     have ? null : tier(steps[i]) + "단계 (유료)", steps[i].id().equals(selected), !have || !owned,
                     inside(mouseX, mouseY, c[0], c[1], c[2], c[3]));
         }
@@ -218,13 +226,20 @@ public final class FootstepScreen extends Screen {
         g.text(font, label, textX, t[1] + 3, on ? C_WHITE : C_OFF_TEXT, false);
     }
 
-    /** 모양 한 칸 — 아이콘 · 이름. 고른 것은 노란 바탕, 못 쓰는 것은 흐리게(lockLabel 이 있으면 이름 대신). */
-    private void drawCard(GuiGraphicsExtractor g, int[] c, ItemStack icon, String name, String lockLabel,
-                          boolean chosen, boolean locked, boolean hover) {
+    /**
+     * 모양 한 칸 — 아이콘(아이템, 시즌패스 발도장은 발자국 그림) · 이름. 고른 것은 노란 바탕, 못 쓰는 것은 흐리게
+     * (lockLabel 이 있으면 이름 대신).
+     */
+    private void drawCard(GuiGraphicsExtractor g, int[] c, ItemStack icon, Identifier sprite, String name,
+                          String lockLabel, boolean chosen, boolean locked, boolean hover) {
 
         int fill = chosen ? C_SELECT : hover && !locked ? C_CARD_HOVER : C_CARD;
         box(g, c[0], c[1], c[2], c[3], 2, fill, chosen ? C_OUTLINE : C_CARD_EDGE);
-        g.item(icon, c[0] + (c[2] - 16) / 2, c[1] + 4);
+        if (sprite != null) {
+            g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, c[0] + (c[2] - 16) / 2, c[1] + 4, 16, 16);
+        } else {
+            g.item(icon, c[0] + (c[2] - 16) / 2, c[1] + 4);
+        }
 
         if (locked) {
             g.fill(c[0] + 1, c[1] + 1, c[0] + c[2] - 1, c[1] + 21, C_FADE);

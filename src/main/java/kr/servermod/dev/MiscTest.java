@@ -14,6 +14,9 @@ import kr.servermod.gui.ChestGui;
 import kr.servermod.npc.NpcManager;
 import kr.servermod.npc.NpcPosition;
 import kr.servermod.npc.NpcType;
+import kr.servermod.pass.SeasonPassManager;
+import kr.servermod.pass.WinterCosmetics;
+import kr.servermod.pass.WinterFootstep;
 import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.commands.CommandSourceStack;
@@ -224,6 +227,48 @@ final class MiscTest {
         }
 
         return report.finish("발자국 해금(진짜 접속)");
+    }
+
+    /**
+     * 진짜 접속 시험 {@code footprintlive} 용 — 접속한 사람에게 발자국 · 눈 장화 발도장을 주고, 하늘에 돌길(남쪽으로 25칸)을
+     * 깔아 그 위 남쪽을 보게 세운다. 클라이언트가 걸어 보고 바닥에 찍힌 발자국 그림을 센다. 정품 인증 서버(진짜 서버)에서는
+     * 하지 않는다 — 진짜 사람의 발자국을 바꾸고 하늘에 블록을 깐다.
+     */
+    static int footprintForPlayers(CommandSourceStack source, SeasonPassManager pass) {
+
+        Report report = new Report(source);
+
+        if (source.getServer().usesAuthentication()) {
+            report.check("정품 인증 서버에서는 하지 않는다(진짜 사람의 발자국을 바꾸므로)", false);
+            return report.finish("시즌패스 발도장 주기");
+        }
+
+        for (ServerPlayer player : source.getServer().getPlayerList().getPlayers()) {
+
+            if (player instanceof FakePlayer) {
+                continue;
+            }
+
+            ServerLevel level = player.level();
+            BlockPos start = BlockPos.containing(player.getX(), 220, player.getZ());
+            for (int dz = -1; dz <= 25; dz++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    level.setBlockAndUpdate(start.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+                    for (int dy = 0; dy <= 2; dy++) {
+                        level.setBlockAndUpdate(start.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                    }
+                }
+            }
+            player.connection.teleport(start.getX() + 0.5, start.getY(), start.getZ() + 0.5, 0f, 30f);
+
+            FootstepManager.unlock(player);
+            pass.cosmetics().unlock(player, WinterCosmetics.Kind.FOOTSTEP, WinterFootstep.SNOW_BOOT.id());
+            report.check(player.getName().getString() + " 에게 발자국 · 눈 장화 발도장(돌길 위)",
+                    FootstepManager.get().setSeasonStep(player, WinterFootstep.SNOW_BOOT)
+                            && FootstepManager.get().seasonFor(player) == WinterFootstep.SNOW_BOOT);
+        }
+
+        return report.finish("시즌패스 발도장 주기");
     }
 
     private static void footstepCharm(Report report, ServerLevel level, CoinManager coins, BlockPos base) {
