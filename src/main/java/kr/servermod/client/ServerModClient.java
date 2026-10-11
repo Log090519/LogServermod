@@ -54,6 +54,8 @@ public class ServerModClient implements ClientModInitializer {
         FootstepScreen.register();
         // 경매 창(경매장 · 경매 등록) — 부지 관리 창의 단추를 누르면 서버가 연다(10-11)
         AuctionScreen.register();
+        // 특별 마법 부여 창 — 보조 손 강화석으로 마법부여대를 누르면 서버가 연다(10-11)
+        EnchantScreen.register();
         // 인벤토리 화면 위에 내 잎(서버가 알려 준 값, 우리 서버에서만)
         CoinsHud.register();
         // 전용 상점 창 — 상점 주민을 누르면 서버가 연다(10-09, /칭호 는 10-11 부터 관리자만)

@@ -4,6 +4,7 @@ import kr.servermod.ServerMod;
 import kr.servermod.cosmetic.FootstepEffect;
 import kr.servermod.cosmetic.FootstepWindowPayload;
 import kr.servermod.plot.AuctionWindowPayload;
+import kr.servermod.enchant.EnchantWindowPayload;
 import kr.servermod.ranking.RankingBoard;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.quest.QuestWindowPayload;
@@ -151,6 +152,8 @@ final class DevPreview {
             footstepSteps();
         } else if (MODE.equals("auction")) {
             auctionSteps();
+        } else if (MODE.equals("enchant")) {
+            enchantSteps();
         } else if (MODE.equals("tree")) {
             treeSteps();
         } else if (MODE.equals("head")) {
@@ -177,6 +180,9 @@ final class DevPreview {
             return;
         } else if (MODE.equals("auctionlive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::auctionLive);
+            return;
+        } else if (MODE.equals("enchantlive")) {
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::enchantLive);
             return;
         } else if (MODE.equals("held")) {
             heldSteps();
@@ -1452,6 +1458,111 @@ final class DevPreview {
             hover(new int[]{-1, -1});
             minecraft.gui.setScreen(null);
         }));
+    }
+
+    // =========================
+    // 특별 마법 부여 창(10-11)
+    // =========================
+
+    private static void enchantSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft,
+                player -> player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE)))));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "enchant_window.png", minecraft -> {
+            minecraft.gui.setScreen(new EnchantScreen(sampleEnchant(30, 2, 1, 2, 1, "", 0, 0)));
+            hover(enchant(minecraft).previewBook(1));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "enchant_result.png", minecraft -> {
+            enchant(minecraft).update(sampleEnchant(20, 2, 0, 1, 1, "vein_mining", 2, 1));
+            hover(new int[]{0, 0});
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "enchant_blocked.png", minecraft -> {
+            EnchantScreen screen = enchant(minecraft);
+            screen.update(sampleEnchant(4, 0, 0, 0, 1, "vein_mining", 2, 0));
+            hover(screen.previewBook(0));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "enchant_catalog.png", minecraft -> {
+            EnchantScreen screen = enchant(minecraft);
+            pressAt(screen, screen.previewCatalog());
+            hover(screen.previewEnchantLine(1, 1));
+        }));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hover(new int[]{-1, -1});
+            minecraft.gui.setScreen(null);
+        }));
+    }
+
+    private static EnchantScreen enchant(Minecraft minecraft) {
+        return (EnchantScreen) minecraft.gui.screen();
+    }
+
+    private static EnchantWindowPayload sampleEnchant(int levels, int raw, int processed, int next, int category,
+                                                      String current, int currentLevel, int result) {
+        return new EnchantWindowPayload(5, true, levels, 10, raw, processed, next, category, current, currentLevel,
+                result);
+    }
+
+    /**
+     * 특별 마법 부여 창 진짜 접속 시험(10-11) — 서버 콘솔 {@code selftest enchantopen} 이 검·가공된 강화석 2·레벨 30을 주고 창을
+     * 열면: 창 내용(검 · 강화석 2 · 레벨 30) → 물음표 책 → 특별 인챈트가 깃들고 강화석 하나·레벨 10을 씀(창은 그대로) →
+     * 특별 인챈트 목록으로 바뀌는지. 결과는 로그 {@code [enchantlive]}.
+     */
+    private static void enchantLive(Minecraft minecraft) {
+
+        if (minecraft.player == null) {
+            return;
+        }
+
+        minecraft.gui.toastManager().clear();
+        liveTicks++;
+        EnchantScreen screen = minecraft.gui.screen() instanceof EnchantScreen open ? open : null;
+
+        switch (livePhase) {
+            case 0 -> {
+                if (screen != null) {
+                    nextLive();
+                } else if (liveTicks > 20 * 180) {
+                    enchantLog(false, "3분 안에 특별 마법 부여 창이 안 열림");
+                    minecraft.stop();
+                }
+            }
+            case 1 -> {
+                if (liveTicks == 20 && screen != null) {
+                    shot(minecraft, "live_enchant_open.png");
+                    liveHeld = screen.previewStones();
+                    enchantLog(screen.previewCategory() == 0 && liveHeld == 2 && screen.previewLevels() == 30,
+                            "서버가 연 창: 종류 " + screen.previewCategory() + " · 강화석 " + liveHeld + " · 레벨 "
+                                    + screen.previewLevels());
+                    pressAt(screen, screen.previewBook(1));
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                if (liveTicks == 30 && screen != null) {
+                    shot(minecraft, "live_enchant_result.png");
+                    enchantLog(screen.previewResult() == 1 && !screen.previewCurrent().isEmpty()
+                                    && screen.previewStones() == liveHeld - 1 && screen.previewLevels() == 20,
+                            "물음표 책 → " + screen.previewCurrent() + " 이(가) 깃들고 강화석 · 레벨을 씀(창은 그대로)");
+                    pressAt(screen, screen.previewCatalog());
+                    nextLive();
+                }
+            }
+            case 3 -> {
+                if (liveTicks == 20) {
+                    enchantLog(screen != null && screen.previewCatalogShown(), "특별 인챈트 목록으로 바뀜");
+                    minecraft.gui.setScreen(null);
+                    ServerMod.LOGGER.info("[enchantlive] 끝");
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void enchantLog(boolean ok, String text) {
+        ServerMod.LOGGER.info("[enchantlive] {} {}", ok ? "PASS" : "FAIL", text);
     }
 
     private static AuctionScreen auction(Minecraft minecraft) {

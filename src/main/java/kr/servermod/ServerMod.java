@@ -10,6 +10,9 @@ import kr.servermod.event.TraderEventCommand;
 import kr.servermod.consumable.ReturnScrollManager;
 import kr.servermod.cosmetic.FootstepManager;
 import kr.servermod.cosmetic.FootstepActionPayload;
+import kr.servermod.enchant.EnchantActionPayload;
+import kr.servermod.enchant.EnchantWindow;
+import kr.servermod.enchant.EnchantWindowPayload;
 import kr.servermod.cosmetic.FootstepOwnedPayload;
 import kr.servermod.cosmetic.FootstepWindow;
 import kr.servermod.cosmetic.FootstepWindowPayload;
@@ -149,6 +152,9 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(ReinforceActionPayload.TYPE, ReinforceActionPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PlotWindowPayload.TYPE, PlotWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(PlotActionPayload.TYPE, PlotActionPayload.CODEC);
+        // 특별 마법 부여 창(10-11)
+        PayloadTypeRegistry.clientboundPlay().register(EnchantWindowPayload.TYPE, EnchantWindowPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(EnchantActionPayload.TYPE, EnchantActionPayload.CODEC);
         // 경매 창(경매장 · 경매 등록, 10-11)
         PayloadTypeRegistry.clientboundPlay().register(AuctionWindowPayload.TYPE, AuctionWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AuctionActionPayload.TYPE, AuctionActionPayload.CODEC);
@@ -296,6 +302,11 @@ public class ServerMod implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(PlotActionPayload.TYPE,
                 (payload, context) -> PlotWindow.handle(context.player(), payload));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PlotWindow.forget(handler.getPlayer()));
+        // 특별 마법 부여 창(10-11) — 보조 손 강화석으로 마법부여대를 누르면 연다
+        EnchantWindow.init(enchantManager);
+        ServerPlayNetworking.registerGlobalReceiver(EnchantActionPayload.TYPE,
+                (payload, context) -> EnchantWindow.handle(context.player(), payload));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> EnchantWindow.forget(handler.getPlayer()));
         // 경매 창(10-11) — 부지 관리 창의 "경매장"·"경매 등록"이 연다
         AuctionWindow.init(plotManager, auctionManager, coinManager);
         ServerPlayNetworking.registerGlobalReceiver(AuctionActionPayload.TYPE,

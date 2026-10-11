@@ -67,7 +67,10 @@ public class EnchantManager {
                 return InteractionResult.PASS;
             }
 
-            EnchantGui.open(serverPlayer, this);
+            // 우리 모드가 있으면 직접 그린 새 창(10-11), 아니면 예전 상자 창
+            if (!EnchantWindow.open(serverPlayer)) {
+                EnchantGui.open(serverPlayer, this);
+            }
 
             return InteractionResult.SUCCESS;
         });

@@ -134,29 +134,42 @@ public final class EnchantGui {
                 return;
             }
 
-            switch (manager.attempt(player)) {
-
-                case SUCCESS -> {
-                    Sounds.enchant(player);
-                    tell(player, "알 수 없는 힘이 도구에 깃들었습니다...!",
-                            ChatFormatting.LIGHT_PURPLE);
-                    player.closeContainer();
-                }
-
-                case NOT_A_TOOL -> tell(player,
-                        "주손에 곡괭이, 검, 도끼, 괭이를 들어야 합니다.", ChatFormatting.RED);
-
-                case NOT_ENOUGH_LEVELS -> tell(player,
-                        "경험치 레벨이 부족합니다. (필요: " + EnchantManager.LEVEL_COST + ")",
-                        ChatFormatting.RED);
-
-                case NO_STONE -> tell(player, "강화석이 없습니다.", ChatFormatting.RED);
-
-                case NOT_READY -> tell(player,
-                        "마법부여를 준비하지 못했습니다. 관리자에게 문의해주세요.",
-                        ChatFormatting.RED);
+            if (attempt(player, manager) == EnchantManager.EnchantResult.SUCCESS) {
+                player.closeContainer();
             }
         }
+    }
+
+    /**
+     * 부여 — 상자 창과 새 창({@link EnchantWindow})이 같이 쓴다(안내·소리까지 같게). 셋 중 무엇을 눌렀든 같다.
+     * 상자 창은 성공하면 닫고, 새 창은 열어 둔 채 무엇이 깃들었는지 보여 준다.
+     */
+    static EnchantManager.EnchantResult attempt(ServerPlayer player, EnchantManager manager) {
+
+        EnchantManager.EnchantResult result = manager.attempt(player);
+
+        switch (result) {
+
+            case SUCCESS -> {
+                Sounds.enchant(player);
+                tell(player, "알 수 없는 힘이 도구에 깃들었습니다...!", ChatFormatting.LIGHT_PURPLE);
+            }
+
+            case NOT_A_TOOL -> tell(player,
+                    "주손에 곡괭이, 검, 도끼, 괭이를 들어야 합니다.", ChatFormatting.RED);
+
+            case NOT_ENOUGH_LEVELS -> tell(player,
+                    "경험치 레벨이 부족합니다. (필요: " + EnchantManager.LEVEL_COST + ")",
+                    ChatFormatting.RED);
+
+            case NO_STONE -> tell(player, "강화석이 없습니다.", ChatFormatting.RED);
+
+            case NOT_READY -> tell(player,
+                    "마법부여를 준비하지 못했습니다. 관리자에게 문의해주세요.",
+                    ChatFormatting.RED);
+        }
+
+        return result;
     }
 
     // =========================

@@ -1,0 +1,478 @@
+package kr.servermod.client;
+
+import kr.servermod.enchant.EnchantActionPayload;
+import kr.servermod.enchant.EnchantManager;
+import kr.servermod.enchant.EnchantWindowPayload;
+import kr.servermod.enchant.ModItems;
+import kr.servermod.enchant.SpecialEnchant;
+import kr.servermod.enchant.ToolCategory;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+import java.util.List;
+
+import static kr.servermod.client.LeafUi.*;
+
+/**
+ * 특별 마법 부여 창 — 보조 손에 강화석을 들고 마법부여대를 누르면 열린다(10-11 사용자: "인챈트 GUI 변경").
+ *
+ * <pre>
+ *   [특별 마법 부여                              레벨 · 강화석]
+ *   [ 주 손 도구 ][  ??? ][  ??? ][  ??? ]     ← 물음표 책 셋(무엇을 골라도 결과는 같다)
+ *   [ 지금 붙은 힘 ]
+ *   [강화석 1개 + 경험치 레벨 10 · 가공된 강화석일수록 …         ]
+ *   [(덮어씌워져요) / (방금 깃든 힘)                              ]
+ *   [(특별 인챈트 목록)                                          ]
+ * </pre>
+ *
+ * <p>값은 서버가 보낸다({@link EnchantWindowPayload}) — 누를 때마다 새 값이 오면 그 자리에서 바꿔 그린다. 상자 창과 달리
+ * 성공해도 닫지 않고 무엇이 깃들었는지 보여 준다. "특별 인챈트 목록"은 같은 창에서 도구 종류별 목록으로 바뀐다(설명은 말풍선).
+ * 모양 확인은 {@link DevPreview} 의 {@code enchant}, 진짜 접속은 {@code enchantlive}.
+ */
+public final class EnchantScreen extends Screen {
+
+    // =========================
+    // 크기 (GUI 픽셀)
+    // =========================
+
+    private static final int W = 300;
+    private static final int H = 194;
+    private static final int HEADER = 24;
+    private static final int PAD = 7;
+    private static final int TOOL_W = 96;
+    private static final int BODY_H = 100;
+    private static final int GAP = 6;
+
+    private static final int C_MAGIC = 0xFF9B59D0;
+    private static final int C_SELECT = 0xFFFFF4B0;
+
+    private int session;
+    private int levels;
+    private int cost;
+    private int raw;
+    private int processed;
+    private int nextStone;
+    private int category;
+    private String current = "";
+    private int currentLevel;
+    private int result;
+
+    /** 목록 보기인지. */
+    private boolean catalog;
+    /** 마지막에 누른 책(결과가 올 때까지 표시). */
+    private int picked = -1;
+
+    private int left;
+    private int top;
+
+    EnchantScreen(EnchantWindowPayload payload) {
+        super(Component.literal("특별 마법 부여"));
+        apply(payload);
+    }
+
+    /** 서버가 보낸 창 내용을 받는다 — 새 창을 열거나, 열려 있는 창을 바꾼다. */
+    static void register() {
+        ClientPlayNetworking.registerGlobalReceiver(EnchantWindowPayload.TYPE, (payload, context) -> {
+
+            Minecraft minecraft = Minecraft.getInstance();
+
+            if (minecraft.gui.screen() instanceof EnchantScreen open
+                    && (payload.open() || open.session == payload.session())) {
+                open.update(payload);
+            } else if (payload.open()) {
+                minecraft.gui.setScreen(new EnchantScreen(payload));
+            }
+        });
+    }
+
+    void update(EnchantWindowPayload payload) {
+        apply(payload);
+        if (payload.result() != EnchantWindowPayload.NO_RESULT) {
+            picked = -1;
+        }
+    }
+
+    private void apply(EnchantWindowPayload payload) {
+        session = payload.session();
+        levels = payload.levels();
+        cost = payload.cost();
+        raw = payload.raw();
+        processed = payload.processed();
+        nextStone = payload.nextStone();
+        category = payload.category();
+        current = payload.current();
+        currentLevel = payload.currentLevel();
+        result = payload.result();
+    }
+
+    @Override
+    protected void init() {
+        left = (width - W) / 2;
+        top = (height - H) / 2;
+    }
+
+    // =========================
+    // 자리
+    // =========================
+
+    private int bodyY() {
+        return top + HEADER + 6;
+    }
+
+    private int[] book(int index) {
+        int x0 = left + PAD + TOOL_W + GAP;
+        int w = (W - PAD - (PAD + TOOL_W + GAP) - GAP * 2) / 3;
+        return new int[]{x0 + index * (w + GAP), bodyY(), w, BODY_H};
+    }
+
+    private int infoY() {
+        return bodyY() + BODY_H + 7;
+    }
+
+    private int[] catalogButton() {
+        return new int[]{left + PAD, top + H - PAD - 14, 96, 14};
+    }
+
+    /** 목록 보기의 도구 종류 칸. */
+    private int[] categoryCard(int index) {
+        int w = (W - PAD * 2 - GAP * 3) / 4;
+        return new int[]{left + PAD + index * (w + GAP), bodyY(), w, BODY_H + 14};
+    }
+
+    /** 목록 보기에서 종류 칸 안 특별 인챈트 한 줄. */
+    private int[] enchantLine(int categoryIndex, int line) {
+        int[] c = categoryCard(categoryIndex);
+        return new int[]{c[0] + 3, c[1] + 40 + line * 22, c[2] - 6, 20};
+    }
+
+    /** 부여를 지금 누를 수 있는지 — 안 되면 이유, 되면 null. */
+    private String blocker() {
+        if (category < 0) {
+            return "주손에 곡괭이, 검, 도끼, 괭이를 들어야 해요";
+        }
+        if (levels < cost) {
+            return String.format("경험치 레벨이 %d 모자라요", cost - levels);
+        }
+        if (nextStone == 0) {
+            return "강화석이 없어요";
+        }
+        return null;
+    }
+
+    private static Item categoryIcon(ToolCategory category) {
+        return switch (category) {
+            case SWORD -> Items.IRON_SWORD;
+            case PICKAXE -> Items.IRON_PICKAXE;
+            case AXE -> Items.IRON_AXE;
+            case HOE -> Items.IRON_HOE;
+        };
+    }
+
+    // =========================
+    // 그리기
+    // =========================
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
+
+        if (previewMouseX >= 0) {
+            mouseX = previewMouseX;
+            mouseY = previewMouseY;
+        }
+
+        panel(g, left, top, W, H, HEADER, PAD);
+        g.text(font, catalog ? "특별 인챈트 목록" : "특별 마법 부여", left + PAD + 2, top + 8, C_TEXT, false);
+        drawHeaderCounts(g);
+
+        if (catalog) {
+            drawCatalog(g, mouseX, mouseY);
+        } else {
+            drawTool(g);
+            drawBooks(g, mouseX, mouseY);
+            drawInfo(g);
+        }
+
+        int[] b = catalogButton();
+        drawButton(g, font, b[0], b[1], b[2], b[3], catalog ? "돌아가기" : "특별 인챈트 목록", BUTTON_ON,
+                inside(mouseX, mouseY, b[0], b[1], b[2], b[3]));
+
+        tooltips(g, mouseX, mouseY);
+    }
+
+    /** 머리 오른쪽 — 가진 경험치 레벨과 강화석(다음에 쓸 것의 그림). */
+    private void drawHeaderCounts(GuiGraphicsExtractor g) {
+
+        String lv = String.valueOf(levels);
+        int x = left + W - PAD - font.width(lv);
+        g.text(font, lv, x, top + 8, levels >= cost ? C_TEXT : C_BAD, false);
+        g.item(new ItemStack(Items.EXPERIENCE_BOTTLE), x - 18, top + 4);
+
+        String stones = String.valueOf(raw + processed);
+        int sx = x - 18 - 10 - font.width(stones);
+        g.text(font, stones, sx, top + 8, nextStone > 0 ? C_TEXT : C_BAD, false);
+        g.item(new ItemStack(nextStone == 1 ? ModItems.ENCHANT_STONE : ModItems.PROCESSED_ENCHANT_STONE), sx - 18, top + 4);
+    }
+
+    /** 왼쪽 — 주 손 도구(내 가방의 것을 그대로)와 지금 붙은 특별 인챈트. */
+    private void drawTool(GuiGraphicsExtractor g) {
+
+        int x = left + PAD;
+        int y = bodyY();
+        box(g, x, y, TOOL_W, BODY_H, 3, C_CARD, C_CARD_EDGE);
+
+        ItemStack tool = minecraft.player == null ? ItemStack.EMPTY : minecraft.player.getMainHandItem();
+        drawBig(g, category < 0 ? new ItemStack(Items.BARRIER) : tool, x + (TOOL_W - 32) / 2, y + 8);
+
+        if (category < 0) {
+            centered(g, font, "도구가 없어요", x + TOOL_W / 2, y + 46, C_BAD);
+            centered(g, font, "검·곡괭이·도끼·괭이", x + TOOL_W / 2, y + 58, C_SUB);
+            return;
+        }
+
+        centered(g, font, fit(font, tool.getHoverName().getString(), TOOL_W - 8), x + TOOL_W / 2, y + 46, C_TEXT);
+        centered(g, font, ToolCategory.values()[category].displayName(), x + TOOL_W / 2, y + 58, C_SUB);
+
+        SpecialEnchant now = SpecialEnchant.byId(current);
+        centered(g, font, "지금 붙은 힘", x + TOOL_W / 2, y + 74, C_SUB);
+        centered(g, font, now == null ? "없음" : fit(font, "✦ " + now.displayName() + " " + roman(currentLevel), TOOL_W - 6),
+                x + TOOL_W / 2, y + 86, now == null ? C_SUB : C_MAGIC);
+    }
+
+    /** 가운데 — 물음표 책 셋. 글자는 바닐라 마법부여대처럼 계속 바뀐다. */
+    private void drawBooks(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+
+        boolean ok = blocker() == null;
+
+        for (int i = 0; i < 3; i++) {
+
+            int[] c = book(i);
+            boolean hover = ok && inside(mouseX, mouseY, c[0], c[1], c[2], c[3]);
+            boolean chosen = picked == i;
+            box(g, c[0], c[1], c[2], c[3], 3, chosen ? C_SELECT : hover ? C_CARD_HOVER : C_CARD,
+                    chosen || hover ? C_OUTLINE : C_CARD_EDGE);
+            drawBig(g, new ItemStack(Items.ENCHANTED_BOOK), c[0] + (c[2] - 32) / 2, c[1] + 18);
+
+            Component mystery = Component.literal("?????").withStyle(ChatFormatting.OBFUSCATED);
+            g.text(font, mystery, c[0] + (c[2] - font.width(mystery)) / 2, c[1] + 62, ok ? C_MAGIC : C_SUB, false);
+
+            if (!ok) {
+                g.fill(c[0] + 1, c[1] + 1, c[0] + c[2] - 1, c[1] + c[3] - 1, C_FADE);
+            }
+        }
+    }
+
+    /** 아래 — 드는 것 · 안내 · 덮어씌움 경고나 방금 결과. */
+    private void drawInfo(GuiGraphicsExtractor g) {
+
+        int x = left + PAD + 2;
+        int y = infoY();
+
+        // 강화석 1개 + 경험치 레벨 10 — 모자란 쪽은 빨강
+        String stonePart = "강화석 1개";
+        String levelPart = "경험치 레벨 " + cost;
+        g.text(font, "소모: ", x, y, C_SUB, false);
+        int px = x + font.width("소모: ");
+        g.text(font, stonePart, px, y, nextStone > 0 ? C_GOOD : C_BAD, false);
+        px += font.width(stonePart);
+        g.text(font, " + ", px, y, C_SUB, false);
+        px += font.width(" + ");
+        g.text(font, levelPart, px, y, levels >= cost ? C_GOOD : C_BAD, false);
+        g.text(font, "가공된 강화석일수록 좋은 결과가 잘 나옵니다", x, y + 11, C_SUB, false);
+
+        SpecialEnchant now = SpecialEnchant.byId(current);
+        if (result == EnchantManager.EnchantResult.SUCCESS.ordinal() + 1 && now != null) {
+            g.text(font, "✦ " + now.displayName() + " " + roman(currentLevel) + " — 알 수 없는 힘이 깃들었어요!",
+                    x, y + 24, C_MAGIC, false);
+        } else if (now != null) {
+            g.text(font, "지금 붙은 특별 인챈트는 덮어씌워져요", x, y + 24, C_BAD, false);
+        }
+    }
+
+    /** 목록 보기 — 도구 종류 넷과 그 특별 인챈트, 아래에 어디에나 나오는 수선. */
+    private void drawCatalog(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+
+        ToolCategory[] categories = ToolCategory.values();
+
+        for (int i = 0; i < categories.length; i++) {
+
+            int[] c = categoryCard(i);
+            boolean mine = category == i;
+            box(g, c[0], c[1], c[2], c[3], 3, mine ? C_SELECT : C_CARD, mine ? C_OUTLINE : C_CARD_EDGE);
+            g.item(new ItemStack(categoryIcon(categories[i])), c[0] + (c[2] - 16) / 2, c[1] + 6);
+            centered(g, font, categories[i].displayName(), c[0] + c[2] / 2, c[1] + 25, C_TEXT);
+
+            List<SpecialEnchant> enchants = SpecialEnchant.forCategory(categories[i]);
+            for (int line = 0; line < enchants.size(); line++) {
+                int[] r = enchantLine(i, line);
+                if (inside(mouseX, mouseY, r[0], r[1], r[2], r[3])) {
+                    round(g, r[0], r[1], r[2], r[3], 2, C_CARD_HOVER);
+                }
+                centered(g, font, fit(font, "✦ " + enchants.get(line).displayName(), r[2] - 2), r[0] + r[2] / 2,
+                        r[1] + 6, C_MAGIC);
+            }
+        }
+
+        int y = categoryCard(0)[1] + BODY_H + 14 + 7;
+        g.text(font, "✦ " + SpecialEnchant.MENDING.displayName() + " — 도구 종류와 무관하게 낮은 확률로 등장합니다",
+                left + PAD + 2, y, C_MAGIC, false);
+        g.text(font, SpecialEnchant.MENDING.description(), left + PAD + 2, y + 11, C_SUB, false);
+    }
+
+    private void tooltips(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+
+        if (catalog) {
+            ToolCategory[] categories = ToolCategory.values();
+            for (int i = 0; i < categories.length; i++) {
+                List<SpecialEnchant> enchants = SpecialEnchant.forCategory(categories[i]);
+                for (int line = 0; line < enchants.size(); line++) {
+                    int[] r = enchantLine(i, line);
+                    if (inside(mouseX, mouseY, r[0], r[1], r[2], r[3])) {
+                        g.setComponentTooltipForNextFrame(font, List.of(
+                                Component.literal("✦ " + enchants.get(line).displayName())
+                                        .withStyle(ChatFormatting.LIGHT_PURPLE),
+                                gray(enchants.get(line).description())), mouseX, mouseY);
+                        return;
+                    }
+                }
+            }
+            return;
+        }
+
+        for (int i = 0; i < 3; i++) {
+            int[] c = book(i);
+            if (inside(mouseX, mouseY, c[0], c[1], c[2], c[3])) {
+                String blocker = blocker();
+                g.setComponentTooltipForNextFrame(font, blocker == null
+                        ? List.of(Component.literal("?????").withStyle(ChatFormatting.OBFUSCATED, ChatFormatting.AQUA),
+                        gray("클릭하여 알 수 없는 힘을 부여합니다"))
+                        : List.of(Component.literal(blocker).withStyle(ChatFormatting.RED)), mouseX, mouseY);
+                return;
+            }
+        }
+    }
+
+    private static String roman(int level) {
+        return switch (level) {
+            case 1 -> "I";
+            case 2 -> "II";
+            case 3 -> "III";
+            case 4 -> "IV";
+            case 5 -> "V";
+            default -> String.valueOf(level);
+        };
+    }
+
+    // =========================
+    // 누르기
+    // =========================
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+
+        if (event.button() != 0) {
+            return super.mouseClicked(event, doubleClick);
+        }
+
+        double mx = event.x();
+        double my = event.y();
+
+        int[] b = catalogButton();
+        if (inside(mx, my, b[0], b[1], b[2], b[3])) {
+            catalog = !catalog;
+            click();
+            return true;
+        }
+
+        if (!catalog && blocker() == null) {
+            for (int i = 0; i < 3; i++) {
+                int[] c = book(i);
+                if (inside(mx, my, c[0], c[1], c[2], c[3])) {
+                    picked = i;
+                    send(new EnchantActionPayload(session, EnchantActionPayload.ATTEMPT));
+                    click();
+                    return true;
+                }
+            }
+        }
+
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+
+        // 상자 창처럼 인벤토리 키(E)로도 닫힌다
+        if (minecraft.options.keyInventory.matches(event)) {
+            onClose();
+            return true;
+        }
+
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    /** 닫히거나 다른 창으로 바뀌면 서버에 알린다 — 서버는 그 뒤로 이 창의 누름을 안 받는다. */
+    @Override
+    public void removed() {
+        send(new EnchantActionPayload(session, EnchantActionPayload.CLOSE));
+        super.removed();
+    }
+
+    // =========================
+    // 미리보기({@link DevPreview})
+    // =========================
+
+    int[] previewBook(int index) {
+        int[] c = book(index);
+        return new int[]{c[0] + c[2] / 2, c[1] + c[3] / 2};
+    }
+
+    int[] previewCatalog() {
+        int[] b = catalogButton();
+        return new int[]{b[0] + b[2] / 2, b[1] + b[3] / 2};
+    }
+
+    int[] previewEnchantLine(int categoryIndex, int line) {
+        int[] r = enchantLine(categoryIndex, line);
+        return new int[]{r[0] + r[2] / 2, r[1] + r[3] / 2};
+    }
+
+    boolean previewCatalogShown() {
+        return catalog;
+    }
+
+    String previewCurrent() {
+        return current;
+    }
+
+    int previewResult() {
+        return result;
+    }
+
+    int previewStones() {
+        return raw + processed;
+    }
+
+    int previewLevels() {
+        return levels;
+    }
+
+    int previewCategory() {
+        return category;
+    }
+}
