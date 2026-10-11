@@ -19,8 +19,8 @@ import java.util.UUID;
  * 보조 손에 강화석을 들고 마법부여대를 누르면 연다({@link EnchantManager#register}).
  *
  * <p>다른 새 창과 같은 규칙: 열 때마다 창 번호를 새로 주고 지난 창의 누름은 버린다. 누름은 연 자리(마법부여대 앞)에서
- * {@link #REACH} 안에서만. 부여는 상자 창과 같은 함수({@link EnchantGui#attempt})라 안내·소리가 같다 — 다만 상자 창처럼
- * 성공해도 닫지 않고 무엇이 깃들었는지 창에 보여 준다. 우리 모드가 없는 클라이언트(가짜 플레이어 포함)면 열지 않고 부르는
+ * {@link #REACH} 안에서만. 부여는 상자 창과 같은 함수({@link EnchantGui#attempt})라 안내·소리가 같다(무엇이 깃들었는지는
+ * 채팅) — 다만 상자 창과 달리 성공해도 닫지 않는다. 우리 모드가 없는 클라이언트(가짜 플레이어 포함)면 열지 않고 부르는
  * 쪽이 상자 창을 연다.
  */
 public final class EnchantWindow {
@@ -56,7 +56,7 @@ public final class EnchantWindow {
         }
         int session = begin(player);
         Sounds.click(player);
-        ServerPlayNetworking.send(player, payload(player, session, true, EnchantWindowPayload.NO_RESULT));
+        ServerPlayNetworking.send(player, payload(player, session, true));
 
         return true;
     }
@@ -75,7 +75,7 @@ public final class EnchantWindow {
         SESSIONS.remove(player.getUUID());
     }
 
-    /** 클라이언트가 누른 것. 서버 스레드에서 돈다. 부여를 누르면 결과와 함께 새 값을 보낸다. */
+    /** 클라이언트가 누른 것. 서버 스레드에서 돈다. 부여를 누르면 새 값을 보낸다. */
     public static void handle(ServerPlayer player, EnchantActionPayload action) {
 
         UUID uuid = player.getUUID();
@@ -91,16 +91,14 @@ public final class EnchantWindow {
             return;
         }
 
-        int result = EnchantWindowPayload.NO_RESULT;
-
         if (action.action() == EnchantActionPayload.ATTEMPT && near(player, session)) {
-            result = EnchantGui.attempt(player, manager).ordinal() + 1;
+            EnchantGui.attempt(player, manager);
         } else {
             // 멀리서·조작 — 막힌 소리만(맞는 요청은 attempt 가 결과마다 소리를 낸다)
             Sounds.deny(player);
         }
 
-        ServerPlayNetworking.send(player, payload(player, session.id(), false, result));
+        ServerPlayNetworking.send(player, payload(player, session.id(), false));
     }
 
     private static boolean near(ServerPlayer player, Session session) {
@@ -109,7 +107,7 @@ public final class EnchantWindow {
     }
 
     /** 창에 그릴 것 전부. 시험도 이걸 직접 본다. */
-    public static EnchantWindowPayload payload(ServerPlayer player, int session, boolean open, int result) {
+    public static EnchantWindowPayload payload(ServerPlayer player, int session, boolean open) {
 
         ItemStack tool = player.getMainHandItem();
         ToolCategory category = ToolCategory.of(tool);
@@ -125,7 +123,7 @@ public final class EnchantWindow {
 
         return new EnchantWindowPayload(session, open, player.experienceLevel, EnchantManager.LEVEL_COST, raw, processed,
                 next, category == null ? -1 : category.ordinal(), current == null ? "" : current.id(),
-                current == null ? 0 : enchants.level(tool, current), result);
+                current == null ? 0 : enchants.level(tool, current));
     }
 
     private static int count(ServerPlayer player, net.minecraft.world.item.Item item) {

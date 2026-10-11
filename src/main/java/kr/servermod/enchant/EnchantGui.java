@@ -142,7 +142,7 @@ public final class EnchantGui {
 
     /**
      * 부여 — 상자 창과 새 창({@link EnchantWindow})이 같이 쓴다(안내·소리까지 같게). 셋 중 무엇을 눌렀든 같다.
-     * 상자 창은 성공하면 닫고, 새 창은 열어 둔 채 무엇이 깃들었는지 보여 준다.
+     * 상자 창은 성공하면 닫고, 새 창은 열어 둔다. 무엇이 깃들었는지는 채팅으로 알린다({@link #gained}).
      */
     static EnchantManager.EnchantResult attempt(ServerPlayer player, EnchantManager manager) {
 
@@ -152,7 +152,7 @@ public final class EnchantGui {
 
             case SUCCESS -> {
                 Sounds.enchant(player);
-                tell(player, "알 수 없는 힘이 도구에 깃들었습니다...!", ChatFormatting.LIGHT_PURPLE);
+                tell(player, gained(player, manager), ChatFormatting.LIGHT_PURPLE);
             }
 
             case NOT_A_TOOL -> tell(player,
@@ -170,6 +170,20 @@ public final class EnchantGui {
         }
 
         return result;
+    }
+
+    /**
+     * 성공 채팅 — 깃든 특별 인챈트 이름과 레벨까지(10-11 사용자: 새 창 안의 결과 줄은 지우고 이 채팅을
+     * "피의 갈증 I — 알 수 없는 힘이 …"로 덮어쓰기).
+     */
+    private static String gained(ServerPlayer player, EnchantManager manager) {
+
+        ItemStack tool = player.getMainHandItem();
+        SpecialEnchants enchants = manager.enchants();
+        SpecialEnchant now = enchants == null ? null : enchants.current(tool);
+
+        return now == null ? "알 수 없는 힘이 깃들었어요!"
+                : now.displayName() + " " + SpecialEnchant.roman(enchants.level(tool, now)) + " — 알 수 없는 힘이 깃들었어요!";
     }
 
     // =========================

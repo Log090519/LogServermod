@@ -18,13 +18,10 @@ import net.minecraft.resources.Identifier;
  * @param nextStone 다음에 쓸 것(0 없음 · 1 강화석 · 2 가공된 강화석) — 보조 손 먼저, 없으면 가공된 것부터
  * @param category  주 손 도구 종류({@link ToolCategory} 순서, -1 이면 못 붙이는 것)
  * @param current   주 손 도구에 지금 붙은 특별 인챈트 id(없으면 빈 글) · {@code currentLevel} 그 레벨
- * @param result    방금 누른 부여의 결과 — {@link EnchantManager.EnchantResult} 순서 + 1(0 이면 결과 없음)
  */
 public record EnchantWindowPayload(int session, boolean open, int levels, int cost, int raw, int processed,
-                                   int nextStone, int category, String current, int currentLevel, int result)
+                                   int nextStone, int category, String current, int currentLevel)
         implements CustomPacketPayload {
-
-    public static final int NO_RESULT = 0;
 
     public static final Type<EnchantWindowPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "enchant_window"));
@@ -43,14 +40,13 @@ public record EnchantWindowPayload(int session, boolean open, int levels, int co
         ByteBufCodecs.VAR_INT.encode(buf, category);
         ByteBufCodecs.STRING_UTF8.encode(buf, current);
         ByteBufCodecs.VAR_INT.encode(buf, currentLevel);
-        ByteBufCodecs.VAR_INT.encode(buf, result);
     }
 
     private static EnchantWindowPayload read(ByteBuf buf) {
         return new EnchantWindowPayload(ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.BOOL.decode(buf),
                 ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
                 ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
-                ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf));
+                ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.VAR_INT.decode(buf));
     }
 
     @Override

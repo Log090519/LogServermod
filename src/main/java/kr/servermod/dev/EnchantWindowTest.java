@@ -50,7 +50,7 @@ final class EnchantWindowTest {
         // ---- 빈손 ----
         Bot smith = fresh(level, coins, 0, spot);
         int session = EnchantWindow.begin(smith);
-        EnchantWindowPayload empty = EnchantWindow.payload(smith, session, true, EnchantWindowPayload.NO_RESULT);
+        EnchantWindowPayload empty = EnchantWindow.payload(smith, session, true);
         report.check("빈손: 도구 없음 · 강화석 0 · 레벨 0 · 드는 레벨 " + empty.cost(), empty.open() && empty.category() == -1
                 && empty.raw() == 0 && empty.processed() == 0 && empty.nextStone() == 0 && empty.levels() == 0
                 && empty.cost() == EnchantManager.LEVEL_COST && empty.current().isEmpty());
@@ -60,13 +60,13 @@ final class EnchantWindowTest {
         smith.giveExperienceLevels(30);
         smith.getInventory().add(new ItemStack(ModItems.PROCESSED_ENCHANT_STONE, 1));
         smith.getInventory().add(new ItemStack(ModItems.ENCHANT_STONE, 2));
-        EnchantWindowPayload ready = EnchantWindow.payload(smith, session, false, EnchantWindowPayload.NO_RESULT);
+        EnchantWindowPayload ready = EnchantWindow.payload(smith, session, false);
         report.check("곡괭이 · 레벨 30 · 강화석 2 + 가공된 강화석 1(다음엔 가공된 것)",
                 ready.category() == ToolCategory.PICKAXE.ordinal() && ready.levels() == 30 && ready.raw() == 2
                         && ready.processed() == 1 && ready.nextStone() == 2);
 
         EnchantWindow.handle(smith, new EnchantActionPayload(session, EnchantActionPayload.ATTEMPT));
-        EnchantWindowPayload after = EnchantWindow.payload(smith, session, false, EnchantWindowPayload.NO_RESULT);
+        EnchantWindowPayload after = EnchantWindow.payload(smith, session, false);
         SpecialEnchant got = SpecialEnchant.byId(after.current());
         report.check("물음표 책 → 특별 인챈트(" + (got == null ? "없음" : got.displayName() + " " + after.currentLevel())
                         + ")가 붙고 가공된 강화석 1 · 레벨 10을 씀",
@@ -92,7 +92,7 @@ final class EnchantWindowTest {
         report.check("닫은 뒤에 누르면 무시", smith.experienceLevel == 30 && count(smith) == 2);
 
         // ---- 신호를 쓰고 읽어도 같다 ----
-        EnchantWindowPayload sample = EnchantWindow.payload(smith, fresh, true, 1);
+        EnchantWindowPayload sample = EnchantWindow.payload(smith, fresh, true);
         ByteBuf buf = Unpooled.buffer();
         EnchantWindowPayload.CODEC.encode(buf, sample);
         EnchantActionPayload action = new EnchantActionPayload(fresh, EnchantActionPayload.ATTEMPT);

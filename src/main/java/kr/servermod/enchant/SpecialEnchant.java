@@ -123,6 +123,18 @@ public enum SpecialEnchant {
         return this == MENDING ? 1 : 3;
     }
 
+    /** 레벨 표기(I·II·III …) — 새 창과 성공 채팅이 같이 쓴다. */
+    public static String roman(int level) {
+        return switch (level) {
+            case 1 -> "I";
+            case 2 -> "II";
+            case 3 -> "III";
+            case 4 -> "IV";
+            case 5 -> "V";
+            default -> String.valueOf(level);
+        };
+    }
+
     /** 도구 종류별 3개를 슬롯 순서대로. */
     public static List<SpecialEnchant> forCategory(ToolCategory category) {
 

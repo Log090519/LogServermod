@@ -5,6 +5,7 @@ import kr.servermod.cosmetic.FootstepEffect;
 import kr.servermod.cosmetic.FootstepWindowPayload;
 import kr.servermod.plot.AuctionWindowPayload;
 import kr.servermod.enchant.EnchantWindowPayload;
+import kr.servermod.enchant.SpecialEnchant;
 import kr.servermod.ranking.RankingBoard;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.quest.QuestWindowPayload;
@@ -23,6 +24,7 @@ import kr.servermod.shop.ShopActionPayload;
 import kr.servermod.shop.ShopCatalog;
 import kr.servermod.shop.ShopWindowPayload;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.CameraType;
@@ -183,6 +185,11 @@ final class DevPreview {
             return;
         } else if (MODE.equals("enchantlive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::enchantLive);
+            ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+                if (!overlay) {
+                    LIVE_CHAT.add(message.getString());
+                }
+            });
             return;
         } else if (MODE.equals("held")) {
             heldSteps();
@@ -1470,16 +1477,16 @@ final class DevPreview {
         STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft,
                 player -> player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE)))));
         STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "enchant_window.png", minecraft -> {
-            minecraft.gui.setScreen(new EnchantScreen(sampleEnchant(30, 2, 1, 2, 1, "", 0, 0)));
+            minecraft.gui.setScreen(new EnchantScreen(sampleEnchant(30, 2, 1, 2, 1, "", 0)));
             hover(enchant(minecraft).previewBook(1));
         }));
-        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "enchant_result.png", minecraft -> {
-            enchant(minecraft).update(sampleEnchant(20, 2, 0, 1, 1, "vein_mining", 2, 1));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "enchant_after.png", minecraft -> {
+            enchant(minecraft).update(sampleEnchant(20, 2, 0, 1, 1, "vein_mining", 2));
             hover(new int[]{0, 0});
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "enchant_blocked.png", minecraft -> {
             EnchantScreen screen = enchant(minecraft);
-            screen.update(sampleEnchant(4, 0, 0, 0, 1, "vein_mining", 2, 0));
+            screen.update(sampleEnchant(4, 0, 0, 0, 1, "vein_mining", 2));
             hover(screen.previewBook(0));
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "enchant_catalog.png", minecraft -> {
@@ -1498,15 +1505,15 @@ final class DevPreview {
     }
 
     private static EnchantWindowPayload sampleEnchant(int levels, int raw, int processed, int next, int category,
-                                                      String current, int currentLevel, int result) {
-        return new EnchantWindowPayload(5, true, levels, 10, raw, processed, next, category, current, currentLevel,
-                result);
+                                                      String current, int currentLevel) {
+        return new EnchantWindowPayload(5, true, levels, 10, raw, processed, next, category, current, currentLevel);
     }
 
     /**
      * 특별 마법 부여 창 진짜 접속 시험(10-11) — 서버 콘솔 {@code selftest enchantopen} 이 검·가공된 강화석 2·레벨 30을 주고 창을
      * 열면: 창 내용(검 · 강화석 2 · 레벨 30) → 물음표 책 → 특별 인챈트가 깃들고 강화석 하나·레벨 10을 씀(창은 그대로) →
-     * 특별 인챈트 목록으로 바뀌는지. 결과는 로그 {@code [enchantlive]}.
+     * 채팅이 "피의 갈증 I — 알 수 없는 힘이 깃들었어요!"처럼 깃든 이름·레벨인지 → 특별 인챈트 목록으로 바뀌는지.
+     * 결과는 로그 {@code [enchantlive]}.
      */
     private static void enchantLive(Minecraft minecraft) {
 
@@ -1534,6 +1541,7 @@ final class DevPreview {
                     enchantLog(screen.previewCategory() == 0 && liveHeld == 2 && screen.previewLevels() == 30,
                             "서버가 연 창: 종류 " + screen.previewCategory() + " · 강화석 " + liveHeld + " · 레벨 "
                                     + screen.previewLevels());
+                    LIVE_CHAT.clear();
                     pressAt(screen, screen.previewBook(1));
                     nextLive();
                 }
@@ -1541,9 +1549,12 @@ final class DevPreview {
             case 2 -> {
                 if (liveTicks == 30 && screen != null) {
                     shot(minecraft, "live_enchant_result.png");
-                    enchantLog(screen.previewResult() == 1 && !screen.previewCurrent().isEmpty()
-                                    && screen.previewStones() == liveHeld - 1 && screen.previewLevels() == 20,
+                    SpecialEnchant now = SpecialEnchant.byId(screen.previewCurrent());
+                    enchantLog(now != null && screen.previewStones() == liveHeld - 1 && screen.previewLevels() == 20,
                             "물음표 책 → " + screen.previewCurrent() + " 이(가) 깃들고 강화석 · 레벨을 씀(창은 그대로)");
+                    String expected = now == null ? "?" : now.displayName() + " "
+                            + SpecialEnchant.roman(screen.previewCurrentLevel()) + " — 알 수 없는 힘이 깃들었어요!";
+                    enchantLog(LIVE_CHAT.contains(expected), "채팅: " + LIVE_CHAT + " (기대: " + expected + ")");
                     pressAt(screen, screen.previewCatalog());
                     nextLive();
                 }
@@ -1560,6 +1571,9 @@ final class DevPreview {
             }
         }
     }
+
+    /** enchantlive 동안 받은 채팅(액션바 빼고). */
+    private static final List<String> LIVE_CHAT = new ArrayList<>();
 
     private static void enchantLog(boolean ok, String text) {
         ServerMod.LOGGER.info("[enchantlive] {} {}", ok ? "PASS" : "FAIL", text);
