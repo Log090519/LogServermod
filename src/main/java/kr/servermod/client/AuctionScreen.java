@@ -385,7 +385,7 @@ public final class AuctionScreen extends Screen {
 
         int[] b = registerButton();
         boolean ok = registerBlocker() == null;
-        drawButton(g, font, b[0], b[1], b[2], b[3], String.format("등록 신청 -%,d", fee), ok ? BUTTON_ON : BUTTON_OFF,
+        drawButton(g, font, b[0], b[1], b[2], b[3], "등록 신청", ok ? BUTTON_ON : BUTTON_OFF,
                 ok && inside(mouseX, mouseY, b[0], b[1], b[2], b[3]));
     }
 

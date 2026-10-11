@@ -69,9 +69,11 @@ public final class AuctionWindow {
             return false;
         }
 
-        player.closeContainer();
+        // 진짜 상자 창이 열려 있을 때만 닫는다(닫기를 보내면 마우스가 가운데로 튄다). 소리는 단추를 누른 클라이언트가 낸다
+        if (player.containerMenu != player.inventoryMenu) {
+            player.closeContainer();
+        }
         int session = begin(player, mode, plotId);
-        Sounds.click(player);
         ServerPlayNetworking.send(player, payload(player, session, true));
 
         return true;
@@ -165,9 +167,9 @@ public final class AuctionWindow {
         PlotAuctionGui.bid(player, auctions, plotId, amount);
     }
 
-    /** 부지 관리 창으로. 못 열면(그럴 일은 없다) 그냥 닫는다. */
+    /** 부지 관리 창으로(소리 없이 — 단추를 누른 클라이언트가 이미 딸깍). 못 열면(그럴 일은 없다) 그냥 닫는다. */
     private static void back(ServerPlayer player) {
-        if (!PlotWindow.open(player)) {
+        if (!PlotWindow.open(player, false)) {
             player.closeContainer();
         }
     }

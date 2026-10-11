@@ -92,7 +92,7 @@ public class ReturnScrollManager {
 
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
             if (damageTaken > 0 && entity instanceof ServerPlayer player && casts.remove(player.getUUID()) != null) {
-                player.sendSystemMessage(GuiItems.text("공격을 받아 귀환이 취소됐습니다. 주문서는 그대로입니다.",
+                player.sendSystemMessage(GuiItems.text("공격을 받아 귀환이 취소됐습니다.",
                         ChatFormatting.RED));
                 Sounds.cancel(player);
             }
@@ -153,7 +153,7 @@ public class ReturnScrollManager {
 
             if (player.level() != cast.level() || player.position().distanceTo(cast.start()) > MAX_MOVE) {
                 it.remove();
-                player.sendSystemMessage(GuiItems.text("움직여서 귀환이 취소됐습니다. 주문서는 그대로입니다.",
+                player.sendSystemMessage(GuiItems.text("움직여서 귀환이 취소됐습니다.",
                         ChatFormatting.RED));
                 Sounds.cancel(player);
                 continue;
@@ -184,7 +184,7 @@ public class ReturnScrollManager {
 
         // 침대가 부서졌으면 바닐라는 스폰으로 보내는데, 침대를 고른 사람을 몰래 스폰으로 보내면 안 된다
         if (destination == Destination.BED && (!hasBed(player) || transition.missingRespawnBlock())) {
-            player.sendSystemMessage(GuiItems.text("침대가 없어져서 이동하지 못했습니다. 주문서는 그대로입니다.",
+            player.sendSystemMessage(GuiItems.text("침대가 없어져서 이동하지 못했습니다.",
                     ChatFormatting.RED));
             Sounds.deny(player);
             return;

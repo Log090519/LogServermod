@@ -43,9 +43,12 @@ public final class FootstepWindow {
             return false;
         }
 
-        player.closeContainer();
+        // 진짜 상자 창이 열려 있을 때만 닫는다(인벤토리에서 넘어올 때 닫기를 보내면 마우스가 가운데로 튄다).
+        // 소리는 인벤토리 단추를 누른 클라이언트가 낸다
+        if (player.containerMenu != player.inventoryMenu) {
+            player.closeContainer();
+        }
         int session = begin(player);
-        Sounds.click(player);
         ServerPlayNetworking.send(player, payload(player, session, true));
 
         return true;

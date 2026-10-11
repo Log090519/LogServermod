@@ -53,7 +53,11 @@ public final class ReinforceWindow {
             return false;
         }
 
-        player.closeContainer();
+        // 진짜 상자 창이 열려 있을 때만 닫는다 — 우리 창(직접 그린 창)이나 인벤토리에서 넘어올 때 닫기를 보내면 클라이언트가
+        // 지금 창을 한 번 닫으며 마우스를 잡았다 놓아 가운데로 튄다(10-11 사용자: "마우스가 가운데로 온다")
+        if (player.containerMenu != player.inventoryMenu) {
+            player.closeContainer();
+        }
         int session = begin(player);
         Sounds.click(player);
         ServerPlayNetworking.send(player, payload(player, session, true, ReinforceWindowPayload.NO_RESULT));

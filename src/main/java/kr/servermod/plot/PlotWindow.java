@@ -53,14 +53,28 @@ public final class PlotWindow {
 
     /** 부지 주민 — 새 창을 연다. 못 열면 false(부르는 쪽이 상자 창으로). */
     public static boolean open(ServerPlayer player) {
+        return open(player, true);
+    }
+
+    /**
+     * @param sound 열 때 딸깍 소리 — 주민을 눌러 열 땐 낸다. 다른 창의 단추로 넘어올 땐 클라이언트가 이미 딸깍해서 안 낸다
+     *              (10-11 사용자: 클릭 소리가 두 번 들린다)
+     */
+    public static boolean open(ServerPlayer player, boolean sound) {
 
         if (plots == null || !ServerPlayNetworking.canSend(player, PlotWindowPayload.TYPE)) {
             return false;
         }
 
-        player.closeContainer();
+        // 진짜 상자 창이 열려 있을 때만 닫는다 — 우리 창(직접 그린 창)이나 인벤토리에서 넘어올 때 닫기를 보내면 클라이언트가
+        // 지금 창을 한 번 닫으며 마우스를 잡았다 놓아 가운데로 튄다(10-11 사용자: "마우스가 가운데로 온다")
+        if (player.containerMenu != player.inventoryMenu) {
+            player.closeContainer();
+        }
         int session = begin(player);
-        Sounds.click(player);
+        if (sound) {
+            Sounds.click(player);
+        }
         ServerPlayNetworking.send(player, payload(player, session, true));
 
         return true;
