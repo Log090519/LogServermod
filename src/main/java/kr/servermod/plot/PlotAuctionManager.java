@@ -47,6 +47,9 @@ public class PlotAuctionManager {
 
     /** 마지막 입찰 후 이만큼 조용하면 낙찰. 막판 눈치싸움에 숨 돌릴 틈은 줘야 한다. */
     private static final long BID_SETTLE_TIMEOUT_MS = 5L * 60 * 1000;
+
+    /** 낙찰까지 조용해야 하는 분 — 경매 창 안내용. */
+    public static final int SETTLE_MINUTES = (int) (BID_SETTLE_TIMEOUT_MS / 60_000);
     private static final long RELIST_COOLDOWN_MS = 4L * 60 * 60 * 1000;
 
     /** 레거시는 1초 주기 BukkitRunnable 이었다. 서버 틱에서 같은 주기로 돌린다. */
@@ -518,6 +521,18 @@ public class PlotAuctionManager {
         }
 
         return auction.startingPrice != null ? auction.startingPrice : MIN_STARTING_PRICE;
+    }
+
+    /**
+     * 끝날 때까지 남은 초 — 입찰이 있으면 낙찰까지, 없으면 유찰까지. 경매 창이 보여 준다(창은 받은 뒤로 스스로 줄인다).
+     */
+    public int secondsLeft(PlotAuction auction) {
+
+        long now = System.currentTimeMillis();
+        long end = auction.lastBidAt != null ? auction.lastBidAt + BID_SETTLE_TIMEOUT_MS
+                : auction.activatedAt != null ? auction.activatedAt + NO_BID_TIMEOUT_MS : now;
+
+        return (int) Math.max(0, (end - now) / 1000);
     }
 
     /** 좌클릭(최소) 입찰액. 첫 입찰이면 시작가 그대로, 아니면 현재가 +1,000. */

@@ -46,6 +46,9 @@ import kr.servermod.quest.QuestWindowPayload;
 import kr.servermod.reinforce.ReinforceActionPayload;
 import kr.servermod.reinforce.ReinforceWindow;
 import kr.servermod.reinforce.ReinforceWindowPayload;
+import kr.servermod.plot.AuctionActionPayload;
+import kr.servermod.plot.AuctionWindow;
+import kr.servermod.plot.AuctionWindowPayload;
 import kr.servermod.plot.PlotActionPayload;
 import kr.servermod.plot.PlotWindow;
 import kr.servermod.plot.PlotWindowPayload;
@@ -143,6 +146,9 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(ReinforceActionPayload.TYPE, ReinforceActionPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PlotWindowPayload.TYPE, PlotWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(PlotActionPayload.TYPE, PlotActionPayload.CODEC);
+        // 경매 창(경매장 · 경매 등록, 10-11)
+        PayloadTypeRegistry.clientboundPlay().register(AuctionWindowPayload.TYPE, AuctionWindowPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(AuctionActionPayload.TYPE, AuctionActionPayload.CODEC);
 
         // 나머지는 전용 서버에서만 켠다.
         //
@@ -287,6 +293,11 @@ public class ServerMod implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(PlotActionPayload.TYPE,
                 (payload, context) -> PlotWindow.handle(context.player(), payload));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PlotWindow.forget(handler.getPlayer()));
+        // 경매 창(10-11) — 부지 관리 창의 "경매장"·"경매 등록"이 연다
+        AuctionWindow.init(plotManager, auctionManager, coinManager);
+        ServerPlayNetworking.registerGlobalReceiver(AuctionActionPayload.TYPE,
+                (payload, context) -> AuctionWindow.handle(context.player(), payload));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> AuctionWindow.forget(handler.getPlayer()));
 
         // 업적 칭호 — 해낸 순간 저절로 들어온다. 새 퀘스트가 생기면 여기에 더 건다.
         reinforceManager.onMaxed(player -> nameStyles.grant(player.getUUID(), TitleCatalog.BLACKSMITH));

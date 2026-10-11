@@ -409,7 +409,7 @@ final class MainPlotTest {
     }
 
     /** 지난 시험이 중간에 멈춰 남긴 것 — 주인이나 판매자 이름이 SelfTestBot 인 칸·경매를 거둔다. 땅은 건드리지 않는다. */
-    private static int releaseLeftovers(PlotManager plots, PlotAuctionManager auctions, CoinManager coins) {
+    static int releaseLeftovers(PlotManager plots, PlotAuctionManager auctions, CoinManager coins) {
         int released = 0;
         for (Plot plot : plots.getPlots().values()) {
             PlotAuction auction = auctions.getAuction(plot.getId());
@@ -426,7 +426,7 @@ final class MainPlotTest {
     }
 
     /** private 메서드를 부른다 — 낙찰(5분)·유찰(3시간)을 기다리지 않으려고. */
-    private static void call(PlotAuctionManager auctions, String name, Object argument) {
+    static void call(PlotAuctionManager auctions, String name, Object argument) {
         try {
             Class<?> type = argument instanceof Integer ? int.class : argument.getClass();
             Method method = PlotAuctionManager.class.getDeclaredMethod(name, type);

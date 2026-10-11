@@ -3,6 +3,7 @@ package kr.servermod.client;
 import kr.servermod.ServerMod;
 import kr.servermod.cosmetic.FootstepEffect;
 import kr.servermod.cosmetic.FootstepWindowPayload;
+import kr.servermod.plot.AuctionWindowPayload;
 import kr.servermod.ranking.RankingBoard;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.quest.QuestWindowPayload;
@@ -140,6 +141,8 @@ final class DevPreview {
             plotSteps();
         } else if (MODE.equals("footstep")) {
             footstepSteps();
+        } else if (MODE.equals("auction")) {
+            auctionSteps();
         } else if (MODE.equals("tree")) {
             treeSteps();
         } else if (MODE.equals("head")) {
@@ -163,6 +166,9 @@ final class DevPreview {
             return;
         } else if (MODE.equals("footsteplive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::footstepLive);
+            return;
+        } else if (MODE.equals("auctionlive")) {
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::auctionLive);
             return;
         } else if (MODE.equals("held")) {
             heldSteps();
@@ -1369,6 +1375,181 @@ final class DevPreview {
             hover(new int[]{-1, -1});
             minecraft.gui.setScreen(null);
         }));
+    }
+
+    // =========================
+    // 경매 창(10-11)
+    // =========================
+
+    private static void auctionSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "auction_market.png", minecraft -> {
+            hover(new int[]{0, 0});
+            minecraft.gui.setScreen(new AuctionScreen(sampleMarket(123_456)));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "auction_detail.png", minecraft -> {
+            AuctionScreen screen = auction(minecraft);
+            pressAt(screen, screen.previewRow(7));
+            hover(screen.previewBid());
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "auction_first.png", minecraft -> {
+            AuctionScreen screen = auction(minecraft);
+            pressAt(screen, screen.previewRow(12));
+            hover(new int[]{0, 0});
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "auction_mine.png", minecraft -> {
+            AuctionScreen screen = auction(minecraft);
+            pressAt(screen, screen.previewRow(19));
+            hover(new int[]{0, 0});
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "auction_seller.png", minecraft -> {
+            AuctionScreen screen = auction(minecraft);
+            pressAt(screen, screen.previewRow(27));
+            hover(screen.previewJump());
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "auction_empty.png", minecraft -> {
+            hover(new int[]{0, 0});
+            minecraft.gui.setScreen(new AuctionScreen(new AuctionWindowPayload(8, true, AuctionWindowPayload.MARKET,
+                    123_456, 0, 2_000, 5, List.of())));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "auction_listing.png", minecraft -> {
+            minecraft.gui.setScreen(new AuctionScreen(new AuctionWindowPayload(9, true, AuctionWindowPayload.LISTING,
+                    123_456, 12, 2_000, 5, List.of())));
+            hover(auction(minecraft).previewRegister());
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "auction_listing_keep.png", minecraft -> {
+            AuctionScreen screen = auction(minecraft);
+            pressAt(screen, screen.previewChoice(false));
+            hover(screen.previewRegister());
+        }));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hover(new int[]{-1, -1});
+            minecraft.gui.setScreen(null);
+        }));
+    }
+
+    private static AuctionScreen auction(Minecraft minecraft) {
+        return (AuctionScreen) minecraft.gui.screen();
+    }
+
+    /** 경매 넷 — 남이 최고(7) · 아직 입찰 없음, 초기화 판매(12) · 내가 최고(19) · 내가 건 것(27). */
+    private static AuctionWindowPayload sampleMarket(long coins) {
+        return new AuctionWindowPayload(7, true, AuctionWindowPayload.MARKET, coins, 0, 2_000, 5, List.of(
+                new AuctionWindowPayload.Entry(7, 30_000, 32_000, "Steve", 33_000, 37_000, false, false, false, 252),
+                new AuctionWindowPayload.Entry(12, 25_000, 0, "", 25_000, 30_000, false, false, true, 9_725),
+                new AuctionWindowPayload.Entry(19, 40_000, 41_000, "Log_0519", 42_000, 46_000, true, false, false, 61),
+                new AuctionWindowPayload.Entry(27, 26_000, 0, "", 26_000, 31_000, false, true, false, 10_200)));
+    }
+
+    /**
+     * 경매 창 진짜 접속 시험(10-11) — 서버 콘솔 {@code selftest auctionopen} 이 봇 경매 하나를 열고 내 부지 한 칸·잎을 준 뒤
+     * 부지 관리 창을 열면: 경매장 단추 → 경매 창(경매장) → 그 경매 골라 최소 입찰 → 현재가·내가 최고 → 부지 관리로 →
+     * 내 부지 골라 경매 등록 → 경매 창(경매 등록) → 건물 유지 골라 등록 신청 → 부지 관리 창으로 돌아와 그 칸이 경매(승인 대기).
+     * 결과는 로그 {@code [auctionlive]}.
+     */
+    private static void auctionLive(Minecraft minecraft) {
+
+        if (minecraft.player == null) {
+            return;
+        }
+
+        minecraft.gui.toastManager().clear();
+        liveTicks++;
+
+        switch (livePhase) {
+            case 0 -> {
+                if (minecraft.gui.screen() instanceof PlotScreen) {
+                    nextLive();
+                } else if (liveTicks > 20 * 180) {
+                    auctionLog(false, "3분 안에 부지 관리 창이 안 열림");
+                    minecraft.stop();
+                }
+            }
+            case 1 -> {
+                if (liveTicks == 20 && minecraft.gui.screen() instanceof PlotScreen screen) {
+                    liveHeld = screen.previewPlots().stream()
+                            .filter(each -> each.status() == PlotWindowPayload.MINE && !each.auction())
+                            .mapToInt(PlotWindowPayload.Entry::id).findFirst().orElse(0);
+                    pressAt(screen, screen.previewMarket());
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                if (liveTicks == 30) {
+                    AuctionScreen screen = minecraft.gui.screen() instanceof AuctionScreen open ? open : null;
+                    AuctionWindowPayload.Entry target = screen == null ? null : screen.previewEntries().stream()
+                            .filter(each -> !each.seller() && each.currentBid() == 0).findFirst().orElse(null);
+                    auctionLog(screen != null && screen.previewMode() == AuctionWindowPayload.MARKET && target != null,
+                            "경매장 단추 → 경매 창(경매장)이 열림" + (target == null ? "" : " · " + target.plotId()
+                                    + "번 시작가 " + target.startingPrice()));
+                    if (target == null) {
+                        minecraft.stop();
+                        return;
+                    }
+                    liveRow = target.plotId();
+                    liveCost = target.nextBid();
+                    pressAt(screen, screen.previewRow(target.plotId()));
+                    pressAt(screen, screen.previewBid());
+                    nextLive();
+                }
+            }
+            case 3 -> {
+                if (liveTicks == 30 && minecraft.gui.screen() instanceof AuctionScreen screen) {
+                    shot(minecraft, "live_auction_bid.png");
+                    AuctionWindowPayload.Entry entry = screen.previewEntry(liveRow);
+                    auctionLog(entry != null && entry.currentBid() == liveCost && entry.mine(),
+                            "입찰 → 현재가 " + (entry == null ? "?" : entry.currentBid()) + " · 내가 최고");
+                    pressAt(screen, screen.previewBack());
+                    nextLive();
+                }
+            }
+            case 4 -> {
+                if (liveTicks == 30) {
+                    PlotScreen screen = minecraft.gui.screen() instanceof PlotScreen open ? open : null;
+                    auctionLog(screen != null && liveHeld > 0, "부지 관리로 → 부지 관리 창(내 부지 " + liveHeld + "번)");
+                    if (screen == null || liveHeld == 0) {
+                        minecraft.stop();
+                        return;
+                    }
+                    pressAt(screen, screen.previewCell(liveHeld));
+                    pressAt(screen, screen.previewList());
+                    nextLive();
+                }
+            }
+            case 5 -> {
+                if (liveTicks == 30) {
+                    AuctionScreen screen = minecraft.gui.screen() instanceof AuctionScreen open ? open : null;
+                    auctionLog(screen != null && screen.previewMode() == AuctionWindowPayload.LISTING
+                            && screen.previewPlot() == liveHeld, "경매 등록 단추 → 경매 창(경매 등록 · " + liveHeld + "번)");
+                    if (screen == null) {
+                        minecraft.stop();
+                        return;
+                    }
+                    shot(minecraft, "live_auction_listing.png");
+                    pressAt(screen, screen.previewChoice(false));
+                    pressAt(screen, screen.previewRegister());
+                    nextLive();
+                }
+            }
+            case 6 -> {
+                if (liveTicks == 30) {
+                    PlotScreen screen = minecraft.gui.screen() instanceof PlotScreen open ? open : null;
+                    PlotWindowPayload.Entry held = screen == null ? null : screen.previewEntry(liveHeld);
+                    auctionLog(held != null && held.auction(), "등록 신청 → 부지 관리 창으로 돌아오고 " + liveHeld
+                            + "번은 경매(" + (held == null ? "?" : held.state()) + ")");
+                    minecraft.gui.setScreen(null);
+                    ServerMod.LOGGER.info("[auctionlive] 끝");
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void auctionLog(boolean ok, String text) {
+        ServerMod.LOGGER.info("[auctionlive] {} {}", ok ? "PASS" : "FAIL", text);
     }
 
     private static FootstepScreen footstep(Minecraft minecraft) {

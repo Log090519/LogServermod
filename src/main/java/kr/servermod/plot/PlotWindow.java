@@ -101,10 +101,12 @@ public final class PlotWindow {
 
         switch (action.action()) {
 
-            // 경매 쪽은 상자 창 — 열리면 클라이언트가 이 창을 닫고 닫았다고 알려 온다
+            // 경매장 · 경매 등록은 새 경매 창(10-11), 승인 관리는 상자 창 — 열리면 클라이언트가 이 창을 닫고 알려 온다
             case PlotActionPayload.MARKET -> {
                 if (near) {
-                    ChestGui.open(player, new PlotAuctionGui.Market(plots, auctions));
+                    if (!AuctionWindow.openMarket(player)) {
+                        ChestGui.open(player, new PlotAuctionGui.Market(plots, auctions));
+                    }
                     return;
                 }
             }
@@ -116,7 +118,9 @@ public final class PlotWindow {
             }
             case PlotActionPayload.LIST -> {
                 if (near && plot != null && plot.isOwner(uuid) && !auctions.isInProgress(plot.getId())) {
-                    ChestGui.open(player, new PlotAuctionGui.ListingChoice(plots, auctions, plot.getId()));
+                    if (!AuctionWindow.openListing(player, plot.getId())) {
+                        ChestGui.open(player, new PlotAuctionGui.ListingChoice(plots, auctions, plot.getId()));
+                    }
                     return;
                 }
             }

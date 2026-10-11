@@ -607,6 +607,15 @@ public final class PlotScreen extends Screen {
         return new int[]{b[0] + b[2] / 2, b[1] + b[3] / 2};
     }
 
+    int[] previewList() {
+        int[] b = listButton();
+        return new int[]{b[0] + b[2] / 2, b[1] + b[3] / 2};
+    }
+
+    List<PlotWindowPayload.Entry> previewPlots() {
+        return plots;
+    }
+
     int[] previewMarket() {
         int[] b = marketButton();
         return new int[]{b[0] + b[2] / 2, b[1] + b[3] / 2};
