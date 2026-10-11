@@ -85,10 +85,7 @@ public final class PlotWorldGui {
             switch (slot) {
                 case SLOT_MAP -> gui.setPage(new MapPage(manager, 0, 0));
                 case SLOT_MINE -> gui.setPage(new MyPlots(manager));
-                case SLOT_LEAVE -> {
-                    player.closeContainer();
-                    manager.leave(player);
-                }
+                case SLOT_LEAVE -> leave(player, manager);
                 case SLOT_CLOSE -> player.closeContainer();
                 default -> {
                 }
@@ -240,8 +237,7 @@ public final class PlotWorldGui {
                 return;
             }
 
-            player.closeContainer();
-            manager.goTo(player, cell);
+            visit(player, manager, cell);
         }
     }
 
@@ -317,8 +313,7 @@ public final class PlotWorldGui {
                 return;
             }
 
-            player.closeContainer();
-            manager.goTo(player, cell);
+            visit(player, manager, cell);
         }
     }
 
@@ -383,32 +378,12 @@ public final class PlotWorldGui {
                 return;
             }
 
-            PlotWorldManager.BuyResult result = manager.buy(player, cell);
+            PlotWorldManager.BuyResult result = buy(player, manager, cell);
 
-            if (result == PlotWorldManager.BuyResult.SUCCESS) {
-                Sounds.bigBuy(player);
-            } else {
-                Sounds.deny(player);
-            }
-
-            switch (result) {
-                case SUCCESS -> {
-                    player.closeContainer();
-                    player.sendSystemMessage(Component.literal(cell.label() + " 부지를 샀습니다. ")
-                            .withStyle(ChatFormatting.GREEN)
-                            .append(Component.literal("-" + PlotWorldManager.PRICE + " 잎")
-                                    .withStyle(ChatFormatting.YELLOW)));
-                    manager.goTo(player, cell);
-                }
-                case TAKEN -> {
-                    player.sendSystemMessage(GuiItems.text("방금 다른 사람이 샀습니다.", ChatFormatting.RED));
-                    gui.setPage(back);
-                }
-                case NOT_ENOUGH_COINS -> player.sendSystemMessage(GuiItems.text("잎이 부족합니다.", ChatFormatting.RED));
-                case NOT_PLOT, FAILED -> {
-                    player.sendSystemMessage(GuiItems.text("구매하지 못했습니다. 잎은 빠지지 않았습니다.", ChatFormatting.RED));
-                    gui.setPage(back);
-                }
+            // 산 경우는 buy 가 창을 닫았다. 잎이 모자라면 그대로, 그 밖엔 지도로
+            if (result == PlotWorldManager.BuyResult.TAKEN || result == PlotWorldManager.BuyResult.NOT_PLOT
+                    || result == PlotWorldManager.BuyResult.FAILED) {
+                gui.setPage(back);
             }
         }
     }
@@ -467,19 +442,71 @@ public final class PlotWorldGui {
                 return;
             }
 
-            if (manager.sell(player, cell)) {
-                Sounds.sell(player);
-                player.sendSystemMessage(Component.literal(cell.label() + " 부지를 반납했습니다. ")
-                        .withStyle(ChatFormatting.YELLOW)
-                        .append(Component.literal("+" + PlotWorldManager.REFUND + " 잎")
-                                .withStyle(ChatFormatting.GREEN)));
-            } else {
-                player.sendSystemMessage(GuiItems.text("반납하지 못했습니다.", ChatFormatting.RED));
-                Sounds.deny(player);
-            }
-
+            sell(player, manager, cell);
             gui.setPage(back);
         }
+    }
+
+    // =========================
+    // 누름 — 직접 그린 새 창(PlotWorldWindow)도 이걸 불러 안내·소리·규칙이 같다
+    // =========================
+
+    /** 그 칸 앞으로 — 창을 닫고 데려다준다(지도의 내 칸·남의 칸, 내 부지 목록). */
+    static void visit(ServerPlayer player, PlotWorldManager manager, PlotWorld.Cell cell) {
+        player.closeContainer();
+        manager.goTo(player, cell);
+    }
+
+    /** "돌아가기" — 창을 닫고 본 월드의 부지 이동 주민 앞으로. */
+    static void leave(ServerPlayer player, PlotWorldManager manager) {
+        player.closeContainer();
+        manager.leave(player);
+    }
+
+    /** 사기 — 소리·안내를 내고, 사면 창을 닫고 그 부지 앞으로 데려다준다. 창을 어디로 돌릴지는 부른 쪽이 결과를 보고 정한다. */
+    static PlotWorldManager.BuyResult buy(ServerPlayer player, PlotWorldManager manager, PlotWorld.Cell cell) {
+
+        PlotWorldManager.BuyResult result = manager.buy(player, cell);
+
+        if (result == PlotWorldManager.BuyResult.SUCCESS) {
+            Sounds.bigBuy(player);
+        } else {
+            Sounds.deny(player);
+        }
+
+        switch (result) {
+            case SUCCESS -> {
+                player.closeContainer();
+                player.sendSystemMessage(Component.literal(cell.label() + " 부지를 샀습니다. ")
+                        .withStyle(ChatFormatting.GREEN)
+                        .append(Component.literal("-" + PlotWorldManager.PRICE + " 잎")
+                                .withStyle(ChatFormatting.YELLOW)));
+                manager.goTo(player, cell);
+            }
+            case TAKEN -> player.sendSystemMessage(GuiItems.text("방금 다른 사람이 샀습니다.", ChatFormatting.RED));
+            case NOT_ENOUGH_COINS -> player.sendSystemMessage(GuiItems.text("잎이 부족합니다.", ChatFormatting.RED));
+            case NOT_PLOT, FAILED ->
+                    player.sendSystemMessage(GuiItems.text("구매하지 못했습니다. 잎은 빠지지 않았습니다.", ChatFormatting.RED));
+        }
+
+        return result;
+    }
+
+    /** 반납 — 소리·안내. 반납했으면 true. */
+    static boolean sell(ServerPlayer player, PlotWorldManager manager, PlotWorld.Cell cell) {
+
+        if (manager.sell(player, cell)) {
+            Sounds.sell(player);
+            player.sendSystemMessage(Component.literal(cell.label() + " 부지를 반납했습니다. ")
+                    .withStyle(ChatFormatting.YELLOW)
+                    .append(Component.literal("+" + PlotWorldManager.REFUND + " 잎")
+                            .withStyle(ChatFormatting.GREEN)));
+            return true;
+        }
+
+        player.sendSystemMessage(GuiItems.text("반납하지 못했습니다.", ChatFormatting.RED));
+        Sounds.deny(player);
+        return false;
     }
 
     private static Component priceLine(long price, long coins) {
