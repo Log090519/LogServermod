@@ -98,6 +98,14 @@ final class DevPreview {
 
     static final String MODE = System.getProperty("servermod.preview");
 
+    /**
+     * 혼자 하는 월드에서 찍는 미리보기인지 — 서버 기능이 꺼져 있어 우리 서버 신호를 못 받으니 단추 등을 그냥 띄운다.
+     * 진짜 접속 시험({@code ...live})은 진짜 서버라 실제 규칙대로 둔다(그래야 "안 사면 발자국 단추 없음"을 볼 수 있다).
+     */
+    static boolean staticPreview() {
+        return MODE != null && !MODE.endsWith("live");
+    }
+
     /** 지금 모두에게 씌울 날개 id. 날개 미리보기 중이 아니면 null. */
     static String wings;
 
@@ -1072,7 +1080,8 @@ final class DevPreview {
     }
 
     /**
-     * 발자국 단추 · 창 진짜 접속 시험(10-11) — 서버 콘솔 {@code selftest footstepopen} 이 발자국을 해금해 두면: 인벤토리를 열어
+     * 발자국 단추 · 창 진짜 접속 시험(10-11) — 먼저 안 샀을 때 발자국 단추가 없는지 보고, 서버 콘솔 {@code selftest footstepopen} 이
+     * 발자국을 해금해 두면: 인벤토리를 열어
      * 시즌패스 · 발자국 단추가 나란히 붙었는지 → 발자국 단추를 누르면 서버가 발자국 창(새 창)을 여는지 → 켜짐을 누르면 서버가
      * 바꿔 다시 보내는지 → 다른 모양을 고르면 그 모양으로 바뀌고 켜지는지. 혼자 하는 월드는 서버 기능이 꺼져 있어 단추 신호를
      * 받을 쪽이 없다 — 그래서 접속해서 본다. 결과는 로그 {@code [footsteplive]}.
@@ -1088,13 +1097,29 @@ final class DevPreview {
 
         switch (livePhase) {
             case 0 -> {
-                // 서버가 부적을 해금할 때까지(접속 6초 뒤 명령) 기다렸다가 인벤토리를 연다
-                if (liveTicks == 20 * 15) {
+                // 서버가 발자국을 주기 전(접속 6초 뒤 명령) — 안 샀으면 발자국 단추가 없어야 한다(10-11 사용자)
+                if (liveTicks == 60) {
                     minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
                     nextLive();
                 }
             }
             case 1 -> {
+                if (liveTicks == 20) {
+                    shot(minecraft, "live_footstep_none.png");
+                    footstepLog(ourButton(minecraft, "시즌패스") != null && ourButton(minecraft, "발자국") == null,
+                            "안 샀을 때는 발자국 단추가 없음(시즌패스 단추만)");
+                    minecraft.gui.setScreen(null);
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                // 서버가 발자국을 준 뒤에 다시 연다 — 사는 순간 신호가 와서 단추가 생겨야 한다
+                if (liveTicks == 20 * 12) {
+                    minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
+                    nextLive();
+                }
+            }
+            case 3 -> {
                 if (liveTicks == 20) {
                     shot(minecraft, "live_footstep_buttons.png");
                     ImageButton pass = ourButton(minecraft, "시즌패스");
@@ -1107,7 +1132,7 @@ final class DevPreview {
                     nextLive();
                 }
             }
-            case 2 -> {
+            case 4 -> {
                 if (liveTicks == 30) {
                     FootstepScreen screen = minecraft.gui.screen() instanceof FootstepScreen open ? open : null;
                     footstepLog(screen != null && screen.previewOwned(),
@@ -1122,7 +1147,7 @@ final class DevPreview {
                     nextLive();
                 }
             }
-            case 3 -> {
+            case 5 -> {
                 if (liveTicks == 30 && minecraft.gui.screen() instanceof FootstepScreen screen) {
                     shot(minecraft, "live_footstep_window.png");
                     footstepLog(screen.previewOn() != liveOn, "켜짐을 누르면 서버가 바꿔 보냄(" + (screen.previewOn() ? "켜짐" : "꺼짐") + ")");
@@ -1139,7 +1164,7 @@ final class DevPreview {
                     nextLive();
                 }
             }
-            case 4 -> {
+            case 6 -> {
                 if (liveTicks == 30 && minecraft.gui.screen() instanceof FootstepScreen screen) {
                     shot(minecraft, "live_footstep_shape.png");
                     String want = FootstepEffect.values()[liveRow].id();

@@ -1,8 +1,10 @@
 package kr.servermod.client;
 
 import kr.servermod.ServerMod;
+import kr.servermod.cosmetic.FootstepOwnedPayload;
 import kr.servermod.cosmetic.OpenFootstepPayload;
 import kr.servermod.pass.OpenPassPayload;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
@@ -18,6 +20,7 @@ import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /**
  * 인벤토리 화면의 단추 — 레시피북 단추 바로 오른쪽에 시즌패스, 그 오른쪽에 발자국 부적
@@ -32,26 +35,33 @@ import java.util.List;
  *
  * <p>창작 모드 인벤토리엔 레시피북 단추가 없어서 창 오른쪽 바깥에 위에서부터 세로로 붙인다(10-10 사용자: "/시즌패스" 를
  * 관리자 전용으로 돌리며 창작 화면에도 들어가는 길이 필요했다).
+ *
+ * <p>발자국 단추는 산 사람에게만 — 서버가 들어올 때와 사는 순간 {@link FootstepOwnedPayload} 로 알려 준다(10-11 사용자:
+ * "안 사면 아이콘 자체를 안 띄우고 사면 띄우게"). 인벤토리를 연 채로 사면 다음에 열 때 생긴다.
  */
 final class InventoryButtons {
 
-    /** 단추 하나 — 그림 · 보낼 신호 · 이름(풍선 도움말). */
-    private record Kind(WidgetSprites sprites, CustomPacketPayload payload, String name) {
+    /** 단추 하나 — 그림 · 보낼 신호 · 이름(풍선 도움말) · 띄울지(우리 서버인 것 말고 더). */
+    private record Kind(WidgetSprites sprites, CustomPacketPayload payload, String name, BooleanSupplier shown) {
 
-        Kind(String sprite, CustomPacketPayload payload, String name) {
+        Kind(String sprite, CustomPacketPayload payload, String name, BooleanSupplier shown) {
             this(new WidgetSprites(
                     Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, sprite + "/button"),
-                    Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, sprite + "/button_highlighted")), payload, name);
+                    Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, sprite + "/button_highlighted")), payload, name,
+                    shown);
         }
 
         boolean available() {
-            return ClientPlayNetworking.canSend(payload.type()) || DevPreview.MODE != null;
+            return DevPreview.staticPreview() || ClientPlayNetworking.canSend(payload.type()) && shown.getAsBoolean();
         }
     }
 
+    /** 서버가 알려 준 "발자국을 샀는지". 나가면 지운다. */
+    private static boolean footstepOwned;
+
     private static final List<Kind> KINDS = List.of(
-            new Kind("season_pass", OpenPassPayload.INSTANCE, "시즌패스"),
-            new Kind("footstep", OpenFootstepPayload.INSTANCE, "발자국"));
+            new Kind("season_pass", OpenPassPayload.INSTANCE, "시즌패스", () -> true),
+            new Kind("footstep", OpenFootstepPayload.INSTANCE, "발자국", () -> footstepOwned));
 
     /** 단추(20 × 18) 사이 간격 포함 — 레시피북 단추에서부터 2칸씩 띄운다. */
     private static final int STEP_X = 22;
@@ -67,6 +77,10 @@ final class InventoryButtons {
     }
 
     static void register() {
+
+        ClientPlayNetworking.registerGlobalReceiver(FootstepOwnedPayload.TYPE,
+                (payload, context) -> footstepOwned = payload.owned());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> footstepOwned = false);
 
         ScreenEvents.AFTER_INIT.register((minecraft, screen, width, height) -> {
 

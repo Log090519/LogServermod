@@ -10,6 +10,7 @@ import kr.servermod.event.TraderEventCommand;
 import kr.servermod.consumable.ReturnScrollManager;
 import kr.servermod.cosmetic.FootstepManager;
 import kr.servermod.cosmetic.FootstepActionPayload;
+import kr.servermod.cosmetic.FootstepOwnedPayload;
 import kr.servermod.cosmetic.FootstepWindow;
 import kr.servermod.cosmetic.FootstepWindowPayload;
 import kr.servermod.cosmetic.OpenFootstepPayload;
@@ -133,6 +134,8 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(OpenPassPayload.TYPE, OpenPassPayload.CODEC);
         // 클라 → 서버 "발자국 부적 창 열어 줘"(그 옆 단추, 10-11)
         PayloadTypeRegistry.serverboundPlay().register(OpenFootstepPayload.TYPE, OpenFootstepPayload.CODEC);
+        // 서버 → 클라 "발자국을 샀는지" — 안 샀으면 그 단추를 안 띄운다(10-11)
+        PayloadTypeRegistry.clientboundPlay().register(FootstepOwnedPayload.TYPE, FootstepOwnedPayload.CODEC);
         // 발자국 창(10-11) — 다른 새 창과 같은 틀
         PayloadTypeRegistry.clientboundPlay().register(FootstepWindowPayload.TYPE, FootstepWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(FootstepActionPayload.TYPE, FootstepActionPayload.CODEC);

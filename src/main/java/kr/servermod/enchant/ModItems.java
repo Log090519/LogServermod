@@ -200,12 +200,13 @@ public final class ModItems {
     // 0.7.0 부터 부적은 아이템이 아니라 사람에게 붙는다 — 상점에서 사면 해금되고, 인벤토리 화면의 발자국 단추에서
     // 모양을 고르고 켜고 끈다(10-10 사용자). 기능은 kr.servermod.cosmetic.FootstepManager.
     // 아이템은 상점 아이콘으로 쓰고, 그 전에 산 부적은 우클릭(또는 단추)하면 해금으로 옮겨진다.
+    // 그림은 인벤토리 단추와 같은 맨발 한 쌍(10-11 사용자: 아이콘도 바꿔 — tools/footstepbutton/draw.py). 켜짐을 보여 주던
+    // 반짝임은 뺐다.
     // =========================
 
     public static final Item FOOTSTEP_CHARM = register(
             "footstep_charm", Component.literal("발자국").withStyle(ChatFormatting.GOLD),
-            new Item.Properties().component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true), 1,
-            List.of("걸을 때 발밑에 발자국이 남습니다.", "인벤토리의 발자국 단추 - 모양 고르기 · 켜고 끄기"));
+            1, List.of("걸을 때 발밑에 발자국이 남습니다.", "인벤토리의 발자국 단추 - 모양 고르기 · 켜고 끄기"));
 
     // =========================
     // 강화 망치 — 인챈트를 바닐라 최대 레벨 너머로 올린다

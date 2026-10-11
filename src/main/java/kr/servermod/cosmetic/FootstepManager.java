@@ -8,6 +8,7 @@ import kr.servermod.pass.WinterCosmetics;
 import kr.servermod.pass.WinterFootstep;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -106,6 +107,9 @@ public class FootstepManager {
             open(serverPlayer);
             return InteractionResult.SUCCESS;
         });
+
+        // 안 샀으면 인벤토리에 발자국 단추를 안 띄운다(10-11 사용자) — 클라이언트에 샀는지 알려 준다
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sync(handler.getPlayer()));
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             UUID uuid = handler.getPlayer().getUUID();
@@ -357,7 +361,20 @@ public class FootstepManager {
         charm.owned = true;
         charm.effect = effect;
         charm.on = on;
+
+        // 사자마자(옮기자마자) 인벤토리에 단추가 생기게
+        ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(uuid);
+        if (player != null) {
+            sync(player);
+        }
         return true;
+    }
+
+    /** 이 사람 클라이언트에 샀는지 알린다 — 인벤토리 발자국 단추를 띄울지. 우리 모드가 없으면 아무 일도 없다. */
+    private static void sync(ServerPlayer player) {
+        if (ServerPlayNetworking.canSend(player, FootstepOwnedPayload.TYPE)) {
+            ServerPlayNetworking.send(player, new FootstepOwnedPayload(owns(player)));
+        }
     }
 
     private void save(UUID uuid, Charm charm) {

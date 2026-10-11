@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""인벤토리 화면의 발자국 부적 단추 그림(20 × 18) — 시즌패스 단추 바로 옆에 붙는다(10-11).
+"""인벤토리 화면의 발자국 단추 그림(20 × 18) — 시즌패스 단추 바로 옆에 붙는다(10-11).
+상점에 보이는 발자국 아이템 그림(16 × 16)도 같은 발자국으로 같이 뽑는다(10-11 사용자: 부적 그림 대신 "아이콘도 바꿔").
 
     cd tools/footstepbutton
     python draw.py      # 모드 리소스에 바로 쓰고 preview_button.png 를 만든다
@@ -17,6 +18,7 @@ from PIL import Image
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE.parents[1] / 'src' / 'main' / 'resources' / 'assets' / 'log_servermod' / 'textures' / 'gui' / 'sprites' / 'footstep'
+ITEM = HERE.parents[1] / 'src' / 'main' / 'resources' / 'assets' / 'log_servermod' / 'textures' / 'item' / 'footstep_charm.png'
 CLIENT_JAR = pathlib.Path.home() / '.gradle' / 'caches' / 'fabric-loom' / '26.2' / 'minecraft-client.jar'
 
 # 안쪽 16 × 14 의 왼쪽 절반(8칸). 오른쪽은 이걸 뒤집어 붙인다. 엄지발가락이 안쪽(가운데)으로.
@@ -78,6 +80,16 @@ def button(name, colors):
     return im
 
 
+def item(colors):
+    """상점 아이템 그림 — 단추 안쪽 16 × 14 그대로를 16 × 16 가운데(위아래 한 칸씩)에."""
+    im = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+    for y, row in enumerate(icon(colors)):
+        for x, color in enumerate(row):
+            if color is not None:
+                im.putpixel((x, y + 1), color + (255,))
+    return im
+
+
 def main():
     for row in LEFT:
         assert len(row) == 8, row
@@ -87,6 +99,7 @@ def main():
     highlighted = button('button_highlighted', COLORS[choice])
     normal.save(OUT / 'button.png')
     highlighted.save(OUT / 'button_highlighted.png')
+    item(COLORS[choice]).save(ITEM)
 
     # 미리보기: 레시피북 · 시즌패스 · 발자국(색마다) 단추를 나란히, 10배
     pass_dir = OUT.parent / 'season_pass'
