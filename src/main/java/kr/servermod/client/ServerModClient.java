@@ -67,6 +67,10 @@ public class ServerModClient implements ClientModInitializer {
         EnchantScreen.register();
         // 시즌패스 창(겨울 꾸미기 포함) — 인벤토리의 시즌패스 단추를 누르면 서버가 연다(10-11)
         SeasonPassScreen.register();
+        // 귀환 주문서 · 떠돌이 상인 · 크리스마스 트리 창(10-12)
+        ReturnScrollScreen.register();
+        TraderScreen.register();
+        TreeScreen.register();
         // 인벤토리 화면 위에 내 잎(서버가 알려 준 값, 우리 서버에서만)
         CoinsHud.register();
         // 전용 상점 창 — 상점 주민을 누르면 서버가 연다(10-09, /칭호 는 10-11 부터 관리자만)

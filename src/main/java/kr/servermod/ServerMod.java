@@ -30,6 +30,9 @@ import kr.servermod.npc.NpcCommand;
 import kr.servermod.npc.NpcManager;
 import kr.servermod.pass.OpenPassPayload;
 import kr.servermod.pass.SeasonPassCommand;
+import kr.servermod.consumable.ReturnScrollWindow;
+import kr.servermod.event.TraderWindow;
+import kr.servermod.event.TreeWindow;
 import kr.servermod.pass.SeasonPassActionPayload;
 import kr.servermod.pass.SeasonPassGui;
 import kr.servermod.pass.SeasonPassWindow;
@@ -155,6 +158,12 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(ReinforceActionPayload.TYPE, ReinforceActionPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PlotWindowPayload.TYPE, PlotWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(PlotActionPayload.TYPE, PlotActionPayload.CODEC);
+        // 귀환 주문서 · 떠돌이 상인 · 크리스마스 트리 창(10-12)
+        PayloadTypeRegistry.clientboundPlay().register(ReturnScrollWindow.Payload.TYPE, ReturnScrollWindow.Payload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(ReturnScrollWindow.Action.TYPE, ReturnScrollWindow.Action.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(TraderWindow.Payload.TYPE, TraderWindow.Payload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(TreeWindow.Payload.TYPE, TreeWindow.Payload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(TreeWindow.Action.TYPE, TreeWindow.Action.CODEC);
         // 시즌패스 창(10-11) — 겨울 꾸미기도 같은 창
         PayloadTypeRegistry.clientboundPlay().register(SeasonPassWindowPayload.TYPE, SeasonPassWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SeasonPassActionPayload.TYPE, SeasonPassActionPayload.CODEC);
@@ -286,6 +295,15 @@ public class ServerMod implements ModInitializer {
             }
         });
         SeasonPassWindow.init(seasonPass);
+        // 귀환 주문서 · 크리스마스 트리 창(10-12) — 떠돌이 상인 창은 누를 것이 없어 받는 신호가 없다
+        ReturnScrollWindow.init(returnScrolls);
+        ServerPlayNetworking.registerGlobalReceiver(ReturnScrollWindow.Action.TYPE,
+                (payload, context) -> ReturnScrollWindow.handle(context.player(), payload));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ReturnScrollWindow.forget(handler.getPlayer()));
+        TreeWindow.init(christmasTree);
+        ServerPlayNetworking.registerGlobalReceiver(TreeWindow.Action.TYPE,
+                (payload, context) -> TreeWindow.handle(context.player(), payload));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> TreeWindow.forget(handler.getPlayer()));
         ServerPlayNetworking.registerGlobalReceiver(SeasonPassActionPayload.TYPE,
                 (payload, context) -> SeasonPassWindow.handle(context.player(), payload));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> SeasonPassWindow.forget(handler.getPlayer()));

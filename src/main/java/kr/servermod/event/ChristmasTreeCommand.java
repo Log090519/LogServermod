@@ -38,7 +38,11 @@ public final class ChristmasTreeCommand {
 
         dispatcher.register(commands.attach(Commands.literal("트리")
                 .executes(ctx -> {
-                    ChristmasTreeGui.open(ctx.getSource().getPlayerOrException(), tree);
+                    // 트리를 누른 것과 같은 창 — 우리 모드가 있으면 새 창
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    if (!TreeWindow.open(player)) {
+                        ChristmasTreeGui.open(player, tree);
+                    }
                     return 1;
                 })
                 .then(Commands.literal("기부")

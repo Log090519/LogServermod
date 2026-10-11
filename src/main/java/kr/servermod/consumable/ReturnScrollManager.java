@@ -83,7 +83,8 @@ public class ReturnScrollManager {
             } else if (!hasBed(serverPlayer)) {
                 // 고를 게 스폰 하나뿐이면 창 없이 바로(10-10 사용자)
                 start(serverPlayer, Destination.SPAWN);
-            } else {
+            } else if (!ReturnScrollWindow.open(serverPlayer)) {
+                // 우리 모드가 있으면 직접 그린 새 창(10-12), 아니면 예전 상자 창
                 ChestGui.open(serverPlayer, new ReturnScrollGui(this));
             }
 
@@ -100,6 +101,11 @@ public class ReturnScrollManager {
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
                 casts.remove(handler.getPlayer().getUUID()));
+    }
+
+    /** 귀환하는 중인지 — 시험이 본다({@link ReturnScrollWindow#casting}). */
+    boolean casting(ServerPlayer player) {
+        return casts.containsKey(player.getUUID());
     }
 
     /** 침대(리스폰 지점)를 저장해 뒀는지. 창에서 침대 칸을 켤지 정한다. */

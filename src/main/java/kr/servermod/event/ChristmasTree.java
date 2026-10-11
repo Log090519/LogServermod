@@ -146,7 +146,10 @@ public final class ChristmasTree implements Placeable, Placeable.Sized, Placeabl
             }
             if (hand == InteractionHand.MAIN_HAND) {
                 Sounds.jingle(serverPlayer);
-                ChristmasTreeGui.open(serverPlayer, this);
+                // 우리 모드가 있으면 직접 그린 새 창(10-12), 아니면 예전 상자 창
+                if (!TreeWindow.open(serverPlayer)) {
+                    ChristmasTreeGui.open(serverPlayer, this);
+                }
             }
             return InteractionResult.SUCCESS;
         });

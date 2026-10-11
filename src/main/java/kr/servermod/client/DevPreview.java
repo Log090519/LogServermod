@@ -8,6 +8,9 @@ import kr.servermod.enchant.EnchantWindowPayload;
 import kr.servermod.enchant.SpecialEnchant;
 import kr.servermod.pass.SeasonPass;
 import kr.servermod.pass.SeasonPassWindowPayload;
+import kr.servermod.consumable.ReturnScrollWindow;
+import kr.servermod.event.TraderWindow;
+import kr.servermod.event.TreeWindow;
 import kr.servermod.pass.WinterFootstep;
 import kr.servermod.pass.WinterCosmetics;
 import kr.servermod.ranking.RankingBoard;
@@ -162,6 +165,8 @@ final class DevPreview {
             enchantSteps();
         } else if (MODE.equals("pass")) {
             passSteps();
+        } else if (MODE.equals("smallwindows")) {
+            smallWindowSteps();
         } else if (MODE.equals("footprint")) {
             footprintSteps();
         } else if (MODE.equals("tree")) {
@@ -193,6 +198,9 @@ final class DevPreview {
             return;
         } else if (MODE.equals("footprintlive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::footprintLive);
+            return;
+        } else if (MODE.equals("smalllive")) {
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::smallLive);
             return;
         } else if (MODE.equals("passlive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::passLive);
@@ -1479,6 +1487,141 @@ final class DevPreview {
             hover(new int[]{-1, -1});
             minecraft.gui.setScreen(null);
         }));
+    }
+
+    // =========================
+    // 귀환 주문서 · 떠돌이 상인 · 크리스마스 트리 창(10-12)
+    // =========================
+
+    private static void smallWindowSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "tree_window.png", minecraft -> {
+            hover(new int[]{0, 0});
+            minecraft.gui.setScreen(new TreeScreen(new TreeWindow.Payload(3, true, 520_000, true, 34_567, 25_000)));
+            hover(((TreeScreen) minecraft.gui.screen()).previewDonate(1));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "tree_window_done.png", minecraft -> {
+            ((TreeScreen) minecraft.gui.screen()).update(new TreeWindow.Payload(3, false, 3_200_000, false, 1_234, 420_000));
+            hover(new int[]{0, 0});
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "trader_window.png", minecraft -> minecraft.gui.setScreen(
+                new TraderScreen(sampleTrader(TraderWindow.Payload.TODO)))));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "trader_window_done.png", minecraft -> minecraft.gui.setScreen(
+                new TraderScreen(sampleTrader(TraderWindow.Payload.DONE)))));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "scroll_window.png", minecraft -> {
+            minecraft.gui.setScreen(new ReturnScrollScreen(new ReturnScrollWindow.Payload(5, true)));
+            hover(((ReturnScrollScreen) minecraft.gui.screen()).previewCard(0));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "scroll_window_nobed.png", minecraft -> {
+            minecraft.gui.setScreen(new ReturnScrollScreen(new ReturnScrollWindow.Payload(6, false)));
+            hover(((ReturnScrollScreen) minecraft.gui.screen()).previewCard(1));
+        }));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hover(new int[]{-1, -1});
+            minecraft.gui.setScreen(null);
+        }));
+    }
+
+    private static TraderWindow.Payload sampleTrader(int status) {
+        return new TraderWindow.Payload(true, Component.translatable("advancements.adventure.kill_a_mob.title"),
+                Component.translatable("advancements.adventure.kill_a_mob.description"),
+                BuiltInRegistries.ITEM.getKey(Items.IRON_SWORD), (3 * 60 + 12) * 60_000L, 3, status, 50_000, 30);
+    }
+
+    /**
+     * 작은 창 셋 진짜 접속 시험(10-12) — 서버 콘솔 {@code selftest smallopen} 이 잎 10만을 주고 트리 창을 열면: 1,000 잎 단추 →
+     * 내 기부 · 모두의 기부가 1,000 늘었는지 → 8초 뒤 서버가 연 떠돌이 상인 창에 부탁이 보이는지 → 16초 뒤 귀환 주문서 창에서
+     * 스폰을 고르면 창이 닫히는지. 결과는 로그 {@code [smalllive]}.
+     */
+    private static void smallLive(Minecraft minecraft) {
+
+        if (minecraft.player == null) {
+            return;
+        }
+
+        minecraft.gui.toastManager().clear();
+        liveTicks++;
+        Screen screen = minecraft.gui.screen();
+
+        switch (livePhase) {
+            case 0 -> {
+                if (screen instanceof TreeScreen) {
+                    nextLive();
+                } else if (liveTicks > 20 * 180) {
+                    smallLog(false, "3분 안에 트리 창이 안 열림");
+                    minecraft.stop();
+                }
+            }
+            case 1 -> {
+                if (liveTicks == 20 && screen instanceof TreeScreen tree) {
+                    liveHeld = (int) tree.previewMine();
+                    liveCost = tree.previewTotal();
+                    smallLog(tree.previewCoins() >= 100_000, "서버가 연 트리 창: 내 잎 " + tree.previewCoins()
+                            + " · 모두의 기부 " + tree.previewTotal());
+                    pressAt(tree, tree.previewDonate(0));
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                if (liveTicks == 30 && screen instanceof TreeScreen tree) {
+                    smallLog(tree.previewMine() == liveHeld + 1_000 && tree.previewTotal() == liveCost + 1_000,
+                            "1,000 잎 기부 → 내 기부 " + tree.previewMine() + " · 모두의 기부 " + tree.previewTotal());
+                    shot(minecraft, "live_tree.png");
+                    minecraft.gui.setScreen(null);
+                    nextLive();
+                }
+            }
+            case 3 -> {
+                if (screen instanceof TraderScreen) {
+                    nextLive();
+                } else if (liveTicks > 20 * 20) {
+                    smallLog(false, "떠돌이 상인 창이 안 열림");
+                    nextLive();
+                    livePhase = 5;
+                }
+            }
+            case 4 -> {
+                if (liveTicks == 20 && screen instanceof TraderScreen trader) {
+                    smallLog(trader.previewActive() && !trader.previewTitle().isEmpty(),
+                            "서버가 연 떠돌이 상인 창: 부탁 \"" + trader.previewTitle() + "\"");
+                    shot(minecraft, "live_trader.png");
+                    minecraft.gui.setScreen(null);
+                    nextLive();
+                }
+            }
+            case 5 -> {
+                if (screen instanceof ReturnScrollScreen) {
+                    nextLive();
+                } else if (liveTicks > 20 * 20) {
+                    smallLog(false, "귀환 주문서 창이 안 열림");
+                    ServerMod.LOGGER.info("[smalllive] 끝");
+                    minecraft.stop();
+                }
+            }
+            case 6 -> {
+                if (liveTicks == 20 && screen instanceof ReturnScrollScreen scroll) {
+                    shot(minecraft, "live_scroll.png");
+                    liveOn = scroll.previewHasBed();
+                    pressAt(scroll, scroll.previewCard(0));
+                    nextLive();
+                }
+            }
+            case 7 -> {
+                if (liveTicks == 10) {
+                    smallLog(!(screen instanceof ReturnScrollScreen), "귀환 주문서 창에서 스폰을 고르면 창이 닫힘(침대 "
+                            + (liveOn ? "있음" : "없음") + ")");
+                    ServerMod.LOGGER.info("[smalllive] 끝");
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void smallLog(boolean ok, String text) {
+        ServerMod.LOGGER.info("[smalllive] {} {}", ok ? "PASS" : "FAIL", text);
     }
 
     // =========================
