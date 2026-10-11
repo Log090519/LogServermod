@@ -203,7 +203,7 @@ public final class ModItems {
     // =========================
 
     public static final Item FOOTSTEP_CHARM = register(
-            "footstep_charm", Component.literal("발자국 부적").withStyle(ChatFormatting.GOLD),
+            "footstep_charm", Component.literal("발자국").withStyle(ChatFormatting.GOLD),
             new Item.Properties().component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true), 1,
             List.of("걸을 때 발밑에 발자국이 남습니다.", "인벤토리의 발자국 단추 - 모양 고르기 · 켜고 끄기"));
 

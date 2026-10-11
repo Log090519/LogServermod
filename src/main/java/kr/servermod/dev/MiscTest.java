@@ -220,10 +220,10 @@ final class MiscTest {
             }
 
             FootstepManager.unlock(player);
-            report.check(player.getName().getString() + " 의 발자국 부적 해금", FootstepManager.owns(player));
+            report.check(player.getName().getString() + " 의 발자국 해금", FootstepManager.owns(player));
         }
 
-        return report.finish("발자국 부적 해금(진짜 접속)");
+        return report.finish("발자국 해금(진짜 접속)");
     }
 
     private static void footstepCharm(Report report, ServerLevel level, CoinManager coins, BlockPos base) {

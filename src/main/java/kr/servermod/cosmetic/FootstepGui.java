@@ -19,7 +19,10 @@ import net.minecraft.world.item.Items;
 import java.util.List;
 
 /**
- * 발자국 부적 설정 창. 인벤토리 화면의 발자국 단추로 연다(0.7.0 — 그 전엔 부적 아이템을 들고 우클릭).
+ * 발자국 설정 창(상자 창). 인벤토리 화면의 발자국 단추로 연다 — 우리 모드가 있으면 직접 그린 새 창({@link FootstepWindow})이
+ * 열리고, 이 창은 신호를 못 받는 쪽(가짜 플레이어 시험)만 쓴다. 고르기·켜고 끄기 함수는 둘이 같이 쓴다.
+ *
+ * <p>10-11 에 "발자국 부적"을 "발자국"으로 불렀다(사용자 — 아이템이 아니게 됐으니).
  *
  * <pre>
  *   [        켜짐/꺼짐        ]      ← 4번 칸 (부적이 없으면 "잠김")
@@ -50,7 +53,7 @@ final class FootstepGui implements GuiPage {
 
     @Override
     public Component title() {
-        return Component.literal("발자국 부적");
+        return Component.literal("발자국");
     }
 
     @Override
@@ -71,7 +74,7 @@ final class FootstepGui implements GuiPage {
                 ? GuiItems.of(Items.DYE.pick(on ? DyeColor.LIME : DyeColor.GRAY),
                         on ? GuiItems.text("켜짐", ChatFormatting.GREEN) : GuiItems.text("꺼짐", ChatFormatting.GRAY),
                         List.of(GuiItems.blank(), GuiItems.gray(on ? "클릭 - 끄기" : "클릭 - 켜기")))
-                : GuiItems.icon(ModItems.FOOTSTEP_CHARM, GuiItems.text("발자국 부적 (잠김)", ChatFormatting.GRAY),
+                : GuiItems.icon(ModItems.FOOTSTEP_CHARM, GuiItems.text("발자국 (잠김)", ChatFormatting.GRAY),
                         List.of(GuiItems.blank(), GuiItems.gray("상점의 특수 아이템에서 살 수 있습니다"))));
 
         FootstepEffect[] effects = FootstepEffect.values();
@@ -85,7 +88,7 @@ final class FootstepGui implements GuiPage {
             ItemStack icon = GuiItems.of(effect.icon(),
                     GuiItems.text(effect.displayName(), selected ? ChatFormatting.GOLD : ChatFormatting.WHITE),
                     List.of(GuiItems.blank(), !owned
-                            ? GuiItems.gray("부적을 사면 고를 수 있습니다")
+                            ? GuiItems.gray("발자국을 사면 고를 수 있습니다")
                             : selected
                             ? GuiItems.text("선택됨", ChatFormatting.GREEN)
                             : GuiItems.gray("클릭 - 이걸로 바꾸기")));
@@ -117,7 +120,7 @@ final class FootstepGui implements GuiPage {
 
         if (!owned) {
             return GuiItems.icon(step.icon(), GuiItems.gray(step.displayName() + " (잠김)"),
-                    List.of(GuiItems.blank(), GuiItems.gray("부적을 사면 쓸 수 있습니다")));
+                    List.of(GuiItems.blank(), GuiItems.gray("발자국을 사면 쓸 수 있습니다")));
         }
 
         ItemStack icon = GuiItems.icon(step.icon(),
@@ -152,59 +155,87 @@ final class FootstepGui implements GuiPage {
         WinterFootstep step = seasonAt(slot);
         FootstepEffect chosen = effectAt(slot);
 
-        if (slot != SLOT_TOGGLE && step == null && chosen == null) {
-            return;
-        }
-
-        if (!FootstepManager.owns(player)) {
-            player.sendSystemMessage(GuiItems.text("발자국 부적이 없습니다. 상점의 특수 아이템에서 살 수 있습니다.",
-                    ChatFormatting.RED));
-            Sounds.deny(player);
-            return;
-        }
-
         if (slot == SLOT_TOGGLE) {
-
-            boolean on = !manager.enabled(player);
-            manager.setEnabled(player, on);
-
-            if (on) {
-                Sounds.select(player);
-            } else {
-                Sounds.click(player);
-            }
-
-            player.sendSystemMessage(on
-                    ? GuiItems.text("발자국 부적을 켰습니다.", ChatFormatting.GREEN)
-                    : GuiItems.text("발자국 부적을 껐습니다.", ChatFormatting.GRAY));
-
-            gui.refresh();
+            toggle(player, manager);
+        } else if (step != null) {
+            chooseSeason(player, manager, step);
+        } else if (chosen != null) {
+            chooseEffect(player, manager, chosen);
+        } else {
             return;
         }
-
-        if (step != null) {
-
-            if (!manager.setSeasonStep(player, step)) {
-                player.sendSystemMessage(GuiItems.text("시즌패스 " + tier(step) + "단계(유료)에서 얻을 수 있습니다.",
-                        ChatFormatting.RED));
-                Sounds.deny(player);
-                return;
-            }
-
-            // 앞으로 걸어가는 네 걸음을 찍어 보여 준다
-            step.preview(player.level(), player.position());
-            Sounds.select(player);
-            gui.refresh();
-            return;
-        }
-
-        manager.setEffect(player, chosen);
-
-        // 고르자마자 발밑에 한 움큼 보여준다. 이름만으로는 어떤 모양인지 모른다.
-        chosen.burst(player.level(), player.position());
-        Sounds.select(player);
 
         gui.refresh();
+    }
+
+    // =========================
+    // 고르기 · 켜고 끄기 — 상자 창과 새 창({@link FootstepWindow})이 같이 쓴다(안내·소리·파티클까지 같게)
+    // =========================
+
+    /** 켜고 끈다. 발자국이 없으면 안내만 하고 false. */
+    static boolean toggle(ServerPlayer player, FootstepManager manager) {
+
+        if (!owned(player)) {
+            return false;
+        }
+
+        boolean on = !manager.enabled(player);
+        manager.setEnabled(player, on);
+
+        if (on) {
+            Sounds.select(player);
+        } else {
+            Sounds.click(player);
+        }
+
+        player.sendSystemMessage(on
+                ? GuiItems.text("발자국을 켰습니다.", ChatFormatting.GREEN)
+                : GuiItems.text("발자국을 껐습니다.", ChatFormatting.GRAY));
+        return true;
+    }
+
+    /** 상점 모양을 고른다 — 고르자마자 발밑에 한 움큼 보여 준다(이름만으로는 어떤 모양인지 모른다). */
+    static boolean chooseEffect(ServerPlayer player, FootstepManager manager, FootstepEffect effect) {
+
+        if (!owned(player)) {
+            return false;
+        }
+
+        manager.setEffect(player, effect);
+        effect.burst(player.level(), player.position());
+        Sounds.select(player);
+        return true;
+    }
+
+    /** 시즌패스 발도장을 고른다 — 앞으로 걸어가는 네 걸음을 찍어 보여 준다. 안 받은 것이면 몇 단계 보상인지 안내. */
+    static boolean chooseSeason(ServerPlayer player, FootstepManager manager, WinterFootstep step) {
+
+        if (!owned(player)) {
+            return false;
+        }
+
+        if (!manager.setSeasonStep(player, step)) {
+            player.sendSystemMessage(GuiItems.text("시즌패스 " + tier(step) + "단계(유료)에서 얻을 수 있습니다.",
+                    ChatFormatting.RED));
+            Sounds.deny(player);
+            return false;
+        }
+
+        step.preview(player.level(), player.position());
+        Sounds.select(player);
+        return true;
+    }
+
+    /** 발자국을 샀는지 — 안 샀으면 어디서 사는지 알려 주고 false. */
+    private static boolean owned(ServerPlayer player) {
+
+        if (FootstepManager.owns(player)) {
+            return true;
+        }
+
+        player.sendSystemMessage(GuiItems.text("발자국이 없습니다. 상점의 특수 아이템에서 살 수 있습니다.", ChatFormatting.RED));
+        Sounds.deny(player);
+        return false;
     }
 
     private static FootstepEffect effectAt(int slot) {

@@ -75,7 +75,7 @@ final class WinterCosmeticsGui implements GuiPage {
                 GuiItems.gray("시즌패스 유료 줄에서만 얻는 것입니다"),
                 GuiItems.gray("종류마다 하나씩 켤 수 있습니다"),
                 GuiItems.gray("손에 드는 것·머리 장식은 눌러서 가방으로 꺼냅니다"),
-                GuiItems.gray("발도장은 발자국 부적의 \"시즌패스\" 줄에서 고릅니다"),
+                GuiItems.gray("발도장은 발자국 창의 \"시즌패스\" 줄에서 고릅니다"),
                 GuiItems.gray("투명 상태 · 관전 중에는 보이지 않습니다"))));
 
         for (int row = 0; row < ROWS.length; row++) {
@@ -106,7 +106,7 @@ final class WinterCosmeticsGui implements GuiPage {
 
     private static String describe(WinterCosmetics.Kind kind) {
         return switch (kind) {
-            case FOOTSTEP -> "발자국 부적의 \"시즌패스\" 줄에서 고릅니다";
+            case FOOTSTEP -> "발자국 창의 \"시즌패스\" 줄에서 고릅니다";
             case AURA -> "늘 몸 주위에 떠 있습니다";
             case ENTRANCE -> "접속하면 모두에게 전용 문구가 뜹니다";
             case WINGS -> "등 뒤에 펼쳐져 천천히 퍼덕입니다";

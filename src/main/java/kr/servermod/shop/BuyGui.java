@@ -851,7 +851,7 @@ public final class BuyGui {
 
         // 발자국 부적은 사람에게 하나(0.7.0) — 잎이 모자란 것과 구별해 알려 준다
         if (item == ModItems.FOOTSTEP_CHARM && FootstepManager.owns(player)) {
-            player.sendSystemMessage(GuiItems.text("이미 발자국 부적이 있습니다.", ChatFormatting.RED));
+            player.sendSystemMessage(GuiItems.text("이미 발자국이 있습니다.", ChatFormatting.RED));
             Sounds.deny(player);
             return;
         }

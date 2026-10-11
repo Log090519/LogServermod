@@ -116,7 +116,7 @@ public final class SeasonPassGui implements GuiPage {
 
         gui.set(SLOT_COSMETICS, GuiItems.of(Items.SNOWBALL, GuiItems.text("겨울 꾸미기", ChatFormatting.AQUA),
                 List.of(GuiItems.blank(), GuiItems.gray("유료 줄에서 받은 오라 · 입장 연출 · 날개를"),
-                        GuiItems.gray("켜고 끕니다 (발도장은 발자국 부적에서)"))));
+                        GuiItems.gray("켜고 끕니다 (발도장은 발자국 창에서)"))));
     }
 
     private ItemStack status(ServerPlayer player) {

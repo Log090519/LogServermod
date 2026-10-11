@@ -51,7 +51,7 @@ final class InventoryButtons {
 
     private static final List<Kind> KINDS = List.of(
             new Kind("season_pass", OpenPassPayload.INSTANCE, "시즌패스"),
-            new Kind("footstep", OpenFootstepPayload.INSTANCE, "발자국 부적"));
+            new Kind("footstep", OpenFootstepPayload.INSTANCE, "발자국"));
 
     /** 단추(20 × 18) 사이 간격 포함 — 레시피북 단추에서부터 2칸씩 띄운다. */
     private static final int STEP_X = 22;

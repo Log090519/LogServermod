@@ -9,6 +9,9 @@ import kr.servermod.event.TraderEvent;
 import kr.servermod.event.TraderEventCommand;
 import kr.servermod.consumable.ReturnScrollManager;
 import kr.servermod.cosmetic.FootstepManager;
+import kr.servermod.cosmetic.FootstepActionPayload;
+import kr.servermod.cosmetic.FootstepWindow;
+import kr.servermod.cosmetic.FootstepWindowPayload;
 import kr.servermod.cosmetic.OpenFootstepPayload;
 import kr.servermod.cosmetic.ModParticles;
 import kr.servermod.cosmetic.WandManager;
@@ -127,6 +130,9 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(OpenPassPayload.TYPE, OpenPassPayload.CODEC);
         // 클라 → 서버 "발자국 부적 창 열어 줘"(그 옆 단추, 10-11)
         PayloadTypeRegistry.serverboundPlay().register(OpenFootstepPayload.TYPE, OpenFootstepPayload.CODEC);
+        // 발자국 창(10-11) — 다른 새 창과 같은 틀
+        PayloadTypeRegistry.clientboundPlay().register(FootstepWindowPayload.TYPE, FootstepWindowPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(FootstepActionPayload.TYPE, FootstepActionPayload.CODEC);
         // 전용 상점 창 — 서버 → 클라 "창에 그릴 것", 클라 → 서버 "누른 것"(10-09)
         PayloadTypeRegistry.clientboundPlay().register(ShopWindowPayload.TYPE, ShopWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ShopActionPayload.TYPE, ShopActionPayload.CODEC);
@@ -257,6 +263,10 @@ public class ServerMod implements ModInitializer {
         // 그 옆 발자국 단추(10-11) — 부적이 아이템이 아니라 사람에게 붙으면서 생겼다
         ServerPlayNetworking.registerGlobalReceiver(OpenFootstepPayload.TYPE,
                 (payload, context) -> footstepManager.open(context.player()));
+        FootstepWindow.init(footstepManager, () -> shopManager.buyPrice(ModItems.FOOTSTEP_CHARM));
+        ServerPlayNetworking.registerGlobalReceiver(FootstepActionPayload.TYPE,
+                (payload, context) -> FootstepWindow.handle(context.player(), payload));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> FootstepWindow.forget(handler.getPlayer()));
         // 전용 상점 창에서 누른 것. 이 신호를 받는 서버여야 클라이언트가 창 신호를 알아듣는다(ShopWindow.open)
         ShopWindow.init(shopManager, questManager::fullDays);
         ServerPlayNetworking.registerGlobalReceiver(ShopActionPayload.TYPE,

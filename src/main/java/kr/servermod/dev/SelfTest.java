@@ -130,7 +130,8 @@ import java.util.function.IntSupplier;
  * /selftest reinforceopen  접속한 사람에게 효율 V 곡괭이·망치·레벨을 주고 추가 강화 창 열기(reinforcelive 용)
  * /selftest plotwindow     부지 관리 창(10-10) — 창 내용·신호, 사기·반납, 또 사기·남의 칸·멀리서·관리자 아님·지난 창 거절
  * /selftest plotopen       접속한 사람에게 잎을 주고 부지 관리 창 열기(plotlive 용, 시험 칸 번호 = 경험치 레벨)
- * /selftest footstepopen   접속한 사람에게 발자국 부적 해금(footsteplive 용 — 창은 클라이언트가 인벤토리 단추로 연다)
+ * /selftest footstepwindow 발자국 창(10-11) — 창 내용·신호, 켜고 끄기·모양 고르기, 안 샀을 때·안 받은 발도장·지난 창 거절
+ * /selftest footstepopen   접속한 사람에게 발자국 해금(footsteplive 용 — 창은 클라이언트가 인벤토리 단추로 연다)
  * </pre>
  *
  * 결과는 채팅과 로그에 {@code [selftest] PASS/FAIL} 로 찍힌다. 시간이 걸리는 것(반납한 도로가 되돌아오기, 귀환 주문서
@@ -251,8 +252,11 @@ public final class SelfTest {
                 .then(Commands.literal("plotopen")
                         .executes(ctx -> guarded(ctx.getSource(), "부지 관리 창 열기(진짜 접속)",
                                 () -> PlotWindowTest.openForPlayers(ctx.getSource(), m.plots(), m.coins()))))
+                .then(Commands.literal("footstepwindow")
+                        .executes(ctx -> guarded(ctx.getSource(), "발자국 창",
+                                () -> FootstepWindowTest.run(ctx.getSource(), m.coins()))))
                 .then(Commands.literal("footstepopen")
-                        .executes(ctx -> guarded(ctx.getSource(), "발자국 부적 해금(진짜 접속)",
+                        .executes(ctx -> guarded(ctx.getSource(), "발자국 해금(진짜 접속)",
                                 () -> MiscTest.unlockForPlayers(ctx.getSource()))))
                 .then(Commands.literal("enchant")
                         .executes(ctx -> guarded(ctx.getSource(), "강화석·인챈트",

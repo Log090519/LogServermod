@@ -124,14 +124,16 @@ public class FootstepManager {
     // 창
     // =========================
 
-    /** 발자국 단추·옛 부적 우클릭. 아직 해금 전인데 옛 부적 아이템을 가졌으면 먼저 옮긴다. */
+    /** 발자국 단추·옛 부적 우클릭. 아직 해금 전인데 옛 부적 아이템을 가졌으면 먼저 옮긴다. 새 창을 못 열면 상자 창. */
     public void open(ServerPlayer player) {
 
         if (!owns(player)) {
             migrate(player);
         }
 
-        ChestGui.open(player, new FootstepGui(this));
+        if (!FootstepWindow.open(player)) {
+            ChestGui.open(player, new FootstepGui(this));
+        }
     }
 
     /** 인벤토리에서 처음 찾은 옛 부적을 해금으로 바꾼다 — 설정을 옮기고 그 아이템은 없앤다. */
@@ -153,7 +155,7 @@ public class FootstepManager {
 
             stack.shrink(1);
             inventory.setChanged();
-            player.sendSystemMessage(GuiItems.text("발자국 부적이 인벤토리 화면의 발자국 단추로 옮겨졌습니다.",
+            player.sendSystemMessage(GuiItems.text("발자국이 인벤토리 화면의 발자국 단추로 옮겨졌습니다.",
                     ChatFormatting.GREEN));
             return;
         }

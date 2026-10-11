@@ -1,6 +1,8 @@
 package kr.servermod.client;
 
 import kr.servermod.ServerMod;
+import kr.servermod.cosmetic.FootstepEffect;
+import kr.servermod.cosmetic.FootstepWindowPayload;
 import kr.servermod.ranking.RankingBoard;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.quest.QuestWindowPayload;
@@ -27,7 +29,6 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -137,6 +138,8 @@ final class DevPreview {
             reinforceSteps();
         } else if (MODE.equals("plot")) {
             plotSteps();
+        } else if (MODE.equals("footstep")) {
+            footstepSteps();
         } else if (MODE.equals("tree")) {
             treeSteps();
         } else if (MODE.equals("head")) {
@@ -1063,10 +1066,10 @@ final class DevPreview {
     }
 
     /**
-     * 발자국 부적 단추 진짜 접속 시험(10-11) — 서버 콘솔 {@code selftest footstepopen} 이 부적을 해금해 두면: 인벤토리를 열어
-     * 시즌패스 · 발자국 단추가 나란히 붙었는지 → 발자국 단추를 누르면 서버가 부적 창을 여는지 → 켜짐 칸을 누르면 서버가 바꿔
-     * 다시 보내는지(다시 눌러 원래대로). 혼자 하는 월드는 서버 기능이 꺼져 있어 단추 신호를 받을 쪽이 없다 — 그래서 접속해서 본다.
-     * 결과는 로그 {@code [footsteplive]}.
+     * 발자국 단추 · 창 진짜 접속 시험(10-11) — 서버 콘솔 {@code selftest footstepopen} 이 발자국을 해금해 두면: 인벤토리를 열어
+     * 시즌패스 · 발자국 단추가 나란히 붙었는지 → 발자국 단추를 누르면 서버가 발자국 창(새 창)을 여는지 → 켜짐을 누르면 서버가
+     * 바꿔 다시 보내는지 → 다른 모양을 고르면 그 모양으로 바뀌고 켜지는지. 혼자 하는 월드는 서버 기능이 꺼져 있어 단추 신호를
+     * 받을 쪽이 없다 — 그래서 접속해서 본다. 결과는 로그 {@code [footsteplive]}.
      */
     private static void footstepLive(Minecraft minecraft) {
 
@@ -1089,7 +1092,7 @@ final class DevPreview {
                 if (liveTicks == 20) {
                     shot(minecraft, "live_footstep_buttons.png");
                     ImageButton pass = ourButton(minecraft, "시즌패스");
-                    ImageButton footstep = ourButton(minecraft, "발자국 부적");
+                    ImageButton footstep = ourButton(minecraft, "발자국");
                     footstepLog(pass != null && footstep != null && footstep.getX() == pass.getX() + 22
                             && footstep.getY() == pass.getY(), "인벤토리에 시즌패스 · 발자국 단추가 나란히");
                     if (footstep != null) {
@@ -1100,31 +1103,43 @@ final class DevPreview {
             }
             case 2 -> {
                 if (liveTicks == 30) {
-                    Screen screen = minecraft.gui.screen();
-                    String toggle = slotName(minecraft, 4);
-                    liveOn = toggle.startsWith("켜짐");
-                    footstepLog(screen instanceof AbstractContainerScreen<?> && !(screen instanceof InventoryScreen)
-                                    && screen.getTitle().getString().equals("발자국 부적")
-                                    && (toggle.startsWith("켜짐") || toggle.startsWith("꺼짐")),
-                            "발자국 단추 → 서버가 부적 창을 엶(4번 칸 \"" + toggle + "\")");
-                    clickSlot(minecraft, 4);
+                    FootstepScreen screen = minecraft.gui.screen() instanceof FootstepScreen open ? open : null;
+                    footstepLog(screen != null && screen.previewOwned(),
+                            "발자국 단추 → 서버가 발자국 창(새 창)을 엶(" + (screen == null
+                                    ? String.valueOf(minecraft.gui.screen()) : screen.previewOn() ? "켜짐" : "꺼짐") + ")");
+                    if (screen == null) {
+                        minecraft.stop();
+                        return;
+                    }
+                    liveOn = screen.previewOn();
+                    pressAt(screen, screen.previewToggle());
                     nextLive();
                 }
             }
             case 3 -> {
-                if (liveTicks == 30) {
+                if (liveTicks == 30 && minecraft.gui.screen() instanceof FootstepScreen screen) {
                     shot(minecraft, "live_footstep_window.png");
-                    String toggle = slotName(minecraft, 4);
-                    footstepLog(toggle.startsWith(liveOn ? "꺼짐" : "켜짐"),
-                            "켜짐 칸을 누르면 서버가 바꿔 보냄(\"" + toggle + "\")");
-                    clickSlot(minecraft, 4);
+                    footstepLog(screen.previewOn() != liveOn, "켜짐을 누르면 서버가 바꿔 보냄(" + (screen.previewOn() ? "켜짐" : "꺼짐") + ")");
+                    // 지금 고른 것 다음 모양을 누른다
+                    FootstepEffect[] effects = FootstepEffect.values();
+                    int now = 0;
+                    for (int i = 0; i < effects.length; i++) {
+                        if (effects[i].id().equals(screen.previewSelected())) {
+                            now = i;
+                        }
+                    }
+                    liveRow = (now + 1) % effects.length;
+                    pressAt(screen, screen.previewShape(liveRow));
                     nextLive();
                 }
             }
             case 4 -> {
-                if (liveTicks == 20) {
-                    footstepLog(slotName(minecraft, 4).startsWith(liveOn ? "켜짐" : "꺼짐"), "다시 누르면 원래대로");
-                    minecraft.player.closeContainer();
+                if (liveTicks == 30 && minecraft.gui.screen() instanceof FootstepScreen screen) {
+                    shot(minecraft, "live_footstep_shape.png");
+                    String want = FootstepEffect.values()[liveRow].id();
+                    footstepLog(screen.previewSelected().equals(want) && screen.previewOn(),
+                            "모양을 고르면 그 모양으로 바뀌고 켜짐(" + screen.previewSelected() + ")");
+                    minecraft.gui.setScreen(null);
                     ServerMod.LOGGER.info("[footsteplive] 끝");
                     minecraft.stop();
                 }
@@ -1146,15 +1161,6 @@ final class DevPreview {
             }
         }
         return null;
-    }
-
-    private static String slotName(Minecraft minecraft, int slot) {
-        return minecraft.player.containerMenu.getSlot(slot).getItem().getHoverName().getString();
-    }
-
-    private static void clickSlot(Minecraft minecraft, int slot) {
-        minecraft.gameMode.handleContainerInput(minecraft.player.containerMenu.containerId, slot, 0,
-                net.minecraft.world.inventory.ContainerInput.PICKUP, minecraft.player);
     }
 
     private static void questLog(boolean ok, String text) {
@@ -1333,6 +1339,44 @@ final class DevPreview {
 
     private static PlotScreen plot(Minecraft minecraft) {
         return (PlotScreen) minecraft.gui.screen();
+    }
+
+    // =========================
+    // 발자국 창(10-11)
+    // =========================
+
+    private static void footstepSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "footstep_window.png", minecraft -> {
+            hover(new int[]{0, 0});
+            minecraft.gui.setScreen(new FootstepScreen(sampleFootstep(true, true, "heart", 0b0011)));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "footstep_hover.png",
+                minecraft -> hover(footstep(minecraft).previewShape(6))));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "footstep_season.png", minecraft -> {
+            FootstepScreen screen = footstep(minecraft);
+            screen.update(sampleFootstep(true, false, "fox_paw", 0b0011));
+            hover(screen.previewSeason(3));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "footstep_locked.png", minecraft -> {
+            hover(new int[]{0, 0});
+            minecraft.gui.setScreen(new FootstepScreen(sampleFootstep(false, false, "", 0b0001)));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "footstep_locked_hover.png",
+                minecraft -> hover(footstep(minecraft).previewShape(1))));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hover(new int[]{-1, -1});
+            minecraft.gui.setScreen(null);
+        }));
+    }
+
+    private static FootstepScreen footstep(Minecraft minecraft) {
+        return (FootstepScreen) minecraft.gui.screen();
+    }
+
+    private static FootstepWindowPayload sampleFootstep(boolean owned, boolean on, String selected, int seasonOwned) {
+        return new FootstepWindowPayload(7, true, owned, on, selected, seasonOwned, 50_000);
     }
 
     /** 본 월드 32칸(자리는 PlotManager 와 같은 식) — 내 땅 3·4(11 은 경매 중), 남의 땅 몇 칸(18 은 경매 중), 나머지 빈 땅. */

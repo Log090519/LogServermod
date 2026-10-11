@@ -328,7 +328,7 @@ public class WinterCosmetics {
             player.sendSystemMessage(Component.literal("[겨울 꾸미기] ").withStyle(ChatFormatting.AQUA)
                     .append(Component.literal("발도장 " + kind.byId(id).displayName() + "을(를) 받았습니다. ")
                             .withStyle(ChatFormatting.WHITE))
-                    .append(Component.literal("발자국 부적 창(인벤토리의 발자국 단추)의 \"시즌패스\" 줄에서 고를 수 있습니다.")
+                    .append(Component.literal("발자국 창(인벤토리의 발자국 단추)의 \"시즌패스\" 줄에서 고를 수 있습니다.")
                             .withStyle(ChatFormatting.GRAY)));
             return true;
         }
