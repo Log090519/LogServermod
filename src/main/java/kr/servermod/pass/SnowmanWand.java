@@ -30,6 +30,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -57,8 +58,11 @@ import java.util.UUID;
  *       매 틱 아래 받침 윗면까지 내려 보낸다. 눈·얼음에 떨어지면 거기서 다시 녹지 않고 서 있고, 다른 블록에 떨어지면
  *       <b>찌그러져 사라진다</b> — 단 <b>반 칸 미만</b>이면 살짝 내려앉기만 한다(10-11 사용자: 다락문을 열자 0.19칸
  *       내려앉았는데 부서졌다). 서 있는 칸에 누가 블록을 놓아도 찌그러진다.</li>
- *   <li>받침·막힘은 <b>칸 가운데 기둥</b>으로 본다 — 열린 다락문처럼 칸 가장자리에 붙은 판은 받침도 막힘도 아니다
- *       (전엔 칸 전체 모양으로 봐서, 다락문을 열면 "누가 블록을 놓았다"로 읽고 바로 찌그러뜨렸다).</li>
+ *   <li>받침·막힘은 <b>눈사람 발밑 세로 기둥</b>으로 본다 — 열린 다락문처럼 칸 가장자리에 붙은 판은 가운데 선 눈사람의
+ *       받침도 막힘도 아니다(전엔 칸 전체 모양으로 봐서, 다락문을 열면 "누가 블록을 놓았다"로 읽고 바로 찌그러뜨렸다).</li>
+ *   <li><b>겨눈 면 위에 선다</b>(10-11 사용자: 계단 아래 칸을 겨눴는데 가운데 윗단에 섰다) — 윗면을 겨누면 그 면 높이에서,
+ *       칸 가운데에 설 수 있으면 가운데(온 블록·반 블록은 예전과 같다), 아니면 겨눈 곳에서 가까운 4분의 1 칸 자리.
+ *       받침 가장자리에 반쯤 떠 있거나 몸이 윗단에 걸리는 자리는 고르지 않는다.</li>
  *   <li><b>사람이 밟으면 찌그러진다</b>(10-11 사용자). 부딪히지 않는 엔티티라 사람 몸이 눈사람 몸에 닿으면 밟은 것으로 친다.
  *       세울 때 그 자리에 서 있던 사람(제 발밑에 세움)은 한 번 비켜선 뒤부터 센다. 접속 목록의 사람만 본다.</li>
  * </ul>
@@ -107,6 +111,12 @@ public class SnowmanWand {
     /** 밟힘을 보는 눈사람 몸 — 가운데에서 가로 ±, 발에서 위로(블록). 모델 몸통(나뭇가지 팔 빼고)을 대강 덮는다. */
     private static final double BODY_HALF = 0.2;
     private static final double BODY_HEIGHT = 0.9;
+
+    /** 겨눈 윗면 위에서 고르는 자리(칸 안 좌표). 몸 반폭(0.2)이 칸 밖으로 안 나가게 4분의 1 칸 간격. */
+    private static final double[] SPOTS = {0.25, 0.5, 0.75};
+
+    /** 받침 윗면 가장자리에서 이만큼은 안쪽이어야 선다 — 계단 윗단 끝(칸 가운데)에 반쯤 떠 보이지 않게. */
+    private static final double EDGE = 0.1;
 
     /** 위치가 바뀔 때 클라이언트가 이만큼에 걸쳐 부드럽게 옮긴다(틱). */
     private static final int MOVE_SMOOTH_TICKS = 2;
@@ -184,20 +194,32 @@ public class SnowmanWand {
         }
 
         ServerLevel level = player.level();
-        BlockPos spot = block.getDirection() == Direction.UP
-                ? block.getBlockPos().above()
-                : block.getBlockPos().relative(block.getDirection());
+        // 윗면을 겨눴으면 겨눈 그 면 위(계단 아래 칸 등, 10-11). 거기 설 데가 없으면 예전처럼 칸 가운데로 찾는다
+        Vec3 stand = block.getDirection() == Direction.UP ? onSurface(level, block) : null;
 
-        Double ground = groundY(level, spot);
+        if (stand == null) {
 
-        for (int i = 0; i < MAX_DROP && ground == null && isOpen(level, spot); i++) {
-            spot = spot.below();
-            ground = groundY(level, spot);
+            BlockPos spot = block.getDirection() == Direction.UP
+                    ? block.getBlockPos().above()
+                    : block.getBlockPos().relative(block.getDirection());
+
+            Double found = groundY(level, spot);
+
+            for (int i = 0; i < MAX_DROP && found == null && isOpen(level, spot); i++) {
+                spot = spot.below();
+                found = groundY(level, spot);
+            }
+
+            if (found == null || !isOpen(level, spot)) {
+                return false;
+            }
+
+            stand = new Vec3(spot.getX() + 0.5, found, spot.getZ() + 0.5);
         }
 
-        if (ground == null || !isOpen(level, spot)) {
-            return false;
-        }
+        double x = stand.x;
+        double ground = stand.y;
+        double z = stand.z;
 
         // 앞의 것은 바로 녹인다 — 한 사람에 하나
         Snowman previous = byOwner.get(player.getUUID());
@@ -210,9 +232,6 @@ public class SnowmanWand {
         if (display == null) {
             return false;
         }
-
-        double x = spot.getX() + 0.5;
-        double z = spot.getZ() + 0.5;
 
         display.setPos(x, ground, z);
         // 얼굴이 부른 사람을 본다
@@ -468,34 +487,117 @@ public class SnowmanWand {
         BlockPos below = spot.below();
         double top = Double.NaN;
 
-        for (AABB box : centerBoxes(level, below)) {
+        for (AABB box : boxesAt(level, below, 0.5, 0.5)) {
             top = Double.isNaN(top) ? box.maxY : Math.max(top, box.maxY);
         }
 
         return Double.isNaN(top) ? null : below.getY() + top;
     }
 
-    /**
-     * 이 칸의 부딪히는 모양 중 칸 가운데 세로 기둥에 걸치는 상자들(칸 안 좌표 0~1). 눈사람은 늘 칸 가운데에 서므로
-     * 열린 다락문·사다리처럼 가장자리에 붙은 판은 받침도 막힘도 아니다(10-11).
-     */
-    private static List<AABB> centerBoxes(ServerLevel level, BlockPos pos) {
-
+    /** 이 칸의 부딪히는 모양(칸 안 좌표 0~1 상자들). */
+    private static List<AABB> boxes(ServerLevel level, BlockPos pos) {
         VoxelShape shape = level.getBlockState(pos).getCollisionShape(level, pos);
+        return shape.isEmpty() ? List.of() : shape.toAabbs();
+    }
 
-        if (shape.isEmpty()) {
-            return List.of();
-        }
+    /**
+     * 이 칸의 상자 중 칸 안 (lx, lz) 세로 기둥에 걸치는 것들 — 눈사람 발밑만 본다. 열린 다락문·사다리처럼 가장자리에
+     * 붙은 판은 가운데 선 눈사람의 받침도 막힘도 아니다(10-11).
+     */
+    private static List<AABB> boxesAt(ServerLevel level, BlockPos pos, double lx, double lz) {
 
-        List<AABB> boxes = new ArrayList<>();
+        List<AABB> found = new ArrayList<>();
 
-        for (AABB box : shape.toAabbs()) {
-            if (box.minX <= 0.5 + EPS && box.maxX >= 0.5 - EPS && box.minZ <= 0.5 + EPS && box.maxZ >= 0.5 - EPS) {
-                boxes.add(box);
+        for (AABB box : boxes(level, pos)) {
+            if (box.minX <= lx + EPS && box.maxX >= lx - EPS && box.minZ <= lz + EPS && box.maxZ >= lz - EPS) {
+                found.add(box);
             }
         }
 
-        return boxes;
+        return found;
+    }
+
+    /**
+     * 윗면을 겨눴을 때 설 자리 — 겨눈 바로 그 면의 높이에서, 칸 가운데에 설 수 있으면 가운데(온 블록·반 블록은 예전과 같다),
+     * 안 되면 겨눈 곳에서 가장 가까운 4분의 1 칸 자리(계단 아래 칸 · 윗단, 10-11 사용자: "계단 아래쪽에 설치하려는데 가운데만").
+     * 그 면에 설 데가 없으면 null(눈 층처럼 겉모양과 부딪히는 모양이 다른 것) — 그땐 예전처럼 칸 가운데로 찾는다.
+     */
+    private static Vec3 onSurface(ServerLevel level, BlockHitResult hit) {
+
+        BlockPos pos = hit.getBlockPos();
+        Vec3 at = hit.getLocation();
+        double h = at.y;
+        double hx = at.x - pos.getX();
+        double hz = at.z - pos.getZ();
+        double[] best = null;
+        double bestDist = Double.MAX_VALUE;
+
+        for (double lx : SPOTS) {
+            for (double lz : SPOTS) {
+
+                if (!standable(level, pos, lx, h, lz)) {
+                    continue;
+                }
+
+                if (lx == 0.5 && lz == 0.5) {
+                    return new Vec3(pos.getX() + 0.5, h, pos.getZ() + 0.5);
+                }
+
+                double dist = (lx - hx) * (lx - hx) + (lz - hz) * (lz - hz);
+
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    best = new double[]{lx, lz};
+                }
+            }
+        }
+
+        return best == null ? null : new Vec3(pos.getX() + best[0], h, pos.getZ() + best[1]);
+    }
+
+    /**
+     * 칸(pos) 안 (lx, lz) 에 발 높이 h 로 설 수 있는지 — 바로 밑에 윗면이 h 인 받침이 가장자리에서 {@link #EDGE} 넘게
+     * 안쪽으로 있고, 몸(가로 ±{@link #BODY_HALF}, 높이 {@link #BODY_HEIGHT})이 들어갈 자리에 부딪히는 게 없다.
+     */
+    private static boolean standable(ServerLevel level, BlockPos pos, double lx, double h, double lz) {
+
+        boolean supported = false;
+
+        for (AABB box : boxes(level, pos)) {
+
+            boolean under = lx >= box.minX + EDGE && lx <= box.maxX - EDGE
+                    && lz >= box.minZ + EDGE && lz <= box.maxZ - EDGE;
+
+            if (under && Math.abs(pos.getY() + box.maxY - h) < EPS) {
+                supported = true;
+            }
+
+            if (inBody(box, pos.getY(), lx, h, lz)) {
+                return false;
+            }
+        }
+
+        if (!supported) {
+            return false;
+        }
+
+        // 몸이 닿는 위 칸들 — 받침이 울타리처럼 높으면 두 칸까지
+        for (int by = pos.getY() + 1; by < h + BODY_HEIGHT; by++) {
+            for (AABB box : boxes(level, new BlockPos(pos.getX(), by, pos.getZ()))) {
+                if (inBody(box, by, lx, h, lz)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /** 칸 안 상자(칸 바닥 높이 base)가 (lx, lz) 에 h 높이로 선 눈사람 몸과 겹치는지. 받침 자신(윗면 = h)은 안 겹친다. */
+    private static boolean inBody(AABB box, double base, double lx, double h, double lz) {
+        return box.minX < lx + BODY_HALF && box.maxX > lx - BODY_HALF
+                && box.minZ < lz + BODY_HALF && box.maxZ > lz - BODY_HALF
+                && base + box.minY < h + BODY_HEIGHT - EPS && base + box.maxY > h + EPS;
     }
 
     /**
@@ -507,6 +609,9 @@ public class SnowmanWand {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int bx = Mth.floor(x);
         int bz = Mth.floor(z);
+        // 칸 안에서 눈사람 발 자리 — 계단 아래 칸에 선 눈사람은 칸 가운데가 아니다
+        double lx = x - bx;
+        double lz = z - bz;
         int feet = Mth.floor(y + EPS);
 
         for (int by = feet; by > feet - SUPPORT_SCAN && by >= level.getMinY(); by--) {
@@ -514,7 +619,7 @@ public class SnowmanWand {
             pos.set(bx, by, bz);
             double top = Double.NaN;
 
-            for (AABB box : centerBoxes(level, pos)) {
+            for (AABB box : boxesAt(level, pos, lx, lz)) {
 
                 if (by + box.maxY <= y + EPS) {
                     top = Double.isNaN(top) ? by + box.maxY : Math.max(top, by + box.maxY);
@@ -549,6 +654,6 @@ public class SnowmanWand {
 
     /** 몸이 들어갈 수 있는 칸인지 — 가운데 기둥에 부딪히는 게 없다(공기·풀·눈 한 겹·열린 다락문 옆자리). */
     private static boolean isOpen(ServerLevel level, BlockPos spot) {
-        return centerBoxes(level, spot).isEmpty();
+        return boxesAt(level, spot, 0.5, 0.5).isEmpty();
     }
 }

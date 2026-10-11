@@ -83,6 +83,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.BlockHitResult;
@@ -571,8 +572,9 @@ public final class SelfTest {
         int before = snowmen.count();
         bot.gameMode.useItem(bot, level, bot.getMainHandItem(), InteractionHand.MAIN_HAND);
         Display.ItemDisplay made = snowmen.of(bot.getUUID());
-        report.check("눈사람 지팡이 우클릭 — 바라본 바닥(앞 2칸) 위에 눈사람", snowmen.count() == before + 1
+        report.check("눈사람 지팡이 우클릭 — 바라본 바닥(앞 2칸) 위 가운데에 눈사람", snowmen.count() == before + 1
                 && made != null && made.blockPosition().equals(floor.above())
+                && Math.abs(made.getX() - 5000.5) < 1.0E-6 && Math.abs(made.getZ() - 5004.5) < 1.0E-6
                 && made.entityTags().contains(SnowmanWand.TAG));
         report.check("쓴 뒤 2초 대기", bot.getCooldowns().isOnCooldown(bot.getMainHandItem()));
         report.check("무한 사용 — 내구도 없음", !bot.getMainHandItem().isDamageableItem());
@@ -647,6 +649,24 @@ public final class SelfTest {
         online(stomper, false);
         report.check("세울 때 서 있던 사람은 그대로 — 비켜섰다 다시 밟으면 찌그러짐", spared && under.isRemoved()
                 && snowmen.count() == before);
+
+        // 계단(10-11 사용자: 아래 칸을 겨눴는데 가운데 윗단에 섰다) — 겨눈 면 위, 몸이 윗단에 걸리지 않는 자리.
+        // 남쪽으로 오르는 계단이라 앞(북쪽) 절반이 아래 칸, 뒤 절반이 윗단
+        level.setBlockAndUpdate(hatch, Blocks.STONE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH));
+        bot.snapTo(5000.5, 101, 5002.5, 0, 33);
+        snowmen.summon(bot);
+        Display.ItemDisplay low = snowmen.of(bot.getUUID());
+        tick(snowmen, 20);
+        report.check("계단 아래 칸을 겨누면 아래 칸 위(반 칸 높이, 윗단에서 떨어진 4분의 1 칸)에 서 있음", low != null
+                && !low.isRemoved() && Math.abs(low.getY() - (hatch.getY() + 0.5)) < 1.0E-3
+                && Math.abs(low.getX() - (hatch.getX() + 0.5)) < 1.0E-3 && Math.abs(low.getZ() - (hatch.getZ() + 0.25)) < 1.0E-3);
+        bot.snapTo(5000.5, 101, 5002.5, 0, 15.5f);
+        snowmen.summon(bot);
+        Display.ItemDisplay high = snowmen.of(bot.getUUID());
+        tick(snowmen, 20);
+        report.check("윗단을 겨누면 윗단 가운데(가장자리에 반쯤 떠 있지 않게)에 서 있음", high != null && !high.isRemoved()
+                && Math.abs(high.getY() - (hatch.getY() + 1.0)) < 1.0E-3 && Math.abs(high.getZ() - (hatch.getZ() + 0.75)) < 1.0E-3);
+        level.setBlockAndUpdate(hatch, Blocks.AIR.defaultBlockState());
 
         click(bot, 53);
         click(bot, 45);
