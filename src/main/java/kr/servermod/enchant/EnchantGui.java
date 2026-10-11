@@ -142,7 +142,7 @@ public final class EnchantGui {
 
     /**
      * 부여 — 상자 창과 새 창({@link EnchantWindow})이 같이 쓴다(안내·소리까지 같게). 셋 중 무엇을 눌렀든 같다.
-     * 상자 창은 성공하면 닫고, 새 창은 열어 둔다. 무엇이 깃들었는지는 채팅으로 알린다({@link #gained}).
+     * 상자 창은 성공하면 닫고, 새 창은 열어 둔 채 무엇이 깃들었는지 보여 준다. 채팅도 그 줄과 같다({@link #gained}).
      */
     static EnchantManager.EnchantResult attempt(ServerPlayer player, EnchantManager manager) {
 
@@ -173,8 +173,8 @@ public final class EnchantGui {
     }
 
     /**
-     * 성공 채팅 — 깃든 특별 인챈트 이름과 레벨까지(10-11 사용자: 새 창 안의 결과 줄은 지우고 이 채팅을
-     * "피의 갈증 I — 알 수 없는 힘이 …"로 덮어쓰기).
+     * 성공 채팅 — 새 창의 결과 줄과 똑같이 "✦ 피의 갈증 I — 알 수 없는 힘이 깃들었어요!"(10-11 사용자: 예전 채팅
+     * "알 수 없는 힘이 도구에 깃들었습니다...!"를 지우고 창의 그 줄로 대체. 창의 줄은 그대로 둔다).
      */
     private static String gained(ServerPlayer player, EnchantManager manager) {
 
@@ -183,7 +183,7 @@ public final class EnchantGui {
         SpecialEnchant now = enchants == null ? null : enchants.current(tool);
 
         return now == null ? "알 수 없는 힘이 깃들었어요!"
-                : now.displayName() + " " + SpecialEnchant.roman(enchants.level(tool, now)) + " — 알 수 없는 힘이 깃들었어요!";
+                : "✦ " + now.displayName() + " " + SpecialEnchant.roman(enchants.level(tool, now)) + " — 알 수 없는 힘이 깃들었어요!";
     }
 
     // =========================

@@ -1,6 +1,7 @@
 package kr.servermod.client;
 
 import kr.servermod.enchant.EnchantActionPayload;
+import kr.servermod.enchant.EnchantManager;
 import kr.servermod.enchant.EnchantWindowPayload;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.enchant.SpecialEnchant;
@@ -29,13 +30,12 @@ import static kr.servermod.client.LeafUi.*;
  *   [ 주 손 도구 ][  ??? ][  ??? ][  ??? ]     ← 물음표 책 셋(무엇을 골라도 결과는 같다)
  *   [ 지금 붙은 힘 ]
  *   [강화석 1개 + 경험치 레벨 10 · 가공된 강화석일수록 …         ]
- *   [(덮어씌워져요)                                              ]
+ *   [(덮어씌워져요) / (방금 깃든 힘)                              ]
  *   [(특별 인챈트 목록)                                          ]
  * </pre>
  *
  * <p>값은 서버가 보낸다({@link EnchantWindowPayload}) — 누를 때마다 새 값이 오면 그 자리에서 바꿔 그린다. 상자 창과 달리
- * 성공해도 닫지 않는다. 무엇이 깃들었는지는 창에 쓰지 않고 서버 채팅으로만(10-11 사용자: 창 안 결과 줄 대신 채팅).
- * "특별 인챈트 목록"은 같은 창에서 도구 종류별 목록으로 바뀐다(설명은 말풍선).
+ * 성공해도 닫지 않고 무엇이 깃들었는지 보여 준다(채팅에도 같은 줄). "특별 인챈트 목록"은 같은 창에서 도구 종류별 목록으로 바뀐다(설명은 말풍선).
  * 모양 확인은 {@link DevPreview} 의 {@code enchant}, 진짜 접속은 {@code enchantlive}.
  */
 public final class EnchantScreen extends Screen {
@@ -64,10 +64,11 @@ public final class EnchantScreen extends Screen {
     private int category;
     private String current = "";
     private int currentLevel;
+    private int result;
 
     /** 목록 보기인지. */
     private boolean catalog;
-    /** 마지막에 누른 책(서버 답이 올 때까지 표시). */
+    /** 마지막에 누른 책(결과가 올 때까지 표시). */
     private int picked = -1;
 
     private int left;
@@ -95,7 +96,9 @@ public final class EnchantScreen extends Screen {
 
     void update(EnchantWindowPayload payload) {
         apply(payload);
-        picked = -1;
+        if (payload.result() != EnchantWindowPayload.NO_RESULT) {
+            picked = -1;
+        }
     }
 
     private void apply(EnchantWindowPayload payload) {
@@ -108,6 +111,7 @@ public final class EnchantScreen extends Screen {
         category = payload.category();
         current = payload.current();
         currentLevel = payload.currentLevel();
+        result = payload.result();
     }
 
     @Override
@@ -268,7 +272,7 @@ public final class EnchantScreen extends Screen {
         }
     }
 
-    /** 아래 — 드는 것 · 안내 · 덮어씌움 경고. */
+    /** 아래 — 드는 것 · 안내 · 덮어씌움 경고나 방금 결과. */
     private void drawInfo(GuiGraphicsExtractor g) {
 
         int x = left + PAD + 2;
@@ -286,7 +290,11 @@ public final class EnchantScreen extends Screen {
         g.text(font, levelPart, px, y, levels >= cost ? C_GOOD : C_BAD, false);
         g.text(font, "가공된 강화석일수록 좋은 결과가 잘 나옵니다", x, y + 11, C_SUB, false);
 
-        if (SpecialEnchant.byId(current) != null) {
+        SpecialEnchant now = SpecialEnchant.byId(current);
+        if (result == EnchantManager.EnchantResult.SUCCESS.ordinal() + 1 && now != null) {
+            g.text(font, "✦ " + now.displayName() + " " + SpecialEnchant.roman(currentLevel) + " — 알 수 없는 힘이 깃들었어요!",
+                    x, y + 24, C_MAGIC, false);
+        } else if (now != null) {
             g.text(font, "지금 붙은 특별 인챈트는 덮어씌워져요", x, y + 24, C_BAD, false);
         }
     }
@@ -439,6 +447,10 @@ public final class EnchantScreen extends Screen {
 
     String previewCurrent() {
         return current;
+    }
+
+    int previewResult() {
+        return result;
     }
 
     int previewCurrentLevel() {
