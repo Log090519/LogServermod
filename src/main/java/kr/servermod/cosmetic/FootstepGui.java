@@ -15,7 +15,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
@@ -222,14 +221,7 @@ final class FootstepGui implements GuiPage {
             return false;
         }
 
-        // 바라보는 쪽으로 네 걸음 찍어 보여 준다
-        Vec3 look = player.getLookAngle();
-        double flat = Math.sqrt(look.x * look.x + look.z * look.z);
-        if (flat < 1.0E-3) {
-            step.preview(player.level(), player.position());
-        } else {
-            step.preview(player.level(), player.position(), look.x / flat, look.z / flat);
-        }
+        step.preview(player.level(), player.position());
         Sounds.select(player);
         return true;
     }

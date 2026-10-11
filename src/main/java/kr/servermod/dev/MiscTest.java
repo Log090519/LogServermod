@@ -231,7 +231,7 @@ final class MiscTest {
 
     /**
      * 진짜 접속 시험 {@code footprintlive} 용 — 접속한 사람에게 발자국 · 눈 장화 발도장을 주고, 하늘에 돌길(남쪽으로 25칸)을
-     * 깔아 그 위 남쪽을 보게 세운다. 클라이언트가 걸어 보고 바닥에 찍힌 발자국 그림을 센다. 정품 인증 서버(진짜 서버)에서는
+     * 깔아 그 위 남쪽을 보게 세운다. 클라이언트가 걸어 보고 발목에서 피어오른 발자국 그림을 센다. 정품 인증 서버(진짜 서버)에서는
      * 하지 않는다 — 진짜 사람의 발자국을 바꾸고 하늘에 블록을 깐다.
      */
     static int footprintForPlayers(CommandSourceStack source, SeasonPassManager pass) {

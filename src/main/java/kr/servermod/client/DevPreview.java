@@ -1485,24 +1485,22 @@ final class DevPreview {
     // 시즌패스 발도장(10-11)
     // =========================
 
-    /** 발도장 넷 — 한 줄씩(서쪽부터 장화 · 여우 · 펭귄 · 순록). */
+    /** 발도장 넷 — 한 줄씩(왼쪽부터 장화 · 여우 · 펭귄 · 순록). */
     private static final WinterFootstep[] FOOTPRINT_LANES = WinterFootstep.values();
 
     /**
-     * 바닥 네 가지(잔디 · 눈 · 돌 · 모래)를 가로지르며 발도장 넷이 한 줄씩 걸어간 모양을 찍고 위에서 내려다본다. 혼자 월드라
-     * 서버가 찍어 주지 않아 클라이언트에 직접 띄운다(서버가 찍는 길은 진짜 접속 시험 {@code footprintlive}).
-     * 발자국은 70틱부터 옅어지므로 세 장을 그 안에 찍는다.
+     * 바닥 네 가지(잔디 · 눈 · 돌 · 모래) 위에서 발도장 넷이 한 줄씩 걸음마다 피어오른 모양을 앞에서 본다. 혼자 월드라 서버가
+     * 띄워 주지 않아 클라이언트에 직접 띄운다(서버가 띄우는 건 진짜 접속 시험 {@code footprintlive}). 그림은 1초 남짓이라
+     * 띄우고 몇 틱 안에 찍는다.
      */
     private static void footprintSteps() {
 
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::footprintStage));
-        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 52, "footprint_trails.png", minecraft -> {
-            footprintTrails(minecraft);
-        }));
-        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 72, "footprint_close_left.png", minecraft -> onServer(minecraft,
-                player -> player.teleportTo(printX - 2.5, STAGE_Y + 1, printZ + 0.6))));
-        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 72, "footprint_close_right.png", minecraft -> onServer(minecraft,
-                player -> player.teleportTo(printX + 3.5, STAGE_Y + 1, printZ + 0.6))));
+        STEPS.add(new Step(16, CameraType.FIRST_PERSON, 24, "footprint_icons.png", 7, minecraft -> footprintTrails(minecraft, 2.0)));
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 14, null, 0, minecraft -> onServer(minecraft,
+                player -> player.teleportTo(printX + 0.5, STAGE_Y + 1, printZ - 0.2))));
+        STEPS.add(new Step(16, CameraType.FIRST_PERSON, 14, "footprint_icons_close.png", 7,
+                minecraft -> footprintTrails(minecraft, 1.4)));
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
         }));
     }
@@ -1511,7 +1509,7 @@ final class DevPreview {
     private static double printX;
     private static double printZ;
 
-    /** 서쪽에서 동쪽으로 길 넷, 남쪽으로 가며 잔디 → 눈 → 돌 → 모래. 사람은 북쪽 끝 3칸 위(보이지 않는 받침)에서 내려다본다. */
+    /** 남쪽으로 가며 잔디 → 눈 → 돌 → 모래. 사람은 북쪽 끝에서 남쪽을 본다. */
     private static void footprintStage(Minecraft minecraft) {
         onServer(minecraft, player -> {
             ServerLevel level = player.level();
@@ -1520,16 +1518,15 @@ final class DevPreview {
             printZ = center.getZ();
             for (int dx = -8; dx <= 8; dx++) {
                 for (int dz = -3; dz <= 15; dz++) {
-                    var ground = dz <= 3 ? Blocks.GRASS_BLOCK : dz <= 7 ? Blocks.SNOW_BLOCK
-                            : dz <= 11 ? Blocks.STONE : Blocks.SAND;
+                    var ground = dz <= 2 ? Blocks.GRASS_BLOCK : dz <= 5 ? Blocks.SNOW_BLOCK
+                            : dz <= 8 ? Blocks.STONE : Blocks.SAND;
                     level.setBlockAndUpdate(center.offset(dx, 0, dz), ground.defaultBlockState());
                     for (int dy = 1; dy <= 6; dy++) {
                         level.setBlockAndUpdate(center.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
                     }
                 }
             }
-            level.setBlockAndUpdate(center.offset(0, 3, -2), Blocks.BARRIER.defaultBlockState());
-            player.teleportTo(center.getX() + 0.5, STAGE_Y + 4, center.getZ() - 1.5);
+            player.teleportTo(center.getX() + 0.5, STAGE_Y + 1, center.getZ() - 1.5);
             player.setYRot(0);
             player.setYHeadRot(0);
             var server = level.getServer();
@@ -1539,23 +1536,23 @@ final class DevPreview {
         minecraft.player.setYRot(0);
     }
 
-    /** 길마다 남쪽으로 스물두 걸음(서버 {@code WinterFootstep#stamp} 과 같은 자리 · 같은 신호). */
-    private static void footprintTrails(Minecraft minecraft) {
+    /** 줄마다 남쪽으로 여섯 걸음 — 왼발 · 오른발 자리에 번갈아(서버 {@code WinterFootstep#stamp} 과 같은 자리 · 신호). */
+    private static void footprintTrails(Minecraft minecraft, double from) {
         for (int lane = 0; lane < FOOTPRINT_LANES.length; lane++) {
-            double x = printX + 0.5 + (lane - 1.5) * 3.0;
-            for (int i = 0; i < 22; i++) {
+            // 남쪽을 보면 화면 왼쪽이 동쪽(+x) — 장화가 왼쪽에 오게
+            double x = printX + 0.5 + (1.5 - lane) * 1.1;
+            for (int i = 0; i < 6; i++) {
                 boolean left = i % 2 == 0;
-                // 남쪽을 보면 왼쪽이 동쪽(+x)
                 minecraft.level.addParticle(FOOTPRINT_LANES[lane].particle(), x + (left ? 0.13 : -0.13),
-                        STAGE_Y + 1.012, printZ + 0.3 + i * 0.55, 0, left ? -1 : 1, 1);
+                        STAGE_Y + 1.3, printZ + from + i * 0.55, 0, left ? -1 : 1, 0);
             }
         }
     }
 
     /**
      * 시즌패스 발도장 진짜 접속 시험(10-11) — 서버 콘솔 {@code selftest footprintopen} 이 발자국 · 눈 장화 발도장을 주고
-     * 하늘 돌길 위에 세우면: 2초 동안 앞으로 걷는다 → 서버가 찍은 발자국 그림이 들어왔는지(왼발 · 오른발 둘 다) →
-     * 뒤돌아 내려다보고 찍는다. 결과는 로그 {@code [footprintlive]}.
+     * 하늘 돌길 위에 세우면: 뒤에서 보는 3인칭으로 2초 동안 걷는다 → 서버가 띄운 발자국 그림이 들어왔는지(왼발 · 오른발
+     * 둘 다)와 걷는 동안의 모습(지나온 자리에 피어오른 그림)을 찍는다. 결과는 로그 {@code [footprintlive]}.
      */
     private static void footprintLive(Minecraft minecraft) {
 
@@ -1570,7 +1567,8 @@ final class DevPreview {
             case 0 -> {
                 if (liveTicks == 20 * 14) {
                     minecraft.player.setYRot(0);
-                    minecraft.player.setXRot(10);
+                    minecraft.player.setXRot(28);
+                    minecraft.options.setCameraType(CameraType.THIRD_PERSON_BACK);
                     liveHeld = FootprintParticle.spawned;
                     liveCost = FootprintParticle.spawnedLeft;
                     minecraft.options.keyUp.setDown(true);
@@ -1578,22 +1576,24 @@ final class DevPreview {
                 }
             }
             case 1 -> {
+                if (liveTicks == 26) {
+                    minecraft.gui.hud.getChat().clearMessages(false);
+                }
+                if (liveTicks == 28) {
+                    shot(minecraft, "live_footprint_walk.png");
+                }
                 if (liveTicks == 40) {
                     minecraft.options.keyUp.setDown(false);
                     int steps = FootprintParticle.spawned - liveHeld;
                     int lefts = FootprintParticle.spawnedLeft - (int) liveCost;
-                    footprintLog(steps >= 6 && lefts >= 2 && steps - lefts >= 2,
-                            "2초 걷기 → 서버가 찍은 발자국 그림 " + steps + "장(왼발 " + lefts + " · 오른발 " + (steps - lefts) + ")");
-                    minecraft.player.setYRot(180);
-                    minecraft.player.setXRot(58);
+                    footprintLog(steps >= 8 && lefts >= 3 && steps - lefts >= 3,
+                            "2초 걷기 → 서버가 띄운 발자국 그림 " + steps + "개(왼발 " + lefts + " · 오른발 " + (steps - lefts) + ")");
                     nextLive();
                 }
             }
             case 2 -> {
-                if (liveTicks == 8) {
-                    shot(minecraft, "live_footprint_trail.png");
-                }
-                if (liveTicks == 30) {
+                if (liveTicks == 20) {
+                    minecraft.options.setCameraType(CameraType.FIRST_PERSON);
                     ServerMod.LOGGER.info("[footprintlive] 끝");
                     minecraft.stop();
                 }

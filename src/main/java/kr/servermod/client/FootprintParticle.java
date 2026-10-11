@@ -10,49 +10,46 @@ import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.RandomSource;
-import org.joml.Quaternionf;
 
 /**
- * 시즌패스 발도장 한 발 — 바닥에 납작하게 붙는 발자국 그림(10-11 사용자: "돈 주고 쓰기 너무하다 싶을 정도로 퀄리티가
- * 개판" — 먼지 알갱이 6~8개로 모양을 흉내 내던 것을 바꿨다). 그림은 {@code tools/footprint/draw.py}(앞이 위, 오른발).
+ * 시즌패스 발도장 한 걸음 — 상점 발자국(하트 · 음표 …)처럼 발목에서 발자국 그림이 하나 톡 피어올라 사라진다.
  *
- * <p>서버가 수를 0 으로 보내면 속도 칸이 그대로 오므로, 거기에 걷는 방향(x · z)과 왼발(y 가 음수)을 싣는다
- * ({@code WinterFootstep#stamp}). 바닥에 눕혀 걷는 방향으로 돌리고, 왼발은 좌우를 뒤집어 그린다. 처음 몇 틱은 살짝 크게
- * 눌렸다가 자리 잡고, 마지막 1.5초 동안 옅어지며 사라진다.
+ * <p>10-11 사용자: 먼지 알갱이 발도장은 "돈 주고 쓰기 너무하다 싶을 정도로 퀄리티가 개판" → 바닥에 눕혀 찍는 그림으로
+ * 바꿨더니 "그렇게가 아니라 상점에서 쓸 수 있는 거처럼" — 그래서 바닐라 하트 파티클과 같은 움직임(위로 떠오르며 느려짐,
+ * 1초 남짓)에 그림만 발자국(그림 {@code tools/footprint/draw.py})이다. 왼발 · 오른발 자리에 번갈아 나오고 왼발은 좌우를
+ * 뒤집어 그린다 — 서버가 수를 0 으로 보내 y 속도의 부호로 알린다({@code WinterFootstep#stamp}).
  */
 public class FootprintParticle extends SingleQuadParticle {
 
-    /** 남아 있는 시간(틱) — 5초. */
-    private static final int LIFETIME = 100;
+    /** 피어날 때 작게 시작해 커지는 시간(틱). */
+    private static final int POP = 3;
     /** 끝에서 옅어지는 시간. */
-    private static final int FADE = 30;
-    /** 처음 찍힐 때 크게 눌렸다 자리 잡는 시간. */
-    private static final int PRESS = 3;
+    private static final int FADE = 6;
 
     /** 미리보기·진짜 접속 시험이 센다({@link DevPreview}). */
     static int spawned;
     static int spawnedLeft;
 
-    private final float yaw;
     private final boolean left;
     private final float size;
 
-    private FootprintParticle(ClientLevel level, double x, double y, double z, double dirX, double side, double dirZ,
+    private FootprintParticle(ClientLevel level, double x, double y, double z, double side,
                               TextureAtlasSprite sprite, float size) {
 
         super(level, x, y, z, sprite);
 
-        this.xd = 0;
-        this.yd = 0;
-        this.zd = 0;
+        // 바닐라 하트처럼 — 위로 톡 떠올라 점점 느려진다(HeartParticle: 위로 0.1, 마찰 0.86, 16틱)
+        this.xd = (random.nextDouble() - 0.5) * 0.01;
+        this.zd = (random.nextDouble() - 0.5) * 0.01;
+        this.yd = 0.08 + random.nextDouble() * 0.02;
+        this.friction = 0.86f;
         this.gravity = 0;
         this.hasPhysics = false;
-        this.lifetime = LIFETIME;
+        this.speedUpWhenYMotionIsBlocked = true;
+        this.lifetime = 20 + random.nextInt(6);
         this.size = size;
         this.quadSize = size;
         this.left = side < 0;
-        // 그림의 위(앞)가 걷는 방향을 보게
-        this.yaw = (float) Math.atan2(-dirX, -dirZ);
         setAlpha(0);
 
         spawned++;
@@ -62,27 +59,14 @@ public class FootprintParticle extends SingleQuadParticle {
     }
 
     @Override
-    public void tick() {
-        xo = x;
-        yo = y;
-        zo = z;
-        if (age++ >= lifetime) {
-            remove();
-        }
-    }
-
-    @Override
     public void extract(QuadParticleRenderState state, Camera camera, float partialTick) {
 
         float t = age + partialTick;
-        float pressed = Math.min(1f, t / PRESS);
-        float fading = Math.min(1f, (lifetime - t) / FADE);
-        alpha = Math.max(0f, Math.min(pressed, fading));
-        quadSize = size * (1f + 0.2f * (1f - pressed));
+        float popped = Math.min(1f, t / POP);
+        alpha = Math.max(0f, Math.min(1f, Math.min(t / 2f, (lifetime - t) / FADE)));
+        quadSize = size * (0.6f + 0.4f * popped);
 
-        // 세워진 네모를 앞으로 눕힌 뒤(그림의 위가 북쪽) 걷는 방향으로 돌린다
-        Quaternionf rotation = new Quaternionf().rotateY(yaw).rotateX((float) (-Math.PI / 2));
-        extractRotatedQuad(state, camera, rotation, partialTick);
+        super.extract(state, camera, partialTick);
     }
 
     @Override
@@ -114,7 +98,7 @@ public class FootprintParticle extends SingleQuadParticle {
         @Override
         public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z,
                                        double xd, double yd, double zd, RandomSource random) {
-            return new FootprintParticle(level, x, y, z, xd, yd, zd, sprites.get(random), size);
+            return new FootprintParticle(level, x, y, z, yd, sprites.get(random), size);
         }
     }
 }

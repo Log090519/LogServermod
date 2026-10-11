@@ -26,9 +26,9 @@ public final class ModParticles {
             FabricParticleTypes.simple());
 
     /**
-     * 시즌패스 발도장 — 바닥에 납작하게 붙는 발자국 그림(10-11 사용자: 먼지 알갱이 발도장이 "퀄리티가 개판").
-     * 종류마다 그림이 달라 넷이다. 서버는 수를 0 으로 보내 속도 칸에 걷는 방향 · 왼발을 싣는다({@code WinterFootstep#stamp}),
-     * 그리는 쪽은 {@code kr.servermod.client.FootprintParticle}.
+     * 시즌패스 발도장 — 상점 발자국처럼 발목에서 피어오르는 발자국 그림(10-11 사용자: 먼지 알갱이 발도장이 "퀄리티가
+     * 개판", "상점에서 쓸 수 있는 거처럼"). 종류마다 그림이 달라 넷이다. 서버는 수를 0 으로 보내 y 속도 부호로 왼발을
+     * 알린다({@code WinterFootstep#stamp}), 그리는 쪽은 {@code kr.servermod.client.FootprintParticle}.
      */
     public static final SimpleParticleType FOOTPRINT_SNOW_BOOT = footprint("snow_boot");
     public static final SimpleParticleType FOOTPRINT_FOX_PAW = footprint("fox_paw");

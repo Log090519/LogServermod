@@ -16,8 +16,9 @@ import net.minecraft.world.phys.Vec3;
  * 부적을 산 사람 중에서도 받은 사람만 찍힌다({@code FootstepManager}).
  *
  * <p>10-11 사용자: "돈 주고 쓰기 너무하다 싶을 정도로 퀄리티가 개판" — 먼지 알갱이 6~8개로 모양을 흉내 내던 것을
- * <b>바닥에 납작하게 붙는 발자국 그림</b>({@link ModParticles} 의 FOOTPRINT_*, 그림 {@code tools/footprint/draw.py})으로
- * 바꿨다. 한 발이 그림 한 장이고, 걷는 방향으로 돌아가고, 왼발은 좌우를 뒤집어 그린다. 5초 뒤 옅어지며 사라진다.
+ * 발자국 그림({@link ModParticles} 의 FOOTPRINT_*, 그림 {@code tools/footprint/draw.py})으로 바꿨다. 처음(0.8.1)엔 바닥에
+ * 눕혀 찍었는데 "그렇게가 아니라 상점에서 쓸 수 있는 거처럼" → 0.8.2 부터 <b>상점 발자국(하트 · 음표 …)과 같은 방식</b>:
+ * 걸음마다 발목에서 그림이 하나 피어올라 사라진다. 왼발 · 오른발 자리에 번갈아, 왼발은 좌우를 뒤집어 그린다.
  *
  * <p>{@link #id} 는 DB 에 저장된다. 배포한 뒤로는 바꾸지 말 것.
  */
@@ -38,8 +39,8 @@ public enum WinterFootstep implements WinterCosmetic {
     /** 왼발·오른발이 몸 가운데서 떨어진 거리. */
     private static final double SIDE = 0.13;
 
-    /** 바닥에서 띄우는 높이 — 바닥과 겹쳐 깜박이지 않게. */
-    private static final double LIFT = 0.012;
+    /** 피어나는 높이 — 상점 하트와 같은 발목쯤. */
+    private static final double HEIGHT = 0.3;
 
     private final String id;
     private final String displayName;
@@ -77,10 +78,10 @@ public enum WinterFootstep implements WinterCosmetic {
     }
 
     /**
-     * 발 하나를 찍는다 — 바닥에 눕는 그림 한 장. 수를 0 으로 보내면 클라이언트에 속도 칸이 그대로 가므로 걷는 방향과
-     * 왼발(y 가 -1)을 거기 싣는다({@code client/FootprintParticle}).
+     * 걸음 한 번 — 그 발 자리의 발목에서 발자국 그림이 하나 피어오른다. 수를 0 으로 보내면 클라이언트에 속도 칸이 그대로
+     * 가므로 왼발을 y 의 부호(-1)로 싣는다({@code client/FootprintParticle}). 근처 모든 플레이어에게 보인다.
      *
-     * @param feet      발이 닿은 바닥(사람 위치)
+     * @param feet      사람 위치
      * @param dirX,dirZ 걷는 방향(길이 1)
      * @param left      왼발이면 true
      */
@@ -88,21 +89,17 @@ public enum WinterFootstep implements WinterCosmetic {
 
         // 오른쪽 = 앞을 시계 방향으로 90도. 마크 좌표에서 앞이 (0, 1) 이면 오른쪽은 (-1, 0)
         double side = left ? -SIDE : SIDE;
-        level.sendParticles(particle(), feet.x - dirZ * side, feet.y + LIFT, feet.z + dirX * side,
-                0, dirX, left ? -1 : 1, dirZ, 1);
+        level.sendParticles(particle(), feet.x - dirZ * side, feet.y + HEIGHT, feet.z + dirX * side,
+                0, 0, left ? -1 : 1, 0, 1);
     }
 
-    /** 앞(남쪽)으로 걸어가는 네 걸음. */
+    /** 고를 때 바로 보여 주는 한 움큼 — 상점 발자국처럼 발 둘레에 여러 개(왼발 · 오른발 번갈아). */
     @Override
     public void preview(ServerLevel level, Vec3 feet) {
-        preview(level, feet, 0, 1);
-    }
-
-    /** 바라보는 쪽으로 걸어가는 네 걸음 — 발자국 창에서 고를 때. */
-    public void preview(ServerLevel level, Vec3 feet, double dirX, double dirZ) {
-        for (int step = 0; step < 4; step++) {
-            double ahead = 0.8 + step * 0.55;
-            stamp(level, feet.add(dirX * ahead, 0, dirZ * ahead), dirX, dirZ, step % 2 == 0);
+        for (int i = 0; i < 8; i++) {
+            double angle = i * Math.PI / 4;
+            level.sendParticles(particle(), feet.x + Math.cos(angle) * 0.45, feet.y + HEIGHT,
+                    feet.z + Math.sin(angle) * 0.45, 0, 0, i % 2 == 0 ? -1 : 1, 0, 1);
         }
     }
 
