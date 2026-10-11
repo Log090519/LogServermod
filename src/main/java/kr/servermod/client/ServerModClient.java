@@ -71,6 +71,8 @@ public class ServerModClient implements ClientModInitializer {
         ReturnScrollScreen.register();
         TraderScreen.register();
         TreeScreen.register();
+        // 부지 관리인 창(10-12)
+        PlotWorldScreen.register();
         // 인벤토리 화면 위에 내 잎(서버가 알려 준 값, 우리 서버에서만)
         CoinsHud.register();
         // 전용 상점 창 — 상점 주민을 누르면 서버가 연다(10-09, /칭호 는 10-11 부터 관리자만)

@@ -31,6 +31,7 @@ import kr.servermod.npc.NpcManager;
 import kr.servermod.pass.OpenPassPayload;
 import kr.servermod.pass.SeasonPassCommand;
 import kr.servermod.consumable.ReturnScrollWindow;
+import kr.servermod.plotworld.PlotWorldWindow;
 import kr.servermod.event.TraderWindow;
 import kr.servermod.event.TreeWindow;
 import kr.servermod.pass.SeasonPassActionPayload;
@@ -158,6 +159,9 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(ReinforceActionPayload.TYPE, ReinforceActionPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PlotWindowPayload.TYPE, PlotWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(PlotActionPayload.TYPE, PlotActionPayload.CODEC);
+        // 부지 관리인 창(10-12)
+        PayloadTypeRegistry.clientboundPlay().register(PlotWorldWindow.Payload.TYPE, PlotWorldWindow.Payload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(PlotWorldWindow.Action.TYPE, PlotWorldWindow.Action.CODEC);
         // 귀환 주문서 · 떠돌이 상인 · 크리스마스 트리 창(10-12)
         PayloadTypeRegistry.clientboundPlay().register(ReturnScrollWindow.Payload.TYPE, ReturnScrollWindow.Payload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ReturnScrollWindow.Action.TYPE, ReturnScrollWindow.Action.CODEC);
@@ -300,6 +304,10 @@ public class ServerMod implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(ReturnScrollWindow.Action.TYPE,
                 (payload, context) -> ReturnScrollWindow.handle(context.player(), payload));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ReturnScrollWindow.forget(handler.getPlayer()));
+        PlotWorldWindow.init(plotWorld);
+        ServerPlayNetworking.registerGlobalReceiver(PlotWorldWindow.Action.TYPE,
+                (payload, context) -> PlotWorldWindow.handle(context.player(), payload));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PlotWorldWindow.forget(handler.getPlayer()));
         TreeWindow.init(christmasTree);
         ServerPlayNetworking.registerGlobalReceiver(TreeWindow.Action.TYPE,
                 (payload, context) -> TreeWindow.handle(context.player(), payload));

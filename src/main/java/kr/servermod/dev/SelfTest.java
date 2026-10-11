@@ -137,6 +137,8 @@ import java.util.function.IntSupplier;
  * /selftest footstepwindow 발자국 창(10-11) — 창 내용·신호, 켜고 끄기·모양 고르기, 안 샀을 때·안 받은 발도장·지난 창 거절
  * /selftest footstepopen   접속한 사람에게 발자국 해금(footsteplive 용 — 창은 클라이언트가 인벤토리 단추로 연다)
  * /selftest footprintopen  접속한 사람에게 발자국·눈 장화 발도장 + 하늘 돌길(footprintlive 용, 진짜 서버에선 안 함)
+ * /selftest plotworldwindow 부지 관리인 창(10-12) — 바둑판 · 사기 · 이어짐 · 이동 · 반납, 광장 · 멀리서 · 잎 부족 · 지난 창 거절
+ * /selftest plotworldopen  접속한 사람에게 잎 10만 · 부지 관리인 창, 14초 뒤 다시 열기(plotworldlive 용, 진짜 서버에선 안 함)
  * /selftest smallwindows   귀환 주문서 · 떠돌이 상인 · 크리스마스 트리 창(10-12) — 고르기 · 기부 · 거절 · 신호
  * /selftest smallopen      접속한 사람에게 트리 → 8초 뒤 상인 → 16초 뒤 귀환 주문서 창(smalllive 용, 진짜 서버에선 안 함)
  * /selftest passwindow     시즌패스 창(10-11) — 창 내용·신호, 받기·모두 받기·겨울 꾸미기 켜기·끄기·꺼내기, 잠긴 줄·지난 창 거절
@@ -280,6 +282,12 @@ public final class SelfTest {
                 .then(Commands.literal("footprintopen")
                         .executes(ctx -> guarded(ctx.getSource(), "시즌패스 발도장 주기(진짜 접속)",
                                 () -> MiscTest.footprintForPlayers(ctx.getSource(), m.pass()))))
+                .then(Commands.literal("plotworldwindow")
+                        .executes(ctx -> guarded(ctx.getSource(), "부지 관리인 창",
+                                () -> PlotWorldWindowTest.run(ctx.getSource(), m.plotWorld(), m.coins()))))
+                .then(Commands.literal("plotworldopen")
+                        .executes(ctx -> guarded(ctx.getSource(), "부지 관리인 창 열기(진짜 접속)",
+                                () -> PlotWorldWindowTest.openForPlayers(ctx.getSource(), m.coins()))))
                 .then(Commands.literal("smallwindows")
                         .executes(ctx -> guarded(ctx.getSource(), "귀환 주문서 · 떠돌이 상인 · 트리 창",
                                 () -> SmallWindowsTest.run(ctx.getSource(), m.coins(), m.christmasTree(), m.trader()))))

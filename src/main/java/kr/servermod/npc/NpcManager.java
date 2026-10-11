@@ -6,6 +6,7 @@ import kr.servermod.plot.PlotAuctionManager;
 import kr.servermod.plot.PlotGui;
 import kr.servermod.plot.PlotManager;
 import kr.servermod.plotworld.PlotWorldGui;
+import kr.servermod.plotworld.PlotWorldWindow;
 import kr.servermod.plotworld.PlotWorldManager;
 import kr.servermod.quest.QuestGui;
 import kr.servermod.quest.QuestManager;
@@ -189,7 +190,12 @@ public class NpcManager {
                 }
             }
             case PLOT_TRAVEL -> plotWorld.enter(player);
-            case PLOT_WORLD -> PlotWorldGui.open(player, plotWorld);
+            case PLOT_WORLD -> {
+                // 부지 관리인(10-12) — 우리 모드가 있으면 직접 그린 새 창
+                if (!PlotWorldWindow.open(player)) {
+                    PlotWorldGui.open(player, plotWorld);
+                }
+            }
         }
     }
 

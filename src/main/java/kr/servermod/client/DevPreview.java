@@ -11,6 +11,7 @@ import kr.servermod.pass.SeasonPassWindowPayload;
 import kr.servermod.consumable.ReturnScrollWindow;
 import kr.servermod.event.TraderWindow;
 import kr.servermod.event.TreeWindow;
+import kr.servermod.plotworld.PlotWorldWindow;
 import kr.servermod.pass.WinterFootstep;
 import kr.servermod.pass.WinterCosmetics;
 import kr.servermod.ranking.RankingBoard;
@@ -167,6 +168,8 @@ final class DevPreview {
             passSteps();
         } else if (MODE.equals("smallwindows")) {
             smallWindowSteps();
+        } else if (MODE.equals("plotworld")) {
+            plotWorldSteps();
         } else if (MODE.equals("footprint")) {
             footprintSteps();
         } else if (MODE.equals("tree")) {
@@ -198,6 +201,9 @@ final class DevPreview {
             return;
         } else if (MODE.equals("footprintlive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::footprintLive);
+            return;
+        } else if (MODE.equals("plotworldlive")) {
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::plotWorldLive);
             return;
         } else if (MODE.equals("smalllive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::smallLive);
@@ -1487,6 +1493,170 @@ final class DevPreview {
             hover(new int[]{-1, -1});
             minecraft.gui.setScreen(null);
         }));
+    }
+
+    // =========================
+    // 부지 관리인 창(10-12)
+    // =========================
+
+    private static void plotWorldSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "plotworld_map.png", minecraft -> {
+            hover(new int[]{0, 0});
+            minecraft.gui.setScreen(new PlotWorldScreen(samplePlotWorld(34_567)));
+            PlotWorldScreen screen = plotWorld(minecraft);
+            pressAt(screen, screen.previewCell(1, 1));
+            hover(screen.previewPanelButton(0));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "plotworld_buy.png", minecraft -> {
+            PlotWorldScreen screen = plotWorld(minecraft);
+            pressAt(screen, screen.previewPanelButton(0));
+            hover(screen.previewConfirm(0));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "plotworld_other.png", minecraft -> {
+            PlotWorldScreen screen = plotWorld(minecraft);
+            pressAt(screen, screen.previewConfirm(1));
+            pressAt(screen, screen.previewCell(0, 1));
+            hover(screen.previewCell(-1, -1));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "plotworld_list.png", minecraft -> {
+            PlotWorldScreen screen = plotWorld(minecraft);
+            pressAt(screen, screen.previewTab(1));
+            hover(screen.previewRowButton(0, 0));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "plotworld_sell.png", minecraft -> {
+            PlotWorldScreen screen = plotWorld(minecraft);
+            pressAt(screen, screen.previewRowButton(0, 1));
+            hover(new int[]{0, 0});
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "plotworld_poor.png", minecraft -> {
+            PlotWorldScreen screen = plotWorld(minecraft);
+            screen.update(samplePlotWorld(5_000));
+            pressAt(screen, screen.previewTab(0));
+            pressAt(screen, screen.previewCell(-2, 2));
+            hover(screen.previewPanelButton(0));
+        }));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hover(new int[]{-1, -1});
+            minecraft.gui.setScreen(null);
+        }));
+    }
+
+    private static PlotWorldScreen plotWorld(Minecraft minecraft) {
+        return (PlotWorldScreen) minecraft.gui.screen();
+    }
+
+    /** 내 칸 셋((1,0)·(2,0) 이어짐, (-3,2)) · 남의 칸 몇. */
+    private static PlotWorldWindow.Payload samplePlotWorld(long coins) {
+        List<Integer> grid = new ArrayList<>();
+        for (int i = 0; i < PlotWorldWindow.SIDE * PlotWorldWindow.SIDE; i++) {
+            grid.add(PlotWorldWindow.Payload.FREE);
+        }
+        int[][] mine = {{1, 0, PlotWorldWindow.Payload.MINE_JOINED}, {2, 0, PlotWorldWindow.Payload.MINE_JOINED},
+                {-3, 2, PlotWorldWindow.Payload.MINE}};
+        int[][] others = {{0, 1, 0}, {-1, -1, 1}, {3, -2, 0}, {-2, 0, 2}, {4, 3, 1}, {-5, -3, 2}};
+        for (int[] cell : mine) {
+            grid.set(PlotWorldWindow.Payload.index(cell[0], cell[1]), cell[2]);
+        }
+        for (int[] cell : others) {
+            grid.set(PlotWorldWindow.Payload.index(cell[0], cell[1]), PlotWorldWindow.Payload.OTHER + cell[2]);
+        }
+        return new PlotWorldWindow.Payload(4, true, coins, grid, List.of("Steve", "Alex", "Notch"));
+    }
+
+    /**
+     * 부지 관리인 창 진짜 접속 시험(10-12) — 서버 콘솔 {@code selftest plotworldopen} 이 잎 10만을 주고 창을 열면: 광장에서 가장
+     * 가까운 빈 칸 고르기 → 구매하기 → 한 번 더 묻는 창 → 사기 → 서버가 창을 닫고 부지로 데려감 → 14초 뒤 다시 열린 창에
+     * 내 칸 하나 → 내 부지 목록에서 반납 → 내 칸 0. 결과는 로그 {@code [plotworldlive]}.
+     */
+    private static void plotWorldLive(Minecraft minecraft) {
+
+        if (minecraft.player == null) {
+            return;
+        }
+
+        minecraft.gui.toastManager().clear();
+        liveTicks++;
+        PlotWorldScreen screen = minecraft.gui.screen() instanceof PlotWorldScreen open ? open : null;
+
+        switch (livePhase) {
+            case 0 -> {
+                if (screen != null) {
+                    nextLive();
+                } else if (liveTicks > 20 * 180) {
+                    plotWorldLog(false, "3분 안에 부지 관리인 창이 안 열림");
+                    minecraft.stop();
+                }
+            }
+            case 1 -> {
+                if (liveTicks == 20 && screen != null) {
+                    var cell = screen.previewFreeCell();
+                    plotWorldLog(screen.previewCoins() >= 100_000 && cell != null && screen.previewMineCount() == 0,
+                            "서버가 연 창: 잎 " + screen.previewCoins() + " · 내 칸 " + screen.previewMineCount()
+                                    + " · 고를 빈 칸 " + (cell == null ? "없음" : cell.label()));
+                    if (cell == null) {
+                        minecraft.stop();
+                        return;
+                    }
+                    pressAt(screen, screen.previewCell(cell.x(), cell.z()));
+                    pressAt(screen, screen.previewPanelButton(0));
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                if (liveTicks == 10 && screen != null) {
+                    plotWorldLog(screen.previewConfirming(), "구매하기 → 한 번 더 묻는 창");
+                    shot(minecraft, "live_plotworld_buy.png");
+                    pressAt(screen, screen.previewConfirm(0));
+                    nextLive();
+                }
+            }
+            case 3 -> {
+                if (liveTicks == 40) {
+                    plotWorldLog(screen == null, "사기 → 서버가 창을 닫고 그 부지로 데려감");
+                    nextLive();
+                }
+            }
+            case 4 -> {
+                if (screen != null) {
+                    nextLive();
+                } else if (liveTicks > 20 * 30) {
+                    plotWorldLog(false, "창이 다시 안 열림");
+                    minecraft.stop();
+                }
+            }
+            case 5 -> {
+                if (liveTicks == 20 && screen != null) {
+                    plotWorldLog(screen.previewMineCount() == 1, "다시 연 창에 내 칸 " + screen.previewMineCount() + "개");
+                    pressAt(screen, screen.previewTab(1));
+                    pressAt(screen, screen.previewRowButton(0, 1));
+                    nextLive();
+                }
+            }
+            case 6 -> {
+                if (liveTicks == 10 && screen != null) {
+                    shot(minecraft, "live_plotworld_sell.png");
+                    pressAt(screen, screen.previewConfirm(0));
+                    nextLive();
+                }
+            }
+            case 7 -> {
+                if (liveTicks == 30) {
+                    plotWorldLog(screen != null && screen.previewMineCount() == 0, "내 부지 목록에서 반납 → 내 칸 "
+                            + (screen == null ? "?" : screen.previewMineCount()) + "개");
+                    minecraft.gui.setScreen(null);
+                    ServerMod.LOGGER.info("[plotworldlive] 끝");
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void plotWorldLog(boolean ok, String text) {
+        ServerMod.LOGGER.info("[plotworldlive] {} {}", ok ? "PASS" : "FAIL", text);
     }
 
     // =========================
