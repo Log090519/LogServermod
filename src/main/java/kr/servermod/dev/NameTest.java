@@ -140,6 +140,8 @@ final class NameTest {
 
         report.check("명령: /칭호 · /칭호 grant · /칭호 revoke", parses(source, "칭호")
                 && parses(source, "칭호 grant " + name + " farmer") && parses(source, "칭호 revoke " + name + " farmer"));
+        report.check("플레이어는 /칭호 · /시즌패스 · /패스 를 못 씀(관리자 전용)", !parses(bot.createCommandSourceStack(), "칭호")
+                && !parses(bot.createCommandSourceStack(), "시즌패스") && !parses(bot.createCommandSourceStack(), "패스"));
 
         styles.revoke(id, "farmer");
         coins.setCoins(id, 0);

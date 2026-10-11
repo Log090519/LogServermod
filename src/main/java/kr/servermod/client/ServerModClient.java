@@ -52,7 +52,7 @@ public class ServerModClient implements ClientModInitializer {
         InventoryButtons.register();
         // 인벤토리 화면 위에 내 잎(서버가 알려 준 값, 우리 서버에서만)
         CoinsHud.register();
-        // 전용 상점 창 — 상점 주민·/칭호 를 누르면 서버가 연다(10-09)
+        // 전용 상점 창 — 상점 주민을 누르면 서버가 연다(10-09, /칭호 는 10-11 부터 관리자만)
         ShopScreen.register();
         // 퀘스트 창 — 퀘스트 주민을 누르면 서버가 연다(10-10)
         QuestScreen.register();

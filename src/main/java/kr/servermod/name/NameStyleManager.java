@@ -336,7 +336,7 @@ public class NameStyleManager {
         }
 
         if (profile.title != title) {
-            player.sendSystemMessage(Component.literal("/칭호 에서 달 수 있습니다.")
+            player.sendSystemMessage(Component.literal("상점의 이름 꾸미기에서 달 수 있습니다.")
                     .withStyle(ChatFormatting.GRAY));
         }
 

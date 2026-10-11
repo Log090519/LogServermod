@@ -17,13 +17,13 @@ import net.minecraft.server.players.NameAndId;
 
 /**
  * <pre>
- * /칭호                              이름 꾸미기 창 (누구나)
+ * /칭호                              이름 꾸미기 창 (관리자 — 플레이어는 상점의 이름 꾸미기, 10-11 사용자)
  * /칭호 grant &lt;플레이어&gt; &lt;칭호 id&gt;   칭호 주기 (관리자)
  * /칭호 revoke &lt;플레이어&gt; &lt;칭호 id&gt;  칭호 뺏기 (관리자)
  * </pre>
  *
- * <p>창은 상점에서도 열리지만, 가진 것끼리 바꿔 끼려고 매번 상점 주민을 찾아가게 할
- * 이유는 없어서 명령어로도 연다.
+ * <p>처음엔 가진 것끼리 바꿔 끼려고 매번 상점 주민을 찾아가게 할 이유는 없다고 누구나 쓰게 했는데, 10-11 사용자가
+ * {@code /시즌패스} 처럼 관리자 전용으로 돌렸다 — 플레이어는 상점 창의 "이름 꾸미기"에서 바꾼다.
  *
  * <p>칭호 id 가 영어인 이유: 브리가디어 낱말 인자는 영문·숫자만 받는다. 자동 완성이
  * 목록을 보여주므로 외울 필요는 없다.
@@ -37,6 +37,7 @@ public final class NameStyleCommand {
 
         dispatcher.register(
                 Commands.literal("칭호")
+                        .requires(NameStyleCommand::isAdmin)
                         .executes(ctx -> {
                             // 우리 모드가 있으면 전용 상점 창의 이름 꾸미기(10-09), 아니면 예전 상자 창
                             var player = ctx.getSource().getPlayerOrException();

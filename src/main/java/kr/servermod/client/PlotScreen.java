@@ -15,14 +15,18 @@ import java.util.List;
 import static kr.servermod.client.LeafUi.*;
 
 /**
- * 부지 관리 창 — 본 월드 부지 32칸을 실제 배치대로 그린 지도(북쪽이 위)와, 고른 부지의 정보·단추(10-10 사용자: 상자 창 대신
+ * 부지 관리 창 — 본 월드 부지 32칸을 실제 배치대로 그린 지도와, 고른 부지의 정보·단추(10-10 사용자: 상자 창 대신
  * "우리가 바꾼 듯이 직접 만들어서").
+ *
+ * <p>지도는 <b>동쪽이 위</b> — 마을에서 부지로 걸어가며 보는 모양 그대로 1~8번이 윗줄 왼쪽부터, 9번부터 둘째 줄이다
+ * (10-11 사용자가 실제 부지에 번호를 적은 그림. 처음엔 북쪽이 위라 번호가 세로로 내려가 헷갈렸다). 그래서 북쪽은 왼쪽.
  *
  * <pre>
  *   [부지 관리  내 부지 2 / 4칸                      잎 123,456]
- *   [ 지도 ]  [12번 부지                                       ]
- *   [ ▦▦▦▦ ]  [주인 · 값 · 반납하면 · 경매 · 좌표                ]
- *   [ ▦▦▦▦ ]  [                (구매하기) / (반납하기)(경매 등록) ]
+ *   [ ◀북  [ 1][ 2][ 3][ 4][ 5][ 6][ 7][ 8]                  ]   ← 지도(창 너비 전체)
+ *   [      [ 9][10] …                                        ]
+ *   [12번 부지 (딱지)                               (경매 등록)]   ← 고른 부지
+ *   [주인 · 값 · 반납하면 · 경매 · 좌표    (구매하기)/(반납하기)]
  *   [■빈 땅 ■내 땅 ■남의 땅 ■경매 중               (경매장)(승인)]
  * </pre>
  *
@@ -36,11 +40,13 @@ public final class PlotScreen extends Screen {
     // =========================
 
     private static final int W = 300;
-    private static final int H = 210;
+    private static final int H = 235;
     private static final int HEADER = 24;
     private static final int PAD = 7;
-    private static final int MAP_W = 96;
-    private static final int BODY_H = 152;
+    /** 지도 칸(창 너비 전체)과 그 아래 고른 부지 칸의 높이. */
+    private static final int MAP_H = 100;
+    private static final int DETAIL_H = 74;
+    private static final int BTN_W = 74;
     private static final int BTN_H = 16;
     private static final int POP_W = 164;
     private static final int POP_H = 76;
@@ -135,19 +141,30 @@ public final class PlotScreen extends Screen {
         return top + HEADER + 6;
     }
 
+    private int bodyW() {
+        return W - PAD * 2;
+    }
+
     private int detailX() {
-        return left + PAD + MAP_W + 6;
+        return left + PAD;
+    }
+
+    private int detailY() {
+        return bodyY() + MAP_H + 5;
     }
 
     private int detailW() {
-        return W - PAD - MAP_W - 6 - PAD;
+        return bodyW();
     }
 
     private int bottomY() {
-        return bodyY() + BODY_H + 5;
+        return detailY() + DETAIL_H + 5;
     }
 
-    /** 지도 — 부지 전부를 감싸는 네모를 칸 안에 비율대로. {x, z, 블록당 픽셀 ×1000, 왼쪽 위 x, 왼쪽 위 y} */
+    /**
+     * 지도 — 부지 전부를 감싸는 네모를 칸 안에 비율대로, 동쪽이 위. 화면 오른쪽 = 남(+z), 아래 = 서(-x).
+     * {맨 북쪽 z, 맨 동쪽 x(끝 +1), 블록당 픽셀 ×1000, 왼쪽 위 x, 왼쪽 위 y}
+     */
     private int[] mapFrame() {
 
         int minX = Integer.MAX_VALUE;
@@ -161,24 +178,25 @@ public final class PlotScreen extends Screen {
             maxZ = Math.max(maxZ, each.maxZ() + 1);
         }
 
-        int innerW = MAP_W - 12;
-        int innerH = BODY_H - 22;
-        double scale = Math.min(innerW / (double) Math.max(1, maxX - minX), innerH / (double) Math.max(1, maxZ - minZ));
-        int w = (int) Math.round((maxX - minX) * scale);
-        int h = (int) Math.round((maxZ - minZ) * scale);
-        int x0 = left + PAD + (MAP_W - w) / 2;
-        int y0 = bodyY() + 14 + (innerH - h) / 2;
+        // 왼쪽에 "◀ 북" 자리를 남긴다
+        int innerW = bodyW() - 40;
+        int innerH = MAP_H - 12;
+        double scale = Math.min(innerW / (double) Math.max(1, maxZ - minZ), innerH / (double) Math.max(1, maxX - minX));
+        int w = (int) Math.round((maxZ - minZ) * scale);
+        int h = (int) Math.round((maxX - minX) * scale);
+        int x0 = left + PAD + (bodyW() - w) / 2;
+        int y0 = bodyY() + 6 + (innerH - h) / 2;
 
-        return new int[]{minX, minZ, (int) Math.round(scale * 1000), x0, y0};
+        return new int[]{minZ, maxX, (int) Math.round(scale * 1000), x0, y0};
     }
 
-    /** 부지 한 칸의 화면 네모 {x, y, w, h} — 이웃 칸과 1칸 띄운다. */
+    /** 부지 한 칸의 화면 네모 {x, y, w, h} — 이웃 칸과 1칸 띄운다. z 가 가로, 동쪽(x 큰 쪽)이 위. */
     private int[] cell(PlotWindowPayload.Entry entry, int[] frame) {
         double scale = frame[2] / 1000.0;
-        int x = frame[3] + (int) Math.round((entry.minX() - frame[0]) * scale);
-        int y = frame[4] + (int) Math.round((entry.minZ() - frame[1]) * scale);
-        int x2 = frame[3] + (int) Math.round((entry.maxX() + 1 - frame[0]) * scale);
-        int y2 = frame[4] + (int) Math.round((entry.maxZ() + 1 - frame[1]) * scale);
+        int x = frame[3] + (int) Math.round((entry.minZ() - frame[0]) * scale);
+        int y = frame[4] + (int) Math.round((frame[1] - (entry.maxX() + 1)) * scale);
+        int x2 = frame[3] + (int) Math.round((entry.maxZ() + 1 - frame[0]) * scale);
+        int y2 = frame[4] + (int) Math.round((frame[1] - entry.minX()) * scale);
         return new int[]{x, y, Math.max(2, x2 - x - 1), Math.max(2, y2 - y - 1)};
     }
 
@@ -200,15 +218,15 @@ public final class PlotScreen extends Screen {
         return plots.stream().filter(each -> each.id() == id).findFirst().orElse(null);
     }
 
-    /** 오른쪽 아래 단추들 — 고른 부지의 상태마다. {x, y, w, h} */
+    /** 고른 부지 칸 오른쪽 아래 단추 — 구매하기 / 반납하기. {x, y, w, h} */
     private int[] mainButton() {
-        int w = 74;
-        return new int[]{detailX() + 6, bodyY() + BODY_H - BTN_H - 6, w, BTN_H};
+        return new int[]{detailX() + detailW() - BTN_W - 6, detailY() + DETAIL_H - BTN_H - 6, BTN_W, BTN_H};
     }
 
+    /** 그 위 — 경매 등록. */
     private int[] listButton() {
-        int w = 74;
-        return new int[]{detailX() + detailW() - w - 6, bodyY() + BODY_H - BTN_H - 6, w, BTN_H};
+        int[] main = mainButton();
+        return new int[]{main[0], main[1] - BTN_H - 4, BTN_W, BTN_H};
     }
 
     private int[] marketButton() {
@@ -222,11 +240,11 @@ public final class PlotScreen extends Screen {
     }
 
     private int popX() {
-        return detailX() + (detailW() - POP_W) / 2;
+        return left + (W - POP_W) / 2;
     }
 
     private int popY() {
-        return bodyY() + (BODY_H - POP_H) / 2;
+        return bodyY() + (MAP_H + 5 + DETAIL_H - POP_H) / 2;
     }
 
     private int[] popYes() {
@@ -240,7 +258,7 @@ public final class PlotScreen extends Screen {
     /** 고른 빈 땅을 지금 살 수 있는지 — 안 되면 이유, 되면 null. */
     private String buyBlocker() {
         if (owned >= maxPlots) {
-            return "한 사람 최대 " + maxPlots + "칸을 다 가졌어요";
+            return "개인 소유 상한 도달";
         }
         if (coins < price) {
             return String.format("잎이 %,d 모자라요", price - coins);
@@ -289,14 +307,16 @@ public final class PlotScreen extends Screen {
 
         int x = left + PAD;
         int y = bodyY();
-        box(g, x, y, MAP_W, BODY_H, 3, C_CARD, C_CARD_EDGE);
-        centered(g, font, "▲ 북", x + MAP_W / 2, y + 4, C_SUB);
+        box(g, x, y, bodyW(), MAP_H, 3, C_CARD, C_CARD_EDGE);
 
         if (plots.isEmpty()) {
             return;
         }
 
         int[] frame = mapFrame();
+        // 동쪽이 위라 북쪽은 왼쪽
+        String north = "◀ 북";
+        g.text(font, north, frame[3] - 8 - font.width(north), y + MAP_H / 2 - 4, C_SUB, false);
         PlotWindowPayload.Entry hovered = cellAt(mouseX, mouseY);
 
         for (PlotWindowPayload.Entry each : plots) {
@@ -326,57 +346,59 @@ public final class PlotScreen extends Screen {
     private void drawDetail(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 
         int x = detailX();
-        int y = bodyY();
+        int y = detailY();
         int w = detailW();
-        box(g, x, y, w, BODY_H, 3, C_CARD, C_CARD_EDGE);
+        // 글은 왼쪽, 단추는 오른쪽 세로로
+        int textW = w - 16 - BTN_W - 6;
+        box(g, x, y, w, DETAIL_H, 3, C_CARD, C_CARD_EDGE);
 
         PlotWindowPayload.Entry entry = entry(selected);
 
         if (entry == null) {
-            g.text(font, "지도에서 부지를 눌러 보세요", x + 8, y + 8, C_TEXT, false);
-            g.text(font, String.format("빈 땅은 %,d 잎에 살 수 있어요", price), x + 8, y + 24, C_SUB, false);
-            g.text(font, "한 사람 최대 " + maxPlots + "칸", x + 8, y + 35, C_SUB, false);
-            g.text(font, String.format("반납하면 %,d 잎을 돌려받아요", refund), x + 8, y + 46, C_SUB, false);
-            g.text(font, "(건물은 모두 초기화)", x + 8, y + 57, C_SUB, false);
+            g.text(font, "지도에서 부지를 눌러 보세요", x + 8, y + 7, C_TEXT, false);
+            g.text(font, String.format("빈 땅은 %,d 잎에 살 수 있어요", price), x + 8, y + 22, C_SUB, false);
+            g.text(font, "한 사람 최대 " + maxPlots + "칸", x + 8, y + 33, C_SUB, false);
+            g.text(font, String.format("반납하면 %,d 잎을 돌려받아요", refund), x + 8, y + 44, C_SUB, false);
+            g.text(font, "(건물은 모두 초기화)", x + 8, y + 55, C_SUB, false);
             return;
         }
 
         // 이름 · 상태 딱지
         String title = entry.id() + "번 부지";
-        g.text(font, title, x + 8, y + 8, C_TEXT, false);
+        g.text(font, title, x + 8, y + 7, C_TEXT, false);
         String tag = entry.auction() ? "경매 중" : entry.status() == PlotWindowPayload.MINE ? "내 부지"
                 : entry.status() == PlotWindowPayload.OTHER ? "주인 있음" : "빈 땅";
         int tagColor = entry.auction() ? C_AUCTION : entry.status() == PlotWindowPayload.MINE ? C_MINE
                 : entry.status() == PlotWindowPayload.OTHER ? C_OTHER : C_FREE;
         int tagX = x + 8 + font.width(title) + 6;
-        round(g, tagX, y + 6, font.width(tag) + 6, 11, 1, tagColor);
-        g.text(font, tag, tagX + 3, y + 8, C_WHITE, false);
+        round(g, tagX, y + 5, font.width(tag) + 6, 11, 1, tagColor);
+        g.text(font, tag, tagX + 3, y + 7, C_WHITE, false);
 
-        int line = y + 26;
+        int line = y + 21;
 
         if (entry.status() == PlotWindowPayload.FREE) {
             g.text(font, "비어 있어요 — 살 수 있어요", x + 8, line, C_GOOD, false);
-            g.text(font, String.format("값 %,d 잎", price), x + 8, line + 12, C_TEXT, false);
-            g.text(font, "지금 " + owned + "칸 · 한 사람 최대 " + maxPlots + "칸", x + 8, line + 24, C_SUB, false);
+            g.text(font, String.format("값 %,d 잎", price), x + 8, line + 11, C_TEXT, false);
+            g.text(font, "지금 " + owned + "칸 · 한 사람 최대 " + maxPlots + "칸", x + 8, line + 22, C_SUB, false);
         } else if (entry.status() == PlotWindowPayload.MINE) {
             g.text(font, "내 땅이에요", x + 8, line, C_MINE, false);
             if (entry.auction()) {
-                g.text(font, fit(font, "경매: " + entry.state(), w - 16), x + 8, line + 12, C_AUCTION, false);
-                g.text(font, "경매가 끝날 때까지 반납할 수 없어요", x + 8, line + 24, C_SUB, false);
+                g.text(font, fit(font, "경매: " + entry.state(), textW), x + 8, line + 11, C_AUCTION, false);
+                g.text(font, "경매가 끝날 때까지 반납할 수 없어요", x + 8, line + 22, C_SUB, false);
             } else {
-                g.text(font, String.format("반납하면 +%,d 잎", refund), x + 8, line + 12, C_TEXT, false);
-                g.text(font, "(건물은 모두 초기화돼요)", x + 8, line + 24, C_SUB, false);
+                g.text(font, String.format("반납하면 +%,d 잎", refund), x + 8, line + 11, C_TEXT, false);
+                g.text(font, "(건물은 모두 초기화돼요)", x + 8, line + 22, C_SUB, false);
             }
         } else {
-            g.text(font, fit(font, "주인: " + entry.owner(), w - 16), x + 8, line, C_TEXT, false);
+            g.text(font, fit(font, "주인: " + entry.owner(), textW), x + 8, line, C_TEXT, false);
             if (entry.auction()) {
-                g.text(font, fit(font, "경매: " + entry.state(), w - 16), x + 8, line + 12, C_AUCTION, false);
-                g.text(font, "경매장에서 입찰할 수 있어요", x + 8, line + 24, C_SUB, false);
+                g.text(font, fit(font, "경매: " + entry.state(), textW), x + 8, line + 11, C_AUCTION, false);
+                g.text(font, "경매장에서 입찰할 수 있어요", x + 8, line + 22, C_SUB, false);
             }
         }
 
         g.text(font, "X " + entry.minX() + " ~ " + entry.maxX() + " · Z " + entry.minZ() + " ~ " + entry.maxZ(),
-                x + 8, line + 42, C_SUB, false);
+                x + 8, line + 36, C_SUB, false);
 
         // 단추
         int[] main = mainButton();

@@ -412,7 +412,7 @@ public class SeasonPassManager {
                 if (nameStyles.grantColor(player.getUUID(), color.color())) {
                     player.sendSystemMessage(Component.literal("이름 색 ").withStyle(ChatFormatting.GREEN)
                             .append(color.color().paint(color.color().displayName()))
-                            .append(Component.literal("을(를) 받았습니다. /칭호 에서 바꿀 수 있습니다.")
+                            .append(Component.literal("을(를) 받았습니다. 상점의 이름 꾸미기에서 바꿀 수 있습니다.")
                                     .withStyle(ChatFormatting.GREEN)));
                 }
             }
