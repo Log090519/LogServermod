@@ -135,6 +135,8 @@ public final class EnchantGui {
             }
 
             if (attempt(player, manager) == EnchantManager.EnchantResult.SUCCESS) {
+                // 상자 창은 닫히니 채팅으로 알린다(새 창은 창 안에 같은 문구)
+                tell(player, "알 수 없는 힘이 도구에 깃들었습니다...!", ChatFormatting.LIGHT_PURPLE);
                 player.closeContainer();
             }
         }
@@ -142,7 +144,8 @@ public final class EnchantGui {
 
     /**
      * 부여 — 상자 창과 새 창({@link EnchantWindow})이 같이 쓴다(안내·소리까지 같게). 셋 중 무엇을 눌렀든 같다.
-     * 상자 창은 성공하면 닫고, 새 창은 열어 둔 채 무엇이 깃들었는지 보여 준다. 채팅도 그 줄과 같다({@link #gained}).
+     * 성공하면 소리만 — 상자 창은 닫으며 채팅으로 알리고, 새 창은 열어 둔 채 창 안에 "알 수 없는 힘이 도구에 깃들었습니다...!"
+     * (10-11 사용자: 이 채팅은 지우고 창의 결과 줄을 이 문구로 대체).
      */
     static EnchantManager.EnchantResult attempt(ServerPlayer player, EnchantManager manager) {
 
@@ -150,10 +153,7 @@ public final class EnchantGui {
 
         switch (result) {
 
-            case SUCCESS -> {
-                Sounds.enchant(player);
-                tell(player, gained(player, manager), ChatFormatting.LIGHT_PURPLE);
-            }
+            case SUCCESS -> Sounds.enchant(player);
 
             case NOT_A_TOOL -> tell(player,
                     "주손에 곡괭이, 검, 도끼, 괭이를 들어야 합니다.", ChatFormatting.RED);
@@ -170,20 +170,6 @@ public final class EnchantGui {
         }
 
         return result;
-    }
-
-    /**
-     * 성공 채팅 — 새 창의 결과 줄과 똑같이 "✦ 피의 갈증 I — 알 수 없는 힘이 깃들었어요!"(10-11 사용자: 예전 채팅
-     * "알 수 없는 힘이 도구에 깃들었습니다...!"를 지우고 창의 그 줄로 대체. 창의 줄은 그대로 둔다).
-     */
-    private static String gained(ServerPlayer player, EnchantManager manager) {
-
-        ItemStack tool = player.getMainHandItem();
-        SpecialEnchants enchants = manager.enchants();
-        SpecialEnchant now = enchants == null ? null : enchants.current(tool);
-
-        return now == null ? "알 수 없는 힘이 깃들었어요!"
-                : "✦ " + now.displayName() + " " + SpecialEnchant.roman(enchants.level(tool, now)) + " — 알 수 없는 힘이 깃들었어요!";
     }
 
     // =========================

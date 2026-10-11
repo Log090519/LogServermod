@@ -1513,7 +1513,7 @@ final class DevPreview {
     /**
      * 특별 마법 부여 창 진짜 접속 시험(10-11) — 서버 콘솔 {@code selftest enchantopen} 이 검·가공된 강화석 2·레벨 30을 주고 창을
      * 열면: 창 내용(검 · 강화석 2 · 레벨 30) → 물음표 책 → 특별 인챈트가 깃들고 강화석 하나·레벨 10을 씀(창은 그대로) →
-     * 채팅이 창의 결과 줄과 똑같은지("✦ 피의 갈증 I — 알 수 없는 힘이 깃들었어요!") → 특별 인챈트 목록으로 바뀌는지.
+     * 성공 채팅이 없는지(창 안 결과 줄만) → 특별 인챈트 목록으로 바뀌는지.
      * 결과는 로그 {@code [enchantlive]}.
      */
     private static void enchantLive(Minecraft minecraft) {
@@ -1554,9 +1554,8 @@ final class DevPreview {
                     enchantLog(screen.previewResult() == 1 && now != null
                                     && screen.previewStones() == liveHeld - 1 && screen.previewLevels() == 20,
                             "물음표 책 → " + screen.previewCurrent() + " 이(가) 깃들고 강화석 · 레벨을 씀(창은 그대로, 결과 줄)");
-                    String expected = now == null ? "?" : "✦ " + now.displayName() + " "
-                            + SpecialEnchant.roman(screen.previewCurrentLevel()) + " — 알 수 없는 힘이 깃들었어요!";
-                    enchantLog(LIVE_CHAT.contains(expected), "채팅: " + LIVE_CHAT + " (기대: " + expected + ")");
+                    enchantLog(LIVE_CHAT.stream().noneMatch(line -> line.contains("깃들었")),
+                            "성공 채팅 없음(창 안 결과 줄만): " + LIVE_CHAT);
                     pressAt(screen, screen.previewCatalog());
                     nextLive();
                 }

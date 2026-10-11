@@ -30,12 +30,13 @@ import static kr.servermod.client.LeafUi.*;
  *   [ 주 손 도구 ][  ??? ][  ??? ][  ??? ]     ← 물음표 책 셋(무엇을 골라도 결과는 같다)
  *   [ 지금 붙은 힘 ]
  *   [강화석 1개 + 경험치 레벨 10 · 가공된 강화석일수록 …         ]
- *   [(덮어씌워져요) / (방금 깃든 힘)                              ]
+ *   [(덮어씌워져요) / (알 수 없는 힘이 도구에 깃들었습니다...!)       ]
  *   [(특별 인챈트 목록)                                          ]
  * </pre>
  *
  * <p>값은 서버가 보낸다({@link EnchantWindowPayload}) — 누를 때마다 새 값이 오면 그 자리에서 바꿔 그린다. 상자 창과 달리
- * 성공해도 닫지 않고 무엇이 깃들었는지 보여 준다(채팅에도 같은 줄). "특별 인챈트 목록"은 같은 창에서 도구 종류별 목록으로 바뀐다(설명은 말풍선).
+ * 성공해도 닫지 않고 창 안에 "알 수 없는 힘이 도구에 깃들었습니다...!"(채팅은 없음 — 10-11 사용자), 무엇이 붙었는지는
+ * 왼쪽 "지금 붙은 힘". "특별 인챈트 목록"은 같은 창에서 도구 종류별 목록으로 바뀐다(설명은 말풍선).
  * 모양 확인은 {@link DevPreview} 의 {@code enchant}, 진짜 접속은 {@code enchantlive}.
  */
 public final class EnchantScreen extends Screen {
@@ -291,9 +292,8 @@ public final class EnchantScreen extends Screen {
         g.text(font, "가공된 강화석일수록 좋은 결과가 잘 나옵니다", x, y + 11, C_SUB, false);
 
         SpecialEnchant now = SpecialEnchant.byId(current);
-        if (result == EnchantManager.EnchantResult.SUCCESS.ordinal() + 1 && now != null) {
-            g.text(font, "✦ " + now.displayName() + " " + SpecialEnchant.roman(currentLevel) + " — 알 수 없는 힘이 깃들었어요!",
-                    x, y + 24, C_MAGIC, false);
+        if (result == EnchantManager.EnchantResult.SUCCESS.ordinal() + 1) {
+            g.text(font, "알 수 없는 힘이 도구에 깃들었습니다...!", x, y + 24, C_MAGIC, false);
         } else if (now != null) {
             g.text(font, "지금 붙은 특별 인챈트는 덮어씌워져요", x, y + 24, C_BAD, false);
         }
@@ -451,10 +451,6 @@ public final class EnchantScreen extends Screen {
 
     int previewResult() {
         return result;
-    }
-
-    int previewCurrentLevel() {
-        return currentLevel;
     }
 
     int previewStones() {
