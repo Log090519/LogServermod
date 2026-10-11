@@ -30,7 +30,10 @@ import kr.servermod.npc.NpcCommand;
 import kr.servermod.npc.NpcManager;
 import kr.servermod.pass.OpenPassPayload;
 import kr.servermod.pass.SeasonPassCommand;
+import kr.servermod.pass.SeasonPassActionPayload;
 import kr.servermod.pass.SeasonPassGui;
+import kr.servermod.pass.SeasonPassWindow;
+import kr.servermod.pass.SeasonPassWindowPayload;
 import kr.servermod.pass.SeasonPassManager;
 import kr.servermod.pass.SnowmanWand;
 import kr.servermod.pass.WinterCosmetics;
@@ -152,6 +155,9 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(ReinforceActionPayload.TYPE, ReinforceActionPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PlotWindowPayload.TYPE, PlotWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(PlotActionPayload.TYPE, PlotActionPayload.CODEC);
+        // 시즌패스 창(10-11) — 겨울 꾸미기도 같은 창
+        PayloadTypeRegistry.clientboundPlay().register(SeasonPassWindowPayload.TYPE, SeasonPassWindowPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(SeasonPassActionPayload.TYPE, SeasonPassActionPayload.CODEC);
         // 특별 마법 부여 창(10-11)
         PayloadTypeRegistry.clientboundPlay().register(EnchantWindowPayload.TYPE, EnchantWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(EnchantActionPayload.TYPE, EnchantActionPayload.CODEC);
@@ -273,8 +279,16 @@ public class ServerMod implements ModInitializer {
         questManager.onCompleted(seasonPass::onQuestCompleted);
         // 인벤토리 화면의 시즌패스 단추(클라이언트 InventoryButtons)가 보낸 신호 — 받는 것만으로 클라이언트가
         // "이 서버엔 단추를 띄워도 된다"를 안다. 처리는 서버 스레드에서 돈다
-        ServerPlayNetworking.registerGlobalReceiver(OpenPassPayload.TYPE,
-                (payload, context) -> SeasonPassGui.open(context.player(), seasonPass));
+        ServerPlayNetworking.registerGlobalReceiver(OpenPassPayload.TYPE, (payload, context) -> {
+            // 우리 모드가 있으면 직접 그린 새 창(10-11), 아니면 예전 상자 창
+            if (!SeasonPassWindow.open(context.player())) {
+                SeasonPassGui.open(context.player(), seasonPass);
+            }
+        });
+        SeasonPassWindow.init(seasonPass);
+        ServerPlayNetworking.registerGlobalReceiver(SeasonPassActionPayload.TYPE,
+                (payload, context) -> SeasonPassWindow.handle(context.player(), payload));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> SeasonPassWindow.forget(handler.getPlayer()));
         // 그 옆 발자국 단추(10-11) — 부적이 아이템이 아니라 사람에게 붙으면서 생겼다
         ServerPlayNetworking.registerGlobalReceiver(OpenFootstepPayload.TYPE,
                 (payload, context) -> footstepManager.open(context.player()));

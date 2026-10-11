@@ -9,6 +9,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.GameProfileArgument;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.server.players.NameAndId;
 
@@ -56,7 +57,11 @@ public final class SeasonPassCommand {
 
     private static int open(CommandContext<CommandSourceStack> ctx, SeasonPassManager pass)
             throws CommandSyntaxException {
-        SeasonPassGui.open(ctx.getSource().getPlayerOrException(), pass);
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        // 인벤토리 단추와 같은 창 — 우리 모드가 있으면 새 창
+        if (!SeasonPassWindow.open(player)) {
+            SeasonPassGui.open(player, pass);
+        }
         return 1;
     }
 

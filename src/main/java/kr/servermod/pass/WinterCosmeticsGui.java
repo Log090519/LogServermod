@@ -166,9 +166,7 @@ final class WinterCosmeticsGui implements GuiPage {
         WinterCosmetics.Kind kind = ROWS[row];
 
         if (column == COL_OFF && !kind.isItem()) {
-            if (cosmetics.chosen(player, kind) != null) {
-                cosmetics.choose(player, kind, null);
-                Sounds.select(player);
+            if (turnOff(player, cosmetics, kind)) {
                 gui.refresh();
             }
             return;
@@ -180,33 +178,56 @@ final class WinterCosmeticsGui implements GuiPage {
             return;
         }
 
-        WinterCosmetic cosmetic = kind.all().get(index);
+        if (press(player, cosmetics, kind, kind.all().get(index))) {
+            gui.refresh();
+        }
+    }
+
+    /** 끄기 — 상자 창과 새 창({@link SeasonPassWindow})이 같이 쓴다. 켠 게 있었으면 true. */
+    static boolean turnOff(ServerPlayer player, WinterCosmetics cosmetics, WinterCosmetics.Kind kind) {
+
+        if (cosmetics.chosen(player, kind) == null) {
+            return false;
+        }
+
+        cosmetics.choose(player, kind, null);
+        Sounds.select(player);
+        return true;
+    }
+
+    /**
+     * 칸 누르기 — 상자 창과 새 창이 같이 쓴다(안내·소리까지 같게). 안 가졌으면 몇 단계인지 알리고, 손에 드는 것·머리
+     * 장식은 가방으로 꺼내고, 나머지는 켠다(켜는 순간 한 번 보여 준다). 바뀌었으면 true.
+     */
+    static boolean press(ServerPlayer player, WinterCosmetics cosmetics, WinterCosmetics.Kind kind,
+                         WinterCosmetic cosmetic) {
 
         if (!cosmetics.owns(player, kind, cosmetic)) {
             player.sendSystemMessage(GuiItems.text("시즌패스 " + SeasonPass.tierOf(kind, cosmetic)
                     + "단계(유료)에서 얻을 수 있습니다.", ChatFormatting.RED));
             Sounds.deny(player);
-            return;
+            return false;
         }
 
         if (cosmetic instanceof WinterItem item) {
-            takeOut(player, gui, item);
-            return;
+            return takeOut(player, cosmetics, item);
         }
 
         if (cosmetics.choose(player, kind, cosmetic)) {
             Sounds.select(player);
             cosmetics.preview(player, cosmetic);
-            gui.refresh();
+            return true;
         }
+
+        return false;
     }
 
-    private void takeOut(ServerPlayer player, ChestGui gui, WinterItem item) {
+    private static boolean takeOut(ServerPlayer player, WinterCosmetics cosmetics, WinterItem item) {
 
         switch (cosmetics.takeOut(player, item)) {
             case SUCCESS -> {
                 Sounds.buy(player);
-                gui.refresh();
+                return true;
             }
             case ALREADY_HAVE -> {
                 player.sendSystemMessage(GuiItems.text(item.displayName() + "은(는) 이미 가방에 있습니다.", ChatFormatting.YELLOW));
@@ -218,5 +239,7 @@ final class WinterCosmeticsGui implements GuiPage {
             }
             case NOT_OWNED -> Sounds.deny(player);
         }
+
+        return false;
     }
 }

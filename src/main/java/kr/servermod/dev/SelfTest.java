@@ -136,6 +136,8 @@ import java.util.function.IntSupplier;
  * /selftest auctionopen    봇 경매 하나 + 접속한 사람에게 부지 한 칸·잎을 주고 부지 관리 창 열기(auctionlive 용)
  * /selftest footstepwindow 발자국 창(10-11) — 창 내용·신호, 켜고 끄기·모양 고르기, 안 샀을 때·안 받은 발도장·지난 창 거절
  * /selftest footstepopen   접속한 사람에게 발자국 해금(footsteplive 용 — 창은 클라이언트가 인벤토리 단추로 연다)
+ * /selftest passwindow     시즌패스 창(10-11) — 창 내용·신호, 받기·모두 받기·겨울 꾸미기 켜기·끄기·꺼내기, 잠긴 줄·지난 창 거절
+ * /selftest passopen       접속한 사람에게 1,240점·유료 줄(passlive 용 — 창은 클라이언트가 인벤토리 단추로 연다, 진짜 서버에선 안 함)
  * </pre>
  *
  * 결과는 채팅과 로그에 {@code [selftest] PASS/FAIL} 로 찍힌다. 시간이 걸리는 것(반납한 도로가 되돌아오기, 귀환 주문서
@@ -272,6 +274,12 @@ public final class SelfTest {
                 .then(Commands.literal("footstepwindow")
                         .executes(ctx -> guarded(ctx.getSource(), "발자국 창",
                                 () -> FootstepWindowTest.run(ctx.getSource(), m.coins()))))
+                .then(Commands.literal("passwindow")
+                        .executes(ctx -> guarded(ctx.getSource(), "시즌패스 창",
+                                () -> PassWindowTest.run(ctx.getSource(), m.pass(), m.coins()))))
+                .then(Commands.literal("passopen")
+                        .executes(ctx -> guarded(ctx.getSource(), "시즌패스 점수 주기(진짜 접속)",
+                                () -> PassWindowTest.openForPlayers(ctx.getSource(), m.pass()))))
                 .then(Commands.literal("footstepopen")
                         .executes(ctx -> guarded(ctx.getSource(), "발자국 해금(진짜 접속)",
                                 () -> MiscTest.unlockForPlayers(ctx.getSource()))))

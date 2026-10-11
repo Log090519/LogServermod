@@ -6,6 +6,9 @@ import kr.servermod.cosmetic.FootstepWindowPayload;
 import kr.servermod.plot.AuctionWindowPayload;
 import kr.servermod.enchant.EnchantWindowPayload;
 import kr.servermod.enchant.SpecialEnchant;
+import kr.servermod.pass.SeasonPass;
+import kr.servermod.pass.SeasonPassWindowPayload;
+import kr.servermod.pass.WinterCosmetics;
 import kr.servermod.ranking.RankingBoard;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.quest.QuestWindowPayload;
@@ -156,6 +159,8 @@ final class DevPreview {
             auctionSteps();
         } else if (MODE.equals("enchant")) {
             enchantSteps();
+        } else if (MODE.equals("pass")) {
+            passSteps();
         } else if (MODE.equals("tree")) {
             treeSteps();
         } else if (MODE.equals("head")) {
@@ -182,6 +187,9 @@ final class DevPreview {
             return;
         } else if (MODE.equals("auctionlive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::auctionLive);
+            return;
+        } else if (MODE.equals("passlive")) {
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::passLive);
             return;
         } else if (MODE.equals("enchantlive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::enchantLive);
@@ -1465,6 +1473,185 @@ final class DevPreview {
             hover(new int[]{-1, -1});
             minecraft.gui.setScreen(null);
         }));
+    }
+
+    // =========================
+    // 시즌패스 창(10-11)
+    // =========================
+
+    private static void passSteps() {
+
+        int all = (1 << SeasonPass.TIERS) - 1;
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+        // 12단계 · 유료 줄 잠김 · 무료 2~8 받음 → 받을 수 있는 칸은 무료 10 · 12
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "pass_window.png", minecraft -> {
+            hover(new int[]{0, 0});
+            minecraft.gui.setScreen(new SeasonPassScreen(samplePass(1_240, false, tiers(2, 4, 6, 8), 0, false)));
+            hover(passScreen(minecraft).previewCard(10, false));
+        }));
+        // 유료 줄을 열면 유료 칸도 받을 수 있게 깜박임 · 다음 쪽의 아직 안 닿은 칸 말풍선
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_premium.png", minecraft -> {
+            SeasonPassScreen screen = passScreen(minecraft);
+            screen.update(samplePass(1_240, true, tiers(2, 4, 6, 8, 10), tiers(1, 2, 3, 4, 5), true));
+            screen.previewCard(1, true);
+            hover(screen.previewCard(6, true));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_next_page.png", minecraft -> {
+            SeasonPassScreen screen = passScreen(minecraft);
+            hover(screen.previewCard(13, true));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_howto.png",
+                minecraft -> hover(passScreen(minecraft).previewHowTo())));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_complete.png", minecraft -> {
+            SeasonPassScreen screen = passScreen(minecraft);
+            screen.update(samplePass(SeasonPass.MAX_POINTS, true, all, all, true));
+            screen.previewCard(SeasonPass.TIERS, true);
+            hover(new int[]{0, 0});
+        }));
+        // 겨울 꾸미기 화면 — 12단계까지 받은 사람
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_cosmetics.png", minecraft -> {
+            SeasonPassScreen screen = passScreen(minecraft);
+            screen.update(samplePass(1_240, true, tiers(2, 4, 6, 8, 10, 12), (1 << 12) - 1, true));
+            pressAt(screen, screen.previewCosmeticsButton());
+            hover(screen.previewCosmetic(WinterCosmetics.Kind.HELD, 0));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_cosmetics_locked.png",
+                minecraft -> hover(passScreen(minecraft).previewCosmetic(WinterCosmetics.Kind.AURA, 3))));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hover(new int[]{-1, -1});
+            minecraft.gui.setScreen(null);
+        }));
+    }
+
+    private static SeasonPassScreen passScreen(Minecraft minecraft) {
+        return (SeasonPassScreen) minecraft.gui.screen();
+    }
+
+    private static int tiers(int... tiers) {
+        int bits = 0;
+        for (int tier : tiers) {
+            bits |= 1 << (tier - 1);
+        }
+        return bits;
+    }
+
+    /** 겨울 꾸미기는 12단계까지 받은 모습 — 오라 둘(별빛 고리 켬) · 입장 하나 · 날개 하나(켬) · 손에 둘 · 머리 하나. */
+    private static SeasonPassWindowPayload samplePass(int points, boolean premium, int free, int paid,
+                                                      boolean cosmetics) {
+        // 종류 순서: 발도장 · 오라 · 입장 연출 · 등 날개 · 손에 드는 것 · 머리 장식
+        List<Integer> owned = cosmetics ? List.of(0b0011, 0b0011, 0b0001, 0b0001, 0b0011, 0b0001) : List.of(0, 0, 0, 0, 0, 0);
+        List<Integer> chosen = cosmetics ? List.of(-1, 1, -1, 0, -1, -1) : List.of(-1, -1, -1, -1, -1, -1);
+        List<Integer> bag = cosmetics ? List.of(0, 0, 0, 0, 0b0001, 0b0001) : List.of(0, 0, 0, 0, 0, 0);
+        return new SeasonPassWindowPayload(7, true, points, premium, free, paid, 23 * 60, owned, chosen, bag);
+    }
+
+    /**
+     * 시즌패스 창 진짜 접속 시험(10-11) — 서버 콘솔 {@code selftest passopen} 이 1,240점(12단계)·유료 줄을 준 뒤: 인벤토리의
+     * 시즌패스 단추 → 서버가 새 창을 엶(받을 칸 18개) → 무료 2단계 칸 받기 → 모두 받기 → 겨울 꾸미기 화면 → 오라를 별빛
+     * 고리로 → 끄기 → 받은 사탕 지팡이는 가방에 → 시즌패스로. 결과는 로그 {@code [passlive]}.
+     */
+    private static void passLive(Minecraft minecraft) {
+
+        if (minecraft.player == null) {
+            return;
+        }
+
+        minecraft.gui.toastManager().clear();
+        liveTicks++;
+        SeasonPassScreen screen = minecraft.gui.screen() instanceof SeasonPassScreen open ? open : null;
+        WinterCosmetics.Kind aura = WinterCosmetics.Kind.AURA;
+
+        switch (livePhase) {
+            case 0 -> {
+                // 서버가 점수·유료 줄을 준 뒤(접속 6초 뒤 명령)에 인벤토리를 연다
+                if (liveTicks == 20 * 14) {
+                    minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
+                    nextLive();
+                }
+            }
+            case 1 -> {
+                if (liveTicks == 20) {
+                    ImageButton button = ourButton(minecraft, "시즌패스");
+                    passLog(button != null, "인벤토리에 시즌패스 단추");
+                    if (button == null) {
+                        minecraft.stop();
+                        return;
+                    }
+                    button.onPress(new MouseButtonEvent(button.getX(), button.getY(), new MouseButtonInfo(0, 0)));
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                if (liveTicks == 30) {
+                    passLog(screen != null && screen.previewPoints() == 1_240 && screen.previewPremium()
+                                    && screen.previewPage() == 0 && screen.previewClaimable() == 18,
+                            "시즌패스 단추 → 서버가 새 창을 엶(" + (screen == null ? String.valueOf(minecraft.gui.screen())
+                                    : screen.previewPoints() + "점 · 받을 칸 " + screen.previewClaimable() + "개") + ")");
+                    if (screen == null) {
+                        minecraft.stop();
+                        return;
+                    }
+                    shot(minecraft, "live_pass_open.png");
+                    pressAt(screen, screen.previewCard(2, false));
+                    nextLive();
+                }
+            }
+            case 3 -> {
+                if (liveTicks == 30 && screen != null) {
+                    passLog(screen.previewClaimed(2, false) && screen.previewClaimable() == 17, "무료 2단계 칸을 눌러 받음");
+                    pressAt(screen, screen.previewClaimAll());
+                    nextLive();
+                }
+            }
+            case 4 -> {
+                if (liveTicks == 30 && screen != null) {
+                    passLog(screen.previewClaimable() == 0 && screen.previewClaimed(12, false)
+                            && screen.previewClaimed(12, true), "모두 받기 → 12단계까지 다 받음");
+                    shot(minecraft, "live_pass_claimed.png");
+                    pressAt(screen, screen.previewCosmeticsButton());
+                    nextLive();
+                }
+            }
+            case 5 -> {
+                if (liveTicks == 20 && screen != null) {
+                    passLog(screen.previewCosmeticsShown() && screen.previewOwns(aura, 0) && screen.previewOwns(aura, 1)
+                            && screen.previewChosen(aura) == 0, "겨울 꾸미기 화면 — 받은 오라 둘(눈구름은 받자마자 켜짐)");
+                    pressAt(screen, screen.previewCosmetic(aura, 1));
+                    nextLive();
+                }
+            }
+            case 6 -> {
+                if (liveTicks == 30 && screen != null) {
+                    passLog(screen.previewChosen(aura) == 1, "오라를 별빛 고리로 바꿈");
+                    shot(minecraft, "live_pass_cosmetics.png");
+                    pressAt(screen, screen.previewOff(aura));
+                    nextLive();
+                }
+            }
+            case 7 -> {
+                if (liveTicks == 30 && screen != null) {
+                    passLog(screen.previewChosen(aura) == -1 && screen.previewInBag(WinterCosmetics.Kind.HELD, 0),
+                            "오라 끄기 · 받은 사탕 지팡이는 가방에 있음");
+                    pressAt(screen, screen.previewBack());
+                    nextLive();
+                }
+            }
+            case 8 -> {
+                if (liveTicks == 10) {
+                    passLog(screen != null && !screen.previewCosmeticsShown(), "시즌패스로 돌아옴");
+                    minecraft.gui.setScreen(null);
+                    ServerMod.LOGGER.info("[passlive] 끝");
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void passLog(boolean ok, String text) {
+        ServerMod.LOGGER.info("[passlive] {} {}", ok ? "PASS" : "FAIL", text);
     }
 
     // =========================

@@ -53,6 +53,7 @@ public final class SeasonPassGui implements GuiPage {
         this.page = page;
     }
 
+    /** 상자 창. 우리 모드가 있는 사람은 새 창({@link SeasonPassWindow})이 먼저 열린다 — 이건 시험·예비용. */
     public static void open(ServerPlayer player, SeasonPassManager pass) {
         ChestGui.open(player, new SeasonPassGui(pass, firstPage(player, pass)));
     }
@@ -225,16 +226,7 @@ public final class SeasonPassGui implements GuiPage {
         }
 
         if (slot == SLOT_CLAIM_ALL) {
-
-            int count = pass.claimAll(player);
-
-            if (count > 0) {
-                Sounds.achievement(player);
-                player.sendSystemMessage(GuiItems.text("[시즌패스] 보상 " + count + "개를 받았습니다.", ChatFormatting.GREEN));
-            } else {
-                Sounds.deny(player);
-            }
-
+            claimAll(player, pass);
             gui.refresh();
             return;
         }
@@ -253,6 +245,13 @@ public final class SeasonPassGui implements GuiPage {
             return;
         }
 
+        claim(player, pass, tier, track);
+        gui.refresh();
+    }
+
+    /** 한 칸 받기 — 상자 창과 새 창({@link SeasonPassWindow})이 같이 쓴다(안내·소리까지 같게). */
+    static void claim(ServerPlayer player, SeasonPassManager pass, int tier, SeasonPassManager.Track track) {
+
         SeasonPassManager.ClaimResult result = pass.claim(player, tier, track);
 
         switch (result) {
@@ -268,8 +267,19 @@ public final class SeasonPassGui implements GuiPage {
             case ALREADY, NO_REWARD -> {
             }
         }
+    }
 
-        gui.refresh();
+    /** 모두 받기 — 상자 창과 새 창이 같이 쓴다. */
+    static void claimAll(ServerPlayer player, SeasonPassManager pass) {
+
+        int count = pass.claimAll(player);
+
+        if (count > 0) {
+            Sounds.achievement(player);
+            player.sendSystemMessage(GuiItems.text("[시즌패스] 보상 " + count + "개를 받았습니다.", ChatFormatting.GREEN));
+        } else {
+            Sounds.deny(player);
+        }
     }
 
     private static void deny(ServerPlayer player, String message) {
