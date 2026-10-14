@@ -58,8 +58,8 @@ final class AuctionWindowTest {
         Plot a = bare.get(0);
         Plot b = bare.get(1);
 
-        Bot seller = fresh(level, coins, 50_000, SPOT);
-        Bot buyer = fresh(level, coins, 100_000, SPOT);
+        Bot seller = fresh(level, coins, PlotManager.PLOT_PRICE + 50_000, SPOT);
+        Bot buyer = fresh(level, coins, 200_000, SPOT);
         report.check("우리 모드 신호를 못 받는 플레이어에겐 새 창을 안 연다(예전 상자 창으로)",
                 !AuctionWindow.openMarket(buyer) && !AuctionWindow.openListing(seller, a.getId()));
 
@@ -82,42 +82,42 @@ final class AuctionWindowTest {
                 && listed.state == AuctionState.PENDING_APPROVAL && !listed.resetOnSale
                 && coins.getCoins(seller.getUUID()) == before - PlotAuctionManager.LISTING_FEE);
 
-        auctions.approveAuction(a.getId(), 30_000, null);
+        auctions.approveAuction(a.getId(), 120_000, null);
 
         // ---- 경매장 ----
         int market = AuctionWindow.begin(buyer, AuctionWindowPayload.MARKET, 0);
         AuctionWindowPayload.Entry entry = find(AuctionWindow.payload(buyer, market, true), a.getId());
-        report.check("경매장 창 내용: " + a.getId() + "번 시작가 30,000 · 입찰 없음 · 최소 30,000 · 크게 35,000 · 남은 시간",
-                entry != null && entry.startingPrice() == 30_000 && entry.currentBid() == 0 && entry.nextBid() == 30_000
-                        && entry.jumpBid() == 35_000 && !entry.mine() && !entry.seller() && entry.secondsLeft() > 0);
+        report.check("경매장 창 내용: " + a.getId() + "번 시작가 120,000 · 입찰 없음 · 최소 120,000 · 크게 125,000 · 남은 시간",
+                entry != null && entry.startingPrice() == 120_000 && entry.currentBid() == 0 && entry.nextBid() == 120_000
+                        && entry.jumpBid() == 125_000 && !entry.mine() && !entry.seller() && entry.secondsLeft() > 0);
 
-        AuctionWindow.handle(buyer, AuctionActionPayload.bid(market, a.getId(), 30_000));
+        AuctionWindow.handle(buyer, AuctionActionPayload.bid(market, a.getId(), 120_000));
         entry = find(AuctionWindow.payload(buyer, market, false), a.getId());
-        report.check("최소로 입찰 → 현재가 30,000 · 내가 최고 · 잎은 그대로(낙찰될 때 빠짐)", entry != null
-                && entry.currentBid() == 30_000 && entry.mine() && coins.getCoins(buyer.getUUID()) == 100_000);
+        report.check("최소로 입찰 → 현재가 120,000 · 내가 최고 · 잎은 그대로(낙찰될 때 빠짐)", entry != null
+                && entry.currentBid() == 120_000 && entry.mine() && coins.getCoins(buyer.getUUID()) == 200_000);
 
-        AuctionWindow.handle(buyer, AuctionActionPayload.bid(market, a.getId(), 30_000));
-        report.check("창이 본 값이 지금과 다르면(이미 오름) 넣지 않음", bid(auctions, a) == 30_000);
+        AuctionWindow.handle(buyer, AuctionActionPayload.bid(market, a.getId(), 120_000));
+        report.check("창이 본 값이 지금과 다르면(이미 오름) 넣지 않음", bid(auctions, a) == 120_000);
 
-        AuctionWindow.handle(buyer, AuctionActionPayload.bid(market, a.getId(), 35_000));
-        report.check("크게 올리기 → 35,000", bid(auctions, a) == 35_000);
+        AuctionWindow.handle(buyer, AuctionActionPayload.bid(market, a.getId(), 125_000));
+        report.check("크게 올리기 → 125,000", bid(auctions, a) == 125_000);
 
         int sellerMarket = AuctionWindow.begin(seller, AuctionWindowPayload.MARKET, 0);
         AuctionWindowPayload.Entry own = find(AuctionWindow.payload(seller, sellerMarket, false), a.getId());
-        AuctionWindow.handle(seller, AuctionActionPayload.bid(sellerMarket, a.getId(), 36_000));
-        report.check("판 사람에겐 \"내가 건 부지\" · 입찰은 거절", own != null && own.seller() && bid(auctions, a) == 35_000);
+        AuctionWindow.handle(seller, AuctionActionPayload.bid(sellerMarket, a.getId(), 126_000));
+        report.check("판 사람에겐 \"내가 건 부지\" · 입찰은 거절", own != null && own.seller() && bid(auctions, a) == 125_000);
 
         buyer.setPos(SPOT.getX() + 50.5, SPOT.getY(), SPOT.getZ() + 0.5);
-        AuctionWindow.handle(buyer, AuctionActionPayload.bid(market, a.getId(), 36_000));
-        report.check("연 자리에서 멀어지면 거절", bid(auctions, a) == 35_000);
+        AuctionWindow.handle(buyer, AuctionActionPayload.bid(market, a.getId(), 126_000));
+        report.check("연 자리에서 멀어지면 거절", bid(auctions, a) == 125_000);
         buyer.setPos(SPOT.getX() + 0.5, SPOT.getY(), SPOT.getZ() + 0.5);
 
         int fresh = AuctionWindow.begin(buyer, AuctionWindowPayload.MARKET, 0);
-        AuctionWindow.handle(buyer, AuctionActionPayload.bid(market, a.getId(), 36_000));
-        report.check("지난 창 번호로 누르면 무시", bid(auctions, a) == 35_000);
+        AuctionWindow.handle(buyer, AuctionActionPayload.bid(market, a.getId(), 126_000));
+        report.check("지난 창 번호로 누르면 무시", bid(auctions, a) == 125_000);
         AuctionWindow.handle(buyer, AuctionActionPayload.close(fresh));
-        AuctionWindow.handle(buyer, AuctionActionPayload.bid(fresh, a.getId(), 36_000));
-        report.check("닫은 뒤에 누르면 무시", bid(auctions, a) == 35_000);
+        AuctionWindow.handle(buyer, AuctionActionPayload.bid(fresh, a.getId(), 126_000));
+        report.check("닫은 뒤에 누르면 무시", bid(auctions, a) == 125_000);
 
         // ---- 신호를 쓰고 읽어도 같다 ----
         int again = AuctionWindow.begin(buyer, AuctionWindowPayload.MARKET, 0);
@@ -125,7 +125,7 @@ final class AuctionWindowTest {
         ByteBuf buf = Unpooled.buffer();
         AuctionWindowPayload.CODEC.encode(buf, sample);
         AuctionWindowPayload back = AuctionWindowPayload.CODEC.decode(buf);
-        AuctionActionPayload action = AuctionActionPayload.bid(again, a.getId(), 40_000);
+        AuctionActionPayload action = AuctionActionPayload.bid(again, a.getId(), 130_000);
         ByteBuf actionBuf = Unpooled.buffer();
         AuctionActionPayload.CODEC.encode(actionBuf, action);
         report.check("신호를 쓰고 읽어도 같다(창 내용 " + sample.entries().size() + "건 · 누름)", sample.equals(back)
@@ -138,7 +138,7 @@ final class AuctionWindowTest {
     }
 
     /**
-     * 진짜 접속 시험 {@code auctionlive} 용 — 빈 칸 하나는 봇이 경매에 걸어 바로 시작(시작가 25,000), 하나는 접속한 사람 것으로 주고
+     * 진짜 접속 시험 {@code auctionlive} 용 — 빈 칸 하나는 봇이 경매에 걸어 바로 시작(시작가 100,000), 하나는 접속한 사람 것으로 주고
      * 잎 10만을 준 뒤 부지 관리 창을 연다. 클라이언트가 경매장에서 입찰하고, 내 부지를 경매 등록해 본다. 지난 시험이 남긴 것
      * (봇 것 · 지난 진짜 접속 시험의 개발용 이름 PlayerNNN 것)은 먼저 거둔다.
      */
@@ -161,10 +161,10 @@ final class AuctionWindowTest {
         Plot a = bare.get(0);
         Plot b = bare.get(1);
 
-        Bot seller = fresh(level, coins, 50_000, SPOT);
+        Bot seller = fresh(level, coins, PlotManager.PLOT_PRICE + 50_000, SPOT);
         plots.buyPlot(seller.getUUID(), a.getId());
         auctions.requestAuction(seller, a.getId(), false);
-        auctions.approveAuction(a.getId(), 25_000, null);
+        auctions.approveAuction(a.getId(), PlotAuctionManager.MIN_STARTING_PRICE, null);
 
         for (ServerPlayer player : source.getServer().getPlayerList().getPlayers()) {
 
@@ -172,7 +172,7 @@ final class AuctionWindowTest {
                 continue;
             }
 
-            coins.setCoins(player.getUUID(), 120_000);
+            coins.setCoins(player.getUUID(), 300_000);
             plots.buyPlot(player.getUUID(), b.getId());
             report.check(player.getName().getString() + " 에게 부지 관리 창 열기(경매 " + a.getId() + "번 · 내 부지 "
                     + b.getId() + "번)", PlotWindow.open(player));

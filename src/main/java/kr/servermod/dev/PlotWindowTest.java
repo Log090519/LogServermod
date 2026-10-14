@@ -133,7 +133,7 @@ final class PlotWindowTest {
                 continue;
             }
 
-            coins.setCoins(player.getUUID(), 100_000);
+            coins.setCoins(player.getUUID(), 200_000);
             player.giveExperienceLevels(target.getId() - player.experienceLevel);
             report.check(player.getName().getString() + " 에게 부지 관리 창 열기(시험 칸 " + target.getId() + "번)",
                     PlotWindow.open(player));

@@ -29,7 +29,8 @@ import java.util.UUID;
 public class PlotAuctionManager {
 
     public static final long LISTING_FEE = 2_000L;
-    public static final long MIN_STARTING_PRICE = 25_000L;
+    /** 최소 시작가 — 새 부지 값과 같다(10-15 에 2.5만 → 10만, 부지 2만 → 10만에 맞춰). */
+    public static final long MIN_STARTING_PRICE = PlotManager.PLOT_PRICE;
     public static final long MIN_BID_INCREMENT = 1_000L;
     /** 우클릭 한 번에 올리는 폭. 좌클릭은 {@link #MIN_BID_INCREMENT} 만큼만 올린다. */
     public static final long JUMP_BID_INCREMENT = 5_000L;

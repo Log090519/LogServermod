@@ -2781,10 +2781,10 @@ final class DevPreview {
     /** 경매 넷 — 남이 최고(7) · 아직 입찰 없음, 초기화 판매(12) · 내가 최고(19) · 내가 건 것(27). */
     private static AuctionWindowPayload sampleMarket(long coins) {
         return new AuctionWindowPayload(7, true, AuctionWindowPayload.MARKET, coins, 0, 2_000, 5, List.of(
-                new AuctionWindowPayload.Entry(7, 30_000, 32_000, "Steve", 33_000, 37_000, false, false, false, 252),
-                new AuctionWindowPayload.Entry(12, 25_000, 0, "", 25_000, 30_000, false, false, true, 9_725),
-                new AuctionWindowPayload.Entry(19, 40_000, 41_000, "Log_0519", 42_000, 46_000, true, false, false, 61),
-                new AuctionWindowPayload.Entry(27, 26_000, 0, "", 26_000, 31_000, false, true, false, 10_200)));
+                new AuctionWindowPayload.Entry(7, 120_000, 132_000, "Steve", 133_000, 137_000, false, false, false, 252),
+                new AuctionWindowPayload.Entry(12, 100_000, 0, "", 100_000, 105_000, false, false, true, 9_725),
+                new AuctionWindowPayload.Entry(19, 150_000, 161_000, "Log_0519", 162_000, 166_000, true, false, false, 61),
+                new AuctionWindowPayload.Entry(27, 110_000, 0, "", 110_000, 115_000, false, true, false, 10_200)));
     }
 
     /**
@@ -2926,7 +2926,8 @@ final class DevPreview {
                 id++;
             }
         }
-        return new PlotWindowPayload(0, true, coins, true, 3, 4, 20_000, 5_000, entries);
+        return new PlotWindowPayload(0, true, coins, true, 3, 4, kr.servermod.plot.PlotManager.PLOT_PRICE,
+                kr.servermod.plot.PlotManager.SELL_REFUND, entries);
     }
 
     /**
@@ -2976,7 +2977,7 @@ final class DevPreview {
                     PlotWindowPayload.Entry target = screen.previewEntry(liveRow);
                     long moved = screen.previewCoins() - liveCoins;
                     shot(minecraft, "live_plot_bought.png");
-                    plotLog(target.status() == PlotWindowPayload.MINE && moved == -20_000,
+                    plotLog(target.status() == PlotWindowPayload.MINE && moved == -kr.servermod.plot.PlotManager.PLOT_PRICE,
                             "구매하기 → 내 땅 · 잎 " + moved);
                     liveCoins = screen.previewCoins();
                     pressAt(screen, screen.previewMain());
@@ -2989,7 +2990,7 @@ final class DevPreview {
                 if (liveTicks == 30 && screen != null) {
                     PlotWindowPayload.Entry target = screen.previewEntry(liveRow);
                     long moved = screen.previewCoins() - liveCoins;
-                    plotLog(target.status() == PlotWindowPayload.FREE && moved == 5_000,
+                    plotLog(target.status() == PlotWindowPayload.FREE && moved == kr.servermod.plot.PlotManager.SELL_REFUND,
                             "반납 확인 → 빈 땅 · 잎 +" + moved);
                     pressAt(screen, screen.previewMarket());
                     nextLive();

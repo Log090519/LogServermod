@@ -97,7 +97,7 @@ final class MainPlotTest {
         Plot t = others.get(3);
 
         // ---- 사기: 창에서 2×2 네 칸 ----
-        Bot landlord = fresh(level, coins, 100_000, spot);
+        Bot landlord = fresh(level, coins, 4 * PlotManager.PLOT_PRICE + 20_000, spot);
         UUID owner = landlord.getUUID();
         PlotGui.open(landlord, plots, auctions);
         click(landlord, MAIN_LIST);
@@ -106,7 +106,7 @@ final class MainPlotTest {
             click(landlord, plot.getId() - 1);
         }
         report.check("창에서 네 칸 사기(" + a.getId() + "·" + b.getId() + "·" + c.getId() + "·" + d.getId()
-                        + ") — 한 칸 2만 잎", plots.ownedCount(owner) == 4 && coins.getCoins(owner) == 20_000
+                        + ") — 한 칸 10만 잎", plots.ownedCount(owner) == 4 && coins.getCoins(owner) == 20_000
                         && shown(landlord, a.getId() - 1).contains("내 부지"));
         report.check("네 칸을 가지면 [지주]", styles.owners(TitleCatalog.LANDLORD).contains(owner));
 
@@ -120,7 +120,7 @@ final class MainPlotTest {
         boolean marked = shown(stranger, a.getId() - 1).contains("다른 플레이어 소유");
         click(stranger, a.getId() - 1);
         click(stranger, q.getId() - 1);
-        report.check("남의 칸은 \"다른 플레이어 소유\"·못 삼, 잎이 2만 안 되면 빈 칸도 못 삼", marked
+        report.check("남의 칸은 \"다른 플레이어 소유\"·못 삼, 잎이 10만 안 되면 빈 칸도 못 삼", marked
                 && a.isOwner(owner) && !q.isOwned() && coins.getCoins(stranger.getUUID()) == 10_000);
         stranger.closeContainer();
 
@@ -203,7 +203,7 @@ final class MainPlotTest {
         Plot t = four[3];
 
         // ---- 경매 1: 신청 → 승인 → 입찰 → 낙찰(차순위) ----
-        Bot seller = fresh(level, coins, 25_000, spot);
+        Bot seller = fresh(level, coins, PlotManager.PLOT_PRICE + 5_000, spot);
         UUID sellerId = seller.getUUID();
         bots.add(sellerId);
         PlotGui.open(seller, plots, auctions);
@@ -229,59 +229,59 @@ final class MainPlotTest {
         report.check("같은 칸을 또 걸면 \"이미 진행 중\"(잎 그대로)",
                 auctions.requestAuction(seller, q.getId(), false) == PlotAuctionManager.ListingResult.ALREADY_LISTED
                         && coins.getCoins(sellerId) == 3_000);
-        report.check("시작가 2만은 승인 안 됨(최소 2.5만) — 명령은 숫자부터 막힘",
+        report.check("시작가 2만은 승인 안 됨(최소 10만) — 명령은 숫자부터 막힘",
                 auctions.approveAuction(q.getId(), 20_000, null) == PlotAuctionManager.ApprovalResult.PRICE_TOO_LOW
                         && !parses(source, "plot auction accept " + q.getId() + " 20000"));
-        command(source, "plot auction accept " + q.getId() + " 30000");
+        command(source, "plot auction accept " + q.getId() + " 120000");
         listed = auctions.getAuction(q.getId());
-        report.check("명령으로 3만에 승인 → 바로 시작", listed != null && listed.state == AuctionState.ACTIVE
-                && Long.valueOf(30_000).equals(listed.startingPrice));
+        report.check("명령으로 12만에 승인 → 바로 시작", listed != null && listed.state == AuctionState.ACTIVE
+                && Long.valueOf(120_000).equals(listed.startingPrice));
 
-        Bot first = fresh(level, coins, 100_000, spot);
-        Bot second = fresh(level, coins, 100_000, spot);
+        Bot first = fresh(level, coins, 200_000, spot);
+        Bot second = fresh(level, coins, 200_000, spot);
         Bot poor = fresh(level, coins, 10_000, spot);
         bots.addAll(List.of(first.getUUID(), second.getUUID(), poor.getUUID()));
 
         openDetail(first, plots, auctions, q);
-        boolean firstLine = shown(first, BID).contains("좌클릭: 30000 잎 (시작가로 첫 입찰)");
+        boolean firstLine = shown(first, BID).contains("좌클릭: 120000 잎 (시작가로 첫 입찰)");
         click(first, BID);
-        report.check("경매장 → 상세 → 첫 입찰은 시작가 그대로(30000)", firstLine && bid(auctions, q) == 30_000
+        report.check("경매장 → 상세 → 첫 입찰은 시작가 그대로(120000)", firstLine && bid(auctions, q) == 120_000
                 && first.getUUID().equals(bidder(auctions, q)));
         first.closeContainer();
 
         report.check("판매자는 입찰 못 함",
-                auctions.placeBid(seller, q.getId(), 31_000) == PlotAuctionManager.BidResult.IS_SELLER);
+                auctions.placeBid(seller, q.getId(), 121_000) == PlotAuctionManager.BidResult.IS_SELLER);
 
         openDetail(second, plots, auctions, q);
         click(second, BID);
-        boolean plusOne = bid(auctions, q) == 31_000;
+        boolean plusOne = bid(auctions, q) == 121_000;
         rightClick(second, BID);
-        report.check("좌클릭은 +1000(31000), 우클릭은 현재가 +5000(36000)", plusOne && bid(auctions, q) == 36_000
+        report.check("좌클릭은 +1000(121000), 우클릭은 현재가 +5000(126000)", plusOne && bid(auctions, q) == 126_000
                 && second.getUUID().equals(bidder(auctions, q)));
         second.closeContainer();
 
         report.check("가진 잎보다 많이는 입찰 못 함",
-                auctions.placeBid(poor, q.getId(), 37_000) == PlotAuctionManager.BidResult.NOT_ENOUGH_COINS);
-        report.check("다음 최소가(37000)보다 낮으면 입찰 못 함",
-                auctions.placeBid(first, q.getId(), 36_500) == PlotAuctionManager.BidResult.TOO_LOW);
-        report.check("입찰할 때는 잎이 안 빠짐", coins.getCoins(first.getUUID()) == 100_000
-                && coins.getCoins(second.getUUID()) == 100_000);
+                auctions.placeBid(poor, q.getId(), 127_000) == PlotAuctionManager.BidResult.NOT_ENOUGH_COINS);
+        report.check("다음 최소가(127000)보다 낮으면 입찰 못 함",
+                auctions.placeBid(first, q.getId(), 126_500) == PlotAuctionManager.BidResult.TOO_LOW);
+        report.check("입찰할 때는 잎이 안 빠짐", coins.getCoins(first.getUUID()) == 200_000
+                && coins.getCoins(second.getUUID()) == 200_000);
 
-        // 1등(36000)이 잎을 다 써 버리면 2등이 자기 최고가(30000)로 낙찰
+        // 1등(126000)이 잎을 다 써 버리면 2등이 자기 최고가(120000)로 낙찰
         coins.setCoins(second.getUUID(), 0);
         call(auctions, "resolve", auctions.getAuction(q.getId()));
-        long payout = 30_000 - Math.round(30_000 * PlotAuctionManager.SALE_FEE_RATE);
-        report.check("1등이 잎이 없으면 2등이 30000에 낙찰 — 판매자는 수수료 3% 뺀 " + payout,
-                q.isOwner(first.getUUID()) && coins.getCoins(first.getUUID()) == 70_000
+        long payout = 120_000 - Math.round(120_000 * PlotAuctionManager.SALE_FEE_RATE);
+        report.check("1등이 잎이 없으면 2등이 120000에 낙찰 — 판매자는 수수료 3% 뺀 " + payout,
+                q.isOwner(first.getUUID()) && coins.getCoins(first.getUUID()) == 80_000
                         && coins.getCoins(sellerId) == 3_000 + payout && auctions.getAuction(q.getId()) == null);
         plots.sellPlot(first.getUUID(), q.getId());
         auctions.onPlotReleased(q.getId());
 
         // ---- 경매 2: 아무도 안 사면 유찰 — 등록비 95% 환불, 4시간 재등록 대기, 반납은 됨 ----
-        coins.setCoins(sellerId, 22_000);
+        coins.setCoins(sellerId, PlotManager.PLOT_PRICE + 2_000);
         plots.buyPlot(sellerId, r.getId());
         auctions.requestAuction(seller, r.getId(), false);
-        auctions.approveAuction(r.getId(), 25_000, null);
+        auctions.approveAuction(r.getId(), PlotAuctionManager.MIN_STARTING_PRICE, null);
         call(auctions, "failNoBids", auctions.getAuction(r.getId()));
         PlotAuction failed = auctions.getAuction(r.getId());
         long refund = Math.round(PlotAuctionManager.LISTING_FEE * PlotAuctionManager.FAILED_LISTING_REFUND_RATE);
@@ -300,7 +300,7 @@ final class MainPlotTest {
         seller.closeContainer();
 
         // ---- 경매 3: 관리자가 거절하면 등록비 전액 환불 ----
-        coins.setCoins(sellerId, 22_000);
+        coins.setCoins(sellerId, PlotManager.PLOT_PRICE + 2_000);
         plots.buyPlot(sellerId, s.getId());
         auctions.requestAuction(seller, s.getId(), false);
         command(source, "plot auction deny " + s.getId());
@@ -310,7 +310,7 @@ final class MainPlotTest {
         auctions.onPlotReleased(s.getId());
 
         // ---- 경매 4: 초기화하고 판매 — 낙찰되면 땅을 비우고 넘긴다 ----
-        coins.setCoins(sellerId, 22_000);
+        coins.setCoins(sellerId, PlotManager.PLOT_PRICE + 2_000);
         plots.buyPlot(sellerId, t.getId());
         BlockPos house = new BlockPos((t.getMinX() + t.getMaxX()) / 2, PLOT_Y + 1, (t.getMinZ() + t.getMaxZ()) / 2);
         place(seller, level, house.below());
@@ -321,15 +321,15 @@ final class MainPlotTest {
         boolean resetShown = shown(seller, INFO).contains("초기화 후 판매");
         click(seller, YES);
         seller.closeContainer();
-        auctions.approveAuction(t.getId(), 25_000, null);
-        auctions.placeBid(first, t.getId(), 25_000);
+        auctions.approveAuction(t.getId(), PlotAuctionManager.MIN_STARTING_PRICE, null);
+        auctions.placeBid(first, t.getId(), PlotAuctionManager.MIN_STARTING_PRICE);
         call(auctions, "resolve", auctions.getAuction(t.getId()));
         boolean houseBefore = level.getBlockState(house).is(Blocks.STONE);
         report.check("초기화 판매로 걸고 낙찰 — 낙찰자 것이 됨(땅은 몇 틱에 걸쳐 비워짐)", resetShown && houseBefore
                 && t.isOwner(first.getUUID()));
 
         report.check("명령: /plot status · /plot auction viewpending·accept·deny", parses(source, "plot status")
-                && parses(source, "plot auction viewpending") && parses(source, "plot auction accept 1 25000 at 20")
+                && parses(source, "plot auction viewpending") && parses(source, "plot auction accept 1 100000 at 20")
                 && parses(source, "plot auction deny 1"));
         report.finish("본 월드 부지 경매");
 
