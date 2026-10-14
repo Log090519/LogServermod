@@ -1,8 +1,10 @@
 package kr.servermod.pvp;
 
 import kr.servermod.ServerMod;
-import kr.servermod.plotworld.PlotWorld;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
@@ -13,8 +15,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 대결장의 생김새 — 부지 월드 바둑판 동쪽 바깥 빈 풀밭(void 생물군계라 몹이 안 생긴다)에 모드가 직접 짓는다(10-14 사용자
- * "PVP장 만들기"). 부지 월드 보호가 그대로 걸려 플레이어는 블록을 놓거나 부수지 못한다. 좌표 계산은 여기 한 곳에만 둔다.
+ * 대결장의 생김새 — <b>대결장만 있는 따로 된 월드</b>(아무것도 없는 하늘, void 생물군계라 몹이 안 생긴다)에 모드가 직접 짓는다
+ * (10-14 사용자 "PVP장 만들기" → 같은 날 "월드를 새로 하나 파서 거따가"). 차원 파일 {@code dimension/pvp_arena.json}.
+ * 처음(0.8.6)엔 부지 월드 바둑판 동쪽 바깥에 지었다 — 그 자리는 {@link #clearOldSite} 가 풀밭으로 되돌린다.
+ * 블록은 {@link PvpProtection} 이 지킨다. 좌표 계산은 여기 한 곳에만 둔다.
  *
  * <pre>
  *            북(z−)
@@ -33,12 +37,15 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class PvpArena {
 
-    /** 부지 바둑판(±25칸 × 20 = ±510)에서 넉넉히 떨어진 동쪽. */
-    public static final int OX = 720;
+    public static final ResourceKey<Level> KEY = ResourceKey.create(Registries.DIMENSION,
+            Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "pvp_arena"));
+
+    /** 대결장 월드 한가운데. */
+    public static final int OX = 0;
     public static final int OZ = 0;
 
-    /** 바닥 블록 높이 — 부지 월드 풀밭과 같다. 사람은 한 칸 위에 선다. */
-    public static final int FLOOR_Y = PlotWorld.SURFACE_Y;
+    /** 바닥 블록 높이. 사람은 한 칸 위에 선다. 아래는 허공. */
+    public static final int FLOOR_Y = 64;
     private static final int WALL_HEIGHT = 7;
 
     /** 난투장 안쪽 반지름(가운데 빼고 양쪽으로 이만큼) — 31 × 31. */
@@ -71,9 +78,9 @@ public final class PvpArena {
     // 자리
     // =========================
 
-    /** 사람이 대결장 월드(부지 월드)에 있는지. */
+    /** 사람이 대결장 월드에 있는지. */
     public static boolean inWorld(Level level) {
-        return level.dimension() == PlotWorld.KEY;
+        return level.dimension() == KEY;
     }
 
     /** 난투장 안 — 벽 안쪽, 바닥부터 벽 위 조금까지. */
@@ -143,7 +150,7 @@ public final class PvpArena {
         return level.getBlockState(below).is(Blocks.GOLD_BLOCK);
     }
 
-    /** 대결장 바깥에 서는 자리 — 돌아갈 곳을 모를 때(서버가 꺼졌다 켜짐 등) 부지 월드 광장 대신 쓴다. */
+    /** 대결장 월드 안 난투장 · 결투장 밖 빈 하늘 — 시험에서 가짜 플레이어를 세우는 자리(움직이지 않아 안 떨어진다). */
     public static Vec3 outside() {
         return new Vec3(OX - FFA_R - 6 + 0.5, FLOOR_Y + 1, OZ + 0.5);
     }
@@ -151,6 +158,33 @@ public final class PvpArena {
     // =========================
     // 짓기
     // =========================
+
+    /**
+     * 0.8.6 때 부지 월드(720, 0)에 지었던 대결장 — 남아 있으면 그 둘레를 원래 풀밭(풀 · 그 위 허공)으로 되돌린다. 바둑판 밖이라
+     * 처음부터 풀밭이었다. 되돌렸으면 true.
+     */
+    public static boolean clearOldSite(ServerLevel plotWorld) {
+
+        int ox = 720;
+        BlockPos mark = new BlockPos(ox, FLOOR_Y, 0);
+
+        if (!plotWorld.getBlockState(mark).is(Blocks.CHISELED_STONE_BRICKS)) {
+            return false;
+        }
+
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = ox - FFA_R - 2; x <= ox + FFA_R + 2; x++) {
+            for (int z = -FFA_R - 2; z <= ROOM_CZ + ROOM_RZ + 2; z++) {
+                plotWorld.setBlock(pos.set(x, FLOOR_Y, z), Blocks.GRASS_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+                for (int y = 1; y <= WALL_HEIGHT + 3; y++) {
+                    plotWorld.setBlock(pos.set(x, FLOOR_Y + y, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+            }
+        }
+
+        ServerMod.LOGGER.info("부지 월드에 남은 예전 대결장(720, 0)을 풀밭으로 되돌렸습니다");
+        return true;
+    }
 
     /** 이미 지었는지 — 난투장 가운데 표시 블록. */
     public static boolean built(ServerLevel level) {

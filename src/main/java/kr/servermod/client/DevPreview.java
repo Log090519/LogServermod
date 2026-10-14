@@ -1563,7 +1563,7 @@ final class DevPreview {
                 arenaBackY = player.getY();
                 arenaBackZ = player.getZ();
                 var server = player.level().getServer();
-                ServerLevel arena = server.getLevel(PlotWorld.KEY);
+                ServerLevel arena = server.getLevel(PvpArena.KEY);
                 PvpArena.build(arena);
                 server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
                         "gamemode spectator " + player.getName().getString());
@@ -1671,7 +1671,7 @@ final class DevPreview {
         minecraft.gui.toastManager().clear();
         liveTicks++;
         PvpScreen screen = minecraft.gui.screen() instanceof PvpScreen open ? open : null;
-        boolean inArena = minecraft.level != null && minecraft.level.dimension() == PlotWorld.KEY;
+        boolean inArena = minecraft.level != null && minecraft.level.dimension() == PvpArena.KEY;
 
         switch (livePhase) {
             case 0 -> {

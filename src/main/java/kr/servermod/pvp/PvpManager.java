@@ -62,10 +62,10 @@ import java.util.function.Supplier;
 
 /**
  * 대결장 — 난투장(자유 난투)과 결투장(1대1 신청)(10-14 사용자 "PVP장 만들기 · PVP 전용 코인", 장비는 "둘 다", 방식도 "둘 다",
- * 침대는 그대로). 대결장은 {@link PvpArena} 가 부지 월드 바깥에 짓고, 스폰의 대결장 관리인이 창({@link PvpWindow})을 연다.
+ * 침대는 그대로). 대결장은 {@link PvpArena} 가 따로 된 대결장 월드에 짓고, 스폰의 대결장 관리인이 창({@link PvpWindow})을 연다.
  *
- * <p><b>죽지 않는다.</b> 대결장 안에서 쓰러질 피해를 받으면 죽음을 막고(Fabric {@code ALLOW_DEATH}) 체력을 들어올 때로 되돌려
- * 밖으로 보낸다 — 아이템 · 경험치를 안 떨구고, 다시 태어나는 자리(침대)도 안 건드린다.
+ * <p><b>죽지 않는다.</b> 대결장 월드에서 쓰러질 피해를 받으면(진주로 담을 넘어 허공에 떨어져도) 죽음을 막고(Fabric
+ * {@code ALLOW_DEATH}) 체력을 들어올 때로 되돌려 밖으로 보낸다 — 아이템 · 경험치를 안 떨구고, 다시 태어나는 자리(침대)도 안 건드린다.
  *
  * <p><b>사람끼리 때리는 건 대결장 안에서만.</b> 두 사람 다 난투장 안이거나, 같은 결투의 두 사람이 시작 신호 뒤일 때만
  * 피해가 들어간다. 그 밖에서는 사람끼리 피해를 막는다(서버 PVP 규칙과 상관없이 — 꺼져 있어도 대결장은 된다,
@@ -233,6 +233,12 @@ public final class PvpManager {
         if (level != null && !PvpArena.built(level)) {
             PvpArena.build(level);
         }
+
+        // 0.8.6 때 부지 월드에 지었던 대결장 — 따로 된 월드로 옮겼으니 원래 풀밭으로(10-14 사용자 "월드를 새로 하나 파서")
+        ServerLevel plotWorld = server.getLevel(PlotWorld.KEY);
+        if (plotWorld != null) {
+            PvpArena.clearOldSite(plotWorld);
+        }
     }
 
     /** 서버가 꺼질 때 — 진행 중인 결투는 무승부로 끝내 맡긴 인벤토리를 돌려준다. DB 를 닫기 전에 부를 것. */
@@ -255,12 +261,13 @@ public final class PvpManager {
             return !rescue(victim, source);
         });
 
+        new PvpProtection().register();
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> onJoin(handler.getPlayer()));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> onLeave(handler.getPlayer()));
     }
 
     public ServerLevel level() {
-        return server == null ? null : server.getLevel(PlotWorld.KEY);
+        return server == null ? null : server.getLevel(PvpArena.KEY);
     }
 
     private static long now() {
@@ -339,7 +346,8 @@ public final class PvpManager {
             return true;
         }
 
-        if (!PvpArena.inFfa(victim.level(), victim.position())) {
+        // 난투장 밖이라도 대결장 월드면(담을 넘어 허공에 떨어짐 등) 쓰러진 것으로
+        if (!PvpArena.inWorld(victim.level())) {
             return false;
         }
 
@@ -398,7 +406,7 @@ public final class PvpManager {
             return EnterResult.IN_DUEL;
         }
 
-        if (!PvpArena.inside(player.level(), player.position())) {
+        if (!PvpArena.inWorld(player.level())) {
             remember(player);
         }
         entered.put(player.getUUID(), Vitals.of(player));
@@ -622,7 +630,7 @@ public final class PvpManager {
         int index = 0;
         for (ServerPlayer player : List.of(a, b)) {
 
-            if (!PvpArena.inside(player.level(), player.position())) {
+            if (!PvpArena.inWorld(player.level())) {
                 remember(player);
             }
             duel.vitals.put(player.getUUID(), Vitals.of(player));
@@ -962,7 +970,8 @@ public final class PvpManager {
     // 들어오기 · 나가기 · 돌아가기
     // =========================
 
-    private void remember(ServerPlayer player) {
+    /** 들어오기 전 자리를 적는다(시험은 대결장 월드 안 빈 하늘을 "밖"으로 쓰려고 직접 부른다). */
+    public void remember(ServerPlayer player) {
 
         Spot spot = new Spot(player.level().dimension(), player.position(), player.getYRot());
         returns.put(player.getUUID(), spot);
@@ -1017,7 +1026,7 @@ public final class PvpManager {
         }
     }
 
-    /** 들어오기 전 자리로 — 모르면 대결장 관리인 앞, 그것도 없으면 대결장 바깥. */
+    /** 들어오기 전 자리로 — 모르면 대결장 관리인 앞, 그것도 없으면 그 사람이 다시 태어나는 자리. */
     void sendBack(ServerPlayer player) {
 
         Spot spot = loadReturn(player.getUUID());
@@ -1041,10 +1050,7 @@ public final class PvpManager {
             return;
         }
 
-        ServerLevel arena = level();
-        if (arena != null) {
-            teleport(player, arena, PvpArena.outside(), -90.0F);
-        }
+        player.teleport(TeleportTransition.createDefault(player, TeleportTransition.DO_NOTHING));
     }
 
     /** 접속할 때(시험도 부른다). */
@@ -1056,7 +1062,7 @@ public final class PvpManager {
             player.sendSystemMessage(prefix("결투").append(Component.literal("결투 때 맡긴 인벤토리를 돌려받았어요")
                     .withStyle(ChatFormatting.WHITE)));
         }
-        if (duelOf(player.getUUID()) == null && PvpArena.inside(player.level(), player.position())) {
+        if (duelOf(player.getUUID()) == null && PvpArena.inWorld(player.level())) {
             sendBack(player);
         }
     }

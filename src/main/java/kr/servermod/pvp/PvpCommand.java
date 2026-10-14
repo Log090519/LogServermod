@@ -57,7 +57,7 @@ public final class PvpCommand {
 
         dispatcher.register(Commands.literal("대결장")
                 .then(PlaceCommands.admin("정보").executes(ctx -> {
-                    say(ctx.getSource(), "대결장 — 부지 월드 (" + PvpArena.OX + ", " + (PvpArena.FLOOR_Y + 1) + ", "
+                    say(ctx.getSource(), "대결장 — 대결장 월드(log_servermod:pvp_arena) (" + PvpArena.OX + ", " + (PvpArena.FLOOR_Y + 1) + ", "
                             + PvpArena.OZ + ") · 난투장 " + pvp.ffaCount() + "명 · 결투장 " + pvp.busyRooms() + "/"
                             + PvpArena.ROOMS + " 사용 중");
                     say(ctx.getSource(), "보상 — 난투장 쓰러뜨림 +" + PvpManager.FFA_KILL + " · 결투 이김 +" + PvpManager.DUEL_WIN

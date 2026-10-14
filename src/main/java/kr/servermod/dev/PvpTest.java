@@ -68,8 +68,8 @@ final class PvpTest {
             Vec3 out = PvpArena.outside();
 
             // ---- 밖 ----
-            stand(a, out);
-            stand(b, out.add(1, 0, 0));
+            come(pvp, a, out);
+            come(pvp, b, out.add(1, 0, 0));
             hit(level, a, b, 4);
             report.check("대결장 밖에선 사람끼리 피해가 안 들어감", b.getHealth() == b.getMaxHealth());
 
@@ -114,8 +114,8 @@ final class PvpTest {
             report.check("금 블록 위 3초 → 들어오기 전 자리로", !PvpArena.inside(level, a.position()));
 
             // ---- 결투(내 장비) ----
-            stand(a, out);
-            stand(b, out.add(1, 0, 0));
+            come(pvp, a, out);
+            come(pvp, b, out.add(1, 0, 0));
             a.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_SWORD));
             report.check("나 자신에게는 신청 못 함", pvp.challenge(a, a, PvpManager.MODE_OWN) == PvpManager.ChallengeResult.SELF);
             report.check("결투 신청 → 받은 쪽 목록에 (내 장비)",
@@ -166,8 +166,8 @@ final class PvpTest {
                             && b.isAlive() && b.getHealth() == b.getMaxHealth());
 
             // ---- 결투(같은 장비) — 기권 ----
-            stand(a, out);
-            stand(b, out.add(1, 0, 0));
+            come(pvp, a, out);
+            come(pvp, b, out.add(1, 0, 0));
             a.getInventory().clearContent();
             a.getInventory().setItem(5, new ItemStack(Items.DIAMOND_PICKAXE));
             a.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));
@@ -189,8 +189,8 @@ final class PvpTest {
                             && !PvpManager.isKit(b.getItemBySlot(EquipmentSlot.OFFHAND)));
 
             // ---- 같은 장비 — 나가면 ----
-            stand(a, out);
-            stand(b, out.add(1, 0, 0));
+            come(pvp, a, out);
+            come(pvp, b, out.add(1, 0, 0));
             pvp.challenge(a, b, PvpManager.MODE_KIT);
             pvp.accept(b, a.getUUID());
             long bWins = pvp.stats(b.getUUID()).wins();
@@ -215,7 +215,7 @@ final class PvpTest {
             Bot e = bot(level, bots);
             Bot f = bot(level, bots);
             for (Bot each : List.of(a, b, c, d, e, f)) {
-                stand(each, out);
+                come(pvp, each, out);
             }
             pvp.challenge(a, b, PvpManager.MODE_OWN);
             pvp.challenge(c, d, PvpManager.MODE_OWN);
@@ -250,7 +250,7 @@ final class PvpTest {
             styles.revoke(a.getUUID(), first.id());
 
             // ---- 창 ----
-            stand(a, out);
+            come(pvp, a, out);
             int session = PvpWindow.begin(a);
             PvpWindow.Payload payload = PvpWindow.payload(a, session, true, "", true);
             ByteBuf buf = Unpooled.buffer();
@@ -266,6 +266,38 @@ final class PvpTest {
             report.check("창의 들어가기 → 난투장", PvpArena.inFfa(level, a.position()));
             pvp.onJoin(a);
             report.check("난투장에 있다가 다시 접속하면 밖으로", !PvpArena.inside(level, a.position()));
+
+            // ---- 대결장 월드(10-14 따로 된 월드로 옮김) ----
+            come(pvp, a, out);
+            pvp.enterFfa(a);
+            stand(a, PvpArena.outside().add(0, -70, 0));
+            a.invulnerableTime = 0;
+            a.hurtServer(level, level.damageSources().fellOutOfWorld(), 1000);
+            report.check("담을 넘어 허공에 떨어져도 죽지 않고 들어오기 전 자리로",
+                    a.isAlive() && a.getHealth() > 0 && a.position().distanceTo(out) < 0.01);
+
+            BlockPos floorBlock = BlockPos.containing(PvpArena.ffaSpawn(0)).below();
+            boolean breakDenied = !net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.invoker()
+                    .beforeBlockBreak(level, a, floorBlock, level.getBlockState(floorBlock), null);
+            a.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.STONE));
+            boolean placeDenied = net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.invoker().interact(a, level,
+                    net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(
+                            Vec3.atCenterOf(floorBlock), net.minecraft.core.Direction.UP, floorBlock, false))
+                    == net.minecraft.world.InteractionResult.FAIL;
+            a.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
+            boolean bucketDenied = net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.invoker().interact(a, level,
+                    net.minecraft.world.InteractionHand.MAIN_HAND) == net.minecraft.world.InteractionResult.FAIL;
+            a.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.BOW));
+            boolean bowAllowed = net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.invoker().interact(a, level,
+                    net.minecraft.world.InteractionHand.MAIN_HAND) != net.minecraft.world.InteractionResult.FAIL;
+            a.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            report.check("대결장 월드 보호 — 부수기 · 놓기 · 양동이는 막고 활은 그대로",
+                    breakDenied && placeDenied && bucketDenied && bowAllowed);
+
+            ServerLevel plots = level.getServer().getLevel(kr.servermod.plotworld.PlotWorld.KEY);
+            report.check("부지 월드(720, 0)에 남았던 예전 대결장은 풀밭으로 되돌림",
+                    plots != null && plots.getBlockState(new BlockPos(720, PvpArena.FLOOR_Y, 0)).is(Blocks.GRASS_BLOCK)
+                            && plots.getBlockState(new BlockPos(720 + PvpArena.FFA_R + 1, PvpArena.FLOOR_Y + 3, 0)).isAir());
 
             // ---- 사람끼리 규칙 — 믹스인 ----
             stand(a, out);
@@ -289,6 +321,12 @@ final class PvpTest {
         SelfTest.online(bot, true);
         bots.add(bot);
         return bot;
+    }
+
+    /** 대결장 "밖"에서 온 것처럼 — 그 자리에 세우고 들어오기 전 자리로 적는다(가짜 플레이어는 다른 월드로 실제로 안 간다). */
+    private static void come(PvpManager pvp, Bot bot, Vec3 at) {
+        stand(bot, at);
+        pvp.remember(bot);
     }
 
     private static void stand(Bot bot, Vec3 at) {
@@ -387,7 +425,7 @@ final class PvpTest {
                 state[3] = 1;
             }
 
-            boolean inside = PvpArena.inside(player.level(), player.position());
+            boolean inside = PvpArena.inWorld(player.level());
             if (inside) {
                 state[1] = 1;
                 state[2] = 0;

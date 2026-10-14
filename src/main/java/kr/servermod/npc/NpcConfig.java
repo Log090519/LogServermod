@@ -31,6 +31,9 @@ public final class NpcConfig {
             .disableHtmlEscaping()
             .create();
 
+    /** 0.8.6 에 잠깐 썼던 대결장 관리인 처음 자리. */
+    private static final NpcPosition OLD_PVP_DEFAULT = new NpcPosition(-111.5, 70.0, 165.5, -90.0F);
+
     private NpcConfig() {
     }
 
@@ -71,12 +74,18 @@ public final class NpcConfig {
                 }
 
                 JsonObject entry = root.getAsJsonObject(type.id());
-
-                positions.put(type, new NpcPosition(
+                NpcPosition stored = new NpcPosition(
                         entry.get("x").getAsDouble(),
                         entry.get("y").getAsDouble(),
                         entry.get("z").getAsDouble(),
-                        entry.get("yaw").getAsFloat()));
+                        entry.get("yaw").getAsFloat());
+
+                // 0.8.6 의 대결장 관리인 처음 자리가 적혀 있으면 사용자가 준 자리로(10-14) — 옮긴 적 없는 기본값이다
+                if (type == NpcType.PVP && stored.equals(OLD_PVP_DEFAULT)) {
+                    continue;
+                }
+
+                positions.put(type, stored);
             }
 
         } catch (IOException | RuntimeException e) {

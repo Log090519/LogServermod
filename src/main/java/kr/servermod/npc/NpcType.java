@@ -42,12 +42,11 @@ public enum NpcType {
             VillagerProfession.CARTOGRAPHER, 1.5, 65.0, 1.5, -45.0F, PlotWorld.KEY),
 
     /**
-     * 대결장 문 겸 창(10-14 사용자 "PVP장 만들기") — 난투장 들어가기 · 결투 신청 · 대결장 상점. 처음 자리는 부지 이동 정자
-     * 앞 석영 길 서쪽 잔디(09-27 사본으로 땅을 읽어 골랐다 — 길을 막지 않고 길을 본다). 스폰에서 원하는 자리에 서서
-     * {@code /주민 대결장관리인 설치} 로 옮긴다.
+     * 대결장 문 겸 창(10-14 사용자 "PVP장 만들기") — 난투장 들어가기 · 결투 신청 · 대결장 상점. 자리는 사용자 지정
+     * (10-14 "주민 위치 -84.5 70 119.5 [45.0 0.0]"). 옮길 땐 {@code /주민 대결장관리인 설치}.
      */
     PVP("pvp", "대결장 관리인", ChatFormatting.RED,
-            VillagerProfession.WEAPONSMITH, -111.5, 70.0, 165.5, -90.0F);
+            VillagerProfession.WEAPONSMITH, -84.5, 70.0, 119.5, 45.0F);
 
     private final String id;
     private final String displayName;
