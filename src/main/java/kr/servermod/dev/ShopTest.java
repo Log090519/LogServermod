@@ -28,7 +28,7 @@ import static kr.servermod.dev.SelfTest.shown;
 /**
  * /selftest shop — 상점을 창 클릭 그대로 밟는다(10-07 전체 기능 시험 때 붙임).
  *
- * <p>판매: 1개(좌클릭)·64개·전부(우클릭 → 수량), 구간을 넘을 때 값이 100 → 70 → 40% 로 내려가는지(시험 안에서 따로 셈),
+ * <p>판매: 1개(좌클릭)·64개·전부(우클릭 → 수량), 구간을 넘을 때 값이 100 → 80 → 50% 로 내려가는지(시험 안에서 따로 셈),
  * 한 개씩 판 것과 한 번에 판 것이 같은지, 어류 묶음 구간, 1잎 아래 잔돈이 다음 판매로 넘어가는지.
  * 구매: 낱개·64개, 잎이 모자라면 아무 일 없음, 비싼 물건은 확인 창, 가방이 차면 발밑에 떨굼.
  * 강화석 가공(모루 단추), 진열품을 쉬프트·Q·숫자키·더블클릭으로 빼 갈 수 없는지.
@@ -104,9 +104,9 @@ final class ShopTest {
         rightClick(seller, slotOf(seller, Items.WHEAT));
         click(seller, QTY_ALL);
         cents += expectedCents(base, quota, 65, 235);
-        report.check("전부 판매 — 구간을 넘은 몫부터 70%·40% (합계 " + cents / 100 + ")",
+        report.check("전부 판매 — 구간을 넘은 몫부터 80%·50% (합계 " + cents / 100 + ")",
                 count(seller, Items.WHEAT) == 0 && coins.getCoins(seller.getUUID()) == cents / 100);
-        report.check("판 뒤 시세 40%(제값 구간 " + quota + "의 2배 넘음)", shop.pricePercent(seller, Items.WHEAT) == 40);
+        report.check("판 뒤 시세 50%(제값 구간 " + quota + "의 2배 넘음)", shop.pricePercent(seller, Items.WHEAT) == 50);
         seller.closeContainer();
 
         // ---- 한 개씩 40번 = 한 번에 40개, 어류는 묶음으로 센다 ----
@@ -123,7 +123,7 @@ final class ShopTest {
                         && coins.getCoins(atOnce.getUUID()) > 0);
         report.check("어류 묶음 — 대구를 팔면 연어 판 수도 40", shop.soldToday(oneByOne, Items.SALMON) == 40);
 
-        // ---- 잔돈: 70% 구간 밀은 개당 11.2 잎 — 한 개씩 팔면 11·22·33·44·56 ----
+        // ---- 잔돈: 80% 구간 밀은 개당 12.8 잎 — 한 개씩 팔면 12·25·38·51·64 ----
         Bot change = fresh(level, coins, 0, spot);
         change.getInventory().add(new ItemStack(Items.WHEAT, quota + 5));
         shop.sell(change, Items.WHEAT, quota);
@@ -278,13 +278,13 @@ final class ShopTest {
 
     /**
      * 이미 sold 개 판 사람이 amount 개를 더 팔 때 받는 돈(1/100 잎) — 상점 코드를 쓰지 않고 한 개씩 따로 센다.
-     * 구간: 제값 구간까지 100%, 2배 70%, 4배 40%, 8배 20%, 16배 10%, 그 위 5%.
+     * 구간: 제값 구간까지 100%, 2배 80%, 4배 50%, 8배 20%, 16배 10%, 그 위 5%.
      */
     static long expectedCents(long base, int quota, int sold, int amount) {
         long cents = 0;
         for (int i = 0; i < amount; i++) {
             long n = sold + i;
-            int percent = quota <= 0 ? 100 : n < quota ? 100 : n < 2L * quota ? 70 : n < 4L * quota ? 40
+            int percent = quota <= 0 ? 100 : n < quota ? 100 : n < 2L * quota ? 80 : n < 4L * quota ? 50
                     : n < 8L * quota ? 20 : n < 16L * quota ? 10 : 5;
             cents += base * percent;
         }

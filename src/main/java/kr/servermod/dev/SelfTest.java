@@ -391,7 +391,7 @@ public final class SelfTest {
         click(bot, 13);
         report.check("40개 중 12개만 가져감", count(bot, Items.WHEAT) == 28);
         report.check("다 채우면 바로 완료", state(quests, Difficulty.EASY) == QuestState.COMPLETED);
-        report.check("보상 1,080 들어옴", coins.getCoins(BOT_ID) == before + 1_080);
+        report.check("보상 1,620 들어옴", coins.getCoins(BOT_ID) == before + 1_620);
         report.check("시즌패스 점수 +10 (가득 찼으면 그대로)", pass.points(bot) == Math.min(SeasonPass.MAX_POINTS,
                 passBefore + 10));
 

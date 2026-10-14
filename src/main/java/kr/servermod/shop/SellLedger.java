@@ -55,9 +55,12 @@ public final class SellLedger {
      * 정비례해서 계속 돈을 만든다. 손 낚시가 시급 1,540 으로 농사(756)의 두 배였다.
      * 8배·16배 구간을 더 파서 갈아넣을수록 손해가 되게 했다. 한두 시간 하는 사람은
      * 8배 근처까지도 못 가므로 <b>정상적인 플레이에는 영향이 없다.</b>
+     *
+     * <p>10-15 에 2배 · 4배 구간을 70 · 40 → 80 · 50 으로 풀었다(사용자: 경매도 굴릴 테니 조금 더 풀자). 많이 파는 사람이
+     * 4배까지 팔 때 받는 돈이 구간값의 2.5배 → 2.8배. 8배부터(무한 반복 막는 곳)는 그대로다.
      */
     private static final int[] TIER_MULTIPLIER = {1, 2, 4, 8, 16};
-    private static final int[] TIER_PERCENT = {100, 70, 40, 20, 10, 5};
+    private static final int[] TIER_PERCENT = {100, 80, 50, 20, 10, 5};
 
     /** 장부를 며칠치 남길지. 오늘 것만 쓰지만 나중에 랭킹에 쓸 수 있게 조금 남긴다. */
     private static final int KEEP_DAYS = 7;

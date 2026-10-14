@@ -3150,7 +3150,7 @@ final class DevPreview {
         int easyState = stage == 0 ? 0 : stage == 1 ? 1 : 3;
         int easyProgress = stage == 0 ? 0 : stage == 1 ? 20 : 32;
         QuestWindowPayload.Card easy = new QuestWindowPayload.Card(true, "밀 수확", "밀 32개를 모아 납품하세요.", 0,
-                BuiltInRegistries.ITEM.getKey(Items.WHEAT), 32, easyProgress, stage == 0 ? 40 : 12, 1_080, 10, easyState);
+                BuiltInRegistries.ITEM.getKey(Items.WHEAT), 32, easyProgress, stage == 0 ? 40 : 12, 1_620, 10, easyState);
         QuestWindowPayload.Card normal = new QuestWindowPayload.Card(true, "좀비 처치", "좀비 30마리를 처치하세요.", 2,
                 BuiltInRegistries.ITEM.getKey(Items.IRON_SWORD), 30, stage == 2 ? 12 : 0, 0, 3_240, 20,
                 stage == 2 ? 1 : 0);
