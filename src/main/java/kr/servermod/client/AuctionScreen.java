@@ -2,6 +2,7 @@ package kr.servermod.client;
 
 import kr.servermod.plot.AuctionActionPayload;
 import kr.servermod.plot.AuctionWindowPayload;
+import kr.servermod.plot.PlotAuctionManager;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -424,8 +425,8 @@ public final class AuctionScreen extends Screen {
                 String blocker = bidBlocker(entry, amount);
                 List<Component> lines = new ArrayList<>();
                 lines.add(Component.literal(String.format("%,d 잎으로 입찰", amount)).withStyle(ChatFormatting.YELLOW));
-                lines.add(gray(onJump ? "현재가 +5,000"
-                        : entry.currentBid() > 0 ? "현재가 +1,000" : "시작가로 첫 입찰"));
+                lines.add(gray(onJump ? String.format("현재가 +%,d", PlotAuctionManager.JUMP_BID_INCREMENT)
+                        : entry.currentBid() > 0 ? String.format("현재가 +%,d", PlotAuctionManager.MIN_BID_INCREMENT) : "시작가로 첫 입찰"));
                 lines.add(gray("잎은 낙찰될 때 빠져요"));
                 if (blocker != null) {
                     lines.add(Component.literal(blocker).withStyle(ChatFormatting.RED));

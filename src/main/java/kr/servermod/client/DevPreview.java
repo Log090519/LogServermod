@@ -2781,10 +2781,10 @@ final class DevPreview {
     /** 경매 넷 — 남이 최고(7) · 아직 입찰 없음, 초기화 판매(12) · 내가 최고(19) · 내가 건 것(27). */
     private static AuctionWindowPayload sampleMarket(long coins) {
         return new AuctionWindowPayload(7, true, AuctionWindowPayload.MARKET, coins, 0, 2_000, 5, List.of(
-                new AuctionWindowPayload.Entry(7, 120_000, 132_000, "Steve", 133_000, 137_000, false, false, false, 252),
-                new AuctionWindowPayload.Entry(12, 100_000, 0, "", 100_000, 105_000, false, false, true, 9_725),
-                new AuctionWindowPayload.Entry(19, 150_000, 161_000, "Log_0519", 162_000, 166_000, true, false, false, 61),
-                new AuctionWindowPayload.Entry(27, 110_000, 0, "", 110_000, 115_000, false, true, false, 10_200)));
+                new AuctionWindowPayload.Entry(7, 120_000, 132_000, "Steve", 137_000, 142_000, false, false, false, 252),
+                new AuctionWindowPayload.Entry(12, 100_000, 0, "", 100_000, 110_000, false, false, true, 9_725),
+                new AuctionWindowPayload.Entry(19, 150_000, 161_000, "Log_0519", 166_000, 171_000, true, false, false, 61),
+                new AuctionWindowPayload.Entry(27, 110_000, 0, "", 110_000, 120_000, false, true, false, 10_200)));
     }
 
     /**

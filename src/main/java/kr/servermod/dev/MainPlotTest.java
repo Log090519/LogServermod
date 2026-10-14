@@ -250,24 +250,24 @@ final class MainPlotTest {
         first.closeContainer();
 
         report.check("판매자는 입찰 못 함",
-                auctions.placeBid(seller, q.getId(), 121_000) == PlotAuctionManager.BidResult.IS_SELLER);
+                auctions.placeBid(seller, q.getId(), 125_000) == PlotAuctionManager.BidResult.IS_SELLER);
 
         openDetail(second, plots, auctions, q);
         click(second, BID);
-        boolean plusOne = bid(auctions, q) == 121_000;
+        boolean plusOne = bid(auctions, q) == 125_000;
         rightClick(second, BID);
-        report.check("좌클릭은 +1000(121000), 우클릭은 현재가 +5000(126000)", plusOne && bid(auctions, q) == 126_000
+        report.check("좌클릭은 +5000(125000), 우클릭은 현재가 +10000(135000)", plusOne && bid(auctions, q) == 135_000
                 && second.getUUID().equals(bidder(auctions, q)));
         second.closeContainer();
 
         report.check("가진 잎보다 많이는 입찰 못 함",
-                auctions.placeBid(poor, q.getId(), 127_000) == PlotAuctionManager.BidResult.NOT_ENOUGH_COINS);
-        report.check("다음 최소가(127000)보다 낮으면 입찰 못 함",
-                auctions.placeBid(first, q.getId(), 126_500) == PlotAuctionManager.BidResult.TOO_LOW);
+                auctions.placeBid(poor, q.getId(), 140_000) == PlotAuctionManager.BidResult.NOT_ENOUGH_COINS);
+        report.check("다음 최소가(140000)보다 낮으면 입찰 못 함",
+                auctions.placeBid(first, q.getId(), 137_500) == PlotAuctionManager.BidResult.TOO_LOW);
         report.check("입찰할 때는 잎이 안 빠짐", coins.getCoins(first.getUUID()) == 200_000
                 && coins.getCoins(second.getUUID()) == 200_000);
 
-        // 1등(126000)이 잎을 다 써 버리면 2등이 자기 최고가(120000)로 낙찰
+        // 1등(135000)이 잎을 다 써 버리면 2등이 자기 최고가(120000)로 낙찰
         coins.setCoins(second.getUUID(), 0);
         call(auctions, "resolve", auctions.getAuction(q.getId()));
         long payout = 120_000 - Math.round(120_000 * PlotAuctionManager.SALE_FEE_RATE);

@@ -31,9 +31,10 @@ public class PlotAuctionManager {
     public static final long LISTING_FEE = 2_000L;
     /** 최소 시작가 — 새 부지 값과 같다(10-15 에 2.5만 → 10만, 부지 2만 → 10만에 맞춰). */
     public static final long MIN_STARTING_PRICE = PlotManager.PLOT_PRICE;
-    public static final long MIN_BID_INCREMENT = 1_000L;
+    /** 좌클릭 한 번에 올리는 폭. 10-15 에 부지가 10만이 되면서 1,000 → 5,000(우클릭 5,000 → 1만, 사용자). */
+    public static final long MIN_BID_INCREMENT = 5_000L;
     /** 우클릭 한 번에 올리는 폭. 좌클릭은 {@link #MIN_BID_INCREMENT} 만큼만 올린다. */
-    public static final long JUMP_BID_INCREMENT = 5_000L;
+    public static final long JUMP_BID_INCREMENT = 10_000L;
     public static final double SALE_FEE_RATE = 0.03;
     public static final double FAILED_LISTING_REFUND_RATE = 0.95;
 
@@ -536,7 +537,7 @@ public class PlotAuctionManager {
         return (int) Math.max(0, (end - now) / 1000);
     }
 
-    /** 좌클릭(최소) 입찰액. 첫 입찰이면 시작가 그대로, 아니면 현재가 +1,000. */
+    /** 좌클릭(최소) 입찰액. 첫 입찰이면 시작가 그대로, 아니면 현재가 +{@link #MIN_BID_INCREMENT}. */
     public long getMinimumNextBid(PlotAuction auction) {
 
         if (auction.currentBid != null) {
@@ -547,7 +548,7 @@ public class PlotAuctionManager {
     }
 
     /**
-     * 우클릭(큰 폭) 입찰액. <b>현재가</b> 기준으로 딱 {@link #JUMP_BID_INCREMENT}(5,000) 을 올린다.
+     * 우클릭(큰 폭) 입찰액. <b>현재가</b> 기준으로 딱 {@link #JUMP_BID_INCREMENT}(1만) 을 올린다.
      *
      * 예전엔 "최소 입찰가 + 9,000" 으로 계산해서 첫 입찰일 때만 시작가 대비 9,000 이
      * 오르는 어중간한 금액이 나왔다. 현재가 기준으로 바꿔 항상 떨어지는 수가 되게 했다.

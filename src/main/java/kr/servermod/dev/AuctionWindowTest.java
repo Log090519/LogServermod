@@ -87,9 +87,9 @@ final class AuctionWindowTest {
         // ---- 경매장 ----
         int market = AuctionWindow.begin(buyer, AuctionWindowPayload.MARKET, 0);
         AuctionWindowPayload.Entry entry = find(AuctionWindow.payload(buyer, market, true), a.getId());
-        report.check("경매장 창 내용: " + a.getId() + "번 시작가 120,000 · 입찰 없음 · 최소 120,000 · 크게 125,000 · 남은 시간",
+        report.check("경매장 창 내용: " + a.getId() + "번 시작가 120,000 · 입찰 없음 · 최소 120,000 · 크게 130,000 · 남은 시간",
                 entry != null && entry.startingPrice() == 120_000 && entry.currentBid() == 0 && entry.nextBid() == 120_000
-                        && entry.jumpBid() == 125_000 && !entry.mine() && !entry.seller() && entry.secondsLeft() > 0);
+                        && entry.jumpBid() == 130_000 && !entry.mine() && !entry.seller() && entry.secondsLeft() > 0);
 
         AuctionWindow.handle(buyer, AuctionActionPayload.bid(market, a.getId(), 120_000));
         entry = find(AuctionWindow.payload(buyer, market, false), a.getId());
@@ -99,25 +99,25 @@ final class AuctionWindowTest {
         AuctionWindow.handle(buyer, AuctionActionPayload.bid(market, a.getId(), 120_000));
         report.check("창이 본 값이 지금과 다르면(이미 오름) 넣지 않음", bid(auctions, a) == 120_000);
 
-        AuctionWindow.handle(buyer, AuctionActionPayload.bid(market, a.getId(), 125_000));
-        report.check("크게 올리기 → 125,000", bid(auctions, a) == 125_000);
+        AuctionWindow.handle(buyer, AuctionActionPayload.bid(market, a.getId(), 130_000));
+        report.check("크게 올리기 → 130,000", bid(auctions, a) == 130_000);
 
         int sellerMarket = AuctionWindow.begin(seller, AuctionWindowPayload.MARKET, 0);
         AuctionWindowPayload.Entry own = find(AuctionWindow.payload(seller, sellerMarket, false), a.getId());
-        AuctionWindow.handle(seller, AuctionActionPayload.bid(sellerMarket, a.getId(), 126_000));
-        report.check("판 사람에겐 \"내가 건 부지\" · 입찰은 거절", own != null && own.seller() && bid(auctions, a) == 125_000);
+        AuctionWindow.handle(seller, AuctionActionPayload.bid(sellerMarket, a.getId(), 140_000));
+        report.check("판 사람에겐 \"내가 건 부지\" · 입찰은 거절", own != null && own.seller() && bid(auctions, a) == 130_000);
 
         buyer.setPos(SPOT.getX() + 50.5, SPOT.getY(), SPOT.getZ() + 0.5);
-        AuctionWindow.handle(buyer, AuctionActionPayload.bid(market, a.getId(), 126_000));
-        report.check("연 자리에서 멀어지면 거절", bid(auctions, a) == 125_000);
+        AuctionWindow.handle(buyer, AuctionActionPayload.bid(market, a.getId(), 140_000));
+        report.check("연 자리에서 멀어지면 거절", bid(auctions, a) == 130_000);
         buyer.setPos(SPOT.getX() + 0.5, SPOT.getY(), SPOT.getZ() + 0.5);
 
         int fresh = AuctionWindow.begin(buyer, AuctionWindowPayload.MARKET, 0);
-        AuctionWindow.handle(buyer, AuctionActionPayload.bid(market, a.getId(), 126_000));
-        report.check("지난 창 번호로 누르면 무시", bid(auctions, a) == 125_000);
+        AuctionWindow.handle(buyer, AuctionActionPayload.bid(market, a.getId(), 140_000));
+        report.check("지난 창 번호로 누르면 무시", bid(auctions, a) == 130_000);
         AuctionWindow.handle(buyer, AuctionActionPayload.close(fresh));
-        AuctionWindow.handle(buyer, AuctionActionPayload.bid(fresh, a.getId(), 126_000));
-        report.check("닫은 뒤에 누르면 무시", bid(auctions, a) == 125_000);
+        AuctionWindow.handle(buyer, AuctionActionPayload.bid(fresh, a.getId(), 140_000));
+        report.check("닫은 뒤에 누르면 무시", bid(auctions, a) == 130_000);
 
         // ---- 신호를 쓰고 읽어도 같다 ----
         int again = AuctionWindow.begin(buyer, AuctionWindowPayload.MARKET, 0);
