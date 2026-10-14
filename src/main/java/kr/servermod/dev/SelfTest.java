@@ -144,6 +144,8 @@ import java.util.function.IntSupplier;
  * /selftest pvp            대결장(10-14) — 밖에선 못 때림, 난투장(쓰러지면 밖으로 · 코인 · 10분 제한 · 금 블록 나가기),
  *                          결투(신청 · 수락 · 시작 신호 · 승패 코인 · 내 장비 / 같은 장비 맡기기 · 기권 · 나가기 · 꽉 참), 상점, 창 신호
  * /selftest pvpopen        접속한 사람에게 PVP 코인 30 · 대결장 창(pvplive 용, 진짜 서버에선 안 함)
+ * /selftest pvpduo         접속한 진짜 클라이언트 둘에게 다이아 검 · PVP 코인 0 · 대결장 창, 난투가 끝나면 코인 · K/D 확인
+ *                          (duoA · duoB 용 — 클라이언트 둘을 같이 띄운다, 진짜 서버에선 안 함)
  * /selftest smallwindows   귀환 주문서 · 떠돌이 상인 · 크리스마스 트리 창(10-12) — 고르기 · 기부 · 거절 · 신호
  * /selftest smallopen      접속한 사람에게 트리 → 8초 뒤 상인 → 16초 뒤 귀환 주문서 창(smalllive 용, 진짜 서버에선 안 함)
  * /selftest passwindow     시즌패스 창(10-11) — 창 내용·신호, 받기·모두 받기·겨울 꾸미기 켜기·끄기·꺼내기, 잠긴 줄·지난 창 거절
@@ -290,6 +292,9 @@ public final class SelfTest {
                 .then(Commands.literal("pvp")
                         .executes(ctx -> guarded(ctx.getSource(), "대결장",
                                 () -> PvpTest.run(ctx.getSource(), m.pvp(), m.styles()))))
+                .then(Commands.literal("pvpduo")
+                        .executes(ctx -> guarded(ctx.getSource(), "대결장 — 진짜 클라이언트 둘",
+                                () -> PvpTest.duoForPlayers(ctx.getSource(), m.pvp()))))
                 .then(Commands.literal("pvpopen")
                         .executes(ctx -> guarded(ctx.getSource(), "대결장 창 열기(진짜 접속)",
                                 () -> PvpTest.openForPlayers(ctx.getSource(), m.pvp(), m.styles()))))

@@ -118,7 +118,8 @@ public final class PvpWindow {
                 roomNote(player, session.id(), result, "방을 만들었어요 — 2명 이상 모이면 10초 뒤 시작해요");
             }
             case Action.JOIN -> {
-                FfaRooms.Result result = manager.ffa().join(player, action.value());
+                // value = 방 번호 × 10 + (스폰으로 1 · 시작 직전 자리 0) — 참가하는 사람도 돌아갈 곳을 고른다(10-15)
+                FfaRooms.Result result = manager.ffa().join(player, action.value() / 10, action.value() % 10 == 1);
                 roomNote(player, session.id(), result, "방에 들어갔어요 — 시작하면 난투장으로 가요");
             }
             case Action.LEAVE -> {
@@ -290,9 +291,8 @@ public final class PvpWindow {
         List<RoomEntry> rooms = new ArrayList<>();
         for (FfaRooms.Room room : manager.ffa().rooms()) {
             long left = room.msLeft(now);
-            int state = left < 0 ? RoomEntry.GATHERING : match != null && (left == 0 || room.size() >= room.capacity())
-                    ? RoomEntry.QUEUED : RoomEntry.COUNTDOWN;
-            rooms.add(new RoomEntry(room.id(), room.ownerName(), room.size(), room.capacity(), room.toSpawn(), state,
+            int state = left < 0 ? RoomEntry.GATHERING : match != null && left == 0 ? RoomEntry.QUEUED : RoomEntry.COUNTDOWN;
+            rooms.add(new RoomEntry(room.id(), room.ownerName(), room.size(), room.capacity(), room.toSpawn(me), state,
                     Math.max(0, left), room.has(me)));
         }
 
@@ -314,7 +314,7 @@ public final class PvpWindow {
     public record Offer(String titleId, int price, boolean owned) {
     }
 
-    /** 난투 방 한 줄 — {@code msLeft} 는 받은 때부터 시작까지(COUNTDOWN 일 때). */
+    /** 난투 방 한 줄 — {@code msLeft} 는 받은 때부터 시작까지(COUNTDOWN 일 때), {@code toSpawn} 은 내가 고른 돌아갈 곳(내 방일 때). */
     public record RoomEntry(int id, String owner, int size, int capacity, boolean toSpawn, int state, long msLeft,
                             boolean mine) {
 

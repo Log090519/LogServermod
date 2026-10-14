@@ -1261,6 +1261,8 @@ public final class PvpManager {
 
     static void teleport(ServerPlayer player, ServerLevel level, Vec3 pos, float yaw) {
         player.teleport(new TeleportTransition(level, pos, Vec3.ZERO, yaw, 0.0F, TeleportTransition.DO_NOTHING));
+        // 쓰러져 체력을 되돌린 바로 그 틱에 다른 월드로 옮기면 화면이 옛 체력(1 등)을 잠깐 보였다(10-15 클라이언트 둘 시험) — 다시 보낸다
+        player.resetSentInfo();
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.6F, 1.2F);
     }

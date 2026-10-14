@@ -210,6 +210,13 @@ final class DevPreview {
         } else if (MODE.equals("footprintlive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::footprintLive);
             return;
+        } else if (MODE.equals("duoA")) {
+            // 진짜 클라이언트 둘(10-15) — 방장
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::duoA);
+            return;
+        } else if (MODE.equals("duoB")) {
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::duoB);
+            return;
         } else if (MODE.equals("pvplive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::pvpLive);
             return;
@@ -1532,15 +1539,23 @@ final class DevPreview {
             minecraft.gui.setScreen(new PvpScreen(samplePvp(46, "", false)));
             hover(pvp(minecraft).previewCreate());
         }));
-        // 방 만들기 창 — 시작 직전 자리로 · 8명
+        // 방 만들기 창 — 시작 직전 자리로 · 4명
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_create.png", minecraft -> {
             PvpScreen screen = pvp(minecraft);
             pressAt(screen, screen.previewCreate());
             pressAt(screen, screen.previewCreateOption(0, 1));
-            pressAt(screen, screen.previewCreateOption(1, 2));
+            pressAt(screen, screen.previewCreateOption(1, 1));
             hover(screen.previewCreateConfirm(0));
         }));
-        // 내 방(8명 중 2명) — 방 나가기
+        // 참가 창(10-15 "참여하는 사람도 정해야 함") — Steve 의 방, 스폰으로
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_join.png", minecraft -> {
+            PvpScreen screen = pvp(minecraft);
+            pressAt(screen, screen.previewCreateConfirm(1));
+            pressAt(screen, screen.previewRoom(2));
+            pressAt(screen, screen.previewCreateOption(0, 0));
+            hover(screen.previewCreateConfirm(0));
+        }));
+        // 내 방(4명 중 2명) — 방 나가기
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_myroom.png", minecraft -> {
             PvpScreen screen = pvp(minecraft);
             pressAt(screen, screen.previewCreateConfirm(1));
@@ -1678,9 +1693,9 @@ final class DevPreview {
         List<PvpWindow.RoomEntry> rooms = new ArrayList<>(List.of(
                 new PvpWindow.RoomEntry(1, "Moonlight99", 3, 4, true, PvpWindow.RoomEntry.QUEUED, 0, false),
                 new PvpWindow.RoomEntry(2, "Steve", 1, 2, false, PvpWindow.RoomEntry.GATHERING, 0, false),
-                new PvpWindow.RoomEntry(3, "Tomato_King", 2, 8, false, PvpWindow.RoomEntry.COUNTDOWN, 7_000, false)));
+                new PvpWindow.RoomEntry(3, "Tomato_King", 2, 4, false, PvpWindow.RoomEntry.COUNTDOWN, 7_000, false)));
         if (myRoom) {
-            rooms.add(new PvpWindow.RoomEntry(4, minecraftName(), 2, 8, false, PvpWindow.RoomEntry.COUNTDOWN, 9_000, true));
+            rooms.add(new PvpWindow.RoomEntry(4, minecraftName(), 2, 4, false, PvpWindow.RoomEntry.COUNTDOWN, 9_000, true));
         }
         return new PvpWindow.Payload(7, true, coins, 12, 4, 5, 3, 3, 1, false, players, shop, rooms, "Alex", false, note, true);
     }
@@ -1747,7 +1762,7 @@ final class DevPreview {
                     double x = minecraft.player.getX();
                     double z = minecraft.player.getZ();
                     pvpLog(Math.abs(x - PvpArena.OX) <= PvpArena.FFA_R + 1 && Math.abs(z - PvpArena.OZ) <= PvpArena.FFA_R + 1,
-                            "방 만들기(2명 · 시작 직전 자리로) → 상대가 들어와 꽉 차자 바로 난투장으로(" + (int) x + ", " + (int) z + ")");
+                            "방 만들기(2명 · 시작 직전 자리로) → 상대가 들어오고 10초 뒤 난투장으로(" + (int) x + ", " + (int) z + ")");
                     nextLive();
                 } else if (liveTicks > 20 * 15) {
                     pvpLog(false, "15초 안에 난투가 시작 안 됨");
@@ -1845,6 +1860,201 @@ final class DevPreview {
             default -> {
             }
         }
+    }
+
+    // =========================
+    // 대결장 — 진짜 클라이언트 둘(10-15 사용자 "2개의 클라이언트를 동시에 굴리는 것도 방법")
+    // =========================
+
+    private static double duoX;
+    private static double duoZ;
+    private static int duoHits;
+
+    /**
+     * duoA — 방장. 서버 콘솔 {@code selftest pvpduo} 가 창을 열면 2명 · 시작 직전 자리로 방을 만들고, 다른 클라이언트(duoB)가
+     * 들어와 10초 뒤 시작하면 걸어가 다이아 검으로 때려 쓰러뜨린다 → 마지막 한 사람이라 방을 만든 자리로 돌아오는지.
+     */
+    private static void duoA(Minecraft minecraft) {
+
+        if (minecraft.player == null) {
+            return;
+        }
+
+        minecraft.gui.toastManager().clear();
+        liveTicks++;
+        PvpScreen screen = minecraft.gui.screen() instanceof PvpScreen open ? open : null;
+        boolean inArena = minecraft.level != null && minecraft.level.dimension() == PvpArena.KEY;
+
+        switch (livePhase) {
+            case 0 -> {
+                if (screen != null) {
+                    nextLive();
+                } else if (liveTicks > 20 * 180) {
+                    duoLog("duoA", false, "3분 안에 창이 안 열림");
+                    minecraft.stop();
+                }
+            }
+            case 1 -> {
+                if (liveTicks == 20 && screen != null) {
+                    pressAt(screen, screen.previewTab(0));
+                    pressAt(screen, screen.previewCreate());
+                    pressAt(screen, screen.previewCreateOption(0, 1));
+                    pressAt(screen, screen.previewCreateOption(1, 0));
+                    pressAt(screen, screen.previewCreateConfirm(0));
+                    duoX = minecraft.player.getX();
+                    duoZ = minecraft.player.getZ();
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                if (liveTicks == 20 && screen != null) {
+                    var mine = screen.previewState().rooms().stream().filter(PvpWindow.RoomEntry::mine).findFirst();
+                    duoLog("duoA", mine.isPresent() && mine.get().capacity() == 2 && !mine.get().toSpawn(),
+                            "방 만들기(2명 · 시작 직전 자리로) → 목록에 내 방");
+                }
+                if (screen != null && screen.previewState().rooms().stream().anyMatch(each -> each.mine() && each.size() == 2)) {
+                    duoLog("duoA", true, "상대가 들어와 2/2 — 10초 세기");
+                    shot(minecraft, "duo_a_room.png");
+                    nextLive();
+                } else if (liveTicks > 20 * 60) {
+                    duoLog("duoA", false, "1분 안에 상대가 안 들어옴");
+                    minecraft.stop();
+                }
+            }
+            case 3 -> {
+                if (inArena && screen == null) {
+                    duoLog("duoA", liveTicks >= 20 * 8, "기다린 지 " + String.format("%.1f", liveTicks / 20.0) + "초 만에 난투 시작 → 난투장");
+                    nextLive();
+                } else if (liveTicks > 20 * 30) {
+                    duoLog("duoA", false, "30초 안에 난투가 시작 안 됨");
+                    minecraft.stop();
+                }
+            }
+            case 4 -> {
+                // 상대에게 걸어가 때린다(시작 신호 3초 뒤부터)
+                if (!inArena) {
+                    minecraft.options.keyUp.setDown(false);
+                    double moved = Math.hypot(minecraft.player.getX() - duoX, minecraft.player.getZ() - duoZ);
+                    duoLog("duoA", duoHits >= 1 && moved < 1.5, duoHits + "번 때려 쓰러뜨리고 마지막 한 사람 → 방을 만든 자리로(만든 곳에서 "
+                            + String.format("%.1f", moved) + "칸)");
+                    nextLive();
+                    return;
+                }
+                var target = minecraft.level.players().stream().filter(each -> each != minecraft.player).findFirst().orElse(null);
+                if (target == null || liveTicks < 20 * 3) {
+                    minecraft.options.keyUp.setDown(false);
+                } else {
+                    double dx = target.getX() - minecraft.player.getX();
+                    double dz = target.getZ() - minecraft.player.getZ();
+                    double dy = target.getEyeY() - minecraft.player.getEyeY();
+                    double dist = Math.hypot(dx, dz);
+                    minecraft.player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
+                    minecraft.player.setXRot((float) -Math.toDegrees(Math.atan2(dy, dist)));
+                    minecraft.options.keyUp.setDown(dist > 2.2);
+                    if (dist <= 2.8 && minecraft.player.getAttackStrengthScale(0) >= 1.0F) {
+                        minecraft.gameMode.attack(minecraft.player, target);
+                        minecraft.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                        duoHits++;
+                        if (duoHits == 1) {
+                            shot(minecraft, "duo_a_hit.png");
+                        }
+                    }
+                }
+                if (liveTicks > 20 * 40) {
+                    minecraft.options.keyUp.setDown(false);
+                    duoLog("duoA", false, "40초 안에 못 쓰러뜨림(" + duoHits + "번 때림)");
+                    minecraft.stop();
+                }
+            }
+            case 5 -> {
+                if (liveTicks == 40) {
+                    ServerMod.LOGGER.info("[duoA] 끝");
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    /**
+     * duoB — 참가자. 창에 다른 사람 방이 보이면 참가 → 돌아갈 곳 "스폰으로" → 시작하면 가만히 서서 맞고, 쓰러지면 본 월드 스폰으로
+     * 돌아오는지.
+     */
+    private static void duoB(Minecraft minecraft) {
+
+        if (minecraft.player == null) {
+            return;
+        }
+
+        minecraft.gui.toastManager().clear();
+        liveTicks++;
+        PvpScreen screen = minecraft.gui.screen() instanceof PvpScreen open ? open : null;
+        boolean inArena = minecraft.level != null && minecraft.level.dimension() == PvpArena.KEY;
+
+        switch (livePhase) {
+            case 0 -> {
+                if (screen != null) {
+                    nextLive();
+                } else if (liveTicks > 20 * 180) {
+                    duoLog("duoB", false, "3분 안에 창이 안 열림");
+                    minecraft.stop();
+                }
+            }
+            case 1 -> {
+                var other = screen == null ? null
+                        : screen.previewState().rooms().stream().filter(each -> !each.mine()).findFirst().orElse(null);
+                if (other != null && liveTicks > 10) {
+                    pressAt(screen, screen.previewTab(0));
+                    pressAt(screen, screen.previewRoom(other.id()));
+                    shot(minecraft, "duo_b_join.png");
+                    pressAt(screen, screen.previewCreateOption(0, 0));
+                    pressAt(screen, screen.previewCreateConfirm(0));
+                    duoLog("duoB", true, "다른 사람 방(" + other.owner() + ") 참가 → 돌아갈 곳 스폰으로");
+                    nextLive();
+                } else if (liveTicks > 20 * 60) {
+                    duoLog("duoB", false, "1분 안에 방이 안 보임");
+                    minecraft.stop();
+                }
+            }
+            case 2 -> {
+                if (liveTicks == 20 && screen != null) {
+                    var mine = screen.previewState().rooms().stream().filter(PvpWindow.RoomEntry::mine).findFirst();
+                    duoLog("duoB", mine.isPresent() && mine.get().toSpawn() && mine.get().size() == 2,
+                            "내 방으로 표시 · 내가 고른 돌아갈 곳 = 스폰");
+                }
+                if (inArena && screen == null) {
+                    nextLive();
+                } else if (liveTicks > 20 * 40) {
+                    duoLog("duoB", false, "40초 안에 난투가 시작 안 됨");
+                    minecraft.stop();
+                }
+            }
+            case 3 -> {
+                if (!inArena && liveTicks > 10) {
+                    var spawn = minecraft.level.getLevelData().getRespawnData().pos();
+                    double far = Math.hypot(minecraft.player.getX() - (spawn.getX() + 0.5), minecraft.player.getZ() - (spawn.getZ() + 0.5));
+                    duoLog("duoB", far < 3, "맞아 쓰러짐 → 본 월드 스폰으로(스폰에서 " + String.format("%.1f", far) + "칸) · 체력 "
+                            + (int) minecraft.player.getHealth());
+                    nextLive();
+                } else if (liveTicks > 20 * 50) {
+                    duoLog("duoB", false, "50초 안에 안 쓰러짐");
+                    minecraft.stop();
+                }
+            }
+            case 4 -> {
+                if (liveTicks == 40) {
+                    ServerMod.LOGGER.info("[duoB] 끝");
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void duoLog(String tag, boolean ok, String text) {
+        ServerMod.LOGGER.info("[{}] {} {}", tag, ok ? "PASS" : "FAIL", text);
     }
 
     private static void pvpLog(boolean ok, String text) {

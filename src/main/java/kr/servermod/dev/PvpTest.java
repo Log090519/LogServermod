@@ -84,20 +84,21 @@ final class PvpTest {
 
             report.check("방 만들기 — 4명 · 끝나면 시작 직전 자리로",
                     ffa.create(a, 4, false) == FfaRooms.Result.OK && ffa.roomOf(a.getUUID()) != null
-                            && ffa.roomOf(a.getUUID()).capacity() == 4 && !ffa.roomOf(a.getUUID()).toSpawn());
+                            && ffa.roomOf(a.getUUID()).capacity() == 4 && !ffa.roomOf(a.getUUID()).toSpawn(a.getUUID()));
             int roomId = ffa.roomOf(a.getUUID()).id();
-            report.check("방에 있으면 또 못 만듦 · 없는 인원(3명)은 거절",
-                    ffa.create(a, 4, false) == FfaRooms.Result.IN_ROOM && ffa.create(b, 3, false) == FfaRooms.Result.BAD);
+            report.check("방에 있으면 또 못 만듦 · 없는 인원(3명 · 8명)은 거절",
+                    ffa.create(a, 4, false) == FfaRooms.Result.IN_ROOM && ffa.create(b, 3, false) == FfaRooms.Result.BAD
+                            && ffa.create(b, 8, false) == FfaRooms.Result.BAD);
             pvp.tick();
             report.check("혼자면 시작 안 함(모이는 중)", ffa.match() == null
                     && ffa.roomOf(a.getUUID()).msLeft(System.currentTimeMillis()) < 0);
-            report.check("들어가기 → 2명이 되면 10초 세기 시작", ffa.join(b, roomId) == FfaRooms.Result.OK && tickAnd(pvp)
+            report.check("들어가기 → 2명이 되면 10초 세기 시작", ffa.join(b, roomId, false) == FfaRooms.Result.OK && tickAnd(pvp)
                     && ffa.match() == null && ffa.roomOf(a.getUUID()).msLeft(System.currentTimeMillis()) > 0);
             report.check("세 번째도 들어감 · 나갔다 다시 들어오기",
-                    ffa.join(c3, roomId) == FfaRooms.Result.OK && ffa.leave(c3) && ffa.roomOf(c3.getUUID()) == null
-                            && ffa.join(c3, roomId) == FfaRooms.Result.OK && ffa.roomOf(a.getUUID()).size() == 3);
+                    ffa.join(c3, roomId, false) == FfaRooms.Result.OK && ffa.leave(c3) && ffa.roomOf(c3.getUUID()) == null
+                            && ffa.join(c3, roomId, false) == FfaRooms.Result.OK && ffa.roomOf(a.getUUID()).size() == 3);
 
-            ffa.startNow(server, roomId);
+            ffa.startNow(server, roomId, true);
             report.check("시작 — 방 사람 셋 다 난투장으로(방은 사라짐)",
                     ffa.match() != null && ffa.match().aliveCount() == 3 && ffa.rooms().isEmpty()
                             && PvpArena.inFfa(level, a.position()) && PvpArena.inFfa(level, b.position())
@@ -132,11 +133,17 @@ final class PvpTest {
                     ffa.match() == null && pvp.coins(a.getUUID()) == aAfter.coins() + PvpManager.FFA_KILL + FfaRooms.LAST_BONUS
                             && a.position().distanceTo(out) < 0.01);
 
-            // 스폰으로 돌아가는 방 · 꽉 차면 바로 시작 · 같은 사람 10분 제한
-            ffa.create(a, 2, true);
-            ffa.join(b, ffa.roomOf(a.getUUID()).id());
+            // 돌아갈 곳은 사람마다(10-15) · 꽉 차도 10초 · 같은 사람 10분 제한
+            come(pvp, a, out);
+            come(pvp, b, out.add(1, 0, 0));
+            ffa.create(a, 2, false);
+            int pairRoom = ffa.roomOf(a.getUUID()).id();
+            ffa.join(b, pairRoom, true);
             pvp.tick();
-            report.check("2명 방이 꽉 차면 기다리지 않고 바로 시작", ffa.match() != null && ffa.match().aliveCount() == 2);
+            report.check("2명 방이 꽉 차도 바로 시작하지 않고 10초를 기다림 · 참가자가 고른 돌아갈 곳(스폰)",
+                    ffa.match() == null && ffa.roomOf(a.getUUID()).msLeft(System.currentTimeMillis()) > 0
+                            && ffa.roomOf(a.getUUID()).toSpawn(b.getUUID()) && !ffa.roomOf(a.getUUID()).toSpawn(a.getUUID()));
+            ffa.startNow(server, pairRoom, false);
             hit(level, a, b, 4);
             report.check("시작 신호(3초) 전엔 피해가 안 들어감", b.getHealth() == b.getMaxHealth());
             ffa.skipCountdown();
@@ -146,20 +153,19 @@ final class PvpTest {
             b.setHealth(2);
             hit(level, a, b, 10);
             var spawn = server.overworld().getRespawnData();
-            report.check("스폰으로 방 — 쓰러지면 본 월드 스폰으로",
+            report.check("스폰으로 고른 참가자 — 쓰러지면 본 월드 스폰으로",
                     !b.teleports.isEmpty() && b.teleports.getLast().newLevel() == server.overworld()
                             && b.teleports.getLast().position().distanceTo(Vec3.atBottomCenterOf(spawn.pos())) < 0.01);
             report.check("같은 사람을 10분 안에 또 쓰러뜨리면 K 만 오르고 코인은 그대로(이긴 보너스만)",
                     pvp.stats(a.getUUID()).kills() == kills + 1 && tickAnd(pvp)
                             && pvp.coins(a.getUUID()) == coins + FfaRooms.LAST_BONUS);
+            report.check("같은 방이라도 방장은 자기가 고른 대로(시작 직전 자리로)", a.position().distanceTo(out) < 0.01);
 
             // 금 블록 = 기권 — 싸운 지 5초 안이면 못 나감
             come(pvp, a, out);
             come(pvp, b, out.add(1, 0, 0));
             ffa.create(a, 2, false);
-            ffa.join(b, ffa.roomOf(a.getUUID()).id());
-            pvp.tick();
-            ffa.skipCountdown();
+            ffa.startNowAfter(server, b);
             hit(level, a, b, 1);
             stand(a, new Vec3(PvpArena.OX + PvpArena.FFA_R + 0.5, PvpArena.FLOOR_Y + 1, PvpArena.OZ - PvpArena.FFA_R + 0.5));
             for (int i = 0; i < PvpManager.EXIT_TICKS + 10; i++) {
@@ -177,8 +183,8 @@ final class PvpTest {
 
             // 방장이 나가면 다음 사람이 방장, 다 나가면 방이 없어짐
             come(pvp, b, out.add(1, 0, 0));
-            ffa.create(a, 8, false);
-            ffa.join(b, ffa.roomOf(a.getUUID()).id());
+            ffa.create(a, 4, false);
+            ffa.join(b, ffa.roomOf(a.getUUID()).id(), false);
             ffa.leave(a);
             boolean passed = ffa.roomOf(b.getUUID()) != null && ffa.roomOf(b.getUUID()).ownerName().equals(b.getName().getString());
             ffa.leave(b);
@@ -351,8 +357,7 @@ final class PvpTest {
             come(pvp, a, out);
             come(pvp, b, out.add(1, 0, 0));
             pvp.ffa().create(a, 2, false);
-            pvp.ffa().join(b, pvp.ffa().roomOf(a.getUUID()).id());
-            pvp.tick();
+            pvp.ffa().startNowAfter(level.getServer(), b);
             stand(a, PvpArena.outside().add(0, -70, 0));
             a.invulnerableTime = 0;
             a.hurtServer(level, level.damageSources().fellOutOfWorld(), 1000);
@@ -487,6 +492,77 @@ final class PvpTest {
     }
 
     /**
+     * 진짜 클라이언트 둘 시험(duoA · duoB, 10-15 사용자 "2개의 클라이언트를 동시에 굴리는 것도 방법") — 접속한 둘에게 다이아 검 ·
+     * PVP 코인 0 · 꽉 찬 체력을 주고 대결장 창을 연다. 난투가 시작했다 끝나면 이긴 쪽 코인(쓰러뜨림 +2 · 마지막 +5)과 K/D 를 본다.
+     */
+    static int duoForPlayers(CommandSourceStack source, PvpManager pvp) {
+
+        Report report = new Report(source);
+        MinecraftServer server = source.getServer();
+
+        if (server.usesAuthentication()) {
+            report.check("정품 인증 서버에서는 하지 않는다", false);
+            return report.finish("대결장 클라이언트 둘");
+        }
+
+        List<ServerPlayer> players = new ArrayList<>();
+        for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
+            if (player instanceof FakePlayer) {
+                continue;
+            }
+            pvp.addCoins(player.getUUID(), player.getName().getString(), -pvp.coins(player.getUUID()));
+            player.getInventory().setItem(0, new ItemStack(Items.DIAMOND_SWORD));
+            player.getInventory().setSelectedSlot(0);
+            player.setHealth(player.getMaxHealth());
+            players.add(player);
+        }
+        pvp.resetLimits();
+        report.check("진짜 클라이언트 " + players.size() + "명 — 다이아 검 · 코인 0 · 창 열기",
+                players.size() == 2 && players.stream().allMatch(PvpWindow::open));
+
+        List<PvpManager.Stats> before = players.stream().map(each -> pvp.stats(each.getUUID())).toList();
+        duoWatch(pvp, players, before, new int[2]);
+        return report.finish("대결장 클라이언트 둘");
+    }
+
+    /** 1초마다 — 난투가 시작했다(state[1]) 끝나면 결과를 적는다. 3분이 넘으면 그만. */
+    private static void duoWatch(PvpManager pvp, List<ServerPlayer> players, List<PvpManager.Stats> before, int[] state) {
+        SelfTest.later(20, () -> {
+            if (++state[0] > 180) {
+                return;
+            }
+            if (pvp.ffa().match() != null) {
+                state[1] = 1;
+            } else if (state[1] == 1) {
+                Report report = new Report(players.getFirst().level().getServer().createCommandSourceStack());
+                StringBuilder line = new StringBuilder();
+                int winners = 0;
+                int losers = 0;
+                for (int i = 0; i < players.size(); i++) {
+                    PvpManager.Stats now = pvp.stats(players.get(i).getUUID());
+                    long gained = now.coins() - before.get(i).coins();
+                    int killed = now.kills() - before.get(i).kills();
+                    int died = now.deaths() - before.get(i).deaths();
+                    line.append(players.get(i).getName().getString()).append(" 코인 +").append(gained)
+                            .append(" · K +").append(killed).append(" · D +").append(died)
+                            .append(" · 체력 ").append((int) players.get(i).getHealth()).append("  ");
+                    if (gained == PvpManager.FFA_KILL + FfaRooms.LAST_BONUS && killed == 1 && died == 0) {
+                        winners++;
+                    }
+                    if (gained == 0 && killed == 0 && died == 1) {
+                        losers++;
+                    }
+                }
+                report.check("난투 끝 — 이긴 쪽 +" + (PvpManager.FFA_KILL + FfaRooms.LAST_BONUS) + "(쓰러뜨림 + 마지막) · 진 쪽 D +1: "
+                        + line.toString().trim(), winners == 1 && losers == 1);
+                report.finish("대결장 클라이언트 둘(끝난 뒤)");
+                return;
+            }
+            duoWatch(pvp, players, before, state);
+        });
+    }
+
+    /**
      * pvplive 서버 쪽 — 반 초마다: 상대에게 온 신청은 받고, 결투가 시작 신호 3초 뒤면 상대를 쓰러뜨리고, 사람이 대결장에서 나오면
      * 1초 뒤 창을 다시 연다. 4분이 지나거나 결투 뒤 창을 다시 열면 상대를 접속 목록에서 뺀다.
      *
@@ -504,7 +580,7 @@ final class PvpTest {
             // 그 사람이 난투 방을 만들면 상대가 들어간다(2명 방이면 꽉 차 바로 시작)
             FfaRooms.Room room = pvp.ffa().roomOf(player.getUUID());
             if (room != null && !room.has(rival.getUUID()) && !pvp.ffa().inMatch(rival.getUUID())) {
-                pvp.ffa().join(rival, room.id());
+                pvp.ffa().join(rival, room.id(), false);
             }
 
             for (PvpManager.Challenge each : pvp.incoming(rival.getUUID())) {

@@ -22,11 +22,11 @@ import java.util.UUID;
 
 /**
  * 난투 방(10-14 사용자: "들어가기" 대신 "방을 만들어 두고 사람이 들어오면 자동으로 시작, 만들 때 스폰으로 돌아갈지 시작 직전
- * 자리로 돌아갈지 고르는 창"). 방은 대결장 관리인 창에서 만들고 들어간다 — 기다리는 동안은 제자리에 있고, 시작할 때 다 같이
- * 난투장으로 간다.
+ * 자리로 돌아갈지 고르는 창" → 10-15 "참여하는 사람도 정해야 함" — 돌아갈 곳은 사람마다). 방은 대결장 관리인 창에서 만들고
+ * 들어간다 — 기다리는 동안은 제자리에 있고, 시작할 때 다 같이 난투장으로 간다.
  *
  * <ul>
- *   <li>인원 {@link #SIZES} 중 하나. 2명 이상 모이면 {@link #WAIT_MS} 뒤 시작, 꽉 차면 바로</li>
+ *   <li>인원 {@link #SIZES} 중 하나(10-15 8명 뺌). 2명 이상 모이면 {@link #WAIT_MS} 뒤 시작 — 꽉 차도 기다린다(10-15 "꽉 차면 바로" 뺌)</li>
  *   <li>난투장은 하나 — 경기 중이면 다음 방은 차례를 기다린다(먼저 만든 방부터)</li>
  *   <li>들어가면 3초 시작 신호, 쓰러지면 끝나면 돌아갈 곳으로(스폰 / 시작 직전 자리), 마지막 한 사람이 이긴다
  *       (+{@link #LAST_BONUS}). {@link #MATCH_MS} 이 지나면 무승부</li>
@@ -36,10 +36,14 @@ import java.util.UUID;
  */
 public final class FfaRooms {
 
-    public static final int[] SIZES = {2, 4, 8};
+    public static final int[] SIZES = {2, 4};
     public static final long WAIT_MS = 10_000L;
     public static final long MATCH_MS = 5 * 60_000L;
     public static final int LAST_BONUS = 5;
+
+    /** 방에 든 사람 하나 — 끝나면 돌아갈 곳은 사람마다 고른다. */
+    public record Member(String name, boolean toSpawn) {
+    }
 
     /** 기다리는 방. */
     public static final class Room {
@@ -48,8 +52,7 @@ public final class FfaRooms {
         UUID owner;
         String ownerName;
         final int capacity;
-        final boolean toSpawn;
-        final Map<UUID, String> members = new LinkedHashMap<>();
+        final Map<UUID, Member> members = new LinkedHashMap<>();
         /** 2명 이상이 된 시각(0 이면 아직 모이는 중). */
         long readyAt;
 
@@ -58,8 +61,7 @@ public final class FfaRooms {
             this.owner = owner.getUUID();
             this.ownerName = owner.getName().getString();
             this.capacity = capacity;
-            this.toSpawn = toSpawn;
-            members.put(owner.getUUID(), ownerName);
+            members.put(owner.getUUID(), new Member(ownerName, toSpawn));
         }
 
         public int id() {
@@ -74,8 +76,10 @@ public final class FfaRooms {
             return capacity;
         }
 
-        public boolean toSpawn() {
-            return toSpawn;
+        /** 이 사람이 고른 돌아갈 곳(방에 없으면 false). */
+        public boolean toSpawn(UUID id) {
+            Member member = members.get(id);
+            return member != null && member.toSpawn();
         }
 
         public int size() {
@@ -98,6 +102,7 @@ public final class FfaRooms {
         final Room room;
         final Set<UUID> alive = new LinkedHashSet<>();
         final Map<UUID, String> names = new LinkedHashMap<>();
+        final Map<UUID, Boolean> toSpawn = new LinkedHashMap<>();
         long startsAt;
         long endsAt;
         int shown = 4;
@@ -186,12 +191,12 @@ public final class FfaRooms {
         }
 
         rooms.add(new Room(nextId++, player, capacity, toSpawn));
-        ServerMod.LOGGER.info("난투 방 만듦: {} ({}명, {})", player.getName().getString(), capacity, toSpawn ? "스폰" : "제자리");
+        ServerMod.LOGGER.info("난투 방 만듦: {} ({}명)", player.getName().getString(), capacity);
         onChange.run();
         return Result.OK;
     }
 
-    public Result join(ServerPlayer player, int roomId) {
+    public Result join(ServerPlayer player, int roomId, boolean toSpawn) {
 
         Result blocked = blocked(player);
         if (blocked != Result.OK) {
@@ -219,7 +224,7 @@ public final class FfaRooms {
         if (old != null) {
             remove(old, player.getUUID());
         }
-        target.members.put(player.getUUID(), player.getName().getString());
+        target.members.put(player.getUUID(), new Member(player.getName().getString(), toSpawn));
         onChange.run();
         return Result.OK;
     }
@@ -256,9 +261,9 @@ public final class FfaRooms {
             return;
         }
         if (room.owner.equals(id)) {
-            Map.Entry<UUID, String> next = room.members.entrySet().iterator().next();
+            Map.Entry<UUID, Member> next = room.members.entrySet().iterator().next();
             room.owner = next.getKey();
-            room.ownerName = next.getValue();
+            room.ownerName = next.getValue().name();
         }
     }
 
@@ -301,7 +306,7 @@ public final class FfaRooms {
 
         if (match == null) {
             for (Room room : rooms) {
-                if (room.size() >= 2 && (room.size() >= room.capacity || now >= room.readyAt + WAIT_MS)) {
+                if (room.size() >= 2 && now >= room.readyAt + WAIT_MS) {
                     start(server, room, now);
                     changed = true;
                     break;
@@ -325,7 +330,7 @@ public final class FfaRooms {
         PvpManager.Spot spawnSpot = new PvpManager.Spot(spawn.dimension(), Vec3.atBottomCenterOf(spawn.pos()), spawn.yaw());
 
         int index = 0;
-        for (Map.Entry<UUID, String> member : room.members.entrySet()) {
+        for (Map.Entry<UUID, Member> member : room.members.entrySet()) {
 
             ServerPlayer player = server.getPlayerList().getPlayer(member.getKey());
 
@@ -333,8 +338,9 @@ public final class FfaRooms {
                 continue;
             }
 
-            // 끝나면 돌아갈 곳 — 방을 만들 때 고른 대로
-            if (room.toSpawn) {
+            // 끝나면 돌아갈 곳 — 그 사람이 방을 만들거나 들어갈 때 고른 대로
+            boolean home = member.getValue().toSpawn();
+            if (home) {
                 pvp.remember(player, spawnSpot);
             } else if (!PvpArena.inWorld(player.level())) {
                 pvp.remember(player);
@@ -346,10 +352,11 @@ public final class FfaRooms {
             index++;
             PvpManager.teleport(player, arena, at, PvpArena.ffaSpawnYaw(corner));
             player.sendSystemMessage(PvpManager.prefix("난투장").append(Component.literal(room.size() + "명 난투 — 3초 뒤 시작, "
-                    + "마지막까지 남으면 이겨요. 끝나면 " + (room.toSpawn ? "스폰" : "시작 직전 자리") + "으로 돌아가요")
+                    + "마지막까지 남으면 이겨요. 끝나면 " + (home ? "스폰" : "시작 직전 자리") + "으로 돌아가요")
                     .withStyle(ChatFormatting.WHITE)));
             next.alive.add(member.getKey());
-            next.names.put(member.getKey(), member.getValue());
+            next.names.put(member.getKey(), member.getValue().name());
+            next.toSpawn.put(member.getKey(), home);
         }
 
         if (next.alive.size() < 2) {
@@ -466,6 +473,13 @@ public final class FfaRooms {
         rooms.clear();
     }
 
+    /** 시험용 — {@code joiner} 가 지금 방(그 사람이 방장인 방은 아니고 마지막에 만든 방)에 들어가고 바로 시작 · 시작 신호 없이. */
+    public void startNowAfter(MinecraftServer server, ServerPlayer joiner) {
+        Room last = rooms.getLast();
+        join(joiner, last.id, false);
+        startNow(server, last.id, true);
+    }
+
     /** 시험용 — 진행 중인 경기의 시작 신호를 건너뛴다. */
     public void skipCountdown() {
         if (match != null) {
@@ -474,12 +488,12 @@ public final class FfaRooms {
         }
     }
 
-    /** 시험용 — 기다리지 않고 바로 시작 · 시작 신호 없이. */
-    public void startNow(MinecraftServer server, int roomId) {
+    /** 시험용 — 기다리지 않고 바로 시작({@code skipCountdown} 이면 시작 신호도 없이). */
+    public void startNow(MinecraftServer server, int roomId, boolean skipCountdown) {
         for (Room room : rooms) {
             if (room.id == roomId) {
                 start(server, room, System.currentTimeMillis());
-                if (match != null) {
+                if (match != null && skipCountdown) {
                     match.startsAt = System.currentTimeMillis();
                     match.endsAt = match.startsAt + MATCH_MS;
                     match.shown = 0;

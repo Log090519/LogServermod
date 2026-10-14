@@ -15,6 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static kr.servermod.client.LeafUi.*;
@@ -58,8 +59,13 @@ public final class PvpScreen extends Screen {
     /** 받은 때 — 방 시작까지 남은 초를 여기서부터 센다. */
     private long receivedAt;
 
-    /** 난투 방 만들기 창이 떠 있는지 · 고른 것(10-14 사용자: 스폰으로 / 시작 직전 자리로). */
+    /**
+     * 난투 방 만들기 · 참가 창이 떠 있는지 · 고른 것(10-14 사용자: 스폰으로 / 시작 직전 자리로, 10-15 "참여하는 사람도 정해야 함").
+     * {@code joining} 이 0 이 아니면 그 방 번호에 참가하는 창(돌아갈 곳만 고른다).
+     */
     private boolean creating;
+    private int joining;
+    private String joiningOwner = "";
     private boolean createToSpawn = true;
     private int createSize = 4;
 
@@ -147,22 +153,24 @@ public final class PvpScreen extends Screen {
     }
 
     private int[] createBox() {
-        return new int[]{left + (W - 240) / 2, top + (H - 124) / 2, 240, 124};
+        return new int[]{left + (W - 216) / 2, top + (H - 112) / 2, 216, 112};
     }
 
-    /** 만들기 창의 고르기 — kind 0 돌아갈 곳(0 스폰 · 1 시작 직전 자리), 1 인원(2 · 4 · 8). */
+    /** 만들기 · 참가 창의 고르기 — kind 0 돌아갈 곳(0 스폰 · 1 시작 직전 자리), 1 인원(2 · 4 — 만들 때만). */
     private int[] createOption(int kind, int index) {
         int[] box = createBox();
         if (kind == 0) {
-            return new int[]{box[0] + 70 + index * 82, box[1] + 26, 78, 13};
+            return new int[]{box[0] + 48 + index * 80, box[1] + 26, 76, 13};
         }
-        return new int[]{box[0] + 70 + index * 52, box[1] + 50, 48, 13};
+        return new int[]{box[0] + 48 + index * 52, box[1] + 46, 48, 13};
     }
 
-    /** 만들기 창 단추 — 0 만들기 · 1 취소. */
+    private static final int[] SIZES = {2, 4};
+
+    /** 만들기 · 참가 창 단추 — 0 만들기(참가) · 1 취소. */
     private int[] createConfirm(int index) {
         int[] box = createBox();
-        return new int[]{box[0] + 14 + index * 110, box[1] + box[3] - 22, 102, 14};
+        return new int[]{box[0] + 10 + index * 102, box[1] + box[3] - 22, 94, 14};
     }
 
     private boolean inRoom() {
@@ -253,7 +261,7 @@ public final class PvpScreen extends Screen {
                     state.good() ? C_GOOD : C_BAD, false);
         }
 
-        if (creating) {
+        if (creating || joining != 0) {
             drawCreate(g, mouseX, mouseY);
         } else {
             tooltips(g, mouseX, mouseY);
@@ -294,8 +302,7 @@ public final class PvpScreen extends Screen {
 
         // 방 — 먼저 만든 방부터
         g.text(font, "방", x, y + 59, C_TEXT, false);
-        String rule = "2명 이상 모이면 10초 뒤 시작";
-        g.text(font, rule, x + ffaW() - font.width(rule), y + 59, C_SUB, false);
+        g.text(font, "2명 이상 모이면 10초 뒤 시작", x + font.width("방") + 6, y + 59, C_SUB, false);
 
         List<PvpWindow.RoomEntry> rooms = state.rooms();
         if (rooms.isEmpty()) {
@@ -308,7 +315,10 @@ public final class PvpScreen extends Screen {
             box(g, x, ry, ffaW(), ROOM_H - 1, 2, room.mine() ? 0xFFFFF4D6 : C_CARD, room.mine() ? 0xFFE0B860 : C_CARD_EDGE);
             g.text(font, fit(font, room.owner() + "의 방", 62), x + 4, ry + 4, C_TEXT, false);
             g.text(font, room.size() + "/" + room.capacity(), x + 72, ry + 4, C_TEXT, false);
-            g.text(font, room.toSpawn() ? "스폰" : "제자리", x + 96, ry + 4, C_SUB, false);
+            if (room.mine()) {
+                // 내가 고른 돌아갈 곳(사람마다 다르다)
+                g.text(font, room.toSpawn() ? "스폰" : "제자리", x + 96, ry + 4, C_SUB, false);
+            }
             g.text(font, roomState(room), x + 132, ry + 4, room.state() == PvpWindow.RoomEntry.GATHERING ? C_SUB : C_OK, false);
 
             int[] b = roomButton(row);
@@ -343,30 +353,36 @@ public final class PvpScreen extends Screen {
         };
     }
 
-    /** 난투 방 만들기 — 끝나면 돌아갈 곳 · 인원. */
+    /** 난투 방 만들기(돌아갈 곳 · 인원) · 참가(돌아갈 곳만). 문구는 10-15 사용자가 고친 그대로. */
     private void drawCreate(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 
         g.fill(left + 1, top + 1, left + W - 1, top + H - 1, 0x80000000);
         int[] box = createBox();
         box(g, box[0], box[1], box[2], box[3], 3, C_PANEL, C_OUTLINE);
-        g.text(font, "난투 방 만들기", box[0] + 10, box[1] + 9, C_TEXT, false);
+        boolean create = joining == 0;
+        g.text(font, create ? "난투 방 만들기" : fit(font, joiningOwner + "의 방 참가", box[2] - 20), box[0] + 10, box[1] + 9,
+                C_TEXT, false);
 
         g.text(font, "끝나면", box[0] + 10, box[1] + 29, C_SUB, false);
         String[] returns = {"스폰으로", "시작 직전 자리로"};
         for (int i = 0; i < 2; i++) {
             pill(g, createOption(0, i), returns[i], createToSpawn == (i == 0), mouseX, mouseY);
         }
-        g.text(font, "인원", box[0] + 10, box[1] + 53, C_SUB, false);
-        int[] sizes = {2, 4, 8};
-        for (int i = 0; i < sizes.length; i++) {
-            pill(g, createOption(1, i), sizes[i] + "명", createSize == sizes[i], mouseX, mouseY);
+        int line = box[1] + 50;
+        if (create) {
+            g.text(font, "인원", box[0] + 10, box[1] + 49, C_SUB, false);
+            for (int i = 0; i < SIZES.length; i++) {
+                pill(g, createOption(1, i), SIZES[i] + "명", createSize == SIZES[i], mouseX, mouseY);
+            }
+            line = box[1] + 66;
         }
-        g.text(font, "2명 이상 모이면 10초 뒤 시작 · 꽉 차면 바로", box[0] + 10, box[1] + 74, C_SUB, false);
-        g.text(font, createToSpawn ? "쓰러지거나 끝나면 스폰으로 돌아가요" : "쓰러지거나 끝나면 시작 직전 자리로 돌아가요",
-                box[0] + 10, box[1] + 86, C_GOOD, false);
+        g.text(font, "2명 이상 모이면 10초 뒤 시작", box[0] + 10, line, C_SUB, false);
+        g.text(font, createToSpawn ? "끝나면 스폰으로 돌아가요" : "끝나면 시작 직전 자리로 돌아가요", box[0] + 10, line + 12,
+                C_GOOD, false);
 
         int[] ok = createConfirm(0);
-        drawButton(g, font, ok[0], ok[1], ok[2], ok[3], "만들기", BUTTON_ON, inside(mouseX, mouseY, ok[0], ok[1], ok[2], ok[3]));
+        drawButton(g, font, ok[0], ok[1], ok[2], ok[3], create ? "만들기" : "참가", BUTTON_ON,
+                inside(mouseX, mouseY, ok[0], ok[1], ok[2], ok[3]));
         drawPlain(g, createConfirm(1), "취소", C_TEXT, mouseX, mouseY);
     }
 
@@ -517,10 +533,12 @@ public final class PvpScreen extends Screen {
                 PvpWindow.RoomEntry room = rooms.get(row);
                 int ry = roomY() + (row - roomScroll) * ROOM_H;
                 if (inside(mouseX, mouseY, ffaX(), ry, ffaW() - 48, ROOM_H - 1)) {
-                    g.setComponentTooltipForNextFrame(font, List.of(Component.literal(room.owner() + "의 방")
-                                    .withStyle(ChatFormatting.YELLOW),
-                            gray(room.size() + "명 / " + room.capacity() + "명까지"),
-                            gray("끝나면 " + (room.toSpawn() ? "스폰으로" : "시작 직전 자리로") + " 돌아가요")), mouseX, mouseY);
+                    List<Component> lines = new ArrayList<>(List.of(Component.literal(room.owner() + "의 방")
+                            .withStyle(ChatFormatting.YELLOW), gray(room.size() + "명 / " + room.capacity() + "명까지")));
+                    if (room.mine()) {
+                        lines.add(gray("끝나면 " + (room.toSpawn() ? "스폰으로" : "시작 직전 자리로") + " 돌아가요"));
+                    }
+                    g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
                     return;
                 }
             }
@@ -557,7 +575,7 @@ public final class PvpScreen extends Screen {
         double mx = event.x();
         double my = event.y();
 
-        if (creating) {
+        if (creating || joining != 0) {
             for (int i = 0; i < 2; i++) {
                 int[] b = createOption(0, i);
                 if (inside(mx, my, b[0], b[1], b[2], b[3])) {
@@ -565,22 +583,29 @@ public final class PvpScreen extends Screen {
                     click();
                 }
             }
-            int[] sizes = {2, 4, 8};
-            for (int i = 0; i < sizes.length; i++) {
-                int[] b = createOption(1, i);
-                if (inside(mx, my, b[0], b[1], b[2], b[3])) {
-                    createSize = sizes[i];
-                    click();
+            if (creating) {
+                for (int i = 0; i < SIZES.length; i++) {
+                    int[] b = createOption(1, i);
+                    if (inside(mx, my, b[0], b[1], b[2], b[3])) {
+                        createSize = SIZES[i];
+                        click();
+                    }
                 }
             }
             int[] ok = createConfirm(0);
             int[] no = createConfirm(1);
             if (inside(mx, my, ok[0], ok[1], ok[2], ok[3])) {
-                send(new PvpWindow.Action(session, PvpWindow.Action.CREATE, "", createSize * 10 + (createToSpawn ? 1 : 0)));
+                if (creating) {
+                    send(new PvpWindow.Action(session, PvpWindow.Action.CREATE, "", createSize * 10 + (createToSpawn ? 1 : 0)));
+                } else {
+                    send(new PvpWindow.Action(session, PvpWindow.Action.JOIN, "", joining * 10 + (createToSpawn ? 1 : 0)));
+                }
                 creating = false;
+                joining = 0;
                 click();
             } else if (inside(mx, my, no[0], no[1], no[2], no[3])) {
                 creating = false;
+                joining = 0;
                 click();
             }
             return true;
@@ -619,7 +644,9 @@ public final class PvpScreen extends Screen {
                             send(new PvpWindow.Action(session, PvpWindow.Action.LEAVE, "", 0));
                             click();
                         } else if (!busy && room.size() < room.capacity()) {
-                            send(new PvpWindow.Action(session, PvpWindow.Action.JOIN, "", room.id()));
+                            // 참가하는 사람도 끝나면 돌아갈 곳을 고른다(10-15)
+                            joining = room.id();
+                            joiningOwner = room.owner();
                             click();
                         }
                         return true;
@@ -682,7 +709,7 @@ public final class PvpScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (tab == TAB_DUEL) {
             scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.signum(scrollY)));
-        } else if (tab == TAB_FFA && !creating) {
+        } else if (tab == TAB_FFA && !creating && joining == 0) {
             roomScroll = Math.max(0, Math.min(Math.max(0, state.rooms().size() - ROOM_ROWS),
                     roomScroll - (int) Math.signum(scrollY)));
         }
@@ -692,8 +719,9 @@ public final class PvpScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         // 만들기 창이 떠 있으면 Esc 는 그 창만 닫는다
-        if (creating && event.key() == 256) {
+        if ((creating || joining != 0) && event.key() == 256) {
             creating = false;
+            joining = 0;
             return true;
         }
         if (minecraft.options.keyInventory.matches(event)) {
