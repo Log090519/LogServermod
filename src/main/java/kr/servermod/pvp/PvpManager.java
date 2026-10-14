@@ -130,7 +130,8 @@ public final class PvpManager {
     private final Map<String, Integer> pairRewards = new HashMap<>();
     private final List<Challenge> challenges = new ArrayList<>();
     private final Duel[] rooms = new Duel[PvpArena.ROOMS];
-    private int nextCorner;
+    /** 난투 방 · 경기(10-14 "방을 만들어 두고 사람이 들어오면 자동으로 시작"). */
+    private final FfaRooms ffa = new FfaRooms(this);
     private int ticks;
 
     public PvpManager(Database database, NameStyleManager nameStyles) {
@@ -140,6 +141,10 @@ public final class PvpManager {
 
     public void setAnchor(Supplier<NpcPosition> anchor) {
         this.anchor = anchor;
+    }
+
+    public FfaRooms ffa() {
+        return ffa;
     }
 
     // =========================
@@ -243,6 +248,9 @@ public final class PvpManager {
 
     /** 서버가 꺼질 때 — 진행 중인 결투는 무승부로 끝내 맡긴 인벤토리를 돌려준다. DB 를 닫기 전에 부를 것. */
     public void onStopping() {
+        if (server != null) {
+            ffa.stop(server);
+        }
         for (Duel duel : rooms) {
             if (duel != null) {
                 finish(duel, null, "서버가 꺼져 결투가 무승부로 끝났어요", false);
@@ -306,7 +314,10 @@ public final class PvpManager {
             return ok;
         }
 
-        if (PvpArena.inFfa(a.level(), a.position()) && PvpArena.inFfa(b.level(), b.position())) {
+        // 난투장 — 같은 경기에 남아 있는 두 사람이 시작 신호 뒤일 때만
+        FfaRooms.Match match = ffa.match();
+        if (match != null && match.alive(a.getUUID()) && match.alive(b.getUUID()) && match.fighting(now)
+                && PvpArena.inFfa(a.level(), a.position()) && PvpArena.inFfa(b.level(), b.position())) {
             fought(a, b, now);
             return true;
         }
@@ -364,9 +375,16 @@ public final class PvpManager {
         victim.clearFire();
         victim.removeAllEffects();
         before.apply(victim);
+
+        // 경기 중이 아니면(관리자가 들어와 보다가 떨어짐 등) 돌려보내기만
+        if (!ffa.inMatch(victim.getUUID())) {
+            sendBack(victim);
+            return true;
+        }
+
         record(victim.getUUID(), victim.getName().getString(), 0, 0, 1, 0, 0);
 
-        if (killer != null) {
+        if (killer != null && ffa.inMatch(killer.getUUID())) {
             String key = killer.getUUID() + "|" + victim.getUUID();
             long now = now();
             Long last = killRewards.get(key);
@@ -385,7 +403,7 @@ public final class PvpManager {
         victim.sendSystemMessage(prefix("난투장").append(Component.literal(
                 (killer == null ? "쓰러졌어요." : killer.getName().getString() + "님에게 쓰러졌어요.") + " 대결장 밖으로 나왔어요")
                 .withStyle(ChatFormatting.WHITE)));
-        sendBack(victim);
+        ffa.knockedOut(victim);
         return true;
     }
 
@@ -393,44 +411,15 @@ public final class PvpManager {
     // 난투장
     // =========================
 
-    public enum EnterResult { ENTERED, IN_DUEL, NO_WORLD }
-
-    public EnterResult enterFfa(ServerPlayer player) {
-
-        ServerLevel level = level();
-
-        if (level == null) {
-            return EnterResult.NO_WORLD;
-        }
-        if (duelOf(player.getUUID()) != null) {
-            return EnterResult.IN_DUEL;
-        }
-
-        if (!PvpArena.inWorld(player.level())) {
-            remember(player);
-        }
-        entered.put(player.getUUID(), Vitals.of(player));
-        exitTicks.remove(player.getUUID());
-
-        int corner = nextCorner++ & 3;
-        teleport(player, level, PvpArena.ffaSpawn(corner), PvpArena.ffaSpawnYaw(corner));
-        player.sendSystemMessage(prefix("난투장").append(Component.literal("들어왔어요. 여기선 서로 때릴 수 있어요 — 쓰러져도 아무것도 "
-                + "안 잃어요. 나갈 땐 귀퉁이 금 블록 위에 3초 서 있으세요").withStyle(ChatFormatting.WHITE)));
-        return EnterResult.ENTERED;
+    /** 난투 경기에 남아 있는 사람 수(경기가 없으면 0). */
+    public int ffaCount() {
+        return ffa.match() == null ? 0 : ffa.match().aliveCount();
     }
 
-    /** 난투장에 있는 사람 수. */
-    public int ffaCount() {
-        if (server == null) {
-            return 0;
-        }
-        int count = 0;
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (PvpArena.inFfa(player.level(), player.position())) {
-                count++;
-            }
-        }
-        return count;
+    /** 들어올 때 체력 · 배고픔을 적어 둔다 — 쓰러지면 이걸로 되돌린다(난투 시작 때). */
+    void entered(ServerPlayer player) {
+        entered.put(player.getUUID(), Vitals.of(player));
+        exitTicks.remove(player.getUUID());
     }
 
     /** 금 블록 위에서 3초 — 싸운 지 5초가 안 지났으면 기다린다. */
@@ -456,8 +445,12 @@ public final class PvpManager {
             int stood = exitTicks.merge(id, 5, Integer::sum);
             if (stood >= EXIT_TICKS) {
                 exitTicks.remove(id);
-                player.sendSystemMessage(prefix("난투장").append(Component.literal("나왔어요").withStyle(ChatFormatting.WHITE)));
-                sendBack(player);
+                if (ffa.inMatch(id)) {
+                    ffa.forfeit(player);
+                } else {
+                    player.sendSystemMessage(prefix("난투장").append(Component.literal("나왔어요").withStyle(ChatFormatting.WHITE)));
+                    sendBack(player);
+                }
             }
         }
     }
@@ -479,10 +472,10 @@ public final class PvpManager {
         if (from == to) {
             return ChallengeResult.SELF;
         }
-        if (duelOf(from.getUUID()) != null) {
+        if (duelOf(from.getUUID()) != null || ffa.inMatch(from.getUUID())) {
             return ChallengeResult.BUSY;
         }
-        if (duelOf(to.getUUID()) != null) {
+        if (duelOf(to.getUUID()) != null || ffa.inMatch(to.getUUID())) {
             return ChallengeResult.THEY_BUSY;
         }
 
@@ -531,7 +524,7 @@ public final class PvpManager {
         if (level == null) {
             return AcceptResult.NO_WORLD;
         }
-        if (duelOf(to.getUUID()) != null || duelOf(from) != null) {
+        if (duelOf(to.getUUID()) != null || duelOf(from) != null || ffa.inMatch(to.getUUID()) || ffa.inMatch(from)) {
             return AcceptResult.BUSY;
         }
 
@@ -634,6 +627,8 @@ public final class PvpManager {
                 remember(player);
             }
             duel.vitals.put(player.getUUID(), Vitals.of(player));
+            // 기다리던 난투 방에서는 빠진다
+            ffa.forget(player.getUUID());
 
             if (mode == MODE_KIT) {
                 stash(player);
@@ -972,8 +967,12 @@ public final class PvpManager {
 
     /** 들어오기 전 자리를 적는다(시험은 대결장 월드 안 빈 하늘을 "밖"으로 쓰려고 직접 부른다). */
     public void remember(ServerPlayer player) {
+        remember(player, new Spot(player.level().dimension(), player.position(), player.getYRot()));
+    }
 
-        Spot spot = new Spot(player.level().dimension(), player.position(), player.getYRot());
+    /** 끝나면 돌아갈 곳을 정해 적는다(난투 방 "스폰으로"). */
+    void remember(ServerPlayer player, Spot spot) {
+
         returns.put(player.getUUID(), spot);
 
         try (PreparedStatement statement = database.getConnection().prepareStatement(
@@ -1072,6 +1071,7 @@ public final class PvpManager {
 
         UUID id = player.getUUID();
         challenges.removeIf(each -> each.from().equals(id) || each.to().equals(id));
+        ffa.forget(id);
         Duel duel = duelOf(id);
 
         if (duel != null) {
@@ -1130,6 +1130,7 @@ public final class PvpManager {
 
         ticks++;
         tickDuels();
+        ffa.tick(server, now());
 
         if (ticks % 5 == 0) {
             checkExits();
@@ -1253,12 +1254,12 @@ public final class PvpManager {
                 .withHoverEvent(new HoverEvent.ShowText(Component.literal(hover))));
     }
 
-    private static void title(ServerPlayer player, Component text) {
+    static void title(ServerPlayer player, Component text) {
         player.connection.send(new ClientboundSetTitlesAnimationPacket(0, 16, 4));
         player.connection.send(new ClientboundSetTitleTextPacket(text));
     }
 
-    private static void teleport(ServerPlayer player, ServerLevel level, Vec3 pos, float yaw) {
+    static void teleport(ServerPlayer player, ServerLevel level, Vec3 pos, float yaw) {
         player.teleport(new TeleportTransition(level, pos, Vec3.ZERO, yaw, 0.0F, TeleportTransition.DO_NOTHING));
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.6F, 1.2F);

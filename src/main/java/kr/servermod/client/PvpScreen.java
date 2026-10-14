@@ -29,12 +29,13 @@ import static kr.servermod.client.LeafUi.*;
  *   [ 방금 누른 결과 한 줄                                          ]
  * </pre>
  *
- * <p>규칙은 서버가 정한다({@link PvpManager}) — 창은 보여 주고 누른 것만 보낸다. 들어가기 · 수락으로 대결장에 가면 서버가
+ * <p>난투장은 방(10-14 사용자 — 방을 만들어 두고 사람이 들어오면 자동으로 시작, 만들 때 끝나면 스폰으로 / 시작 직전 자리로를
+ * 고른다). 규칙은 서버가 정한다({@link PvpManager}) — 창은 보여 주고 누른 것만 보낸다. 들어가기 · 수락으로 대결장에 가면 서버가
  * 데려가고 창은 닫힌다. 모양 확인은 {@link DevPreview} 의 {@code pvp}, 진짜 접속은 {@code pvplive}.
  */
 public final class PvpScreen extends Screen {
 
-    private static final int W = 320;
+    private static final int W = 340;
     private static final int H = 214;
     private static final int HEADER = 24;
     private static final int PAD = 7;
@@ -53,6 +54,14 @@ public final class PvpScreen extends Screen {
     private int session;
     private int tab = TAB_FFA;
     private int scroll;
+    private int roomScroll;
+    /** 받은 때 — 방 시작까지 남은 초를 여기서부터 센다. */
+    private long receivedAt;
+
+    /** 난투 방 만들기 창이 떠 있는지 · 고른 것(10-14 사용자: 스폰으로 / 시작 직전 자리로). */
+    private boolean creating;
+    private boolean createToSpawn = true;
+    private int createSize = 4;
 
     private int left;
     private int top;
@@ -84,6 +93,8 @@ public final class PvpScreen extends Screen {
     private void apply(PvpWindow.Payload payload) {
         state = payload;
         session = payload.session();
+        receivedAt = System.currentTimeMillis();
+        roomScroll = Math.min(roomScroll, Math.max(0, payload.rooms().size() - ROOM_ROWS));
     }
 
     @Override
@@ -104,8 +115,63 @@ public final class PvpScreen extends Screen {
         return top + HEADER + 24;
     }
 
-    private int[] enterButton() {
-        return new int[]{left + PAD + 108, bodyY() + 96, 110, 16};
+    // ---- 난투장 탭 ----
+
+    private static final int ROOM_ROWS = 3;
+    private static final int ROOM_H = 17;
+
+    private int ffaX() {
+        return left + PAD + 100;
+    }
+
+    private int ffaW() {
+        return W - PAD * 2 - 100;
+    }
+
+    private int roomY() {
+        return bodyY() + 70;
+    }
+
+    /** 방 줄의 단추(참가 · 나가기). 안 보이는 줄이면 null. */
+    private int[] roomButton(int row) {
+        int shown = row - roomScroll;
+        if (shown < 0 || shown >= ROOM_ROWS) {
+            return null;
+        }
+        return new int[]{ffaX() + ffaW() - 44, roomY() + shown * ROOM_H + 2, 40, 12};
+    }
+
+    /** 방 만들기 · 방 나가기. */
+    private int[] createButton() {
+        return new int[]{ffaX(), bodyY() + 124, 100, 14};
+    }
+
+    private int[] createBox() {
+        return new int[]{left + (W - 240) / 2, top + (H - 124) / 2, 240, 124};
+    }
+
+    /** 만들기 창의 고르기 — kind 0 돌아갈 곳(0 스폰 · 1 시작 직전 자리), 1 인원(2 · 4 · 8). */
+    private int[] createOption(int kind, int index) {
+        int[] box = createBox();
+        if (kind == 0) {
+            return new int[]{box[0] + 70 + index * 82, box[1] + 26, 78, 13};
+        }
+        return new int[]{box[0] + 70 + index * 52, box[1] + 50, 48, 13};
+    }
+
+    /** 만들기 창 단추 — 0 만들기 · 1 취소. */
+    private int[] createConfirm(int index) {
+        int[] box = createBox();
+        return new int[]{box[0] + 14 + index * 110, box[1] + box[3] - 22, 102, 14};
+    }
+
+    private boolean inRoom() {
+        for (PvpWindow.RoomEntry room : state.rooms()) {
+            if (room.mine()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private int[] modeButton(int index) {
@@ -187,7 +253,11 @@ public final class PvpScreen extends Screen {
                     state.good() ? C_GOOD : C_BAD, false);
         }
 
-        tooltips(g, mouseX, mouseY);
+        if (creating) {
+            drawCreate(g, mouseX, mouseY);
+        } else {
+            tooltips(g, mouseX, mouseY);
+        }
     }
 
     private int incomingCount() {
@@ -203,25 +273,107 @@ public final class PvpScreen extends Screen {
     private void drawFfa(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 
         int y = bodyY();
-        box(g, left + PAD, y, 100, 118, 3, C_CARD, C_CARD_EDGE);
-        drawBig(g, new ItemStack(Items.IRON_SWORD), left + PAD + 34, y + 14);
-        centered(g, font, "난투장", left + PAD + 50, y + 56, C_TEXT);
-        centered(g, font, "지금 " + state.ffaCount() + "명", left + PAD + 50, y + 70,
-                state.ffaCount() > 0 ? C_GOOD : C_SUB);
-        centered(g, font, "K " + state.kills(), left + PAD + 50, y + 90, C_SUB);
-        centered(g, font, "D " + state.deaths(), left + PAD + 50, y + 102, C_SUB);
+        box(g, left + PAD, y, 92, 138, 3, C_CARD, C_CARD_EDGE);
+        drawBig(g, new ItemStack(Items.IRON_SWORD), left + PAD + 30, y + 12);
+        centered(g, font, "난투장", left + PAD + 46, y + 52, C_TEXT);
+        boolean playing = !state.matchOwner().isEmpty();
+        centered(g, font, playing ? "경기 중" : "비어 있음", left + PAD + 46, y + 66, playing ? C_OK : C_SUB);
+        if (playing) {
+            centered(g, font, state.ffaCount() + "명 남음", left + PAD + 46, y + 78, C_SUB);
+        }
+        centered(g, font, "K " + state.kills(), left + PAD + 46, y + 104, C_SUB);
+        centered(g, font, "D " + state.deaths(), left + PAD + 46, y + 116, C_SUB);
 
         // 문구는 10-14 사용자가 고친 그대로
-        int x = left + PAD + 108;
-        g.text(font, "자유 난투", x, y + 4, C_TEXT, false);
-        g.text(font, "내 장비 그대로 들어가요", x, y + 18, C_SUB, false);
-        g.text(font, "쓰러져도 아이템 · 경험치를 안 잃어요", x, y + 30, C_GOOD, false);
-        g.text(font, "쓰러뜨리면 PVP 코인 +" + PvpManager.FFA_KILL, x, y + 46, C_OK, false);
-        g.text(font, "10분마다 코인 지급", x, y + 58, C_SUB, false);
+        int x = ffaX();
+        g.text(font, "자유 난투", x, y + 2, C_TEXT, false);
+        g.text(font, "내 장비 그대로 들어가요", x, y + 13, C_SUB, false);
+        g.text(font, "쓰러져도 아이템 · 경험치를 안 잃어요", x, y + 24, C_GOOD, false);
+        g.text(font, "쓰러뜨리면 PVP 코인 +" + PvpManager.FFA_KILL, x, y + 35, C_OK, false);
+        g.text(font, "10분마다 코인 지급", x, y + 46, C_SUB, false);
 
-        int[] b = enterButton();
-        drawButton(g, font, b[0], b[1], b[2], b[3], state.inDuel() ? "결투 중" : "들어가기",
-                state.inDuel() ? BUTTON_OFF : BUTTON_ON, inside(mouseX, mouseY, b[0], b[1], b[2], b[3]));
+        // 방 — 먼저 만든 방부터
+        g.text(font, "방", x, y + 59, C_TEXT, false);
+        String rule = "2명 이상 모이면 10초 뒤 시작";
+        g.text(font, rule, x + ffaW() - font.width(rule), y + 59, C_SUB, false);
+
+        List<PvpWindow.RoomEntry> rooms = state.rooms();
+        if (rooms.isEmpty()) {
+            centered(g, font, "아직 방이 없어요 — 방을 만들어 보세요", x + ffaW() / 2, roomY() + 20, C_SUB);
+        }
+        for (int row = roomScroll; row < Math.min(rooms.size(), roomScroll + ROOM_ROWS); row++) {
+
+            PvpWindow.RoomEntry room = rooms.get(row);
+            int ry = roomY() + (row - roomScroll) * ROOM_H;
+            box(g, x, ry, ffaW(), ROOM_H - 1, 2, room.mine() ? 0xFFFFF4D6 : C_CARD, room.mine() ? 0xFFE0B860 : C_CARD_EDGE);
+            g.text(font, fit(font, room.owner() + "의 방", 62), x + 4, ry + 4, C_TEXT, false);
+            g.text(font, room.size() + "/" + room.capacity(), x + 72, ry + 4, C_TEXT, false);
+            g.text(font, room.toSpawn() ? "스폰" : "제자리", x + 96, ry + 4, C_SUB, false);
+            g.text(font, roomState(room), x + 132, ry + 4, room.state() == PvpWindow.RoomEntry.GATHERING ? C_SUB : C_OK, false);
+
+            int[] b = roomButton(row);
+            if (room.mine()) {
+                drawPlain(g, b, "나가기", C_BAD, mouseX, mouseY);
+            } else {
+                boolean can = !state.inDuel() && !state.inMatch() && room.size() < room.capacity();
+                drawButton(g, font, b[0], b[1], b[2], b[3], "참가", can ? BUTTON_ON : BUTTON_OFF,
+                        inside(mouseX, mouseY, b[0], b[1], b[2], b[3]));
+            }
+        }
+        if (rooms.size() > ROOM_ROWS) {
+            String more = (roomScroll + 1) + "~" + Math.min(rooms.size(), roomScroll + ROOM_ROWS) + " / " + rooms.size();
+            g.text(font, more, x + ffaW() - font.width(more), bodyY() + 127, C_SUB, false);
+        }
+
+        int[] c = createButton();
+        boolean busy = state.inDuel() || state.inMatch();
+        drawButton(g, font, c[0], c[1], c[2], c[3], inRoom() ? "방 나가기" : "방 만들기", busy ? BUTTON_OFF : BUTTON_ON,
+                inside(mouseX, mouseY, c[0], c[1], c[2], c[3]));
+    }
+
+    /** 방 상태 — 모이는 중 · N초 뒤 시작 · 차례 기다림. */
+    private String roomState(PvpWindow.RoomEntry room) {
+        return switch (room.state()) {
+            case PvpWindow.RoomEntry.COUNTDOWN -> {
+                long left = Math.max(0, room.msLeft() - (System.currentTimeMillis() - receivedAt));
+                yield Math.max(1, (left + 999) / 1000) + "초 뒤 시작";
+            }
+            case PvpWindow.RoomEntry.QUEUED -> "차례 기다림";
+            default -> "모이는 중";
+        };
+    }
+
+    /** 난투 방 만들기 — 끝나면 돌아갈 곳 · 인원. */
+    private void drawCreate(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+
+        g.fill(left + 1, top + 1, left + W - 1, top + H - 1, 0x80000000);
+        int[] box = createBox();
+        box(g, box[0], box[1], box[2], box[3], 3, C_PANEL, C_OUTLINE);
+        g.text(font, "난투 방 만들기", box[0] + 10, box[1] + 9, C_TEXT, false);
+
+        g.text(font, "끝나면", box[0] + 10, box[1] + 29, C_SUB, false);
+        String[] returns = {"스폰으로", "시작 직전 자리로"};
+        for (int i = 0; i < 2; i++) {
+            pill(g, createOption(0, i), returns[i], createToSpawn == (i == 0), mouseX, mouseY);
+        }
+        g.text(font, "인원", box[0] + 10, box[1] + 53, C_SUB, false);
+        int[] sizes = {2, 4, 8};
+        for (int i = 0; i < sizes.length; i++) {
+            pill(g, createOption(1, i), sizes[i] + "명", createSize == sizes[i], mouseX, mouseY);
+        }
+        g.text(font, "2명 이상 모이면 10초 뒤 시작 · 꽉 차면 바로", box[0] + 10, box[1] + 74, C_SUB, false);
+        g.text(font, createToSpawn ? "쓰러지거나 끝나면 스폰으로 돌아가요" : "쓰러지거나 끝나면 시작 직전 자리로 돌아가요",
+                box[0] + 10, box[1] + 86, C_GOOD, false);
+
+        int[] ok = createConfirm(0);
+        drawButton(g, font, ok[0], ok[1], ok[2], ok[3], "만들기", BUTTON_ON, inside(mouseX, mouseY, ok[0], ok[1], ok[2], ok[3]));
+        drawPlain(g, createConfirm(1), "취소", C_TEXT, mouseX, mouseY);
+    }
+
+    private void pill(GuiGraphicsExtractor g, int[] b, String label, boolean on, int mouseX, int mouseY) {
+        box(g, b[0], b[1], b[2], b[3], 2, on ? C_BUTTON : inside(mouseX, mouseY, b[0], b[1], b[2], b[3]) ? C_TAB_HOVER : C_TAB,
+                on ? C_BUTTON_EDGE : C_CARD_EDGE);
+        centered(g, font, label, b[0] + b[2] / 2, b[1] + 3, on ? C_WHITE : C_TEXT);
     }
 
     private void drawDuel(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -359,11 +511,23 @@ public final class PvpScreen extends Screen {
             }
         }
 
-        if (tab == TAB_FFA && state.inDuel()) {
-            int[] b = enterButton();
-            if (inside(mouseX, mouseY, b[0], b[1], b[2], b[3])) {
-                g.setTooltipForNextFrame(font, Component.literal("결투가 끝나면 들어갈 수 있어요").withStyle(ChatFormatting.RED),
-                        mouseX, mouseY);
+        if (tab == TAB_FFA) {
+            List<PvpWindow.RoomEntry> rooms = state.rooms();
+            for (int row = roomScroll; row < Math.min(rooms.size(), roomScroll + ROOM_ROWS); row++) {
+                PvpWindow.RoomEntry room = rooms.get(row);
+                int ry = roomY() + (row - roomScroll) * ROOM_H;
+                if (inside(mouseX, mouseY, ffaX(), ry, ffaW() - 48, ROOM_H - 1)) {
+                    g.setComponentTooltipForNextFrame(font, List.of(Component.literal(room.owner() + "의 방")
+                                    .withStyle(ChatFormatting.YELLOW),
+                            gray(room.size() + "명 / " + room.capacity() + "명까지"),
+                            gray("끝나면 " + (room.toSpawn() ? "스폰으로" : "시작 직전 자리로") + " 돌아가요")), mouseX, mouseY);
+                    return;
+                }
+            }
+            int[] c = createButton();
+            if ((state.inDuel() || state.inMatch()) && inside(mouseX, mouseY, c[0], c[1], c[2], c[3])) {
+                g.setTooltipForNextFrame(font, Component.literal(state.inDuel() ? "결투가 끝나면 할 수 있어요"
+                        : "난투가 끝나면 할 수 있어요").withStyle(ChatFormatting.RED), mouseX, mouseY);
             }
         }
 
@@ -393,6 +557,35 @@ public final class PvpScreen extends Screen {
         double mx = event.x();
         double my = event.y();
 
+        if (creating) {
+            for (int i = 0; i < 2; i++) {
+                int[] b = createOption(0, i);
+                if (inside(mx, my, b[0], b[1], b[2], b[3])) {
+                    createToSpawn = i == 0;
+                    click();
+                }
+            }
+            int[] sizes = {2, 4, 8};
+            for (int i = 0; i < sizes.length; i++) {
+                int[] b = createOption(1, i);
+                if (inside(mx, my, b[0], b[1], b[2], b[3])) {
+                    createSize = sizes[i];
+                    click();
+                }
+            }
+            int[] ok = createConfirm(0);
+            int[] no = createConfirm(1);
+            if (inside(mx, my, ok[0], ok[1], ok[2], ok[3])) {
+                send(new PvpWindow.Action(session, PvpWindow.Action.CREATE, "", createSize * 10 + (createToSpawn ? 1 : 0)));
+                creating = false;
+                click();
+            } else if (inside(mx, my, no[0], no[1], no[2], no[3])) {
+                creating = false;
+                click();
+            }
+            return true;
+        }
+
         for (int i = 0; i < 3; i++) {
             int[] t = tab(i);
             if (inside(mx, my, t[0], t[1], t[2], t[3])) {
@@ -406,11 +599,31 @@ public final class PvpScreen extends Screen {
 
         switch (tab) {
             case TAB_FFA -> {
-                int[] b = enterButton();
-                if (inside(mx, my, b[0], b[1], b[2], b[3]) && !state.inDuel()) {
-                    send(new PvpWindow.Action(session, PvpWindow.Action.ENTER, "", 0));
+                boolean busy = state.inDuel() || state.inMatch();
+                int[] c = createButton();
+                if (inside(mx, my, c[0], c[1], c[2], c[3]) && !busy) {
+                    if (inRoom()) {
+                        send(new PvpWindow.Action(session, PvpWindow.Action.LEAVE, "", 0));
+                    } else {
+                        creating = true;
+                    }
                     click();
                     return true;
+                }
+                List<PvpWindow.RoomEntry> rooms = state.rooms();
+                for (int row = roomScroll; row < Math.min(rooms.size(), roomScroll + ROOM_ROWS); row++) {
+                    PvpWindow.RoomEntry room = rooms.get(row);
+                    int[] b = roomButton(row);
+                    if (inside(mx, my, b[0], b[1], b[2], b[3])) {
+                        if (room.mine()) {
+                            send(new PvpWindow.Action(session, PvpWindow.Action.LEAVE, "", 0));
+                            click();
+                        } else if (!busy && room.size() < room.capacity()) {
+                            send(new PvpWindow.Action(session, PvpWindow.Action.JOIN, "", room.id()));
+                            click();
+                        }
+                        return true;
+                    }
                 }
             }
             case TAB_DUEL -> {
@@ -469,12 +682,20 @@ public final class PvpScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (tab == TAB_DUEL) {
             scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.signum(scrollY)));
+        } else if (tab == TAB_FFA && !creating) {
+            roomScroll = Math.max(0, Math.min(Math.max(0, state.rooms().size() - ROOM_ROWS),
+                    roomScroll - (int) Math.signum(scrollY)));
         }
         return true;
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        // 만들기 창이 떠 있으면 Esc 는 그 창만 닫는다
+        if (creating && event.key() == 256) {
+            creating = false;
+            return true;
+        }
         if (minecraft.options.keyInventory.matches(event)) {
             onClose();
             return true;
@@ -505,8 +726,32 @@ public final class PvpScreen extends Screen {
         return middle(tab(index));
     }
 
-    int[] previewEnter() {
-        return middle(enterButton());
+    /** 방 만들기 · 방 나가기. */
+    int[] previewCreate() {
+        return middle(createButton());
+    }
+
+    /** 만들기 창 고르기(kind 0 돌아갈 곳 · 1 인원). */
+    int[] previewCreateOption(int kind, int index) {
+        return middle(createOption(kind, index));
+    }
+
+    /** 만들기 창 단추(0 만들기 · 1 취소). */
+    int[] previewCreateConfirm(int index) {
+        return middle(createConfirm(index));
+    }
+
+    /** 방 번호 {@code id} 줄의 단추(참가 · 나가기). 없으면 창 밖. */
+    int[] previewRoom(int id) {
+        List<PvpWindow.RoomEntry> rooms = state.rooms();
+        for (int row = 0; row < rooms.size(); row++) {
+            if (rooms.get(row).id() == id) {
+                roomScroll = Math.max(0, Math.min(Math.max(0, rooms.size() - ROOM_ROWS), row));
+                int[] b = roomButton(row);
+                return b == null ? new int[]{0, 0} : middle(b);
+            }
+        }
+        return new int[]{0, 0};
     }
 
     int[] previewMode(int index) {

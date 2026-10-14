@@ -7,6 +7,7 @@ import kr.servermod.dev.SelfTest.Report;
 import kr.servermod.name.NameStyleManager;
 import kr.servermod.name.Title;
 import kr.servermod.name.TitleCatalog;
+import kr.servermod.pvp.FfaRooms;
 import kr.servermod.pvp.PvpArena;
 import kr.servermod.pvp.PvpManager;
 import kr.servermod.pvp.PvpWindow;
@@ -75,12 +76,34 @@ final class PvpTest {
             hit(level, a, b, 4);
             report.check("대결장 밖에선 사람끼리 피해가 안 들어감", b.getHealth() == b.getMaxHealth());
 
-            // ---- 난투장 ----
-            report.check("난투장 들어가기 — 둘 다 난투장 안으로",
-                    pvp.enterFfa(a) == PvpManager.EnterResult.ENTERED && pvp.enterFfa(b) == PvpManager.EnterResult.ENTERED
-                            && PvpArena.inFfa(level, a.position()) && PvpArena.inFfa(level, b.position()));
+            // ---- 난투 방(10-14 "방을 만들어 두고 사람이 들어오면 자동으로 시작") ----
+            FfaRooms ffa = pvp.ffa();
+            MinecraftServer server = level.getServer();
+            Bot c3 = bot(level, bots);
+            come(pvp, c3, out.add(2, 0, 0));
+
+            report.check("방 만들기 — 4명 · 끝나면 시작 직전 자리로",
+                    ffa.create(a, 4, false) == FfaRooms.Result.OK && ffa.roomOf(a.getUUID()) != null
+                            && ffa.roomOf(a.getUUID()).capacity() == 4 && !ffa.roomOf(a.getUUID()).toSpawn());
+            int roomId = ffa.roomOf(a.getUUID()).id();
+            report.check("방에 있으면 또 못 만듦 · 없는 인원(3명)은 거절",
+                    ffa.create(a, 4, false) == FfaRooms.Result.IN_ROOM && ffa.create(b, 3, false) == FfaRooms.Result.BAD);
+            pvp.tick();
+            report.check("혼자면 시작 안 함(모이는 중)", ffa.match() == null
+                    && ffa.roomOf(a.getUUID()).msLeft(System.currentTimeMillis()) < 0);
+            report.check("들어가기 → 2명이 되면 10초 세기 시작", ffa.join(b, roomId) == FfaRooms.Result.OK && tickAnd(pvp)
+                    && ffa.match() == null && ffa.roomOf(a.getUUID()).msLeft(System.currentTimeMillis()) > 0);
+            report.check("세 번째도 들어감 · 나갔다 다시 들어오기",
+                    ffa.join(c3, roomId) == FfaRooms.Result.OK && ffa.leave(c3) && ffa.roomOf(c3.getUUID()) == null
+                            && ffa.join(c3, roomId) == FfaRooms.Result.OK && ffa.roomOf(a.getUUID()).size() == 3);
+
+            ffa.startNow(server, roomId);
+            report.check("시작 — 방 사람 셋 다 난투장으로(방은 사라짐)",
+                    ffa.match() != null && ffa.match().aliveCount() == 3 && ffa.rooms().isEmpty()
+                            && PvpArena.inFfa(level, a.position()) && PvpArena.inFfa(level, b.position())
+                            && PvpArena.inFfa(level, c3.position()));
             hit(level, a, b, 4);
-            report.check("난투장 안에선 서로 때릴 수 있음", b.getHealth() == b.getMaxHealth() - 4);
+            report.check("경기 중엔 서로 때릴 수 있음", b.getHealth() == b.getMaxHealth() - 4);
 
             b.getInventory().add(new ItemStack(Items.DIAMOND, 5));
             PvpManager.Stats aBefore = pvp.stats(a.getUUID());
@@ -88,36 +111,85 @@ final class PvpTest {
             b.setHealth(2);
             hit(level, a, b, 10);
             PvpManager.Stats aAfter = pvp.stats(a.getUUID());
-            report.check("쓰러지면 죽지 않고 들어올 때 체력으로 · 대결장 밖으로 · 아이템 그대로",
-                    b.isAlive() && b.getHealth() == b.getMaxHealth() && !PvpArena.inside(level, b.position())
-                            && SelfTest.count(b, Items.DIAMOND) == 5
+            report.check("쓰러지면 죽지 않고 시작 직전 자리로 · 들어올 때 체력 · 아이템 그대로 · 경기에서 빠짐",
+                    b.isAlive() && b.getHealth() == b.getMaxHealth() && b.position().distanceTo(out.add(1, 0, 0)) < 0.01
+                            && SelfTest.count(b, Items.DIAMOND) == 5 && !ffa.inMatch(b.getUUID())
                             && level.getEntitiesOfClass(ItemEntity.class, new AABB(BlockPos.containing(a.position())).inflate(20))
                             .isEmpty());
-            report.check("쓰러뜨린 사람 PVP 코인 +" + PvpManager.FFA_KILL + " · 기록(쓰러뜨림 · 쓰러짐)",
+            report.check("쓰러뜨린 사람 PVP 코인 +" + PvpManager.FFA_KILL + " · 기록(K · D)",
                     aAfter.coins() == aBefore.coins() + PvpManager.FFA_KILL && aAfter.kills() == aBefore.kills() + 1
                             && pvp.stats(b.getUUID()).deaths() == bBefore.deaths() + 1);
 
-            pvp.enterFfa(b);
+            stand(b, PvpArena.ffaSpawn(1));
+            hit(level, b, c3, 4);
+            report.check("경기에서 빠진 사람은 난투장에 있어도 못 때림", c3.getHealth() == c3.getMaxHealth());
+            stand(b, out.add(1, 0, 0));
+
+            c3.setHealth(2);
+            hit(level, a, c3, 10);
+            pvp.tick();
+            report.check("마지막 한 사람 — 이김(+" + FfaRooms.LAST_BONUS + ") · 경기 끝 · 시작 직전 자리로",
+                    ffa.match() == null && pvp.coins(a.getUUID()) == aAfter.coins() + PvpManager.FFA_KILL + FfaRooms.LAST_BONUS
+                            && a.position().distanceTo(out) < 0.01);
+
+            // 스폰으로 돌아가는 방 · 꽉 차면 바로 시작 · 같은 사람 10분 제한
+            ffa.create(a, 2, true);
+            ffa.join(b, ffa.roomOf(a.getUUID()).id());
+            pvp.tick();
+            report.check("2명 방이 꽉 차면 기다리지 않고 바로 시작", ffa.match() != null && ffa.match().aliveCount() == 2);
+            hit(level, a, b, 4);
+            report.check("시작 신호(3초) 전엔 피해가 안 들어감", b.getHealth() == b.getMaxHealth());
+            ffa.skipCountdown();
+            long coins = pvp.coins(a.getUUID());
+            int kills = pvp.stats(a.getUUID()).kills();
+            b.teleports.clear();
             b.setHealth(2);
             hit(level, a, b, 10);
-            report.check("같은 사람을 10분 안에 또 쓰러뜨리면 기록만 오르고 코인은 그대로",
-                    pvp.stats(a.getUUID()).kills() == aBefore.kills() + 2 && pvp.coins(a.getUUID()) == aAfter.coins());
+            var spawn = server.overworld().getRespawnData();
+            report.check("스폰으로 방 — 쓰러지면 본 월드 스폰으로",
+                    !b.teleports.isEmpty() && b.teleports.getLast().newLevel() == server.overworld()
+                            && b.teleports.getLast().position().distanceTo(Vec3.atBottomCenterOf(spawn.pos())) < 0.01);
+            report.check("같은 사람을 10분 안에 또 쓰러뜨리면 K 만 오르고 코인은 그대로(이긴 보너스만)",
+                    pvp.stats(a.getUUID()).kills() == kills + 1 && tickAnd(pvp)
+                            && pvp.coins(a.getUUID()) == coins + FfaRooms.LAST_BONUS);
 
-            // 금 블록 위 3초 — 싸운 지 5초 안이면 못 나감
+            // 금 블록 = 기권 — 싸운 지 5초 안이면 못 나감
+            come(pvp, a, out);
+            come(pvp, b, out.add(1, 0, 0));
+            ffa.create(a, 2, false);
+            ffa.join(b, ffa.roomOf(a.getUUID()).id());
+            pvp.tick();
+            ffa.skipCountdown();
+            hit(level, a, b, 1);
             stand(a, new Vec3(PvpArena.OX + PvpArena.FFA_R + 0.5, PvpArena.FLOOR_Y + 1, PvpArena.OZ - PvpArena.FFA_R + 0.5));
             for (int i = 0; i < PvpManager.EXIT_TICKS + 10; i++) {
                 pvp.tick();
             }
-            report.check("싸운 지 5초 안엔 금 블록에 서 있어도 안 나가짐", PvpArena.inFfa(level, a.position()));
+            report.check("싸운 지 5초 안엔 금 블록에 서 있어도 안 나가짐", PvpArena.inFfa(level, a.position()) && ffa.inMatch(a.getUUID()));
             pvp.resetLimits();
+            coins = pvp.coins(b.getUUID());
             for (int i = 0; i < PvpManager.EXIT_TICKS + 10; i++) {
                 pvp.tick();
             }
-            report.check("금 블록 위 3초 → 들어오기 전 자리로", !PvpArena.inside(level, a.position()));
+            report.check("금 블록 위 3초 → 기권하고 시작 직전 자리로 · 남은 사람이 이김",
+                    a.position().distanceTo(out) < 0.01 && ffa.match() == null
+                            && pvp.coins(b.getUUID()) == coins + FfaRooms.LAST_BONUS);
+
+            // 방장이 나가면 다음 사람이 방장, 다 나가면 방이 없어짐
+            come(pvp, b, out.add(1, 0, 0));
+            ffa.create(a, 8, false);
+            ffa.join(b, ffa.roomOf(a.getUUID()).id());
+            ffa.leave(a);
+            boolean passed = ffa.roomOf(b.getUUID()) != null && ffa.roomOf(b.getUUID()).ownerName().equals(b.getName().getString());
+            ffa.leave(b);
+            report.check("방장이 나가면 다음 사람이 방장 · 다 나가면 방이 없어짐", passed && ffa.rooms().isEmpty());
 
             // ---- 결투(내 장비) ----
             come(pvp, a, out);
             come(pvp, b, out.add(1, 0, 0));
+            // 결투가 끝나면 시작 전 체력으로 돌아가므로 앞 시험에서 맞은 만큼 채워 둔다
+            a.setHealth(a.getMaxHealth());
+            b.setHealth(b.getMaxHealth());
             a.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_SWORD));
             report.check("나 자신에게는 신청 못 함", pvp.challenge(a, a, PvpManager.MODE_OWN) == PvpManager.ChallengeResult.SELF);
             report.check("결투 신청 → 받은 쪽 목록에 (내 장비)",
@@ -226,8 +298,8 @@ final class PvpTest {
                     && pvp.accept(d, c.getUUID()) == PvpManager.AcceptResult.STARTED;
             report.check("결투장 둘이 다 차면 셋째 수락은 \"다 차 있어요\"(신청은 남음)",
                     two && pvp.accept(f, e.getUUID()) == PvpManager.AcceptResult.FULL && pvp.incoming(f.getUUID()).size() == 1);
-            report.check("결투 중엔 난투장도 신청도 안 됨",
-                    pvp.enterFfa(a) == PvpManager.EnterResult.IN_DUEL
+            report.check("결투 중엔 난투 방도 신청도 안 됨",
+                    pvp.ffa().create(a, 4, false) == FfaRooms.Result.IN_DUEL
                             && pvp.challenge(a, e, PvpManager.MODE_OWN) == PvpManager.ChallengeResult.BUSY
                             && pvp.challenge(e, a, PvpManager.MODE_OWN) == PvpManager.ChallengeResult.THEY_BUSY);
             for (PvpManager.Duel each : pvp.duels()) {
@@ -264,14 +336,23 @@ final class PvpTest {
                     payload.shop().size() == PvpManager.SHOP.size() && payload.freeRooms() == PvpArena.ROOMS
                             && payload.equals(PvpWindow.Payload.CODEC.decode(buf))
                             && action.equals(PvpWindow.Action.CODEC.decode(actionBuf)));
-            PvpWindow.handle(a, new PvpWindow.Action(session, PvpWindow.Action.ENTER, "", 0));
-            report.check("창의 들어가기 → 난투장", PvpArena.inFfa(level, a.position()));
+            PvpWindow.handle(a, new PvpWindow.Action(session, PvpWindow.Action.CREATE, "", 2 * 10 + 1));
+            PvpWindow.Payload made = PvpWindow.payload(a, session, false, "", true);
+            report.check("창의 방 만들기(2명 · 스폰으로) → 목록에 내 방",
+                    made.rooms().size() == 1 && made.rooms().getFirst().mine() && made.rooms().getFirst().capacity() == 2
+                            && made.rooms().getFirst().toSpawn());
+            PvpWindow.handle(a, new PvpWindow.Action(session, PvpWindow.Action.LEAVE, "", 0));
+            report.check("창의 방 나가기 → 방이 없어짐", pvp.ffa().rooms().isEmpty());
+            stand(a, PvpArena.ffaSpawn(0));
             pvp.onJoin(a);
-            report.check("난투장에 있다가 다시 접속하면 밖으로", !PvpArena.inside(level, a.position()));
+            report.check("대결장 월드에 있다가 다시 접속하면 밖으로", !PvpArena.inside(level, a.position()));
 
             // ---- 대결장 월드(10-14 따로 된 월드로 옮김) ----
             come(pvp, a, out);
-            pvp.enterFfa(a);
+            come(pvp, b, out.add(1, 0, 0));
+            pvp.ffa().create(a, 2, false);
+            pvp.ffa().join(b, pvp.ffa().roomOf(a.getUUID()).id());
+            pvp.tick();
             stand(a, PvpArena.outside().add(0, -70, 0));
             a.invulnerableTime = 0;
             a.hurtServer(level, level.damageSources().fellOutOfWorld(), 1000);
@@ -323,6 +404,12 @@ final class PvpTest {
         SelfTest.online(bot, true);
         bots.add(bot);
         return bot;
+    }
+
+    /** 틱 한 번 돌리고 true — 확인 식 안에서 쓰려고. */
+    private static boolean tickAnd(PvpManager pvp) {
+        pvp.tick();
+        return true;
     }
 
     /** 대결장 "밖"에서 온 것처럼 — 그 자리에 세우고 들어오기 전 자리로 적는다(가짜 플레이어는 다른 월드로 실제로 안 간다). */
@@ -412,6 +499,12 @@ final class PvpTest {
             if (player.hasDisconnected() || ++state[0] > 480) {
                 SelfTest.online(rival, false);
                 return;
+            }
+
+            // 그 사람이 난투 방을 만들면 상대가 들어간다(2명 방이면 꽉 차 바로 시작)
+            FfaRooms.Room room = pvp.ffa().roomOf(player.getUUID());
+            if (room != null && !room.has(rival.getUUID()) && !pvp.ffa().inMatch(rival.getUUID())) {
+                pvp.ffa().join(rival, room.id());
             }
 
             for (PvpManager.Challenge each : pvp.incoming(rival.getUUID())) {

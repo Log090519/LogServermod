@@ -44,6 +44,21 @@ public final class PvpWindow {
 
     public static void init(PvpManager pvp) {
         manager = pvp;
+        // 난투 방이 바뀌면 창을 연 사람 모두에게 새로(누가 들어오거나 시작하면 바로 보이게)
+        pvp.ffa().onChange(PvpWindow::refreshAll);
+    }
+
+    /** 창을 열어 둔 사람 모두에게 지금 값을 보낸다. */
+    public static void refreshAll() {
+        if (manager == null || manager.level() == null) {
+            return;
+        }
+        for (Map.Entry<UUID, Session> each : Map.copyOf(SESSIONS).entrySet()) {
+            ServerPlayer player = manager.level().getServer().getPlayerList().getPlayer(each.getKey());
+            if (player != null) {
+                send(player, each.getValue().id(), "", true);
+            }
+        }
     }
 
     /** 대결장 관리인을 눌렀을 때. 못 열면 false. */
@@ -97,15 +112,23 @@ public final class PvpWindow {
                 : player.level().getServer().getPlayerList().getPlayerByName(action.name());
 
         switch (action.action()) {
-            case Action.ENTER -> {
-                PvpManager.EnterResult result = manager.enterFfa(player);
-                if (result == PvpManager.EnterResult.ENTERED) {
-                    SESSIONS.remove(uuid);
-                    return;
+            case Action.CREATE -> {
+                // value = 인원 × 10 + (스폰으로 1 · 시작 직전 자리 0)
+                FfaRooms.Result result = manager.ffa().create(player, action.value() / 10, action.value() % 10 == 1);
+                roomNote(player, session.id(), result, "방을 만들었어요 — 2명 이상 모이면 10초 뒤 시작해요");
+            }
+            case Action.JOIN -> {
+                FfaRooms.Result result = manager.ffa().join(player, action.value());
+                roomNote(player, session.id(), result, "방에 들어갔어요 — 시작하면 난투장으로 가요");
+            }
+            case Action.LEAVE -> {
+                boolean left = manager.ffa().leave(player);
+                if (left) {
+                    Sounds.click(player);
+                } else {
+                    Sounds.deny(player);
                 }
-                Sounds.deny(player);
-                send(player, session.id(), result == PvpManager.EnterResult.IN_DUEL ? "결투 중엔 못 들어가요"
-                        : "대결장을 열 수 없어요", false);
+                send(player, session.id(), left ? "방에서 나왔어요" : "들어간 방이 없어요", left);
             }
             case Action.CHALLENGE -> {
                 PvpManager.ChallengeResult result = manager.challenge(player, target, action.value());
@@ -171,6 +194,25 @@ public final class PvpWindow {
             }
             default -> Sounds.deny(player);
         }
+    }
+
+    private static void roomNote(ServerPlayer player, int session, FfaRooms.Result result, String ok) {
+        if (result == FfaRooms.Result.OK) {
+            Sounds.click(player);
+        } else {
+            Sounds.deny(player);
+        }
+        send(player, session, switch (result) {
+            case OK -> ok;
+            case IN_ROOM -> "이미 방에 있어요";
+            case IN_DUEL -> "결투 중엔 못 해요";
+            case IN_MATCH -> "난투 중엔 못 해요";
+            case NO_ROOM -> "그 방이 없어졌어요";
+            case FULL -> "방이 꽉 찼어요";
+            case STARTED -> "이미 시작한 방이에요";
+            case BAD -> "만들 수 없어요";
+            case NO_WORLD -> "대결장을 열 수 없어요";
+        }, result == FfaRooms.Result.OK);
     }
 
     static String acceptNote(PvpManager.AcceptResult result) {
@@ -242,9 +284,21 @@ public final class PvpWindow {
             shop.add(new Offer(offer.title().id(), offer.price(), manager.owns(player, offer.title())));
         }
 
+        // 난투 방 — 먼저 만든 방부터. 시작 준비가 됐는데 경기 중이면 "차례 기다림"
+        long now = System.currentTimeMillis();
+        FfaRooms.Match match = manager.ffa().match();
+        List<RoomEntry> rooms = new ArrayList<>();
+        for (FfaRooms.Room room : manager.ffa().rooms()) {
+            long left = room.msLeft(now);
+            int state = left < 0 ? RoomEntry.GATHERING : match != null && (left == 0 || room.size() >= room.capacity())
+                    ? RoomEntry.QUEUED : RoomEntry.COUNTDOWN;
+            rooms.add(new RoomEntry(room.id(), room.ownerName(), room.size(), room.capacity(), room.toSpawn(), state,
+                    Math.max(0, left), room.has(me)));
+        }
+
         return new Payload(session, open, stats.coins(), stats.kills(), stats.deaths(), stats.wins(), stats.losses(),
                 manager.ffaCount(), PvpArena.ROOMS - manager.busyRooms(), manager.duelOf(me) != null, players, shop,
-                note, good);
+                rooms, match == null ? "" : match.room().ownerName(), manager.ffa().inMatch(me), note, good);
     }
 
     /** 접속한 사람 한 줄 — 결투 신청 목록. */
@@ -260,12 +314,22 @@ public final class PvpWindow {
     public record Offer(String titleId, int price, boolean owned) {
     }
 
+    /** 난투 방 한 줄 — {@code msLeft} 는 받은 때부터 시작까지(COUNTDOWN 일 때). */
+    public record RoomEntry(int id, String owner, int size, int capacity, boolean toSpawn, int state, long msLeft,
+                            boolean mine) {
+
+        public static final int GATHERING = 0;
+        public static final int COUNTDOWN = 1;
+        public static final int QUEUED = 2;
+    }
+
     /**
      * 서버 → 클라이언트: 대결장 창. {@code open} 이면 새로 열고, 아니면 열려 있는 창의 값만 바꾼다. {@code note} 는 방금 누른
      * 것의 결과 한 줄({@code good} 이면 초록).
      */
     public record Payload(int session, boolean open, long coins, int kills, int deaths, int wins, int losses,
                           int ffaCount, int freeRooms, boolean inDuel, List<Entry> players, List<Offer> shop,
+                          List<RoomEntry> rooms, String matchOwner, boolean inMatch,
                           String note, boolean good) implements CustomPacketPayload {
 
         public static final Type<Payload> TYPE =
@@ -297,6 +361,19 @@ public final class PvpWindow {
                 ByteBufCodecs.VAR_INT.encode(buf, offer.price());
                 ByteBufCodecs.BOOL.encode(buf, offer.owned());
             }
+            ByteBufCodecs.VAR_INT.encode(buf, rooms.size());
+            for (RoomEntry room : rooms) {
+                ByteBufCodecs.VAR_INT.encode(buf, room.id());
+                ByteBufCodecs.STRING_UTF8.encode(buf, room.owner());
+                ByteBufCodecs.VAR_INT.encode(buf, room.size());
+                ByteBufCodecs.VAR_INT.encode(buf, room.capacity());
+                ByteBufCodecs.BOOL.encode(buf, room.toSpawn());
+                ByteBufCodecs.VAR_INT.encode(buf, room.state());
+                ByteBufCodecs.VAR_LONG.encode(buf, room.msLeft());
+                ByteBufCodecs.BOOL.encode(buf, room.mine());
+            }
+            ByteBufCodecs.STRING_UTF8.encode(buf, matchOwner);
+            ByteBufCodecs.BOOL.encode(buf, inMatch);
             ByteBufCodecs.STRING_UTF8.encode(buf, note);
             ByteBufCodecs.BOOL.encode(buf, good);
         }
@@ -324,10 +401,19 @@ public final class PvpWindow {
                 shop.add(new Offer(ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
                         ByteBufCodecs.BOOL.decode(buf)));
             }
+            int roomCount = ByteBufCodecs.VAR_INT.decode(buf);
+            List<RoomEntry> rooms = new ArrayList<>(Math.min(roomCount, 64));
+            for (int i = 0; i < roomCount; i++) {
+                rooms.add(new RoomEntry(ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
+                        ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.BOOL.decode(buf),
+                        ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf), ByteBufCodecs.BOOL.decode(buf)));
+            }
+            String matchOwner = ByteBufCodecs.STRING_UTF8.decode(buf);
+            boolean inMatch = ByteBufCodecs.BOOL.decode(buf);
             String note = ByteBufCodecs.STRING_UTF8.decode(buf);
             boolean good = ByteBufCodecs.BOOL.decode(buf);
             return new Payload(session, open, coins, kills, deaths, wins, losses, ffaCount, freeRooms, inDuel, players,
-                    shop, note, good);
+                    shop, rooms, matchOwner, inMatch, note, good);
         }
 
         @Override
@@ -337,18 +423,20 @@ public final class PvpWindow {
     }
 
     /**
-     * 클라이언트 → 서버: 들어가기 · 결투 신청(이름 · 방식) · 수락 · 거절 · 거두기 · 칭호 사기(순서) · 창 닫음.
+     * 클라이언트 → 서버: 난투 방 만들기(인원 × 10 + 스폰으로 1) · 들어가기(방 번호) · 나가기 · 결투 신청(이름 · 방식) · 수락 · 거절 · 거두기 · 칭호 사기(순서) · 창 닫음.
      * 사람 · 코인 · 자리는 서버가 다시 본다.
      */
     public record Action(int session, int action, String name, int value) implements CustomPacketPayload {
 
-        public static final int ENTER = 0;
+        public static final int CREATE = 0;
         public static final int CHALLENGE = 1;
         public static final int ACCEPT = 2;
         public static final int DECLINE = 3;
         public static final int CANCEL = 4;
         public static final int BUY = 5;
         public static final int CLOSE = 6;
+        public static final int JOIN = 7;
+        public static final int LEAVE = 8;
 
         public static final Type<Action> TYPE =
                 new Type<>(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "pvp_action"));

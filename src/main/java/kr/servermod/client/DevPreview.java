@@ -1514,6 +1514,10 @@ final class DevPreview {
     // 대결장(10-14)
     // =========================
 
+    /** pvplive — 방을 만든 자리(돌아오는지 본다). */
+    private static double liveX;
+    private static double liveZ;
+
     private static double arenaBackX;
     private static double arenaBackY;
     private static double arenaBackZ;
@@ -1525,13 +1529,28 @@ final class DevPreview {
         // 창 — 난투장 · 결투(받은 신청 · 보낸 신청 · 결투 중 · 여럿이라 넘김) · 방식 말풍선 · 상점
         STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "pvp_ffa.png", minecraft -> {
             hover(new int[]{0, 0});
-            minecraft.gui.setScreen(new PvpScreen(samplePvp(46, "")));
-            hover(pvp(minecraft).previewEnter());
+            minecraft.gui.setScreen(new PvpScreen(samplePvp(46, "", false)));
+            hover(pvp(minecraft).previewCreate());
+        }));
+        // 방 만들기 창 — 시작 직전 자리로 · 8명
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_create.png", minecraft -> {
+            PvpScreen screen = pvp(minecraft);
+            pressAt(screen, screen.previewCreate());
+            pressAt(screen, screen.previewCreateOption(0, 1));
+            pressAt(screen, screen.previewCreateOption(1, 2));
+            hover(screen.previewCreateConfirm(0));
+        }));
+        // 내 방(8명 중 2명) — 방 나가기
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_myroom.png", minecraft -> {
+            PvpScreen screen = pvp(minecraft);
+            pressAt(screen, screen.previewCreateConfirm(1));
+            screen.update(samplePvp(46, "방을 만들었어요 — 2명 이상 모이면 10초 뒤 시작해요", true));
+            hover(screen.previewRoom(4));
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_duel.png", minecraft -> {
             PvpScreen screen = pvp(minecraft);
             pressAt(screen, screen.previewTab(1));
-            screen.update(samplePvp(46, "Steve님에게 신청했어요 — 1분 안에 받으면 시작해요"));
+            screen.update(samplePvp(46, "Steve님에게 신청했어요 — 1분 안에 받으면 시작해요", false));
             hover(screen.previewRow("Moonlight99", 1));
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_mode.png", minecraft -> {
@@ -1542,12 +1561,12 @@ final class DevPreview {
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_shop.png", minecraft -> {
             PvpScreen screen = pvp(minecraft);
             pressAt(screen, screen.previewTab(2));
-            screen.update(samplePvp(46, ""));
+            screen.update(samplePvp(46, "", false));
             hover(screen.previewBuy(1));
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_bought.png", minecraft -> {
             PvpScreen screen = pvp(minecraft);
-            screen.update(samplePvp(16, "검투사 칭호를 샀어요 — 상점 이름 꾸미기에서 바꿔 달 수 있어요"));
+            screen.update(samplePvp(16, "검투사 칭호를 샀어요 — 상점 이름 꾸미기에서 바꿔 달 수 있어요", false));
             hover(new int[]{0, 0});
         }));
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
@@ -1639,8 +1658,11 @@ final class DevPreview {
         return (PvpScreen) minecraft.gui.screen();
     }
 
-    /** 대결장 창 예시 — 받은 신청 하나(같은 장비) · 보낸 신청 · 결투 중 · 나머지, 상점은 첫 칭호를 가짐. */
-    private static PvpWindow.Payload samplePvp(long coins, String note) {
+    /**
+     * 대결장 창 예시 — 받은 신청 하나(같은 장비) · 보낸 신청 · 결투 중 · 나머지, 상점은 첫 칭호를 가짐. 난투 방 셋(곧 시작 ·
+     * 모이는 중 · 차례 기다림)과 경기 중(Alex 의 방 3명 남음), {@code myRoom} 이면 내 방(8명 중 2명)이 하나 더.
+     */
+    private static PvpWindow.Payload samplePvp(long coins, String note, boolean myRoom) {
         List<PvpWindow.Entry> players = List.of(
                 new PvpWindow.Entry("Moonlight99", PvpWindow.Entry.INCOMING, PvpManager.MODE_KIT),
                 new PvpWindow.Entry("Steve", PvpWindow.Entry.SENT, PvpManager.MODE_OWN),
@@ -1653,12 +1675,25 @@ final class DevPreview {
             shop.add(new PvpWindow.Offer(PvpManager.SHOP.get(i).title().id(), PvpManager.SHOP.get(i).price(),
                     i == 0 && coins < 46));
         }
-        return new PvpWindow.Payload(7, true, coins, 12, 4, 5, 3, 3, 1, false, players, shop, note, true);
+        List<PvpWindow.RoomEntry> rooms = new ArrayList<>(List.of(
+                new PvpWindow.RoomEntry(1, "Moonlight99", 3, 4, true, PvpWindow.RoomEntry.QUEUED, 0, false),
+                new PvpWindow.RoomEntry(2, "Steve", 1, 2, false, PvpWindow.RoomEntry.GATHERING, 0, false),
+                new PvpWindow.RoomEntry(3, "Tomato_King", 2, 8, false, PvpWindow.RoomEntry.COUNTDOWN, 7_000, false)));
+        if (myRoom) {
+            rooms.add(new PvpWindow.RoomEntry(4, minecraftName(), 2, 8, false, PvpWindow.RoomEntry.COUNTDOWN, 9_000, true));
+        }
+        return new PvpWindow.Payload(7, true, coins, 12, 4, 5, 3, 3, 1, false, players, shop, rooms, "Alex", false, note, true);
+    }
+
+    private static String minecraftName() {
+        Minecraft minecraft = Minecraft.getInstance();
+        return minecraft.player == null ? "나" : minecraft.player.getName().getString();
     }
 
     /**
      * 대결장 진짜 접속 시험(10-14) — 서버 콘솔 {@code selftest pvpopen} 이 PVP 코인 30 · 에메랄드 3개를 주고 창을 열면:
-     * 상점에서 첫 칭호 사기 → 난투장 들어가기 → 걸어서 북쪽 금 블록 → 3초 뒤 밖으로 → 서버가 창을 다시 열면 결투 · 같은 장비로
+     * 상점에서 첫 칭호 사기 → 난투 방 만들기(2명 · 시작 직전 자리로) → 서버의 가짜 상대가 들어와 바로 시작 → 걸어서 귀퉁이 금 블록
+     * → 3초 뒤 기권하고 방을 만든 자리로 → 서버가 창을 다시 열면 결투 · 같은 장비로
      * 가짜 상대(SelfTestBot)에게 신청 → 서버가 받아 결투장으로(지급 장비 · 내 것은 맡김) → 서버가 상대를 쓰러뜨리면 이겨서
      * 돌아옴(인벤토리 그대로) → 다시 열린 창에 PVP 코인 +10. 결과는 로그 {@code [pvplive]}.
      */
@@ -1697,7 +1732,13 @@ final class DevPreview {
                             "상점 첫 칭호 사기 → 가짐 · 코인 " + state.coins() + " · " + state.note());
                     shot(minecraft, "live_pvp_shop.png");
                     pressAt(screen, screen.previewTab(0));
-                    pressAt(screen, screen.previewEnter());
+                    pressAt(screen, screen.previewCreate());
+                    pressAt(screen, screen.previewCreateOption(0, 1));
+                    pressAt(screen, screen.previewCreateOption(1, 0));
+                    shot(minecraft, "live_pvp_create.png");
+                    pressAt(screen, screen.previewCreateConfirm(0));
+                    liveX = minecraft.player.getX();
+                    liveZ = minecraft.player.getZ();
                     nextLive();
                 }
             }
@@ -1706,10 +1747,10 @@ final class DevPreview {
                     double x = minecraft.player.getX();
                     double z = minecraft.player.getZ();
                     pvpLog(Math.abs(x - PvpArena.OX) <= PvpArena.FFA_R + 1 && Math.abs(z - PvpArena.OZ) <= PvpArena.FFA_R + 1,
-                            "들어가기 → 난투장 안(" + (int) x + ", " + (int) z + ")");
+                            "방 만들기(2명 · 시작 직전 자리로) → 상대가 들어와 꽉 차자 바로 난투장으로(" + (int) x + ", " + (int) z + ")");
                     nextLive();
                 } else if (liveTicks > 20 * 15) {
-                    pvpLog(false, "15초 안에 난투장으로 안 감");
+                    pvpLog(false, "15초 안에 난투가 시작 안 됨");
                     minecraft.stop();
                 }
             }
@@ -1733,7 +1774,9 @@ final class DevPreview {
             }
             case 5 -> {
                 if (!inArena) {
-                    pvpLog(liveTicks >= 50, "금 블록 위 " + String.format("%.1f", liveTicks / 20.0) + "초 → 대결장 밖으로");
+                    double moved = Math.hypot(minecraft.player.getX() - liveX, minecraft.player.getZ() - liveZ);
+                    pvpLog(liveTicks >= 50 && moved < 1.5, "금 블록 위 " + String.format("%.1f", liveTicks / 20.0)
+                            + "초 → 기권하고 시작 직전 자리로(만든 곳에서 " + String.format("%.1f", moved) + "칸)");
                     nextLive();
                 } else if (liveTicks > 20 * 10) {
                     pvpLog(false, "금 블록 위 10초가 지나도 안 나가짐");
