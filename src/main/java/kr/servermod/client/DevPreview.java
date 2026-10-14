@@ -1714,8 +1714,8 @@ final class DevPreview {
                 }
             }
             case 4 -> {
-                // 북쪽 벽 가운데 금 블록까지 걷는다
-                double dx = (PvpArena.OX + 0.5) - minecraft.player.getX();
+                // 가장 가까운 귀퉁이(북서) 금 블록까지 걷는다
+                double dx = (PvpArena.OX - PvpArena.FFA_R + 0.5) - minecraft.player.getX();
                 double dz = (PvpArena.OZ - PvpArena.FFA_R + 0.5) - minecraft.player.getZ();
                 if (dx * dx + dz * dz < 0.15) {
                     minecraft.options.keyUp.setDown(false);

@@ -54,9 +54,11 @@ final class PvpTest {
             }
         }
 
-        report.check("대결장을 지어 둠 — 가운데 표시 · 북쪽 금 블록 · 결투장 보이지 않는 천장",
+        report.check("대결장을 지어 둠 — 가운데 표시 · 네 귀퉁이 금 블록 · 결투장 보이지 않는 천장",
                 PvpArena.built(level)
-                        && level.getBlockState(new BlockPos(PvpArena.OX, PvpArena.FLOOR_Y, PvpArena.OZ - PvpArena.FFA_R))
+                        && level.getBlockState(new BlockPos(PvpArena.OX + PvpArena.FFA_R, PvpArena.FLOOR_Y, PvpArena.OZ + PvpArena.FFA_R))
+                        .is(Blocks.GOLD_BLOCK)
+                        && !level.getBlockState(new BlockPos(PvpArena.OX, PvpArena.FLOOR_Y, PvpArena.OZ - PvpArena.FFA_R))
                         .is(Blocks.GOLD_BLOCK)
                         && level.getBlockState(BlockPos.containing(PvpArena.spot(0, true)).above(6)).is(Blocks.BARRIER));
 
@@ -102,7 +104,7 @@ final class PvpTest {
                     pvp.stats(a.getUUID()).kills() == aBefore.kills() + 2 && pvp.coins(a.getUUID()) == aAfter.coins());
 
             // 금 블록 위 3초 — 싸운 지 5초 안이면 못 나감
-            stand(a, new Vec3(PvpArena.OX + 0.5, PvpArena.FLOOR_Y + 1, PvpArena.OZ - PvpArena.FFA_R + 0.5));
+            stand(a, new Vec3(PvpArena.OX + PvpArena.FFA_R + 0.5, PvpArena.FLOOR_Y + 1, PvpArena.OZ - PvpArena.FFA_R + 0.5));
             for (int i = 0; i < PvpManager.EXIT_TICKS + 10; i++) {
                 pvp.tick();
             }

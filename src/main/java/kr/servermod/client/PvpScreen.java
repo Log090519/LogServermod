@@ -208,16 +208,16 @@ public final class PvpScreen extends Screen {
         centered(g, font, "난투장", left + PAD + 50, y + 56, C_TEXT);
         centered(g, font, "지금 " + state.ffaCount() + "명", left + PAD + 50, y + 70,
                 state.ffaCount() > 0 ? C_GOOD : C_SUB);
-        centered(g, font, "쓰러뜨림 " + state.kills(), left + PAD + 50, y + 90, C_SUB);
-        centered(g, font, "쓰러짐 " + state.deaths(), left + PAD + 50, y + 102, C_SUB);
+        centered(g, font, "K " + state.kills(), left + PAD + 50, y + 90, C_SUB);
+        centered(g, font, "D " + state.deaths(), left + PAD + 50, y + 102, C_SUB);
 
+        // 문구는 10-14 사용자가 고친 그대로
         int x = left + PAD + 108;
-        g.text(font, "자유 난투 — 안에 들어온 사람끼리 아무나", x, y + 4, C_TEXT, false);
+        g.text(font, "자유 난투", x, y + 4, C_TEXT, false);
         g.text(font, "내 장비 그대로 들어가요", x, y + 18, C_SUB, false);
         g.text(font, "쓰러져도 아이템 · 경험치를 안 잃어요", x, y + 30, C_GOOD, false);
         g.text(font, "쓰러뜨리면 PVP 코인 +" + PvpManager.FFA_KILL, x, y + 46, C_OK, false);
-        g.text(font, "같은 사람은 10분에 한 번만 코인이에요", x, y + 58, C_SUB, false);
-        g.text(font, "나갈 땐 북쪽 벽 금 블록 위에 3초", x, y + 74, C_SUB, false);
+        g.text(font, "10분마다 코인 지급", x, y + 58, C_SUB, false);
 
         int[] b = enterButton();
         drawButton(g, font, b[0], b[1], b[2], b[3], state.inDuel() ? "결투 중" : "들어가기",

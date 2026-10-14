@@ -23,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
  * <pre>
  *            북(z−)
  *   ┌───────────────────────┐
- *   │      ▀▀▀ 금 블록(나가기) │   난투장 31 × 31, 벽 7칸
+ *   │▀                     ▀│   난투장 31 × 31, 벽 7칸 · ▀ = 금 블록(나가기, 네 귀퉁이)
  *   │                       │   네 귀퉁이에서 들어온다
  *   │           ◆           │   ◆ = 가운데 표시(지었는지 확인)
  *   │                       │
@@ -141,7 +141,7 @@ public final class PvpArena {
         return (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
     }
 
-    /** 나가는 금 블록 위에 서 있는지 — 북쪽 벽 가운데 세 칸. */
+    /** 나가는 금 블록 위에 서 있는지 — 네 귀퉁이에 하나씩(10-14 사용자 "각 모서리마다 하나씩", 처음엔 북쪽 벽 가운데 세 칸). */
     public static boolean onExit(Level level, Vec3 pos) {
         if (!inFfa(level, pos)) {
             return false;
@@ -186,9 +186,10 @@ public final class PvpArena {
         return true;
     }
 
-    /** 이미 지었는지 — 난투장 가운데 표시 블록. */
+    /** 이미 지었는지 — 난투장 가운데 표시 블록과 귀퉁이 금 블록(예전 모양이면 다시 짓는다). */
     public static boolean built(ServerLevel level) {
-        return level.getBlockState(new BlockPos(OX, FLOOR_Y, OZ)).is(Blocks.CHISELED_STONE_BRICKS);
+        return level.getBlockState(new BlockPos(OX, FLOOR_Y, OZ)).is(Blocks.CHISELED_STONE_BRICKS)
+                && level.getBlockState(new BlockPos(OX - FFA_R, FLOOR_Y, OZ - FFA_R)).is(Blocks.GOLD_BLOCK);
     }
 
     /** 난투장 · 결투장을 짓는다(다시 지으면 같은 모양으로 덮는다). 블록 수 대략 2만 — 서버가 뜰 때 한 번. */
@@ -239,8 +240,8 @@ public final class PvpArena {
         if (dx == 0 && dz == 0) {
             return MARK;
         }
-        // 북쪽 벽 가운데 세 칸 — 나가는 곳
-        if (dz == -FFA_R && Math.abs(dx) <= 1) {
+        // 네 귀퉁이 — 나가는 곳
+        if (Math.abs(dx) == FFA_R && Math.abs(dz) == FFA_R) {
             return EXIT;
         }
         if (Math.abs(dx) == FFA_R || Math.abs(dz) == FFA_R) {

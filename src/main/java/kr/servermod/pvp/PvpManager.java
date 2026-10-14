@@ -415,7 +415,7 @@ public final class PvpManager {
         int corner = nextCorner++ & 3;
         teleport(player, level, PvpArena.ffaSpawn(corner), PvpArena.ffaSpawnYaw(corner));
         player.sendSystemMessage(prefix("난투장").append(Component.literal("들어왔어요. 여기선 서로 때릴 수 있어요 — 쓰러져도 아무것도 "
-                + "안 잃어요. 나갈 땐 북쪽 벽 금 블록 위에 3초 서 있으세요").withStyle(ChatFormatting.WHITE)));
+                + "안 잃어요. 나갈 땐 귀퉁이 금 블록 위에 3초 서 있으세요").withStyle(ChatFormatting.WHITE)));
         return EnterResult.ENTERED;
     }
 
