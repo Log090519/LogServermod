@@ -111,6 +111,9 @@ public final class ShopCatalog {
      *
      * <p>농사와 성격이 정반대라 카테고리를 따로 뒀다. 자동 생산이 원천적으로 불가능한
      * 대신 유한하므로, 값은 탐험 수당 정도로 평평하게 잡았다.
+     *
+     * <p>FD 는 원래 뼛가루로 옆에 퍼뜨릴 수 있어서 "유한"이 거짓이었다 — 10-15 경제 점검에서 찾아
+     * {@code WildCropNoBonemealMixin} 으로 막았다. 이 값을 유지하려면 그 장치가 있어야 한다.
      */
     public static final List<Item> WILD = List.of(
             WILD_CABBAGES,

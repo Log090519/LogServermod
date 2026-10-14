@@ -23,6 +23,8 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -32,6 +34,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.item.BoneMealItem;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -95,6 +98,7 @@ final class MiscTest {
         wands(report, level, m.coins(), base);
         footstepCharm(report, level, m.coins(), base);
         Bot traveler = scrollWindow(report, level, m.coins(), base);
+        wildCrops(report, level, base.offset(-24, 0, 0));
         int result = report.finish("주민·지팡이·부적·귀환 주문서 창");
 
         returnScroll(source, level, traveler);
@@ -102,6 +106,31 @@ final class MiscTest {
         fireworkDamage(source, level, base);
         npcPlaces(source, level, m.npcs());
         return result;
+    }
+
+    // =========================
+    // 야생 작물 — 뼛가루가 안 먹는다(10-15 경제 점검: 덤불 하나와 뼈로 얼마든지 늘릴 수 있었다)
+    // =========================
+
+    private static void wildCrops(Report report, ServerLevel level, BlockPos pos) {
+
+        // 야생 벼(물속 두 칸)도 같은 장치로 막히니 시험은 풀밭에 놓는 양배추 하나로 본다
+        EnchantTest.clear(level, pos, 4);
+        Block wild = BuiltInRegistries.BLOCK.getOptional(Identifier.fromNamespaceAndPath("farmersdelight", "wild_cabbages")).orElseThrow();
+        level.setBlock(pos.below(), Blocks.GRASS_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(pos, wild.defaultBlockState(), Block.UPDATE_ALL);
+        boolean grew = false;
+        for (int i = 0; i < 20; i++) {
+            grew |= BoneMealItem.growCrop(new ItemStack(Items.BONE_MEAL), level, pos);
+        }
+        int count = 0;
+        for (BlockPos each : BlockPos.betweenClosed(pos.offset(-4, -1, -4), pos.offset(4, 1, 4))) {
+            if (level.getBlockState(each).is(wild)) {
+                count++;
+            }
+        }
+        report.check("야생 양배추에 뼛가루 20번 — 안 먹고 옆으로 안 퍼짐(" + count + "개)", level.getBlockState(pos).is(wild) && !grew && count == 1);
+        EnchantTest.clear(level, pos, 4);
     }
 
     // =========================

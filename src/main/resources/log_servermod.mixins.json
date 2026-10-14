@@ -20,7 +20,8 @@
     "PlayerDisplayNameMixin",
     "ServerPlayerPvpMixin",
     "ServerPlayerTabNameMixin",
-    "TextDisplayAccessor"
+    "TextDisplayAccessor",
+    "WildCropNoBonemealMixin"
   ],
   "client": [
     "AbstractContainerScreenAccessor"
