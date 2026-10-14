@@ -6,6 +6,7 @@ import com.mojang.brigadier.ParseResults;
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.event.ChristmasTree;
+import kr.servermod.event.TreeWindow;
 import kr.servermod.event.TraderEvent;
 import kr.servermod.event.TraderEventGui;
 import kr.servermod.npc.NpcManager;
@@ -1015,6 +1016,27 @@ public final class SelfTest {
                 styles.owners(TitleCatalog.EVENT.getFirst().id()).contains(id)
                         && !styles.owners(TitleCatalog.EVENT.get(1).id()).contains(id));
 
+        // [산타] — 기부 1등만(10-14). 더 내야 넘어가고, 똑같으면 먼저 가진 사람이 그대로
+        Bot rival = new Bot(level, UUID.randomUUID());
+        UUID rivalId = rival.getUUID();
+        coins.createPlayer(rivalId, BOT_NAME);
+        ChristmasTree.Donor before = tree.santa();
+        long top = Math.max(before == null ? 0 : before.amount(), tree.donated(id));
+        coins.setCoins(rivalId, top + 1);
+        tree.donate(rival, top + 1);
+        report.check("지금 1등보다 1 잎 더 내면 [산타]가 넘어옴(한 사람만)",
+                styles.owners(TitleCatalog.TREE_TOP).equals(Set.of(rivalId)) && tree.santa() != null
+                        && tree.santa().uuid().equals(rivalId) && tree.santa().amount() == top + 1);
+        long tie = tree.donated(rivalId) - tree.donated(id);
+        coins.setCoins(id, tie + 1);
+        tree.donate(bot, tie);
+        report.check("똑같이 내면 먼저 가진 사람이 그대로", tree.donated(id) == tree.donated(rivalId)
+                && styles.owners(TitleCatalog.TREE_TOP).equals(Set.of(rivalId)));
+        tree.donate(bot, 1);
+        report.check("1 잎 더 내면 넘어오고 앞사람은 뺏김", styles.owners(TitleCatalog.TREE_TOP).equals(Set.of(id)));
+        report.check("트리 창에 기부 1등이 보임", TreeWindow.payload(bot, 1, true).topAmount() == tree.donated(id)
+                && TreeWindow.payload(rival, 1, true).topAmount() == tree.donated(id));
+
         report.check("단계 경계(14만 9,999 → 0단계, 15만 → 1단계, 300만 → 5단계)",
                 ChristmasTree.stageOf(149_999) == 0 && ChristmasTree.stageOf(150_000) == 1
                         && ChristmasTree.stageOf(2_999_999) == 4 && ChristmasTree.stageOf(3_000_000) == 5);
@@ -1043,6 +1065,7 @@ public final class SelfTest {
         report.check("초기화 — 기부 기록·단계·트리 칭호가 처음으로, 세워 둔 트리는 0단계 모델",
                 cleared != null && cleared.donors() >= 1 && tree.total() == 0 && tree.stage() == 0 && tree.donated(id) == 0
                         && TitleCatalog.EVENT.stream().allMatch(title -> styles.owners(title.id()).isEmpty())
+                        && styles.owners(TitleCatalog.TREE_TOP).isEmpty() && tree.santa() == null
                         && treeModel(shown).equals("log_servermod:christmas_tree_0"));
 
         // 자리 명령 한 벌 — 셋 다 같은 이름이 먹어야 한다(10-07 "명령어마다 계속 바뀌니까")

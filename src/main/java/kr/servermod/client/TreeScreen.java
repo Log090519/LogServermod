@@ -13,6 +13,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static kr.servermod.client.LeafUi.*;
@@ -47,6 +48,8 @@ public final class TreeScreen extends Screen {
     private boolean donating;
     private long coins;
     private long mine;
+    private String topName = "";
+    private long topAmount;
 
     private int left;
     private int top;
@@ -81,6 +84,8 @@ public final class TreeScreen extends Screen {
         donating = payload.donating();
         coins = payload.coins();
         mine = payload.mine();
+        topName = payload.topName();
+        topAmount = payload.topAmount();
     }
 
     @Override
@@ -209,6 +214,9 @@ public final class TreeScreen extends Screen {
         // 내 기부 · 칭호
         int my = top + 163;
         g.text(font, "내 기부 " + String.format("%,d 잎", mine), left + PAD + 2, my, C_TEXT, false);
+        // 기부 1등 — [산타] 칭호를 가진 사람(10-14)
+        String top1 = topLine();
+        g.text(font, top1, left + W - PAD - 2 - font.width(top1), my, topName.isEmpty() ? C_SUB : TOP_COLOR, false);
         for (int i = 0; i < ChristmasTree.TITLE_STEPS.length; i++) {
             int[] t = titleSpot(i);
             boolean got = mine >= ChristmasTree.TITLE_STEPS[i];
@@ -218,7 +226,33 @@ public final class TreeScreen extends Screen {
         tooltips(g, mouseX, mouseY);
     }
 
+    private static final int TOP_COLOR = 0xFFC62828;
+
+    /** "기부 1등 Steve 420,000 잎" — 아직 아무도 없으면 비었다고. "내 기부" 와 겹치면 금액부터 뺀다(긴 이름). */
+    private String topLine() {
+        if (topName.isEmpty()) {
+            return "기부 1등 — 아직 없어요";
+        }
+        int room = W - PAD * 2 - 14 - font.width("내 기부 " + String.format("%,d 잎", mine));
+        String full = "기부 1등 " + topName + " " + String.format("%,d 잎", topAmount);
+        return font.width(full) <= room ? full : fit(font, "기부 1등 " + topName, room);
+    }
+
     private void tooltips(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+
+        String top1 = topLine();
+        int topX = left + W - PAD - 2 - font.width(top1);
+        if (inside(mouseX, mouseY, topX, top + 162, font.width(top1), 10)) {
+            Title santa = TitleCatalog.byId(TitleCatalog.TREE_TOP);
+            List<Component> lines = new ArrayList<>(List.of(santa.tag(), gray("트리 기부 1등만 갖는 칭호예요"),
+                    gray("더 많이 기부한 사람이 나오면 넘어가요"), gray("12월 25일 기부가 끝나면 그대로 남아요")));
+            if (!topName.isEmpty()) {
+                lines.add(Component.literal("지금 1등: " + topName + " " + String.format("%,d 잎", topAmount))
+                        .withStyle(ChatFormatting.YELLOW));
+            }
+            g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+            return;
+        }
 
         for (int i = 0; i < ChristmasTree.DONATE_STEPS.length; i++) {
             int[] b = donateButton(i);

@@ -270,6 +270,8 @@ public final class ChristmasTree implements Placeable, Placeable.Sized, Placeabl
             }
         }
 
+        crownTop(uuid, mine);
+
         int stageAfter = stage();
 
         if (stageAfter > stageBefore) {
@@ -287,6 +289,38 @@ public final class ChristmasTree implements Placeable, Placeable.Sized, Placeabl
         return DonateResult.DONATED;
     }
 
+    /**
+     * [산타] — 트리 기부 1등만(10-14 사용자 "트리 기부 1등 만들기"). 지금 가진 사람보다 <b>더</b> 많이 내야 넘어간다 — 똑같으면
+     * 먼저 그만큼 낸 사람이 그대로. 기부는 줄지 않으니 [잎 부자]처럼 기다릴 것 없이 바로 넘긴다. 기부가 끝나면(12-26) 그대로 남는다.
+     */
+    private void crownTop(UUID uuid, long mine) {
+
+        Set<UUID> holders = nameStyles.owners(TitleCatalog.TREE_TOP);
+
+        if (holders.size() == 1 && holders.contains(uuid)) {
+            return;
+        }
+
+        long best = 0;
+        for (UUID holder : holders) {
+            if (!holder.equals(uuid)) {
+                best = Math.max(best, donated(holder));
+            }
+        }
+
+        if (mine <= best) {
+            return;
+        }
+
+        for (UUID holder : holders) {
+            if (!holder.equals(uuid)) {
+                nameStyles.revoke(holder, TitleCatalog.TREE_TOP);
+            }
+        }
+        nameStyles.grant(uuid, TitleCatalog.TREE_TOP);
+        ServerMod.LOGGER.info("[산타] → {} ({} 잎)", uuid, mine);
+    }
+
     /** 기부한 사람 수. */
     public int donors() {
         try (Statement statement = database.getConnection().createStatement();
@@ -298,13 +332,13 @@ public final class ChristmasTree implements Placeable, Placeable.Sized, Placeabl
         }
     }
 
-    /** 트리 칭호(첫 장식·반짝이 요정·크리스마스 천사)를 가진 수 — 한 사람이 셋이면 3. */
+    /** 트리 칭호(첫 장식·반짝이 요정·크리스마스 천사·산타)를 가진 수 — 한 사람이 넷이면 4. */
     public int titleCount() {
         int count = 0;
         for (var title : TitleCatalog.EVENT) {
             count += nameStyles.owners(title.id()).size();
         }
-        return count;
+        return count + nameStyles.owners(TitleCatalog.TREE_TOP).size();
     }
 
     /**
@@ -326,6 +360,9 @@ public final class ChristmasTree implements Placeable, Placeable.Sized, Placeabl
             for (UUID owner : nameStyles.owners(title.id())) {
                 nameStyles.revoke(owner, title.id());
             }
+        }
+        for (UUID owner : nameStyles.owners(TitleCatalog.TREE_TOP)) {
+            nameStyles.revoke(owner, TitleCatalog.TREE_TOP);
         }
 
         total = 0;
@@ -357,6 +394,29 @@ public final class ChristmasTree implements Placeable, Placeable.Sized, Placeabl
 
     /** 기부한 사람 하나. */
     public record Donor(UUID uuid, String name, long amount) {
+    }
+
+    /** [산타]를 가진 사람(기부 1등) — 똑같이 낸 사람이 있어도 칭호를 가진 쪽. 아무도 없으면 null. */
+    public Donor santa() {
+
+        Set<UUID> holders = nameStyles.owners(TitleCatalog.TREE_TOP);
+
+        if (holders.isEmpty()) {
+            return null;
+        }
+
+        UUID uuid = holders.iterator().next();
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "SELECT name, amount FROM tree_donations WHERE uuid = ?")) {
+            statement.setString(1, uuid.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? new Donor(uuid, result.getString("name"), result.getLong("amount")) : null;
+            }
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("[산타] 기록을 읽지 못했습니다: {}", uuid, e);
+            return null;
+        }
     }
 
     /** 많이 낸 순 — 트리 기부 순위판(10-08 시즌 랭킹). 같으면 이름 순. */

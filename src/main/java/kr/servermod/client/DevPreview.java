@@ -1668,11 +1668,11 @@ final class DevPreview {
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
         STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "tree_window.png", minecraft -> {
             hover(new int[]{0, 0});
-            minecraft.gui.setScreen(new TreeScreen(new TreeWindow.Payload(3, true, 520_000, true, 34_567, 25_000)));
+            minecraft.gui.setScreen(new TreeScreen(new TreeWindow.Payload(3, true, 520_000, true, 34_567, 25_000, "Moonlight99", 182_000)));
             hover(((TreeScreen) minecraft.gui.screen()).previewDonate(1));
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "tree_window_done.png", minecraft -> {
-            ((TreeScreen) minecraft.gui.screen()).update(new TreeWindow.Payload(3, false, 3_200_000, false, 1_234, 420_000));
+            ((TreeScreen) minecraft.gui.screen()).update(new TreeWindow.Payload(3, false, 3_200_000, false, 1_234, 420_000, "Player255", 420_000));
             hover(new int[]{0, 0});
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "trader_window.png", minecraft -> minecraft.gui.setScreen(

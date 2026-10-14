@@ -89,6 +89,17 @@ public final class TitleCatalog {
             new Title("tree_angel", "크리스마스 천사", 0xF8BBD0, Items.FEATHER, 0, "트리 기부 누적 40만 잎 (12월 25일까지)")
     );
 
+    /** 트리 기부 1등만 갖는다(10-14 사용자 "트리 기부 1등 만들기") — 더 많이 낸 사람이 나오면 넘어간다({@code event.ChristmasTree}). */
+    public static final String TREE_TOP = "tree_top";
+
+    /**
+     * 이벤트 1등 칭호 — 지금은 [산타] 하나. 기준을 넘으면 받는 {@link #EVENT} 와 달리 한 사람만 가져서 따로 둔다
+     * (EVENT 는 {@code ChristmasTree.TITLE_STEPS} 와 순서가 맞물려 있다). 칭호 창 셋째 줄 뒤로 단추 오른쪽에 놓인다.
+     */
+    public static final List<Title> EVENT_TOP = List.of(
+            new Title(TREE_TOP, "산타", 0xE53935, Items.BELL, 0, "트리 기부 1등 — 더 많이 기부한 사람이 나오면 넘어갑니다 (12월 25일까지)")
+    );
+
     public static final List<Title> SPECIAL = List.of(
             new Title("staff", "운영자", 0xFF5252, Items.COMMAND_BLOCK, 0, null)
     );
@@ -100,6 +111,7 @@ public final class TitleCatalog {
         all.addAll(ACHIEVEMENTS);
         all.addAll(PASS);
         all.addAll(EVENT);
+        all.addAll(EVENT_TOP);
         all.addAll(SPECIAL);
         ALL = List.copyOf(all);
     }

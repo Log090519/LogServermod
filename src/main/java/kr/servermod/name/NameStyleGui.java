@@ -265,6 +265,12 @@ public final class NameStyleGui {
                 slots.put(left++, achievement);
             }
 
+            // 이벤트 1등 칭호([산타])는 뒤로 단추 바로 오른쪽부터
+            int right = 23;
+            for (Title top1 : TitleCatalog.EVENT_TOP) {
+                slots.put(right++, top1);
+            }
+
             // 특별 칭호는 셋째 줄 오른쪽 끝부터 — 뒤로 단추(22)와 안 겹친다
             int corner = 26;
             for (Title special : TitleCatalog.SPECIAL) {
@@ -307,7 +313,8 @@ public final class NameStyleGui {
                 } else {
                     // 업적 · 시즌패스 칭호 — 살 수 없고 얻는 법만 알려준다
                     lore.add(GuiItems.text(TitleCatalog.PASS.contains(title) ? "시즌패스 칭호"
-                            : TitleCatalog.EVENT.contains(title) ? "이벤트 칭호" : "업적 칭호", ChatFormatting.GOLD));
+                            : TitleCatalog.EVENT.contains(title) || TitleCatalog.EVENT_TOP.contains(title) ? "이벤트 칭호"
+                            : "업적 칭호", ChatFormatting.GOLD));
                     lore.add(GuiItems.gray("획득 방법: " + title.hint()));
                 }
 

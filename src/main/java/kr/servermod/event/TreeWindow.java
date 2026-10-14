@@ -109,7 +109,9 @@ public final class TreeWindow {
 
     /** 창에 그릴 것 전부. 시험도 이걸 직접 본다. */
     public static Payload payload(ServerPlayer player, int session, boolean open) {
-        return new Payload(session, open, tree.total(), tree.open(), tree.coins(player), tree.donated(player.getUUID()));
+        ChristmasTree.Donor first = tree.santa();
+        return new Payload(session, open, tree.total(), tree.open(), tree.coins(player), tree.donated(player.getUUID()),
+                first == null ? "" : first.name(), first == null ? 0 : first.amount());
     }
 
     /**
@@ -117,9 +119,10 @@ public final class TreeWindow {
      *
      * @param total    모두의 기부 · {@code donating} 아직 기부를 받는지(12월 25일까지)
      * @param coins    내 잎 · {@code mine} 내가 지금까지 낸 것
+     * @param topName  기부 1등 이름(없으면 빈 글) · {@code topAmount} 그 사람이 낸 것 — [산타] 칭호(10-14)
      */
-    public record Payload(int session, boolean open, long total, boolean donating, long coins, long mine)
-            implements CustomPacketPayload {
+    public record Payload(int session, boolean open, long total, boolean donating, long coins, long mine,
+                          String topName, long topAmount) implements CustomPacketPayload {
 
         public static final Type<Payload> TYPE =
                 new Type<>(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "tree_window"));
@@ -131,6 +134,8 @@ public final class TreeWindow {
                 ByteBufCodecs.BOOL, Payload::donating,
                 ByteBufCodecs.VAR_LONG, Payload::coins,
                 ByteBufCodecs.VAR_LONG, Payload::mine,
+                ByteBufCodecs.STRING_UTF8, Payload::topName,
+                ByteBufCodecs.VAR_LONG, Payload::topAmount,
                 Payload::new);
 
         @Override

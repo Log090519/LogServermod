@@ -102,6 +102,11 @@ public final class ChristmasTreeGui implements GuiPage {
                     .append(title.tag())
                     .append(GuiItems.gray(" — " + String.format("%,d", ChristmasTree.TITLE_STEPS[i]) + " 잎")));
         }
+        // 기부 1등 — [산타](10-14)
+        ChristmasTree.Donor santa = tree.santa();
+        lore.add(Component.literal("  ").append(TitleCatalog.byId(TitleCatalog.TREE_TOP).tag())
+                .append(GuiItems.gray(" — 기부 1등" + (santa == null ? " (아직 없음)"
+                        : ": " + santa.name() + " " + String.format("%,d", santa.amount()) + " 잎"))));
         lore.add(GuiItems.blank());
         lore.add(GuiItems.gray("/트리 기부 <금액> 으로 원하는 만큼도 낼 수 있습니다"));
 
