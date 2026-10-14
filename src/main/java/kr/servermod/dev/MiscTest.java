@@ -135,6 +135,11 @@ final class MiscTest {
                     what = "부지 월드 관리 창";
                     ok = shown(bot, PLOT_WORLD_MAP).equals("부지 지도");
                 }
+                case PVP -> {
+                    // 대결장(10-14)은 새 창뿐 — 우리 모드 신호를 못 받는 가짜 플레이어에겐 안내만, 상자 창 · 이동 없음
+                    what = "대결장(새 창만 — 가짜 플레이어엔 안내만)";
+                    ok = bot.containerMenu == bot.inventoryMenu && bot.teleports.isEmpty();
+                }
                 default -> {
                     what = "부지 월드로 이동";
                     ok = !bot.teleports.isEmpty() && bot.teleports.getLast().newLevel() == m.plotWorld().level();

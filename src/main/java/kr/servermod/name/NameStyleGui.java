@@ -246,6 +246,12 @@ public final class NameStyleGui {
             return Component.literal("칭호");
         }
 
+        /** 넷째 줄은 대결장 칭호(10-14). */
+        @Override
+        public int rows() {
+            return 4;
+        }
+
         /** null 은 "칭호 없음". */
         private Map<Integer, Title> slots(ServerPlayer player) {
 
@@ -269,6 +275,12 @@ public final class NameStyleGui {
             int right = 23;
             for (Title top1 : TitleCatalog.EVENT_TOP) {
                 slots.put(right++, top1);
+            }
+
+            // 대결장 칭호(10-14)는 넷째 줄 가운데 — PVP 코인으로 대결장 관리인 창에서 산다
+            int pvpStart = 27 + (9 - TitleCatalog.PVP.size()) / 2;
+            for (int i = 0; i < TitleCatalog.PVP.size(); i++) {
+                slots.put(pvpStart + i, TitleCatalog.PVP.get(i));
             }
 
             // 특별 칭호는 셋째 줄 오른쪽 끝부터 — 뒤로 단추(22)와 안 겹친다
@@ -314,7 +326,7 @@ public final class NameStyleGui {
                     // 업적 · 시즌패스 칭호 — 살 수 없고 얻는 법만 알려준다
                     lore.add(GuiItems.text(TitleCatalog.PASS.contains(title) ? "시즌패스 칭호"
                             : TitleCatalog.EVENT.contains(title) || TitleCatalog.EVENT_TOP.contains(title) ? "이벤트 칭호"
-                            : "업적 칭호", ChatFormatting.GOLD));
+                            : TitleCatalog.PVP.contains(title) ? "대결장 칭호" : "업적 칭호", ChatFormatting.GOLD));
                     lore.add(GuiItems.gray("획득 방법: " + title.hint()));
                 }
 

@@ -1,5 +1,7 @@
 package kr.servermod.npc;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import kr.servermod.ServerMod;
 import kr.servermod.gui.Sounds;
 import kr.servermod.plot.PlotAuctionManager;
@@ -7,6 +9,7 @@ import kr.servermod.plot.PlotGui;
 import kr.servermod.plot.PlotManager;
 import kr.servermod.plotworld.PlotWorldGui;
 import kr.servermod.plotworld.PlotWorldWindow;
+import kr.servermod.pvp.PvpWindow;
 import kr.servermod.plotworld.PlotWorldManager;
 import kr.servermod.quest.QuestGui;
 import kr.servermod.quest.QuestManager;
@@ -96,6 +99,11 @@ public class NpcManager {
             BlockPos pos = position.blockPos();
             level.setChunkForced(pos.getX() >> 4, pos.getZ() >> 4, forced);
         }
+    }
+
+    /** 지금 서 있는 자리(설정). 서버가 뜨기 전이면 null. */
+    public NpcPosition position(NpcType type) {
+        return positions == null ? null : positions.get(type);
     }
 
     /** NPC 가 서는 월드. 부지 월드가 안 읽혔으면 null. */
@@ -194,6 +202,13 @@ public class NpcManager {
                 // 부지 관리인(10-12) — 우리 모드가 있으면 직접 그린 새 창
                 if (!PlotWorldWindow.open(player)) {
                     PlotWorldGui.open(player, plotWorld);
+                }
+            }
+            case PVP -> {
+                // 대결장(10-14) — 상자 창이 없어서 새 창을 못 열면 안내만
+                if (!PvpWindow.open(player)) {
+                    player.sendSystemMessage(Component.literal("대결장은 서버 모드팩으로 접속해야 쓸 수 있어요")
+                            .withStyle(ChatFormatting.GRAY));
                 }
             }
         }

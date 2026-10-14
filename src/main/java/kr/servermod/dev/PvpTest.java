@@ -1,0 +1,406 @@
+package kr.servermod.dev;
+
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import kr.servermod.dev.SelfTest.Bot;
+import kr.servermod.dev.SelfTest.Report;
+import kr.servermod.name.NameStyleManager;
+import kr.servermod.name.Title;
+import kr.servermod.name.TitleCatalog;
+import kr.servermod.pvp.PvpArena;
+import kr.servermod.pvp.PvpManager;
+import kr.servermod.pvp.PvpWindow;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.fabricmc.fabric.api.entity.FakePlayer;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * /selftest pvp — 대결장(10-14). 가짜 플레이어 여럿을 접속 목록에 넣고 난투장 · 결투(내 장비 · 같은 장비) · 나가기 · 상점 ·
+ * 맡긴 인벤토리 돌려주기를 본다. 창 모양은 미리보기({@code pvp})와 진짜 접속 시험({@code pvplive}).
+ */
+final class PvpTest {
+
+    private PvpTest() {
+    }
+
+    static int run(CommandSourceStack source, PvpManager pvp, NameStyleManager styles) {
+
+        Report report = new Report(source);
+        ServerLevel level = pvp.level();
+
+        if (level == null) {
+            report.check("부지 월드 있음", false);
+            return report.finish("대결장");
+        }
+
+        // 대결장 둘레 청크
+        for (int x = PvpArena.OX - 32; x <= PvpArena.OX + 32; x += 16) {
+            for (int z = PvpArena.OZ - 32; z <= PvpArena.OZ + 64; z += 16) {
+                level.getChunk(new BlockPos(x, PvpArena.FLOOR_Y, z));
+            }
+        }
+
+        report.check("대결장을 지어 둠 — 가운데 표시 · 북쪽 금 블록 · 결투장 보이지 않는 천장",
+                PvpArena.built(level)
+                        && level.getBlockState(new BlockPos(PvpArena.OX, PvpArena.FLOOR_Y, PvpArena.OZ - PvpArena.FFA_R))
+                        .is(Blocks.GOLD_BLOCK)
+                        && level.getBlockState(BlockPos.containing(PvpArena.spot(0, true)).above(6)).is(Blocks.BARRIER));
+
+        pvp.resetLimits();
+        List<Bot> bots = new ArrayList<>();
+        try {
+            Bot a = bot(level, bots);
+            Bot b = bot(level, bots);
+            Vec3 out = PvpArena.outside();
+
+            // ---- 밖 ----
+            stand(a, out);
+            stand(b, out.add(1, 0, 0));
+            hit(level, a, b, 4);
+            report.check("대결장 밖에선 사람끼리 피해가 안 들어감", b.getHealth() == b.getMaxHealth());
+
+            // ---- 난투장 ----
+            report.check("난투장 들어가기 — 둘 다 난투장 안으로",
+                    pvp.enterFfa(a) == PvpManager.EnterResult.ENTERED && pvp.enterFfa(b) == PvpManager.EnterResult.ENTERED
+                            && PvpArena.inFfa(level, a.position()) && PvpArena.inFfa(level, b.position()));
+            hit(level, a, b, 4);
+            report.check("난투장 안에선 서로 때릴 수 있음", b.getHealth() == b.getMaxHealth() - 4);
+
+            b.getInventory().add(new ItemStack(Items.DIAMOND, 5));
+            PvpManager.Stats aBefore = pvp.stats(a.getUUID());
+            PvpManager.Stats bBefore = pvp.stats(b.getUUID());
+            b.setHealth(2);
+            hit(level, a, b, 10);
+            PvpManager.Stats aAfter = pvp.stats(a.getUUID());
+            report.check("쓰러지면 죽지 않고 들어올 때 체력으로 · 대결장 밖으로 · 아이템 그대로",
+                    b.isAlive() && b.getHealth() == b.getMaxHealth() && !PvpArena.inside(level, b.position())
+                            && SelfTest.count(b, Items.DIAMOND) == 5
+                            && level.getEntitiesOfClass(ItemEntity.class, new AABB(BlockPos.containing(a.position())).inflate(20))
+                            .isEmpty());
+            report.check("쓰러뜨린 사람 PVP 코인 +" + PvpManager.FFA_KILL + " · 기록(쓰러뜨림 · 쓰러짐)",
+                    aAfter.coins() == aBefore.coins() + PvpManager.FFA_KILL && aAfter.kills() == aBefore.kills() + 1
+                            && pvp.stats(b.getUUID()).deaths() == bBefore.deaths() + 1);
+
+            pvp.enterFfa(b);
+            b.setHealth(2);
+            hit(level, a, b, 10);
+            report.check("같은 사람을 10분 안에 또 쓰러뜨리면 기록만 오르고 코인은 그대로",
+                    pvp.stats(a.getUUID()).kills() == aBefore.kills() + 2 && pvp.coins(a.getUUID()) == aAfter.coins());
+
+            // 금 블록 위 3초 — 싸운 지 5초 안이면 못 나감
+            stand(a, new Vec3(PvpArena.OX + 0.5, PvpArena.FLOOR_Y + 1, PvpArena.OZ - PvpArena.FFA_R + 0.5));
+            for (int i = 0; i < PvpManager.EXIT_TICKS + 10; i++) {
+                pvp.tick();
+            }
+            report.check("싸운 지 5초 안엔 금 블록에 서 있어도 안 나가짐", PvpArena.inFfa(level, a.position()));
+            pvp.resetLimits();
+            for (int i = 0; i < PvpManager.EXIT_TICKS + 10; i++) {
+                pvp.tick();
+            }
+            report.check("금 블록 위 3초 → 들어오기 전 자리로", !PvpArena.inside(level, a.position()));
+
+            // ---- 결투(내 장비) ----
+            stand(a, out);
+            stand(b, out.add(1, 0, 0));
+            a.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_SWORD));
+            report.check("나 자신에게는 신청 못 함", pvp.challenge(a, a, PvpManager.MODE_OWN) == PvpManager.ChallengeResult.SELF);
+            report.check("결투 신청 → 받은 쪽 목록에 (내 장비)",
+                    pvp.challenge(a, b, PvpManager.MODE_OWN) == PvpManager.ChallengeResult.SENT
+                            && pvp.incoming(b.getUUID()).size() == 1
+                            && pvp.incoming(b.getUUID()).getFirst().mode() == PvpManager.MODE_OWN);
+            report.check("같은 사람에게 또 신청은 거절",
+                    pvp.challenge(a, b, PvpManager.MODE_OWN) == PvpManager.ChallengeResult.ALREADY);
+
+            aBefore = pvp.stats(a.getUUID());
+            bBefore = pvp.stats(b.getUUID());
+            report.check("수락 → 결투 시작, 둘 다 결투장 안 · 신청은 치워짐",
+                    pvp.accept(b, a.getUUID()) == PvpManager.AcceptResult.STARTED && pvp.duelOf(a.getUUID()) != null
+                            && PvpArena.roomAt(level, a.position()) >= 0
+                            && PvpArena.roomAt(level, a.position()) == PvpArena.roomAt(level, b.position())
+                            && pvp.incoming(b.getUUID()).isEmpty());
+            report.check("내 장비 — 들고 있던 것 그대로", a.getMainHandItem().is(Items.STONE_SWORD));
+            hit(level, a, b, 4);
+            report.check("시작 신호(3초) 전엔 피해가 안 들어감", b.getHealth() == b.getMaxHealth());
+            PvpManager.Duel duel = pvp.duelOf(a.getUUID());
+            pvp.skipCountdown(duel);
+            hit(level, a, b, 4);
+            report.check("시작 뒤엔 둘 사이 피해가 들어감", b.getHealth() == b.getMaxHealth() - 4);
+
+            Bot c = bot(level, bots);
+            stand(c, PvpArena.spot(duel.room(), true).add(0, 0, 2));
+            hit(level, c, b, 4);
+            report.check("결투 중인 사람은 다른 사람이 못 때림", b.getHealth() == b.getMaxHealth() - 4);
+
+            // 내 장비 결투에서 버린 것 — 끝나면 못 들어가는 곳이라 버린 사람에게 돌려준다
+            a.getInventory().clearContent();
+            Vec3 floor = PvpArena.spot(duel.room(), true);
+            ItemEntity dropped = new ItemEntity(level, floor.x, floor.y + 0.2, floor.z, new ItemStack(Items.APPLE, 2));
+            dropped.setThrower(a);
+            level.addFreshEntity(dropped);
+
+            b.setHealth(2);
+            hit(level, a, b, 10);
+            report.check("내 장비 결투에서 바닥에 버린 것은 끝나면 버린 사람에게 돌아옴",
+                    SelfTest.count(a, Items.APPLE) == 2 && dropped.isRemoved());
+            report.check("쓰러지면 결투 끝 — 이긴 쪽 +" + PvpManager.DUEL_WIN + " · 진 쪽 +" + PvpManager.DUEL_LOSE
+                            + " · 승패 기록 · 둘 다 밖으로 · 체력 되돌림",
+                    pvp.duelOf(a.getUUID()) == null && pvp.coins(a.getUUID()) == aBefore.coins() + PvpManager.DUEL_WIN
+                            && pvp.coins(b.getUUID()) == bBefore.coins() + PvpManager.DUEL_LOSE
+                            && pvp.stats(a.getUUID()).wins() == aBefore.wins() + 1
+                            && pvp.stats(b.getUUID()).losses() == bBefore.losses() + 1
+                            && !PvpArena.inside(level, a.position()) && !PvpArena.inside(level, b.position())
+                            && b.isAlive() && b.getHealth() == b.getMaxHealth());
+
+            // ---- 결투(같은 장비) — 기권 ----
+            stand(a, out);
+            stand(b, out.add(1, 0, 0));
+            a.getInventory().clearContent();
+            a.getInventory().setItem(5, new ItemStack(Items.DIAMOND_PICKAXE));
+            a.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));
+            pvp.challenge(a, b, PvpManager.MODE_KIT);
+            pvp.accept(b, a.getUUID());
+            duel = pvp.duelOf(a.getUUID());
+            report.check("같은 장비 — 내 것은 맡기고 똑같은 장비(표식 있음)",
+                    duel != null && duel.mode() == PvpManager.MODE_KIT && SelfTest.count(a, Items.DIAMOND_PICKAXE) == 0
+                            && SelfTest.count(a, Items.DIAMOND_SWORD) == 1 && PvpManager.isKit(a.getItemBySlot(EquipmentSlot.HEAD))
+                            && a.getItemBySlot(EquipmentSlot.HEAD).is(Items.CHAINMAIL_HELMET)
+                            && a.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD));
+
+            stand(a, out);
+            pvp.tick();
+            report.check("결투장을 벗어나면 기권 — 결투 끝, 맡긴 것 그대로 돌려받음(자리 · 머리)",
+                    pvp.duelOf(a.getUUID()) == null && a.getInventory().getItem(5).is(Items.DIAMOND_PICKAXE)
+                            && a.getItemBySlot(EquipmentSlot.HEAD).is(Items.GOLDEN_HELMET)
+                            && SelfTest.count(a, Items.DIAMOND_SWORD) == 0 && SelfTest.count(b, Items.DIAMOND_SWORD) == 0
+                            && !PvpManager.isKit(b.getItemBySlot(EquipmentSlot.OFFHAND)));
+
+            // ---- 같은 장비 — 나가면 ----
+            stand(a, out);
+            stand(b, out.add(1, 0, 0));
+            pvp.challenge(a, b, PvpManager.MODE_KIT);
+            pvp.accept(b, a.getUUID());
+            long bWins = pvp.stats(b.getUUID()).wins();
+            pvp.onLeave(a);
+            report.check("결투 중 나가면 남은 쪽이 이기고, 나간 쪽 인벤토리는 나가기 전에 돌려줌",
+                    pvp.duelOf(b.getUUID()) == null && pvp.stats(b.getUUID()).wins() == bWins + 1
+                            && a.getInventory().getItem(5).is(Items.DIAMOND_PICKAXE)
+                            && SelfTest.count(a, Items.DIAMOND_SWORD) == 0);
+            pvp.onJoin(a);
+            report.check("다시 들어오면 대결장 밖", !PvpArena.inside(level, a.position()));
+
+            // ---- 서버가 꺼졌다 켜진 셈 — 맡긴 채로 다시 접속 ----
+            pvp.stash(a);
+            a.getInventory().add(PvpManagerKit.sword());
+            report.check("맡긴 채 서버가 꺼지면 — 다음 접속 때 돌려받고 남은 지급 장비는 지움",
+                    SelfTest.count(a, Items.DIAMOND_PICKAXE) == 0 && pvp.restore(a)
+                            && a.getInventory().getItem(5).is(Items.DIAMOND_PICKAXE)
+                            && SelfTest.count(a, Items.DIAMOND_SWORD) == 0);
+
+            // ---- 결투장이 다 차면 ----
+            Bot d = bot(level, bots);
+            Bot e = bot(level, bots);
+            Bot f = bot(level, bots);
+            for (Bot each : List.of(a, b, c, d, e, f)) {
+                stand(each, out);
+            }
+            pvp.challenge(a, b, PvpManager.MODE_OWN);
+            pvp.challenge(c, d, PvpManager.MODE_OWN);
+            pvp.challenge(e, f, PvpManager.MODE_OWN);
+            boolean two = pvp.accept(b, a.getUUID()) == PvpManager.AcceptResult.STARTED
+                    && pvp.accept(d, c.getUUID()) == PvpManager.AcceptResult.STARTED;
+            report.check("결투장 둘이 다 차면 셋째 수락은 \"다 차 있어요\"(신청은 남음)",
+                    two && pvp.accept(f, e.getUUID()) == PvpManager.AcceptResult.FULL && pvp.incoming(f.getUUID()).size() == 1);
+            report.check("결투 중엔 난투장도 신청도 안 됨",
+                    pvp.enterFfa(a) == PvpManager.EnterResult.IN_DUEL
+                            && pvp.challenge(a, e, PvpManager.MODE_OWN) == PvpManager.ChallengeResult.BUSY
+                            && pvp.challenge(e, a, PvpManager.MODE_OWN) == PvpManager.ChallengeResult.THEY_BUSY);
+            for (PvpManager.Duel each : pvp.duels()) {
+                pvp.onLeave((ServerPlayer) level.getServer().getPlayerList().getPlayer(each.other(e.getUUID())));
+            }
+            report.check("결투가 다 끝나면 결투장이 빔", pvp.freeRoom() == 0 && pvp.duels().isEmpty());
+            pvp.decline(f, e.getUUID());
+
+            // ---- 상점 ----
+            Title first = PvpManager.SHOP.getFirst().title();
+            styles.revoke(a.getUUID(), first.id());
+            long before = pvp.coins(a.getUUID());
+            pvp.addCoins(a.getUUID(), "SelfTestBot", PvpManager.SHOP.getFirst().price() - before);
+            report.check("PVP 코인 " + PvpManager.SHOP.getFirst().price() + "개로 " + first.text() + " 칭호 → 코인 0",
+                    pvp.buy(a, 0) == PvpManager.BuyResult.BOUGHT && styles.owners(first.id()).contains(a.getUUID())
+                            && pvp.coins(a.getUUID()) == 0);
+            report.check("이미 가진 칭호 · 코인 모자람은 거절",
+                    pvp.buy(a, 0) == PvpManager.BuyResult.OWNED && pvp.buy(a, 1) == PvpManager.BuyResult.NOT_ENOUGH
+                            && pvp.buy(a, 99) == PvpManager.BuyResult.UNKNOWN);
+            report.check("대결장 칭호는 잎으로는 못 삼(값 0 · 얻는 법만)",
+                    TitleCatalog.PVP.stream().noneMatch(Title::purchasable));
+            styles.revoke(a.getUUID(), first.id());
+
+            // ---- 창 ----
+            stand(a, out);
+            int session = PvpWindow.begin(a);
+            PvpWindow.Payload payload = PvpWindow.payload(a, session, true, "", true);
+            ByteBuf buf = Unpooled.buffer();
+            PvpWindow.Payload.CODEC.encode(buf, payload);
+            PvpWindow.Action action = new PvpWindow.Action(9, PvpWindow.Action.CHALLENGE, "Steve", PvpManager.MODE_KIT);
+            ByteBuf actionBuf = Unpooled.buffer();
+            PvpWindow.Action.CODEC.encode(actionBuf, action);
+            report.check("창 내용(상점 " + payload.shop().size() + "칸 · 결투장 " + payload.freeRooms() + "곳) · 신호를 쓰고 읽어도 같다",
+                    payload.shop().size() == PvpManager.SHOP.size() && payload.freeRooms() == PvpArena.ROOMS
+                            && payload.equals(PvpWindow.Payload.CODEC.decode(buf))
+                            && action.equals(PvpWindow.Action.CODEC.decode(actionBuf)));
+            PvpWindow.handle(a, new PvpWindow.Action(session, PvpWindow.Action.ENTER, "", 0));
+            report.check("창의 들어가기 → 난투장", PvpArena.inFfa(level, a.position()));
+            pvp.onJoin(a);
+            report.check("난투장에 있다가 다시 접속하면 밖으로", !PvpArena.inside(level, a.position()));
+
+            // ---- 사람끼리 규칙 — 믹스인 ----
+            stand(a, out);
+            stand(b, out);
+            report.check("믹스인 규칙: 밖에선 서로 못 때림(서버 PVP 규칙과 상관없이)",
+                    Boolean.FALSE.equals(PvpManager.decide(a, b)) && Boolean.FALSE.equals(PvpManager.decide(b, a)));
+
+        } finally {
+            for (Bot bot : bots) {
+                SelfTest.online(bot, false);
+            }
+            pvp.resetLimits();
+        }
+
+        return report.finish("대결장");
+    }
+
+    private static Bot bot(ServerLevel level, List<Bot> bots) {
+        Bot bot = new Bot(level, UUID.randomUUID());
+        bot.vulnerable = true;
+        SelfTest.online(bot, true);
+        bots.add(bot);
+        return bot;
+    }
+
+    private static void stand(Bot bot, Vec3 at) {
+        bot.setPos(at.x, at.y, at.z);
+    }
+
+    private static void hit(ServerLevel level, ServerPlayer attacker, ServerPlayer victim, float amount) {
+        victim.invulnerableTime = 0;
+        victim.hurtServer(level, level.damageSources().playerAttack(attacker), amount);
+    }
+
+    /** 지급 장비처럼 표식이 붙은 칼 — 새어 나간 것 지우기 시험용. */
+    private static final class PvpManagerKit {
+
+        static ItemStack sword() {
+            ItemStack stack = new ItemStack(Items.DIAMOND_SWORD);
+            net.minecraft.nbt.CompoundTag mark = new net.minecraft.nbt.CompoundTag();
+            mark.putBoolean(kr.servermod.ServerMod.MOD_ID + "_pvp_kit", true);
+            net.minecraft.world.item.component.CustomData.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, stack, mark);
+            return stack;
+        }
+    }
+
+    /**
+     * 진짜 접속 시험 {@code pvplive} 용 — 접속한 사람에게 PVP 코인 30개를 주고 대결장 관리인 창을 연다. 정품 인증 서버(진짜 서버)에서는
+     * 하지 않는다. 결투 상대는 가짜 플레이어(접속 목록에 잠깐)로, 클라이언트가 신청하면 바로 받는다.
+     */
+    static int openForPlayers(CommandSourceStack source, PvpManager pvp, NameStyleManager styles) {
+
+        Report report = new Report(source);
+        MinecraftServer server = source.getServer();
+
+        if (server.usesAuthentication()) {
+            report.check("정품 인증 서버에서는 하지 않는다(진짜 사람에게 코인을 주므로)", false);
+            return report.finish("대결장 창 열기");
+        }
+
+        // 상대(가짜 플레이어)를 접속 목록에 넣으니 목록을 먼저 베껴 둔다
+        for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
+
+            if (player instanceof FakePlayer) {
+                continue;
+            }
+
+            styles.revoke(player.getUUID(), PvpManager.SHOP.getFirst().title().id());
+            pvp.addCoins(player.getUUID(), player.getName().getString(),
+                    PvpManager.SHOP.getFirst().price() - pvp.coins(player.getUUID()));
+            // 같은 장비 결투 뒤 그대로 돌려받는지 볼 표식 — 에메랄드 3개(다른 에메랄드는 치운다)
+            for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                if (player.getInventory().getItem(i).is(Items.EMERALD)) {
+                    player.getInventory().setItem(i, ItemStack.EMPTY);
+                }
+            }
+            player.getInventory().setItem(8, new ItemStack(Items.EMERALD, 3));
+
+            // 결투 상대 — 대결장 월드의 가짜 플레이어. 신청이 오면 받고, 시작 3초 뒤 쓰러진다
+            ServerLevel arena = pvp.level();
+            Bot rival = new Bot(arena, UUID.randomUUID());
+            rival.vulnerable = true;
+            stand(rival, PvpArena.outside());
+            SelfTest.online(rival, true);
+
+            report.check(player.getName().getString() + " 에게 대결장 창 열기(PVP 코인 " + PvpManager.SHOP.getFirst().price() + ")",
+                    PvpWindow.open(player));
+            watch(pvp, player, rival, arena, new int[4]);
+        }
+
+        return report.finish("대결장 창 열기");
+    }
+
+    /**
+     * pvplive 서버 쪽 — 반 초마다: 상대에게 온 신청은 받고, 결투가 시작 신호 3초 뒤면 상대를 쓰러뜨리고, 사람이 대결장에서 나오면
+     * 1초 뒤 창을 다시 연다. 4분이 지나거나 결투 뒤 창을 다시 열면 상대를 접속 목록에서 뺀다.
+     *
+     * @param state 0 지난 횟수 · 1 대결장 안이었는지 · 2 나온 뒤 기다린 횟수 · 3 결투를 끝냈는지
+     */
+    private static void watch(PvpManager pvp, ServerPlayer player, Bot rival, ServerLevel arena, int[] state) {
+
+        SelfTest.later(10, () -> {
+
+            if (player.hasDisconnected() || ++state[0] > 480) {
+                SelfTest.online(rival, false);
+                return;
+            }
+
+            for (PvpManager.Challenge each : pvp.incoming(rival.getUUID())) {
+                if (each.from().equals(player.getUUID())) {
+                    pvp.accept(rival, player.getUUID());
+                }
+            }
+
+            PvpManager.Duel duel = pvp.duelOf(player.getUUID());
+            if (duel != null && duel.fighting(System.currentTimeMillis() - 3_000)) {
+                rival.setHealth(1);
+                hit(arena, player, rival, 10);
+                state[3] = 1;
+            }
+
+            boolean inside = PvpArena.inside(player.level(), player.position());
+            if (inside) {
+                state[1] = 1;
+                state[2] = 0;
+            } else if (state[1] == 1 && pvp.duelOf(player.getUUID()) == null && ++state[2] >= 2) {
+                state[1] = 0;
+                PvpWindow.open(player);
+                if (state[3] == 1) {
+                    SelfTest.later(20 * 10, () -> SelfTest.online(rival, false));
+                    return;
+                }
+            }
+
+            watch(pvp, player, rival, arena, state);
+        });
+    }
+}

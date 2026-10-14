@@ -12,6 +12,10 @@ import kr.servermod.consumable.ReturnScrollWindow;
 import kr.servermod.event.TraderWindow;
 import kr.servermod.event.TreeWindow;
 import kr.servermod.plotworld.PlotWorldWindow;
+import kr.servermod.plotworld.PlotWorld;
+import kr.servermod.pvp.PvpArena;
+import kr.servermod.pvp.PvpManager;
+import kr.servermod.pvp.PvpWindow;
 import kr.servermod.pass.WinterFootstep;
 import kr.servermod.pass.WinterCosmetics;
 import kr.servermod.ranking.RankingBoard;
@@ -178,6 +182,10 @@ final class DevPreview {
             headSteps();
         } else if (MODE.equals("gui")) {
             guiSteps();
+        } else if (MODE.equals("pvp")) {
+            pvpSteps();
+        } else if (MODE.equals("pvpsite")) {
+            pvpSiteSteps();
         } else if (MODE.equals("shop")) {
             shopSteps();
         } else if (MODE.equals("shoplive")) {
@@ -201,6 +209,9 @@ final class DevPreview {
             return;
         } else if (MODE.equals("footprintlive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::footprintLive);
+            return;
+        } else if (MODE.equals("pvplive")) {
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::pvpLive);
             return;
         } else if (MODE.equals("plotworldlive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::plotWorldLive);
@@ -1498,6 +1509,304 @@ final class DevPreview {
     // =========================
     // 부지 관리인 창(10-12)
     // =========================
+
+    // =========================
+    // 대결장(10-14)
+    // =========================
+
+    private static double arenaBackX;
+    private static double arenaBackY;
+    private static double arenaBackZ;
+
+    private static void pvpSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+
+        // 창 — 난투장 · 결투(받은 신청 · 보낸 신청 · 결투 중 · 여럿이라 넘김) · 방식 말풍선 · 상점
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "pvp_ffa.png", minecraft -> {
+            hover(new int[]{0, 0});
+            minecraft.gui.setScreen(new PvpScreen(samplePvp(46, "")));
+            hover(pvp(minecraft).previewEnter());
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_duel.png", minecraft -> {
+            PvpScreen screen = pvp(minecraft);
+            pressAt(screen, screen.previewTab(1));
+            screen.update(samplePvp(46, "Steve님에게 신청했어요 — 1분 안에 받으면 시작해요"));
+            hover(screen.previewRow("Moonlight99", 1));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_mode.png", minecraft -> {
+            PvpScreen screen = pvp(minecraft);
+            pressAt(screen, screen.previewMode(1));
+            hover(screen.previewMode(1));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_shop.png", minecraft -> {
+            PvpScreen screen = pvp(minecraft);
+            pressAt(screen, screen.previewTab(2));
+            screen.update(samplePvp(46, ""));
+            hover(screen.previewBuy(1));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_bought.png", minecraft -> {
+            PvpScreen screen = pvp(minecraft);
+            screen.update(samplePvp(16, "검투사 칭호를 샀어요 — 상점 이름 꾸미기에서 바꿔 달 수 있어요"));
+            hover(new int[]{0, 0});
+        }));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hover(new int[]{-1, -1});
+            minecraft.gui.setScreen(null);
+        }));
+
+        // 대결장 — 혼자 월드라 서버 기능이 꺼져 있어 여기서 직접 짓고 관전 모드로 둘러본다
+        STEPS.add(new Step(120, CameraType.FIRST_PERSON, 55, "arena_top.png", minecraft -> {
+            hideHud(minecraft, true);
+            onServer(minecraft, player -> {
+                arenaBackX = player.getX();
+                arenaBackY = player.getY();
+                arenaBackZ = player.getZ();
+                var server = player.level().getServer();
+                ServerLevel arena = server.getLevel(PlotWorld.KEY);
+                PvpArena.build(arena);
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                        "gamemode spectator " + player.getName().getString());
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                        "time set noon");
+                player.teleport(new net.minecraft.world.level.portal.TeleportTransition(arena,
+                        new net.minecraft.world.phys.Vec3(PvpArena.OX + 0.5, PvpArena.FLOOR_Y + 26, PvpArena.OZ - 14),
+                        net.minecraft.world.phys.Vec3.ZERO, 0, 50, net.minecraft.world.level.portal.TeleportTransition.DO_NOTHING));
+            });
+            minecraft.player.setYRot(0);
+        }));
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 8, "arena_ffa.png", minecraft -> {
+            onServer(minecraft, player -> player.teleportTo(PvpArena.ffaSpawn(0).x, PvpArena.ffaSpawn(0).y + 1.5,
+                    PvpArena.ffaSpawn(0).z));
+            minecraft.player.setYRot(PvpArena.ffaSpawnYaw(0) + 20);
+        }));
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 10, "arena_room.png", minecraft -> {
+            onServer(minecraft, player -> player.teleportTo(PvpArena.spot(0, true).x, PvpArena.spot(0, true).y + 0.6,
+                    PvpArena.spot(0, true).z - 1.5));
+            minecraft.player.setYRot(PvpArena.spotYaw(true));
+        }));
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hideHud(minecraft, false);
+            onServer(minecraft, player -> {
+                var server = player.level().getServer();
+                player.teleport(new net.minecraft.world.level.portal.TeleportTransition(server.overworld(),
+                        new net.minecraft.world.phys.Vec3(arenaBackX, arenaBackY, arenaBackZ),
+                        net.minecraft.world.phys.Vec3.ZERO, 0, 0, net.minecraft.world.level.portal.TeleportTransition.DO_NOTHING));
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                        "gamemode creative " + player.getName().getString());
+            });
+        }));
+    }
+
+    /** 대결장 관리인 처음 자리를 진짜 마을(09-27 사본 boardsite)에서 본다 — 앞 · 위 · 옆. */
+    private static void pvpSiteSteps() {
+        double x = kr.servermod.npc.NpcType.PVP.defaultPosition().x();
+        double y = kr.servermod.npc.NpcType.PVP.defaultPosition().y();
+        double z = kr.servermod.npc.NpcType.PVP.defaultPosition().z();
+        STEPS.add(new Step(60, CameraType.FIRST_PERSON, 15, "pvpsite_south.png", minecraft -> {
+            hideHud(minecraft, true);
+            onServer(minecraft, player -> {
+                command(player, "gamemode spectator " + player.getName().getString());
+                command(player, "time set noon");
+                command(player, "weather clear");
+            });
+            siteView(minecraft, x, y + 2, z + 7, 180);
+        }));
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 80, "pvpsite_top.png", minecraft -> siteView(minecraft, x, y + 14, z, 180)));
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 15, "pvpsite_east.png", minecraft -> siteView(minecraft, x + 7, y + 2, z, 90)));
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 15, "pvpsite_west.png", minecraft -> siteView(minecraft, x - 7, y + 2, z, -90)));
+        // 둘레 땅 높이 · 블록을 로그로 — 서 있을 수 있는 자리 찾기(발밑 단단 · 위 두 칸 비어 있음)
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            ServerLevel level = player.level();
+            for (int bz = (int) Math.floor(z) - 10; bz <= (int) Math.floor(z) + 10; bz++) {
+                StringBuilder line = new StringBuilder("[pvpsite] z=" + bz + " :");
+                for (int bx = (int) Math.floor(x) - 10; bx <= (int) Math.floor(x) + 10; bx++) {
+                    int top = 80;
+                    while (top > 60 && level.getBlockState(new net.minecraft.core.BlockPos(bx, top, bz)).isAir()) {
+                        top--;
+                    }
+                    var ground = level.getBlockState(new net.minecraft.core.BlockPos(bx, top, bz));
+                    String name = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(ground.getBlock()).getPath();
+                    line.append(' ').append(bx).append('/').append(top).append('/').append(name.length() > 10 ? name.substring(0, 10) : name);
+                }
+                ServerMod.LOGGER.info(line.toString());
+            }
+        })));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> hideHud(minecraft, false)));
+    }
+
+    private static PvpScreen pvp(Minecraft minecraft) {
+        return (PvpScreen) minecraft.gui.screen();
+    }
+
+    /** 대결장 창 예시 — 받은 신청 하나(같은 장비) · 보낸 신청 · 결투 중 · 나머지, 상점은 첫 칭호를 가짐. */
+    private static PvpWindow.Payload samplePvp(long coins, String note) {
+        List<PvpWindow.Entry> players = List.of(
+                new PvpWindow.Entry("Moonlight99", PvpWindow.Entry.INCOMING, PvpManager.MODE_KIT),
+                new PvpWindow.Entry("Steve", PvpWindow.Entry.SENT, PvpManager.MODE_OWN),
+                new PvpWindow.Entry("Alex", PvpWindow.Entry.BUSY, PvpManager.MODE_OWN),
+                new PvpWindow.Entry("Kim", PvpWindow.Entry.FREE, PvpManager.MODE_OWN),
+                new PvpWindow.Entry("Leafy", PvpWindow.Entry.FREE, PvpManager.MODE_OWN),
+                new PvpWindow.Entry("Tomato_King", PvpWindow.Entry.FREE, PvpManager.MODE_OWN));
+        List<PvpWindow.Offer> shop = new ArrayList<>();
+        for (int i = 0; i < PvpManager.SHOP.size(); i++) {
+            shop.add(new PvpWindow.Offer(PvpManager.SHOP.get(i).title().id(), PvpManager.SHOP.get(i).price(),
+                    i == 0 && coins < 46));
+        }
+        return new PvpWindow.Payload(7, true, coins, 12, 4, 5, 3, 3, 1, false, players, shop, note, true);
+    }
+
+    /**
+     * 대결장 진짜 접속 시험(10-14) — 서버 콘솔 {@code selftest pvpopen} 이 PVP 코인 30 · 에메랄드 3개를 주고 창을 열면:
+     * 상점에서 첫 칭호 사기 → 난투장 들어가기 → 걸어서 북쪽 금 블록 → 3초 뒤 밖으로 → 서버가 창을 다시 열면 결투 · 같은 장비로
+     * 가짜 상대(SelfTestBot)에게 신청 → 서버가 받아 결투장으로(지급 장비 · 내 것은 맡김) → 서버가 상대를 쓰러뜨리면 이겨서
+     * 돌아옴(인벤토리 그대로) → 다시 열린 창에 PVP 코인 +10. 결과는 로그 {@code [pvplive]}.
+     */
+    private static void pvpLive(Minecraft minecraft) {
+
+        if (minecraft.player == null) {
+            return;
+        }
+
+        minecraft.gui.toastManager().clear();
+        liveTicks++;
+        PvpScreen screen = minecraft.gui.screen() instanceof PvpScreen open ? open : null;
+        boolean inArena = minecraft.level != null && minecraft.level.dimension() == PlotWorld.KEY;
+
+        switch (livePhase) {
+            case 0 -> {
+                if (screen != null) {
+                    nextLive();
+                } else if (liveTicks > 20 * 180) {
+                    pvpLog(false, "3분 안에 대결장 창이 안 열림");
+                    minecraft.stop();
+                }
+            }
+            case 1 -> {
+                if (liveTicks == 20 && screen != null) {
+                    pvpLog(screen.previewState().coins() == 30, "서버가 연 창: PVP 코인 " + screen.previewState().coins());
+                    pressAt(screen, screen.previewTab(2));
+                    pressAt(screen, screen.previewBuy(0));
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                if (liveTicks == 15 && screen != null) {
+                    var state = screen.previewState();
+                    pvpLog(state.shop().getFirst().owned() && state.coins() == 0 && state.good(),
+                            "상점 첫 칭호 사기 → 가짐 · 코인 " + state.coins() + " · " + state.note());
+                    shot(minecraft, "live_pvp_shop.png");
+                    pressAt(screen, screen.previewTab(0));
+                    pressAt(screen, screen.previewEnter());
+                    nextLive();
+                }
+            }
+            case 3 -> {
+                if (inArena && screen == null && liveTicks > 20) {
+                    double x = minecraft.player.getX();
+                    double z = minecraft.player.getZ();
+                    pvpLog(Math.abs(x - PvpArena.OX) <= PvpArena.FFA_R + 1 && Math.abs(z - PvpArena.OZ) <= PvpArena.FFA_R + 1,
+                            "들어가기 → 난투장 안(" + (int) x + ", " + (int) z + ")");
+                    nextLive();
+                } else if (liveTicks > 20 * 15) {
+                    pvpLog(false, "15초 안에 난투장으로 안 감");
+                    minecraft.stop();
+                }
+            }
+            case 4 -> {
+                // 북쪽 벽 가운데 금 블록까지 걷는다
+                double dx = (PvpArena.OX + 0.5) - minecraft.player.getX();
+                double dz = (PvpArena.OZ - PvpArena.FFA_R + 0.5) - minecraft.player.getZ();
+                if (dx * dx + dz * dz < 0.15) {
+                    minecraft.options.keyUp.setDown(false);
+                    shot(minecraft, "live_pvp_exit.png");
+                    nextLive();
+                } else if (liveTicks > 20 * 20) {
+                    minecraft.options.keyUp.setDown(false);
+                    pvpLog(false, "20초 안에 금 블록까지 못 감");
+                    minecraft.stop();
+                } else {
+                    minecraft.player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
+                    minecraft.player.setXRot(10);
+                    minecraft.options.keyUp.setDown(true);
+                }
+            }
+            case 5 -> {
+                if (!inArena) {
+                    pvpLog(liveTicks >= 50, "금 블록 위 " + String.format("%.1f", liveTicks / 20.0) + "초 → 대결장 밖으로");
+                    nextLive();
+                } else if (liveTicks > 20 * 10) {
+                    pvpLog(false, "금 블록 위 10초가 지나도 안 나가짐");
+                    minecraft.stop();
+                }
+            }
+            case 6 -> {
+                if (screen != null) {
+                    nextLive();
+                } else if (liveTicks > 20 * 20) {
+                    pvpLog(false, "나온 뒤 창이 다시 안 열림");
+                    minecraft.stop();
+                }
+            }
+            case 7 -> {
+                if (liveTicks == 20 && screen != null) {
+                    pressAt(screen, screen.previewTab(1));
+                    pressAt(screen, screen.previewMode(PvpManager.MODE_KIT));
+                    boolean listed = screen.previewState().players().stream().anyMatch(each -> each.name().equals("SelfTestBot"));
+                    pvpLog(listed, "결투 목록에 상대(SelfTestBot) · 같은 장비로 신청");
+                    pressAt(screen, screen.previewRow("SelfTestBot", 0));
+                    nextLive();
+                }
+            }
+            case 8 -> {
+                if (inArena && screen == null && liveTicks > 30) {
+                    var inventory = minecraft.player.getInventory();
+                    boolean kit = inventory.countItem(Items.DIAMOND_SWORD) == 1 && inventory.countItem(Items.EMERALD) == 0;
+                    pvpLog(kit, "상대가 받아 결투장으로 — 지급 장비(다이아 검) · 내 것(에메랄드)은 맡김");
+                    shot(minecraft, "live_pvp_duel.png");
+                    nextLive();
+                } else if (liveTicks > 20 * 20) {
+                    pvpLog(false, "20초 안에 결투가 시작 안 됨");
+                    minecraft.stop();
+                }
+            }
+            case 9 -> {
+                if (!inArena && liveTicks > 10) {
+                    nextLive();
+                } else if (liveTicks > 20 * 25) {
+                    pvpLog(false, "25초 안에 결투가 안 끝남");
+                    minecraft.stop();
+                }
+            }
+            case 10 -> {
+                if (liveTicks == 20) {
+                    var inventory = minecraft.player.getInventory();
+                    pvpLog(inventory.countItem(Items.EMERALD) == 3 && inventory.countItem(Items.DIAMOND_SWORD) == 0,
+                            "이겨서 돌아옴 — 에메랄드 " + inventory.countItem(Items.EMERALD) + "개 그대로 · 지급 장비 없음");
+                    nextLive();
+                }
+            }
+            case 11 -> {
+                if (screen != null && liveTicks > 5) {
+                    pvpLog(screen.previewState().coins() == PvpManager.DUEL_WIN && screen.previewState().wins() >= 1,
+                            "다시 열린 창: PVP 코인 " + screen.previewState().coins() + " · " + screen.previewState().wins() + "승");
+                    minecraft.gui.setScreen(null);
+                    ServerMod.LOGGER.info("[pvplive] 끝");
+                    minecraft.stop();
+                } else if (liveTicks > 20 * 20) {
+                    pvpLog(false, "결투 뒤 창이 다시 안 열림");
+                    ServerMod.LOGGER.info("[pvplive] 끝");
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void pvpLog(boolean ok, String text) {
+        ServerMod.LOGGER.info("[pvplive] {} {}", ok ? "PASS" : "FAIL", text);
+    }
 
     private static void plotWorldSteps() {
 

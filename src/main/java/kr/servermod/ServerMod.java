@@ -32,6 +32,10 @@ import kr.servermod.pass.OpenPassPayload;
 import kr.servermod.pass.SeasonPassCommand;
 import kr.servermod.consumable.ReturnScrollWindow;
 import kr.servermod.plotworld.PlotWorldWindow;
+import kr.servermod.npc.NpcType;
+import kr.servermod.pvp.PvpCommand;
+import kr.servermod.pvp.PvpManager;
+import kr.servermod.pvp.PvpWindow;
 import kr.servermod.event.TraderWindow;
 import kr.servermod.event.TreeWindow;
 import kr.servermod.pass.SeasonPassActionPayload;
@@ -121,6 +125,8 @@ public class ServerMod implements ModInitializer {
     private List<RankingBoard> seasonBoards = List.of();
     private final ReturnScrollManager returnScrolls = new ReturnScrollManager();
     private final PlotWorldManager plotWorld = new PlotWorldManager(database, coinManager);
+    /** 대결장(10-14) — 난투장 · 결투장 · PVP 코인. */
+    private final PvpManager pvp = new PvpManager(database, nameStyles);
 
     /** 떠 있는 서버 — 잎이 바뀌었을 때 접속 중인 사람을 찾으려고. */
     private MinecraftServer server;
@@ -177,6 +183,9 @@ public class ServerMod implements ModInitializer {
         // 경매 창(경매장 · 경매 등록, 10-11)
         PayloadTypeRegistry.clientboundPlay().register(AuctionWindowPayload.TYPE, AuctionWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AuctionActionPayload.TYPE, AuctionActionPayload.CODEC);
+        // 대결장 창(10-14)
+        PayloadTypeRegistry.clientboundPlay().register(PvpWindow.Payload.TYPE, PvpWindow.Payload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(PvpWindow.Action.TYPE, PvpWindow.Action.CODEC);
 
         // 나머지는 전용 서버에서만 켠다.
         //
@@ -240,11 +249,16 @@ public class ServerMod implements ModInitializer {
             reinforceManager.onServerStarted(server);
             nameStyles.onServerStarted(server);
             returnScrolls.onServerStarted(server);
+            // 대결장 — 부지 월드가 열린 뒤에 짓는다. 돌아갈 곳을 모를 땐 대결장 관리인 앞
+            pvp.setAnchor(() -> npcManager.position(NpcType.PVP));
+            pvp.onServerStarted(server);
         });
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             // 나가기 처리(DISCONNECT)는 DB 를 닫은 뒤에 와서 여기서 먼저 쓴다
             seasonPass.saveAll();
+            // 진행 중인 결투는 무승부로 — 맡긴 인벤토리를 DB 를 닫기 전에 돌려준다
+            pvp.onStopping();
             database.disconnect();
         });
 
@@ -265,6 +279,7 @@ public class ServerMod implements ModInitializer {
             footstepManager.tick();
             returnScrolls.tick();
             plotWorld.tick();
+            pvp.tick();
         });
 
         new PlotProtection(plotManager).register();
@@ -287,6 +302,7 @@ public class ServerMod implements ModInitializer {
         nameStyles.register();
         returnScrolls.register();
         plotWorld.register();
+        pvp.register();
 
         // 시즌패스 점수 — 퀘스트 보상을 받을 때마다(패스 창은 인벤토리 단추로만 연다, 10-11 사용자)
         questManager.onCompleted(seasonPass::onQuestCompleted);
@@ -353,6 +369,12 @@ public class ServerMod implements ModInitializer {
                 (payload, context) -> AuctionWindow.handle(context.player(), payload));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> AuctionWindow.forget(handler.getPlayer()));
 
+        // 대결장 창(10-14)
+        PvpWindow.init(pvp);
+        ServerPlayNetworking.registerGlobalReceiver(PvpWindow.Action.TYPE,
+                (payload, context) -> PvpWindow.handle(context.player(), payload));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PvpWindow.forget(handler.getPlayer()));
+
         // 업적 칭호 — 해낸 순간 저절로 들어온다. 새 퀘스트가 생기면 여기에 더 건다.
         reinforceManager.onMaxed(player -> nameStyles.grant(player.getUUID(), TitleCatalog.BLACKSMITH));
         questManager.onFullDay((player, days) -> {
@@ -391,12 +413,13 @@ public class ServerMod implements ModInitializer {
             RankingBoard.register(dispatcher, leafBoard, seasonBoards);
             TraderEventCommand.register(dispatcher, traderEvent);
             ChristmasTreeCommand.register(dispatcher, christmasTree);
+            PvpCommand.register(dispatcher, pvp);
 
             // 개발 서버 전용 — 가짜 플레이어로 창·블록·부지 경로를 시험한다
             if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
                 SelfTest.register(dispatcher, new SelfTest.Managers(questManager, plotWorld, coinManager, seasonPass,
                         nameStyles, snowmanWand, leafBoard, traderEvent, christmasTree, shopManager, enchantManager,
-                        reinforceManager, plotManager, auctionManager, npcManager, seasonBoards, advancementTally));
+                        reinforceManager, plotManager, auctionManager, npcManager, seasonBoards, advancementTally, pvp));
             }
         });
 

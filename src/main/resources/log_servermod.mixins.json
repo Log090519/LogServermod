@@ -18,6 +18,7 @@
     "PistonStayInPlotMixin",
     "PlayerDestroySpeedMixin",
     "PlayerDisplayNameMixin",
+    "ServerPlayerPvpMixin",
     "ServerPlayerTabNameMixin",
     "TextDisplayAccessor"
   ],

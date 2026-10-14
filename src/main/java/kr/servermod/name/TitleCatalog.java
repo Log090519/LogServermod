@@ -100,6 +100,16 @@ public final class TitleCatalog {
             new Title(TREE_TOP, "산타", 0xE53935, Items.BELL, 0, "트리 기부 1등 — 더 많이 기부한 사람이 나오면 넘어갑니다 (12월 25일까지)")
     );
 
+    /**
+     * 대결장 상점(10-14 사용자 "PVP 전용 코인") — 잎이 아니라 PVP 코인으로만 산다(값은 {@code pvp.PvpManager#SHOP}).
+     * 여기 값(잎)은 0 이라 상점 이름 꾸미기 탭에선 얻는 법만 보인다. 칭호 창 넷째 줄에 놓인다.
+     */
+    public static final List<Title> PVP = List.of(
+            new Title("pvp_gladiator", "검투사", 0xB0BEC5, Items.IRON_SWORD, 0, "대결장 상점 — PVP 코인 30개"),
+            new Title("pvp_duelist", "결투가", 0x4DD0E1, Items.DIAMOND_SWORD, 0, "대결장 상점 — PVP 코인 80개"),
+            new Title("pvp_champion", "투기장의 왕", 0xFF7043, Items.NETHERITE_SWORD, 0, "대결장 상점 — PVP 코인 200개")
+    );
+
     public static final List<Title> SPECIAL = List.of(
             new Title("staff", "운영자", 0xFF5252, Items.COMMAND_BLOCK, 0, null)
     );
@@ -112,6 +122,7 @@ public final class TitleCatalog {
         all.addAll(PASS);
         all.addAll(EVENT);
         all.addAll(EVENT_TOP);
+        all.addAll(PVP);
         all.addAll(SPECIAL);
         ALL = List.copyOf(all);
     }

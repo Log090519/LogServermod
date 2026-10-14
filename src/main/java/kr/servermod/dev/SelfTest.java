@@ -44,6 +44,7 @@ import kr.servermod.quest.QuestData;
 import kr.servermod.quest.QuestGui;
 import kr.servermod.quest.QuestManager;
 import kr.servermod.quest.QuestState;
+import kr.servermod.pvp.PvpManager;
 import kr.servermod.ranking.AdvancementTally;
 import kr.servermod.ranking.LeafCrown;
 import kr.servermod.ranking.RankingBoard;
@@ -140,6 +141,9 @@ import java.util.function.IntSupplier;
  * /selftest footprintopen  접속한 사람에게 발자국·눈 장화 발도장 + 하늘 돌길(footprintlive 용, 진짜 서버에선 안 함)
  * /selftest plotworldwindow 부지 관리인 창(10-12) — 바둑판 · 사기 · 이어짐 · 이동 · 반납, 광장 · 멀리서 · 잎 부족 · 지난 창 거절
  * /selftest plotworldopen  접속한 사람에게 잎 10만 · 부지 관리인 창, 14초 뒤 다시 열기(plotworldlive 용, 진짜 서버에선 안 함)
+ * /selftest pvp            대결장(10-14) — 밖에선 못 때림, 난투장(쓰러지면 밖으로 · 코인 · 10분 제한 · 금 블록 나가기),
+ *                          결투(신청 · 수락 · 시작 신호 · 승패 코인 · 내 장비 / 같은 장비 맡기기 · 기권 · 나가기 · 꽉 참), 상점, 창 신호
+ * /selftest pvpopen        접속한 사람에게 PVP 코인 30 · 대결장 창(pvplive 용, 진짜 서버에선 안 함)
  * /selftest smallwindows   귀환 주문서 · 떠돌이 상인 · 크리스마스 트리 창(10-12) — 고르기 · 기부 · 거절 · 신호
  * /selftest smallopen      접속한 사람에게 트리 → 8초 뒤 상인 → 16초 뒤 귀환 주문서 창(smalllive 용, 진짜 서버에선 안 함)
  * /selftest passwindow     시즌패스 창(10-11) — 창 내용·신호, 받기·모두 받기·겨울 꾸미기 켜기·끄기·꺼내기, 잠긴 줄·지난 창 거절
@@ -219,7 +223,7 @@ public final class SelfTest {
                            NameStyleManager styles, SnowmanWand snowmen, RankingBoard boards, TraderEvent trader,
                            ChristmasTree christmasTree, ShopManager shop, EnchantManager enchanting,
                            ReinforceManager reinforce, PlotManager plots, PlotAuctionManager auctions, NpcManager npcs,
-                           List<RankingBoard> seasonBoards, AdvancementTally advancements) {
+                           List<RankingBoard> seasonBoards, AdvancementTally advancements, PvpManager pvp) {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, Managers m) {
@@ -283,6 +287,12 @@ public final class SelfTest {
                 .then(Commands.literal("footprintopen")
                         .executes(ctx -> guarded(ctx.getSource(), "시즌패스 발도장 주기(진짜 접속)",
                                 () -> MiscTest.footprintForPlayers(ctx.getSource(), m.pass()))))
+                .then(Commands.literal("pvp")
+                        .executes(ctx -> guarded(ctx.getSource(), "대결장",
+                                () -> PvpTest.run(ctx.getSource(), m.pvp(), m.styles()))))
+                .then(Commands.literal("pvpopen")
+                        .executes(ctx -> guarded(ctx.getSource(), "대결장 창 열기(진짜 접속)",
+                                () -> PvpTest.openForPlayers(ctx.getSource(), m.pvp(), m.styles()))))
                 .then(Commands.literal("plotworldwindow")
                         .executes(ctx -> guarded(ctx.getSource(), "부지 관리인 창",
                                 () -> PlotWorldWindowTest.run(ctx.getSource(), m.plotWorld(), m.coins()))))
@@ -704,13 +714,29 @@ public final class SelfTest {
         // 남쪽으로 오르는 계단이라 앞(북쪽) 절반이 아래 칸, 뒤 절반이 윗단
         level.setBlockAndUpdate(hatch, Blocks.STONE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH));
         bot.snapTo(5000.5, 101, 5002.5, 0, 33);
+        // 겨누는 방향은 머리 방향이다 — snapTo 는 몸만 돌려서, 앞 시험에서 남은 머리 방향(4.6도)으로 옆을 겨눠 가끔
+        // 4분의 1 칸 옆에 섰다(10-11 · 10-14 우연 실패의 원인). 진짜 사람은 머리가 보는 쪽이라 상관없다
+        bot.setYHeadRot(0);
+        bot.yHeadRotO = 0;
         snowmen.summon(bot);
         Display.ItemDisplay low = snowmen.of(bot.getUUID());
         tick(snowmen, 20);
-        report.check("계단 아래 칸을 겨누면 아래 칸 위(반 칸 높이, 윗단에서 떨어진 4분의 1 칸)에 서 있음", low != null
+        boolean lowOk = low != null
                 && !low.isRemoved() && Math.abs(low.getY() - (hatch.getY() + 0.5)) < 1.0E-3
-                && Math.abs(low.getX() - (hatch.getX() + 0.5)) < 1.0E-3 && Math.abs(low.getZ() - (hatch.getZ() + 0.25)) < 1.0E-3);
+                && Math.abs(low.getX() - (hatch.getX() + 0.5)) < 1.0E-3 && Math.abs(low.getZ() - (hatch.getZ() + 0.25)) < 1.0E-3;
+        report.check("계단 아래 칸을 겨누면 아래 칸 위(반 칸 높이, 윗단에서 떨어진 4분의 1 칸)에 서 있음", lowOk);
+        if (!lowOk) {
+            // 가끔 한 번씩 실패(10-11 · 10-14) — 원인을 찾으려고 그때 값을 남긴다
+            report.note("계단 실패 값 — 눈사람 " + (low == null ? "없음" : (low.isRemoved() ? "사라짐 " : "있음 ")
+                    + String.format("(%.3f, %.3f, %.3f)", low.getX(), low.getY(), low.getZ()))
+                    + " · 기대 " + String.format("(%.3f, %.3f, %.3f)", hatch.getX() + 0.5, hatch.getY() + 0.5, hatch.getZ() + 0.25)
+                    + " · 계단 칸 " + level.getBlockState(hatch) + " · 봇 " + String.format("(%.2f, %.2f, %.2f) 고개 %.1f",
+                    bot.getX(), bot.getY(), bot.getZ(), bot.getXRot()) + String.format(" · 몸 %.2f · 머리 %.2f",
+                    bot.getYRot(), bot.getYHeadRot()) + " · 눈사람 수 " + snowmen.count());
+        }
         bot.snapTo(5000.5, 101, 5002.5, 0, 15.5f);
+        bot.setYHeadRot(0);
+        bot.yHeadRotO = 0;
         snowmen.summon(bot);
         Display.ItemDisplay high = snowmen.of(bot.getUUID());
         tick(snowmen, 20);

@@ -39,7 +39,15 @@ public enum NpcType {
 
     /** 부지 월드 쪽 문 겸 관리 창. "돌아가기"는 부지 이동 주민 앞으로. 자리는 사용자 지정(09-27, 광장 북서쪽 모서리). */
     PLOT_WORLD("plot_world", "부지 관리인", ChatFormatting.GREEN,
-            VillagerProfession.CARTOGRAPHER, 1.5, 65.0, 1.5, -45.0F, PlotWorld.KEY);
+            VillagerProfession.CARTOGRAPHER, 1.5, 65.0, 1.5, -45.0F, PlotWorld.KEY),
+
+    /**
+     * 대결장 문 겸 창(10-14 사용자 "PVP장 만들기") — 난투장 들어가기 · 결투 신청 · 대결장 상점. 처음 자리는 부지 이동 정자
+     * 앞 석영 길 서쪽 잔디(09-27 사본으로 땅을 읽어 골랐다 — 길을 막지 않고 길을 본다). 스폰에서 원하는 자리에 서서
+     * {@code /주민 대결장관리인 설치} 로 옮긴다.
+     */
+    PVP("pvp", "대결장 관리인", ChatFormatting.RED,
+            VillagerProfession.WEAPONSMITH, -111.5, 70.0, 165.5, -90.0F);
 
     private final String id;
     private final String displayName;

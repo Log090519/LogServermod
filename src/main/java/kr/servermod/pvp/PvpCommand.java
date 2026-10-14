@@ -1,0 +1,112 @@
+package kr.servermod.pvp;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import kr.servermod.npc.PlaceCommands;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.UUID;
+
+/**
+ * 대결장 명령.
+ * <ul>
+ *   <li>{@code /대결 수락 <이름>} · {@code /대결 거절 <이름>} — 결투 신청 채팅의 [수락] · [거절]이 부른다(누구나)</li>
+ *   <li>{@code /대결장 정보} · {@code /대결장 다시짓기} · {@code /대결장 코인 <이름> <수>} — 관리자</li>
+ * </ul>
+ * 대결장 관리인의 자리는 다른 주민과 같이 {@code /주민 대결장관리인 설치} 등.
+ */
+public final class PvpCommand {
+
+    private PvpCommand() {
+    }
+
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher, PvpManager pvp) {
+
+        dispatcher.register(Commands.literal("대결")
+                .then(Commands.literal("수락").then(Commands.argument("이름", StringArgumentType.word())
+                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                pvp.incoming(ctx.getSource().getPlayerOrException().getUUID()).stream()
+                                        .map(PvpManager.Challenge::fromName), builder))
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            UUID from = find(ctx.getSource(), StringArgumentType.getString(ctx, "이름"), pvp, player);
+                            PvpManager.AcceptResult result = from == null ? PvpManager.AcceptResult.NONE
+                                    : pvp.accept(player, from);
+                            if (result != PvpManager.AcceptResult.STARTED) {
+                                player.sendSystemMessage(PvpManager.prefix("결투").append(Component.literal(
+                                        PvpWindow.acceptNote(result)).withStyle(ChatFormatting.GRAY)));
+                            }
+                            return 1;
+                        })))
+                .then(Commands.literal("거절").then(Commands.argument("이름", StringArgumentType.word())
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            UUID from = find(ctx.getSource(), StringArgumentType.getString(ctx, "이름"), pvp, player);
+                            boolean done = from != null && pvp.decline(player, from);
+                            player.sendSystemMessage(PvpManager.prefix("결투").append(Component.literal(done
+                                    ? "거절했어요" : "신청이 없거나 시간이 지났어요").withStyle(ChatFormatting.GRAY)));
+                            return 1;
+                        }))));
+
+        dispatcher.register(Commands.literal("대결장")
+                .then(PlaceCommands.admin("정보").executes(ctx -> {
+                    say(ctx.getSource(), "대결장 — 부지 월드 (" + PvpArena.OX + ", " + (PvpArena.FLOOR_Y + 1) + ", "
+                            + PvpArena.OZ + ") · 난투장 " + pvp.ffaCount() + "명 · 결투장 " + pvp.busyRooms() + "/"
+                            + PvpArena.ROOMS + " 사용 중");
+                    say(ctx.getSource(), "보상 — 난투장 쓰러뜨림 +" + PvpManager.FFA_KILL + " · 결투 이김 +" + PvpManager.DUEL_WIN
+                            + " · 짐 +" + PvpManager.DUEL_LOSE + " (같은 상대 하루 " + PvpManager.PAIR_DAILY + "번까지)");
+                    return 1;
+                }))
+                .then(PlaceCommands.admin("다시짓기").executes(ctx -> {
+                    ServerLevel level = pvp.level();
+                    if (level == null) {
+                        say(ctx.getSource(), "부지 월드가 없어 지을 수 없습니다");
+                        return 0;
+                    }
+                    PvpArena.build(level);
+                    say(ctx.getSource(), "대결장을 다시 지었습니다");
+                    return 1;
+                }))
+                .then(PlaceCommands.admin("코인").then(Commands.argument("이름", StringArgumentType.word())
+                        .then(Commands.argument("수", IntegerArgumentType.integer())
+                                .executes(ctx -> {
+                                    String name = StringArgumentType.getString(ctx, "이름");
+                                    ServerPlayer target = ctx.getSource().getServer().getPlayerList().getPlayerByName(name);
+                                    if (target == null) {
+                                        say(ctx.getSource(), name + " 님은 접속해 있지 않습니다");
+                                        return 0;
+                                    }
+                                    int amount = IntegerArgumentType.getInteger(ctx, "수");
+                                    pvp.addCoins(target.getUUID(), target.getName().getString(), amount);
+                                    say(ctx.getSource(), name + " 님 PVP 코인 " + (amount >= 0 ? "+" : "") + amount
+                                            + " → " + pvp.coins(target.getUUID()));
+                                    return 1;
+                                })))));
+    }
+
+    /** 신청한 사람 — 접속 중이면 이름으로, 아니면 받은 신청 목록에서. */
+    private static UUID find(CommandSourceStack source, String name, PvpManager pvp, ServerPlayer to) {
+        ServerPlayer online = source.getServer().getPlayerList().getPlayerByName(name);
+        if (online != null) {
+            return online.getUUID();
+        }
+        for (PvpManager.Challenge each : pvp.incoming(to.getUUID())) {
+            if (each.fromName().equalsIgnoreCase(name)) {
+                return each.from();
+            }
+        }
+        return null;
+    }
+
+    private static void say(CommandSourceStack source, String text) {
+        source.sendSystemMessage(Component.literal("[대결장] ").withStyle(ChatFormatting.RED)
+                .append(Component.literal(text).withStyle(ChatFormatting.WHITE)));
+    }
+}
