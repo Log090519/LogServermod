@@ -2436,19 +2436,20 @@ final class DevPreview {
             case 4 -> {
                 if (liveTicks == 30) {
                     shot(minecraft, "live_plot_market.png");
-                    plotLog(!(minecraft.gui.screen() instanceof PlotScreen) && minecraft.gui.screen() != null,
-                            "경매장 단추 → 경매 상자 창이 열리고 부지 창은 닫힘(" + (minecraft.gui.screen() == null ? "창 없음"
-                                    : minecraft.gui.screen().getClass().getSimpleName()) + ")");
-                    // 경매장의 "뒤로가기"(35번 칸) — 예전 상자 메뉴가 아니라 이 새 창으로 돌아와야 한다
-                    minecraft.gameMode.handleContainerInput(minecraft.player.containerMenu.containerId, 35, 0,
-                            net.minecraft.world.inventory.ContainerInput.PICKUP, minecraft.player);
+                    // 경매장도 0.7.7 부터 직접 그린 창(AuctionScreen) — 예전엔 상자 창 35번 칸을 눌렀다
+                    AuctionScreen market = minecraft.gui.screen() instanceof AuctionScreen open ? open : null;
+                    plotLog(market != null, "경매장 단추 → 경매 창이 열리고 부지 창은 닫힘(" + (minecraft.gui.screen() == null
+                            ? "창 없음" : minecraft.gui.screen().getClass().getSimpleName()) + ")");
+                    if (market != null) {
+                        pressAt(market, market.previewBack());
+                    }
                     nextLive();
                 }
             }
             case 5 -> {
                 if (liveTicks == 30) {
                     plotLog(minecraft.gui.screen() instanceof PlotScreen,
-                            "경매장 뒤로가기 → 부지 관리 새 창으로 돌아옴(" + (minecraft.gui.screen() == null ? "창 없음"
+                            "경매 창의 부지 관리로 → 부지 관리 창으로 돌아옴(" + (minecraft.gui.screen() == null ? "창 없음"
                                     : minecraft.gui.screen().getClass().getSimpleName()) + ")");
                     if (minecraft.gui.screen() != null) {
                         minecraft.gui.screen().onClose();
