@@ -24,6 +24,8 @@ DEST = pathlib.Path(r"D:\MinecraftLog_Backups")
 REPOS = {
     "ServerMod": pathlib.Path(r"C:\Users\PC\IdeaProjects\ServerMod"),
     "ServerModPack": pathlib.Path(r"C:\Users\PC\IdeaProjects\ServerModPack"),
+    # 클라 최적화 모드 — 로컬 git 뿐이라 같이 담는다(10-15)
+    "LogPerf": pathlib.Path(r"C:\Users\PC\IdeaProjects\LogPerf"),
 }
 
 # 종류별로 남겨둘 개수. 오래된 것부터 지운다.
