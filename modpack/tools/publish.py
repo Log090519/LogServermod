@@ -28,7 +28,7 @@ NOLP = ROOT / "pack-nolp"
 DEFAULT_TARGET = ROOT.parent.parent / "ServerModPack"
 
 # Pages 저장소에만 있고 팩에는 없는 것들 — 동기화할 때 지우면 안 된다
-KEEP = {".git", ".nojekyll", "README.md"}
+KEEP = {".git", ".nojekyll", "README.md", "download"}  # download/ = 베타 프리즘 배포본(10-15)
 
 
 def git(target, *args, check=True):
