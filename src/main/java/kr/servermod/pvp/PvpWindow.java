@@ -224,6 +224,7 @@ public final class PvpWindow {
             case BUSY -> "둘 중 한 사람이 결투 중이에요";
             case FULL -> "결투장이 다 차 있어요 — 잠시 뒤에 다시 받아 주세요";
             case NO_WORLD -> "대결장을 열 수 없어요";
+            case FAILED -> "인벤토리를 맡기지 못해 시작하지 않았어요";
         };
     }
 

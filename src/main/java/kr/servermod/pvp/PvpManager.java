@@ -502,7 +502,7 @@ public final class PvpManager {
         return ChallengeResult.SENT;
     }
 
-    public enum AcceptResult { STARTED, NONE, OFFLINE, BUSY, FULL, NO_WORLD }
+    public enum AcceptResult { STARTED, NONE, OFFLINE, BUSY, FULL, NO_WORLD, FAILED }
 
     /** {@code to} 가 {@code from} 의 신청을 받는다 — 빈 결투장이 있으면 바로 시작. */
     public AcceptResult accept(ServerPlayer to, UUID from) {
@@ -536,8 +536,7 @@ public final class PvpManager {
         // 두 사람 사이의 다른 신청은 같이 치운다
         challenges.removeIf(each -> (each.from().equals(from) && each.to().equals(to.getUUID()))
                 || (each.from().equals(to.getUUID()) && each.to().equals(from)));
-        start(level, room, challenger, to, challenge.mode());
-        return AcceptResult.STARTED;
+        return start(level, room, challenger, to, challenge.mode()) ? AcceptResult.STARTED : AcceptResult.FAILED;
     }
 
     public boolean decline(ServerPlayer to, UUID from) {
@@ -614,7 +613,19 @@ public final class PvpManager {
         return busy;
     }
 
-    private void start(ServerLevel level, int room, ServerPlayer a, ServerPlayer b, int mode) {
+    /** 결투를 연다 — 같은 장비인데 인벤토리를 못 맡겼으면 아무도 안 옮기고 false. */
+    private boolean start(ServerLevel level, int room, ServerPlayer a, ServerPlayer b, int mode) {
+
+        // 같은 장비 — 두 사람 다 맡긴 뒤에만 시작한다(한쪽이라도 못 맡기면 맡긴 쪽을 돌려주고 그만)
+        if (mode == MODE_KIT) {
+            if (!stash(a)) {
+                return false;
+            }
+            if (!stash(b)) {
+                restore(a);
+                return false;
+            }
+        }
 
         long now = now();
         Duel duel = new Duel(room, a, b, mode, now);
@@ -631,7 +642,6 @@ public final class PvpManager {
             ffa.forget(player.getUUID());
 
             if (mode == MODE_KIT) {
-                stash(player);
                 player.removeAllEffects();
                 giveKit(player);
             }
@@ -650,6 +660,7 @@ public final class PvpManager {
                             .withStyle(ChatFormatting.WHITE)));
         }
         ServerMod.LOGGER.info("결투 시작: {} vs {} ({}번 결투장, {})", duel.aName, duel.bName, room, modeName(mode));
+        return true;
     }
 
     /** 시험용 — 카운트다운 없이 바로 싸우게. */
@@ -860,22 +871,34 @@ public final class PvpManager {
         }
     }
 
-    /** 인벤토리를 DB 에 맡기고 비운다. */
-    public void stash(ServerPlayer player) {
+    /**
+     * 인벤토리를 DB 에 맡기고 비운다. 못 맡겼으면 아무것도 안 비우고 false.
+     *
+     * <p>열린 창을 먼저 닫는다(10-15) — 손에 들고 있던 것 · 2x2 제작 칸에 둔 것은 인벤토리 밖이라 그대로 두면 안 맡겨지고,
+     * 대결장으로 옮겨질 때 창이 닫히며 인벤토리로 들어왔다가 끝날 때 지급 장비와 같이 사라질 수 있었다.
+     */
+    public boolean stash(ServerPlayer player) {
+
+        player.closeContainer();
 
         RegistryOps<Tag> ops = player.registryAccess().createSerializationContext(NbtOps.INSTANCE);
         Inventory inventory = player.getInventory();
         ListTag items = new ListTag();
 
-        for (int i = 0; i < inventory.getContainerSize(); i++) {
-            ItemStack stack = inventory.getItem(i);
-            if (stack.isEmpty()) {
-                continue;
+        try {
+            for (int i = 0; i < inventory.getContainerSize(); i++) {
+                ItemStack stack = inventory.getItem(i);
+                if (stack.isEmpty()) {
+                    continue;
+                }
+                CompoundTag entry = new CompoundTag();
+                entry.putInt("Slot", i);
+                entry.put("Item", ItemStack.CODEC.encodeStart(ops, stack).getOrThrow());
+                items.add(entry);
             }
-            CompoundTag entry = new CompoundTag();
-            entry.putInt("Slot", i);
-            entry.put("Item", ItemStack.CODEC.encodeStart(ops, stack).getOrThrow());
-            items.add(entry);
+        } catch (RuntimeException e) {
+            ServerMod.LOGGER.error("결투 인벤토리를 맡길 수 없는 아이템이 있습니다: {}", player.getUUID(), e);
+            return false;
         }
 
         CompoundTag root = new CompoundTag();
@@ -888,12 +911,19 @@ public final class PvpManager {
             statement.executeUpdate();
         } catch (SQLException e) {
             ServerMod.LOGGER.error("결투 인벤토리를 맡기지 못했습니다: {}", player.getUUID(), e);
+            return false;
         }
 
         inventory.clearContent();
+        return true;
     }
 
-    /** 맡긴 인벤토리가 있으면 돌려준다(지급한 장비는 지운다). 돌려줬으면 true. */
+    /**
+     * 맡긴 인벤토리가 있으면 돌려준다(지급한 장비는 지운다). 돌려줬으면 true.
+     *
+     * <p>기록을 먼저 지우고 돌려준다 — 못 지우면 아무것도 안 돌려주고 다음 접속 때 다시(두 번 받지 않게). 지금 인벤토리에 지급 장비
+     * 말고 진짜 물건이 있으면(결투장에서 주운 것 등) 지우지 않고 맡긴 것 뒤에 같이 넣는다.
+     */
     public boolean restore(ServerPlayer player) {
 
         String saved;
@@ -923,10 +953,25 @@ public final class PvpManager {
             return false;
         }
 
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "DELETE FROM pvp_stash WHERE uuid = ?")) {
+            statement.setString(1, player.getUUID().toString());
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("맡긴 결투 인벤토리 기록을 지우지 못했습니다(다음 접속 때 다시): {}", player.getUUID(), e);
+            return false;
+        }
+
         RegistryOps<Tag> ops = player.registryAccess().createSerializationContext(NbtOps.INSTANCE);
         Inventory inventory = player.getInventory();
-        inventory.clearContent();
         List<ItemStack> leftover = new ArrayList<>();
+        List<ItemStack> picked = new ArrayList<>();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (!inventory.getItem(i).isEmpty()) {
+                picked.add(inventory.getItem(i).copy());
+            }
+        }
+        inventory.clearContent();
 
         for (Tag tag : root.getListOrEmpty("Items")) {
             if (!(tag instanceof CompoundTag entry)) {
@@ -943,18 +988,11 @@ public final class PvpManager {
                 leftover.add(stack);
             }
         }
+        leftover.addAll(picked);
         for (ItemStack stack : leftover) {
             if (!inventory.add(stack)) {
                 player.drop(stack, false);
             }
-        }
-
-        try (PreparedStatement statement = database.getConnection().prepareStatement(
-                "DELETE FROM pvp_stash WHERE uuid = ?")) {
-            statement.setString(1, player.getUUID().toString());
-            statement.executeUpdate();
-        } catch (SQLException e) {
-            ServerMod.LOGGER.error("맡긴 결투 인벤토리 기록을 지우지 못했습니다: {}", player.getUUID(), e);
         }
 
         player.inventoryMenu.broadcastChanges();

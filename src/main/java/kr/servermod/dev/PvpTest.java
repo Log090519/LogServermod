@@ -251,22 +251,33 @@ final class PvpTest {
             a.getInventory().clearContent();
             a.getInventory().setItem(5, new ItemStack(Items.DIAMOND_PICKAXE));
             a.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));
+            // 손에 든 것 · 2x2 제작 칸은 인벤토리 밖 — 맡기기 전에 창을 닫아 인벤토리로 돌려 같이 맡긴다(10-15)
+            a.containerMenu.setCarried(new ItemStack(Items.EMERALD, 3));
+            a.inventoryMenu.getCraftSlots().setItem(0, new ItemStack(Items.GOLD_INGOT, 2));
             pvp.challenge(a, b, PvpManager.MODE_KIT);
             pvp.accept(b, a.getUUID());
             duel = pvp.duelOf(a.getUUID());
-            report.check("같은 장비 — 내 것은 맡기고 똑같은 장비(표식 있음)",
+            report.check("같은 장비 — 내 것은 맡기고(손에 든 것 · 제작 칸까지) 똑같은 장비(표식 있음)",
                     duel != null && duel.mode() == PvpManager.MODE_KIT && SelfTest.count(a, Items.DIAMOND_PICKAXE) == 0
+                            && SelfTest.count(a, Items.EMERALD) == 0 && a.containerMenu.getCarried().isEmpty()
+                            && a.inventoryMenu.getCraftSlots().isEmpty()
                             && SelfTest.count(a, Items.DIAMOND_SWORD) == 1 && PvpManager.isKit(a.getItemBySlot(EquipmentSlot.HEAD))
                             && a.getItemBySlot(EquipmentSlot.HEAD).is(Items.CHAINMAIL_HELMET)
                             && a.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD));
 
+            // 결투 중에 들어온 진짜 물건(주운 것 등)은 끝날 때 지우지 않는다
+            a.getInventory().add(new ItemStack(Items.BREAD, 4));
             stand(a, out);
             pvp.tick();
-            report.check("결투장을 벗어나면 기권 — 결투 끝, 맡긴 것 그대로 돌려받음(자리 · 머리)",
+            report.check("결투장을 벗어나면 기권 — 결투 끝, 맡긴 것 그대로 돌려받음(자리 · 머리 · 손에 든 것 · 제작 칸 · 결투 중 주운 것)",
                     pvp.duelOf(a.getUUID()) == null && a.getInventory().getItem(5).is(Items.DIAMOND_PICKAXE)
                             && a.getItemBySlot(EquipmentSlot.HEAD).is(Items.GOLDEN_HELMET)
+                            && SelfTest.count(a, Items.EMERALD) == 3 && SelfTest.count(a, Items.GOLD_INGOT) == 2
+                            && SelfTest.count(a, Items.BREAD) == 4
                             && SelfTest.count(a, Items.DIAMOND_SWORD) == 0 && SelfTest.count(b, Items.DIAMOND_SWORD) == 0
                             && !PvpManager.isKit(b.getItemBySlot(EquipmentSlot.OFFHAND)));
+            a.getInventory().clearContent();
+            a.getInventory().setItem(5, new ItemStack(Items.DIAMOND_PICKAXE));
 
             // ---- 같은 장비 — 나가면 ----
             come(pvp, a, out);
