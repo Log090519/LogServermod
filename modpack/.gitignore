@@ -9,3 +9,6 @@ tools/__pycache__/
 
 # 유저 배포본 (부트스트랩 jar 포함, 외부 파일)
 dist/
+
+# packwiz 부트스트랩(외부 파일) — instance.py 가 쓴다
+packwiz-installer-bootstrap.jar
