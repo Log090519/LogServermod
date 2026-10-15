@@ -54,43 +54,48 @@ def pack_url():
     return match.group(1)
 
 
-def main():
+def build(target, cfg_text, jar):
+    """인스턴스 zip 하나 — instance.cfg 는 글로 받아 넣는다(Log Perf 없는 판은 이름 · 팩 주소만 다르다)."""
 
-    url = pack_url()
-    jar = bootstrap()
-
-    OUT.mkdir(exist_ok=True)
-    target = OUT / (INSTANCE_NAME.replace(" ", "_") + ".zip")
-
-    # 압축 안에 들어갈 경로 → 실제 파일
-    entries = {
-        "instance.cfg": PRISM / "instance.cfg",
-        "mmc-pack.json": PRISM / "mmc-pack.json",
-        ".minecraft/packwiz-installer-bootstrap.jar": jar,
-    }
-
-    for path in entries.values():
+    mmc = PRISM / "mmc-pack.json"
+    for path in (mmc, jar):
         if not path.is_file():
             sys.exit("파일이 없습니다: %s" % path)
 
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
-        for name, path in entries.items():
-            zf.write(path, name)
+        zf.writestr("instance.cfg", cfg_text)
+        zf.write(mmc, "mmc-pack.json")
+        zf.write(jar, ".minecraft/packwiz-installer-bootstrap.jar")
 
     # 엔트리 이름을 직접 확인한다. 풀어서 보면 Windows 가 정규화해버려 못 잡는다.
     with zipfile.ZipFile(target) as zf:
         names = zf.namelist()
 
     print("만들었습니다: %s (%d 바이트)" % (target, target.stat().st_size))
-    print("팩 주소: %s" % url)
-    print("엔트리:")
-
     for name in names:
         mark = "OK " if "\\" not in name else "경로구분자 오류 "
         print("  %s%s" % (mark, name))
 
     if any("\\" in name for name in names):
         sys.exit("zip 엔트리에 역슬래시가 있습니다. 이대로는 동작하지 않습니다.")
+
+
+def main():
+
+    url = pack_url()
+    jar = bootstrap()
+    OUT.mkdir(exist_ok=True)
+
+    cfg = (PRISM / "instance.cfg").read_text(encoding="utf-8")
+    build(OUT / (INSTANCE_NAME.replace(" ", "_") + ".zip"), cfg, jar)
+    print("팩 주소: %s" % url)
+
+    # Log Perf 없는 판(10-15 사용자) — 이름과 팩 주소만 바꾼다(variants.py 가 만든 nolp/ 팩)
+    nolp_url = url.rsplit("/", 1)[0] + "/nolp/pack.toml"
+    nolp_cfg = cfg.replace(url, nolp_url).replace("name=" + INSTANCE_NAME, "name=" + INSTANCE_NAME + " (Log Perf 없음)")
+    assert nolp_cfg.count(nolp_url) == 1 and "(Log Perf 없음)" in nolp_cfg
+    build(OUT / (INSTANCE_NAME.replace(" ", "_") + "_NoLogPerf.zip"), nolp_cfg, jar)
+    print("팩 주소: %s" % nolp_url)
 
 
 if __name__ == "__main__":

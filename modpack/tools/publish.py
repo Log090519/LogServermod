@@ -23,6 +23,8 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PACK = ROOT / "pack"
+# Log Perf 를 뺀 팩 — Pages 의 nolp/ 로 (variants.py, 10-15)
+NOLP = ROOT / "pack-nolp"
 DEFAULT_TARGET = ROOT.parent.parent / "ServerModPack"
 
 # Pages 저장소에만 있고 팩에는 없는 것들 — 동기화할 때 지우면 안 된다
@@ -40,17 +42,19 @@ def mirror(target):
 
     wanted = set()
 
-    for source in PACK.rglob("*"):
+    for root, prefix in ((PACK, ""), (NOLP, "nolp/")):
 
-        if not source.is_file():
-            continue
+        for source in root.rglob("*"):
 
-        relative = source.relative_to(PACK)
-        wanted.add(relative.as_posix())
+            if not source.is_file():
+                continue
 
-        destination = target / relative
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, destination)
+            relative = pathlib.PurePosixPath(prefix + source.relative_to(root).as_posix())
+            wanted.add(relative.as_posix())
+
+            destination = target / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
 
     removed = []
 

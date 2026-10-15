@@ -19,6 +19,7 @@ import shutil
 import sys
 
 import refresh
+import variants
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PROJECT = ROOT.parent
@@ -76,6 +77,8 @@ def main():
     copy_jar(version)
     set_pack_version(version)
     refresh.main()
+    # Log Perf 를 뺀 팩도 같이 맞춘다(10-15)
+    variants.main()
 
     print()
     print("팩 버전 %s 준비 완료. pack/ 폴더를 호스팅에 올리면 끝입니다." % version)
