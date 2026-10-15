@@ -19,7 +19,7 @@ import pathlib
 import subprocess
 import sys
 
-DEST = pathlib.Path(r"D:\MinecraftLog_Backups")
+DEST = pathlib.Path(r"D:\MinecraftLog_Backups\소스코드")  # 10-15 폴더 정리
 
 REPOS = {
     "ServerMod": pathlib.Path(r"C:\Users\PC\IdeaProjects\ServerMod"),
