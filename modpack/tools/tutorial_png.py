@@ -1,6 +1,8 @@
 """튜토리얼 HTML 을 장(section)마다 PNG 로 — 크롬 헤드리스로 높이를 재고 그 높이로 찍는다.
 
-    python tutorial_png.py <튜토리얼.html> <출력 폴더>
+    python tutorial_png.py <튜토리얼.html> <출력 폴더> [폭(css px, 기본 900)]
+
+디스코드용은 폭 600(10-21) — 미리보기가 좁아서 900 이면 글자가 작게 보인다.
 """
 import pathlib
 import re
@@ -9,7 +11,7 @@ import sys
 import tempfile
 
 CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
-WIDTH = 900
+WIDTH = int(sys.argv[3]) if len(sys.argv) > 3 else 900
 SCALE = 2
 
 src = pathlib.Path(sys.argv[1])
