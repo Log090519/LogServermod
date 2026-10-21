@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log Server 튜토리얼</title>
+<style>
+  :root {
+    --bg: #f6f8f3;
+    --card: #ffffff;
+    --text: #23281f;
+    --sub: #646b5d;
+    --line: #dfe5d8;
+    --leaf: #3f8a3a;
+    --leaf-soft: #e7f3e3;
+    --gold: #a86f00;
+    --gold-soft: #fff4d9;
+    --red: #b3372f;
+    --red-soft: #fde9e7;
+    --blue: #2a6ca8;
+    --blue-soft: #e5f0fa;
+    --th: #f1f5ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #161a14;
+      --card: #1f251c;
+      --text: #e6eadf;
+      --sub: #a3ab99;
+      --line: #343c2f;
+      --leaf: #7cc873;
+      --leaf-soft: #263522;
+      --gold: #f0bf4c;
+      --gold-soft: #3a3120;
+      --red: #f08a80;
+      --red-soft: #3c2422;
+      --blue: #82b8ea;
+      --blue-soft: #1f2e3c;
+      --th: #262d22;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #161a14; --card: #1f251c; --text: #e6eadf; --sub: #a3ab99; --line: #343c2f;
+    --leaf: #7cc873; --leaf-soft: #263522; --gold: #f0bf4c; --gold-soft: #3a3120;
+    --red: #f08a80; --red-soft: #3c2422; --blue: #82b8ea; --blue-soft: #1f2e3c; --th: #262d22;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.7; font-size: 16px; word-break: keep-all;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 32px 16px 80px; }
+  header.top { padding: 28px 24px; border-radius: 16px; background: var(--leaf); color: #fff; }
+  header.top h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: -0.5px; }
+  header.top p { margin: 0; opacity: .92; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; background: rgba(255,255,255,.2); font-size: 13px; margin-right: 6px; }
+  nav.toc { margin: 20px 0 8px; padding: 16px 20px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  nav.toc b { display: block; margin-bottom: 6px; }
+  nav.toc ol { margin: 0; padding-left: 22px; columns: 2; column-gap: 28px; }
+  nav.toc a { color: var(--leaf); text-decoration: none; }
+  nav.toc a:hover { text-decoration: underline; }
+  section { margin-top: 22px; padding: 22px 24px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+  section h2 { margin: 0 0 12px; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+  section h2 .num { display: inline-flex; width: 30px; height: 30px; border-radius: 50%; background: var(--leaf-soft); color: var(--leaf); font-size: 15px; align-items: center; justify-content: center; flex: none; }
+  h3 { font-size: 17px; margin: 20px 0 6px; }
+  p { margin: 8px 0; }
+  ul, ol { margin: 8px 0; padding-left: 22px; }
+  li { margin: 3px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 15px; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--th); font-weight: 600; }
+  td.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .tip, .warn, .info { padding: 10px 14px; border-radius: 10px; margin: 12px 0; }
+  .tip { background: var(--leaf-soft); }
+  .warn { background: var(--red-soft); }
+  .info { background: var(--blue-soft); }
+  .tip b:first-child, .warn b:first-child, .info b:first-child { margin-right: 4px; }
+  .gold { color: var(--gold); font-weight: 600; }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; background: var(--gold-soft); color: var(--gold); font-size: 14px; font-weight: 600; }
+  .steps { counter-reset: s; list-style: none; padding-left: 0; }
+  .steps > li { counter-increment: s; position: relative; padding-left: 38px; margin: 10px 0; }
+  .steps > li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 26px; height: 26px; border-radius: 50%; background: var(--leaf); color: #fff; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+  code { background: var(--th); padding: 1px 6px; border-radius: 5px; font-size: 14px; }
+  a { color: var(--blue); word-break: break-all; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin: 10px 0; }
+  .grid > div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .grid > div b { display: block; margin-bottom: 2px; }
+  .sub { color: var(--sub); font-size: 14px; }
+  footer { margin-top: 28px; text-align: center; color: var(--sub); font-size: 14px; }
+  .table-scroll { overflow-x: auto; }
+  @media (max-width: 600px) {
+    nav.toc ol { columns: 1; }
+    section { padding: 18px 16px; }
+    header.top h1 { font-size: 25px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>Log Server 튜토리얼</h1>
+  <p><span class="badge">시즌 1 · 겨울</span><span class="badge">베타 10월 21일</span><span class="badge">정식 오픈 11월 1일</span></p>
+  <p style="margin-top:10px">농사짓고, 요리하고, 잎을 모아 내 땅과 꾸미기를 사는 서버예요. 처음 오셨다면 위에서부터 차례로 읽어 주세요.</p>
+</header>
+
+<nav class="toc">
+  <b>목차</b>
+  <ol>
+    <li><a href="#install">접속 방법</a></li>
+    <li><a href="#first">처음 들어오면</a></li>
+    <li><a href="#leaf">화폐 "잎"</a></li>
+    <li><a href="#shop">상점 (팔기 · 사기)</a></li>
+    <li><a href="#quest">하루 퀘스트</a></li>
+    <li><a href="#plot">부지 (내 땅)</a></li>
+    <li><a href="#auction">부지 경매</a></li>
+    <li><a href="#enchant">특별 마법 부여</a></li>
+    <li><a href="#reinforce">추가 강화</a></li>
+    <li><a href="#pass">시즌패스 · 겨울 꾸미기</a></li>
+    <li><a href="#style">꾸미기 · 이름 색 · 칭호</a></li>
+    <li><a href="#pvp">대결장 (PVP)</a></li>
+    <li><a href="#event">이벤트 · 순위판</a></li>
+    <li><a href="#items">편한 아이템</a></li>
+    <li><a href="#faq">자주 묻는 것</a></li>
+  </ol>
+</nav>
+
+<!-- 1. 접속 -->
+<section id="install">
+  <h2><span class="num">1</span>접속 방법</h2>
+  <p>이 서버는 <b>모드 서버</b>라서 그냥 마인크래프트로는 못 들어와요. 처음 한 번만 설정하면, 그다음부터는 게임을 켤 때마다 <b>알아서 최신 상태</b>가 돼요.</p>
+  <p>준비물은 <b>마인크래프트 정품 계정</b> 하나예요.</p>
+
+  <h3>두 가지 판 중에 고르세요</h3>
+  <div class="grid">
+    <div><b>기본판 (추천)</b>프레임을 올려 주는 서버 전용 최적화 모드 <b>LogPerf</b>가 들어 있어요.<br>
+      <a href="https://log090519.github.io/Log-servermodpack/download/Log_Server.zip">Log_Server.zip 받기</a></div>
+    <div><b>LogPerf 없는 판</b>기본판에서 화면이 이상하거나 튕길 때 쓰세요. 나머지는 똑같아요.<br>
+      <a href="https://log090519.github.io/Log-servermodpack/download/Log_Server_NoLogPerf.zip">Log_Server_NoLogPerf.zip 받기</a></div>
+  </div>
+
+  <ol class="steps">
+    <li><b>Prism Launcher 설치</b> — <a href="https://prismlauncher.org/download/">prismlauncher.org/download</a><br>
+      무료이고, 원래 런처를 지울 필요는 없어요. 설치 중에 <b>Java를 받겠냐고 물으면 받으세요</b>(이 서버는 Java 25가 필요해요).</li>
+    <li><b>계정 등록</b> — Prism 오른쪽 위 <b>Accounts → Add Microsoft</b>로 마인크래프트 계정을 넣어요.</li>
+    <li><b>인스턴스 가져오기</b> — 왼쪽 위 <b>Add Instance → Import from zip</b>을 누르고 받은 zip을 골라요. 목록에 <b>Log Server</b>가 생기면 성공이에요.</li>
+    <li><b>실행</b> — <b>Log Server</b>를 고르고 <b>Launch</b>. 처음에는 모드를 받느라 조금 걸려요.</li>
+    <li><b>접속</b> — 멀티플레이에서 서버 주소를 넣고 들어오세요. 서버 주소는 디스코드 공지에 있어요.</li>
+  </ol>
+
+  <div class="warn"><b>주의</b> 인스턴스에 <b>모드를 직접 넣거나 빼지 마세요.</b> 켤 때마다 서버 목록과 맞추기 때문에, 직접 넣은 모드는 지워질 수 있고 서버와 어긋나면 접속이 안 돼요. 셰이더 같은 개인 모드를 쓰고 싶으면 운영자에게 물어봐 주세요.</div>
+</section>
+
+<!-- 2. 처음 -->
+<section id="first">
+  <h2><span class="num">2</span>처음 들어오면</h2>
+  <p>스폰 마을에 <b>안내 주민</b>들이 서 있어요. 서버 기능은 대부분 이 주민들을 <b>우클릭</b>하면 열리는 창에서 써요. 명령어는 거의 칠 일이 없어요.</p>
+  <div class="table-scroll"><table>
+    <tr><th>주민</th><th>하는 일</th></tr>
+    <tr><td>상점</td><td>물건 팔기 · 사기 · 강화석 가공 · 이름 꾸미기</td></tr>
+    <tr><td>퀘스트</td><td>하루 퀘스트 받기 · 납품하기</td></tr>
+    <tr><td>부지</td><td>마을 부지 사기 · 반납 · 경매</td></tr>
+    <tr><td>부지 이동</td><td>넓은 <b>부지 월드</b>로 이동 (거기엔 <b>부지 관리인</b>이 있어요)</td></tr>
+    <tr><td>대결장 관리인</td><td>난투장 · 1대1 결투 · PVP 상점</td></tr>
+  </table></div>
+  <p>마을에는 <b>순위판</b>(잎 · 퀘스트 · 발전 과제 · 트리 기부)과 <b>크리스마스 트리</b>도 있어요.</p>
+  <h3>인벤토리 단추</h3>
+  <ul>
+    <li>인벤토리(E)를 열면 레시피북 오른쪽에 <b>선물 상자 단추</b>가 있어요. 누르면 <b>시즌패스</b>가 열려요.</li>
+    <li>발자국을 산 사람에게는 그 옆에 <b>발자국 단추</b>도 생겨요.</li>
+  </ul>
+  <div class="tip"><b>팁</b> 창은 주민 근처(8칸 안)에서만 열려 있어요. 멀리 가면 사고팔기가 안 돼요.</div>
+  <div class="warn"><b>로비 보호</b> 마을을 두른 <b>잔디 둑 안쪽</b>은 보호 구역이에요. 블록을 부수거나 놓을 수 없어요. 문 · 상자 · 제작대 · 모루 · 마법부여대는 그대로 쓸 수 있어요. (부지 32칸은 주인이 자유롭게 지어요)</div>
+  <div class="info"><b>처음 얻은 아이템 안내</b> 강화석 · 강화 망치 · 귀환 주문서 · 경험치 병을 <b>처음 얻으면</b> 쓰는 법을 알려 주는 창이 한 번 떠요. 한 번 본 안내는 다시 뜨지 않아요.</div>
+</section>
+
+<!-- 3. 잎 -->
+<section id="leaf">
+  <h2><span class="num">3</span>화폐 "잎"</h2>
+  <p>이 서버의 돈은 <b>잎</b>이에요. 인벤토리를 열면 위쪽에 내 잎이 보여요.</p>
+  <ul>
+    <li><b>버는 법</b>: 상점에 팔기, 하루 퀘스트, 시즌패스 무료 보상, 떠돌이 상인 이벤트, 부지 경매로 팔기</li>
+    <li><b>쓰는 곳</b>: 부지, 건축 자재, 꾸미기, 이름 색 · 칭호, 강화 망치, 트리 기부 등</li>
+  </ul>
+  <div class="info"><b>시즌제</b> 이 서버는 시즌제예요. 시즌 1은 11월 1일에 시작해서 1월쯤 끝나요. 베타 기간 기록은 정식 오픈 때 초기화돼요.</div>
+</section>
+
+<!-- 4. 상점 -->
+<section id="shop">
+  <h2><span class="num">4</span>상점 (팔기 · 사기)</h2>
+  <p>상점 주민을 우클릭하면 창 위쪽 단추로 <b>판매 · 구매 · 가공 · 이름 꾸미기</b>를 고를 수 있어요.</p>
+
+  <h3>팔 수 있는 것</h3>
+  <div class="table-scroll"><table>
+    <tr><th>종류</th><th>예시 (한 개 값)</th><th>하루 제값 개수</th></tr>
+    <tr><td>농작물</td><td>밀 · 당근 · 감자 16 · 양배추 36 · 토마토 30 · 벼 30 · 양파 24</td><td>밀·당근·감자 128 / 나머지 64</td></tr>
+    <tr><td>야생 작물 7종</td><td>각 100</td><td>7종 합쳐 32</td></tr>
+    <tr><td>물고기</td><td>대구 · 연어 · 열대어 60 · 복어 120</td><td>4종 합쳐 32</td></tr>
+    <tr><td>광물</td><td>철 36 · 금 50 · 에메랄드 70 · 다이아 120</td><td>철 64 · 금/에메랄드 32 · 다이아 16</td></tr>
+    <tr><td>요리 22종</td><td>농부의 기쁨(Farmer's Delight) 요리 30~300</td><td>요리마다 다름</td></tr>
+  </table></div>
+
+  <h3>많이 팔수록 값이 내려가요</h3>
+  <p>품목마다 하루에 <b>제값을 받는 개수</b>가 있어요. 그 개수를 넘기면 그 뒤로는 값이 점점 내려가요. 매일 <b>밤 12시(한국 시각)</b>에 다시 제값으로 돌아와요.</p>
+  <div class="table-scroll"><table>
+    <tr><th>오늘 판 양</th><th>제값 개수까지</th><th>2배까지</th><th>4배까지</th><th>8배까지</th><th>16배까지</th><th>그 위</th></tr>
+    <tr><td>받는 값</td><td class="n">100%</td><td class="n">80%</td><td class="n">50%</td><td class="n">20%</td><td class="n">10%</td><td class="n">5%</td></tr>
+  </table></div>
+  <div class="tip"><b>팁</b> 한 가지만 잔뜩 파는 것보다 <b>여러 가지를 조금씩</b> 파는 게 훨씬 많이 벌어요. 판매 창에서 "오늘 판 수"와 "지금 시세"를 볼 수 있어요.</div>
+
+  <h3>살 수 있는 것</h3>
+  <ul>
+    <li><b>건축 자재</b>: 유리 · 돌 · 사암 · 벽돌 · 원목 9종 · 색 블록 16색(양털 · 테라코타 · 색유리 · 콘크리트 · 유약 바른 테라코타) · 조명 · 장식 블록 등</li>
+    <li><b>씨앗</b>: 양배추 · 토마토 씨앗, 쌀</li>
+    <li><b>꾸미기</b>와 <b>편한 아이템</b>: <a href="#style">11번</a>, <a href="#items">14번</a>에서 설명해요</li>
+  </ul>
+  <h3>가공</h3>
+  <p><b>강화석</b> 1개 + <span class="pill">5,000 잎</span> → <b>가공된 강화석</b> 1개. 특별 마법 부여에서 더 좋은 결과가 나와요(<a href="#enchant">8번</a>).</p>
+</section>
+
+<!-- 5. 퀘스트 -->
+<section id="quest">
+  <h2><span class="num">5</span>하루 퀘스트</h2>
+  <ul>
+    <li>매일 <b>쉬움 · 보통 · 어려움</b> 퀘스트가 하나씩 나와요. 한 번에 <b>하나씩</b> 진행해요.</li>
+    <li>모으는 퀘스트는 퀘스트 창에서 <b>납품</b>하면 가방에서 빠지고 완료돼요.</li>
+    <li>캐는 퀘스트에서 <b>내가 놓은 블록</b>을 다시 캔 건 세지 않아요.</li>
+    <li>매일 <b>밤 12시</b>에 새 퀘스트로 바뀌어요. 진행 중이던 퀘스트는 <b>새벽 1시</b>까지 마무리할 수 있어요.</li>
+  </ul>
+  <div class="table-scroll"><table>
+    <tr><th>난이도</th><th>보상 (잎)</th><th>시즌패스 점수</th></tr>
+    <tr><td>쉬움</td><td class="n">1,620 ~ 2,160</td><td class="n">+10</td></tr>
+    <tr><td>보통</td><td class="n">4,320 ~ 6,480</td><td class="n">+20</td></tr>
+    <tr><td>어려움</td><td class="n">10,800 ~ 12,960</td><td class="n">+30</td></tr>
+  </table></div>
+  <div class="tip"><b>칭호</b> 하루 세 개를 다 깬 날이 모두 합쳐 <b>30일</b>이 되면 <span class="pill">[삼시세퀘]</span> 칭호를 받아요(연속이 아니어도 돼요).</div>
+</section>
+
+<!-- 6. 부지 -->
+<section id="plot">
+  <h2><span class="num">6</span>부지 (내 땅)</h2>
+  <p>부지를 사면 그 안에는 <b>나만</b> 블록을 놓거나 부술 수 있어요. 부지는 두 종류예요.</p>
+  <div class="table-scroll"><table>
+    <tr><th></th><th>마을 부지</th><th>부지 월드</th></tr>
+    <tr><td>어디</td><td>스폰 마을 안 (32칸)</td><td>따로 된 넓은 월드 (약 2,600칸, 한 칸 16×16)</td></tr>
+    <tr><td>가격</td><td class="n">100,000 잎</td><td class="n">15,000 잎</td></tr>
+    <tr><td>반납하면</td><td class="n">25,000 잎 돌려받음</td><td class="n">3,750 잎 돌려받음</td></tr>
+    <tr><td>한 사람 최대</td><td>4칸</td><td>제한 없음</td></tr>
+    <tr><td>여는 곳</td><td>마을의 <b>부지</b> 주민</td><td><b>부지 이동</b> 주민 → 부지 월드의 <b>부지 관리인</b></td></tr>
+  </table></div>
+  <ul>
+    <li>내 부지끼리 붙어 있으면 그 사이 경계가 트여서 <b>한 땅처럼</b> 쓸 수 있어요(부지 월드는 사이 길도 내 땅이 돼요).</li>
+    <li>마을 부지 창은 실제 배치 그대로의 지도예요. 부지 관리인 창에서는 바둑판 지도에서 빈 칸을 골라 사거나, 내 부지로 바로 이동하거나, 남의 부지를 구경할 수 있어요.</li>
+    <li>마을 부지 <b>4칸</b>을 한꺼번에 가지면 <span class="pill">[지주]</span> 칭호를 받아요.</li>
+  </ul>
+  <div class="warn"><b>주의</b> 반납하면 부지가 처음 상태로 돌아가요. 지은 건물도 사라지니 꼭 확인하세요.</div>
+</section>
+
+<!-- 7. 경매 -->
+<section id="auction">
+  <h2><span class="num">7</span>부지 경매</h2>
+  <p>내 <b>마을 부지</b>를 다른 사람에게 팔고 싶으면 경매에 올릴 수 있어요. 부지 주민 창에서 해요.</p>
+  <ol class="steps">
+    <li><b>등록</b>: 등록비 <span class="pill">2,000 잎</span>. 건물을 <b>그대로 넘길지</b>, <b>처음 상태로 지울지</b> 골라요. <b>등록하면 취소할 수 없어요.</b></li>
+    <li><b>승인</b>: 운영자가 시작가(최소 10만 잎)를 정해 열어 줘요. 사람 많은 시간에 맞춰 예약될 수도 있어요.</li>
+    <li><b>입찰</b>: 좌클릭 <b>+5,000</b> · 우클릭 <b>+10,000</b>. 입찰할 때는 잎이 빠지지 않고, 가진 잎이 충분한지만 봐요.</li>
+    <li><b>낙찰</b>: 마지막 입찰 뒤 <b>5분</b> 동안 아무도 더 안 부르면 끝나요. 낙찰자 잎이 빠지고, 파는 사람은 <b>97%</b>를 받아요(3%는 수수료).</li>
+  </ol>
+  <ul>
+    <li>낙찰된 사람의 잎이 모자라면 그다음으로 높게 부른 사람에게 넘어가요.</li>
+    <li><b>3시간</b> 동안 입찰이 하나도 없으면 유찰돼요. 등록비 95%를 돌려받고, <b>4시간</b> 뒤에 다시 올릴 수 있어요.</li>
+  </ul>
+</section>
+
+<!-- 8. 특별 마법 부여 -->
+<section id="enchant">
+  <h2><span class="num">8</span>특별 마법 부여</h2>
+  <p>검 · 곡괭이 · 도끼 · 괭이에 이 서버에만 있는 <b>특별한 힘</b>을 붙일 수 있어요.</p>
+  <h3>강화석 만들기</h3>
+  <ol class="steps">
+    <li><b>강화석 파편</b> — 제작대에 아래 9가지를 아무 자리에나 하나씩 넣어요.<br>
+      <span class="sub">자수정 조각 · 레드스톤 · 다이아몬드 · 철 주괴 · 금 주괴 · 구리 주괴 · 청금석 · 에메랄드 · 네더라이트 파편</span></li>
+    <li><b>강화석</b> — 가운데에 강화석 파편, 위 · 아래 · 왼쪽 · 오른쪽에 <b>자수정 군집</b> 4개.</li>
+    <li>(선택) 상점 <b>가공</b>에서 5,000 잎을 내면 <b>가공된 강화석</b>으로 바꿀 수 있어요.</li>
+  </ol>
+  <h3>붙이는 법</h3>
+  <ol class="steps">
+    <li>붙일 도구를 <b>주 손</b>에, 강화석을 <b>보조 손</b>(F키)에 들어요.</li>
+    <li><b>마법부여대</b>를 우클릭하면 특별 마법 부여 창이 열려요.</li>
+    <li>셋 중 하나를 고르면 <b>경험치 10레벨</b>과 강화석 1개를 쓰고 무작위로 하나가 붙어요.</li>
+  </ol>
+  <div class="table-scroll"><table>
+    <tr><th>도구</th><th>나올 수 있는 힘</th></tr>
+    <tr><td>검</td><td><b>광폭</b> 때릴수록 피해가 쌓여 늘어나요 · <b>피의 갈증</b> 준 피해만큼 체력 회복 · <b>선빵필승</b> 오랜만의 전투면 첫 공격이 더 아파요</td></tr>
+    <tr><td>곡괭이</td><td><b>지식 광맥</b> 광물을 캘 때 경험치를 더 얻어요 · <b>연결 채굴</b> 붙어 있는 같은 광물을 한 번에 · <b>채광의 광기</b> 광물을 캘 때 성급함</td></tr>
+    <tr><td>도끼</td><td><b>체인소맨 모드</b> 나무와 나뭇잎을 한 번에 · <b>맥가이버 도끼</b> 몬스터 추가 피해, 거미줄 · 돌을 빨리 캠 · <b>충격타</b> 치명타를 맞히면 상대가 느려져요</td></tr>
+    <tr><td>괭이</td><td><b>풍작</b> 가끔 작물을 더 얻어요 · <b>도를 넘은 행운</b> 가만히 있으면 주변 작물이 빨리 자라요 · <b>농사기계</b> 수확하면 자동으로 다시 심어요</td></tr>
+    <tr><td>모든 도구</td><td><b>수선</b> 아주 드물게 나와요 (강화석 2%, 가공된 강화석 5%)</td></tr>
+  </table></div>
+  <div class="table-scroll"><table>
+    <tr><th>레벨이 나올 확률</th><th>I</th><th>II</th><th>III</th></tr>
+    <tr><td>강화석</td><td class="n">80%</td><td class="n">17%</td><td class="n">3%</td></tr>
+    <tr><td>가공된 강화석</td><td class="n">65%</td><td class="n">30%</td><td class="n">5%</td></tr>
+  </table></div>
+  <div class="info"><b>알아 두기</b> 특별한 힘은 도구 하나에 <b>하나만</b> 붙어요. 다시 하면 원래 있던 특별한 힘은 사라지고 새 것으로 바뀌어요. 날카로움 같은 보통 마법은 그대로 남아요.</div>
+</section>
+
+<!-- 9. 추가 강화 -->
+<section id="reinforce">
+  <h2><span class="num">9</span>추가 강화</h2>
+  <p>보통 마법(효율 · 날카로움 등)을 <b>원래 최대 레벨보다 더 높이</b> 올릴 수 있어요.</p>
+  <ol class="steps">
+    <li>상점에서 <b>강화 망치</b>(<span class="pill">10,000 잎</span>)를 사요.</li>
+    <li>올릴 도구를 주 손에, 강화 망치를 <b>보조 손</b>에 들고 <b>모루</b>를 우클릭해요.</li>
+    <li>창에서 올릴 마법을 골라요.</li>
+  </ol>
+  <div class="table-scroll"><table>
+    <tr><th>단계</th><th>강화 망치</th><th>경험치</th><th>성공률</th></tr>
+    <tr><td>최대 → +1</td><td class="n">1개</td><td class="n">30레벨</td><td class="n">60%</td></tr>
+    <tr><td>+1 → +2</td><td class="n">3개</td><td class="n">35레벨</td><td class="n">35%</td></tr>
+    <tr><td>+2 → +3</td><td class="n">8개</td><td class="n">40레벨</td><td class="n">15%</td></tr>
+  </table></div>
+  <p><b>실패해도 레벨은 그대로</b>예요. 망치와 경험치만 사라져요.</p>
+  <div class="table-scroll"><table>
+    <tr><th>올릴 수 있는 마법</th><th>최대</th></tr>
+    <tr><td>효율 · 날카로움 · 강타 · 살충</td><td>VII</td></tr>
+    <tr><td>힘</td><td>VIII</td></tr>
+    <tr><td>내구성</td><td>VI</td></tr>
+    <tr><td>보호 · 호흡</td><td>V</td></tr>
+    <tr><td>약탈 · 발화</td><td>IV</td></tr>
+  </table></div>
+  <p class="sub">행운 · 바다의 행운 같은 마법은 올릴 수 없어요. 모루로 합쳐도 강화한 레벨은 깎이지 않아요.</p>
+  <div class="tip"><b>칭호</b> 마법 하나를 끝까지 올리면 <span class="pill">[대장장이]</span> 칭호를 받아요.</div>
+</section>
+
+<!-- 10. 시즌패스 -->
+<section id="pass">
+  <h2><span class="num">10</span>시즌패스 · 겨울 꾸미기</h2>
+  <p>인벤토리의 <b>선물 상자 단추</b>로 열어요. 점수 <b>100점마다 한 단계</b>씩, 모두 <b>30단계</b>예요.</p>
+  <div class="table-scroll"><table>
+    <tr><th>점수 얻는 법</th><th>점수</th></tr>
+    <tr><td>하루 출석</td><td class="n">+10</td></tr>
+    <tr><td>퀘스트 쉬움 / 보통 / 어려움</td><td class="n">+10 / +20 / +30</td></tr>
+    <tr><td>1시간 플레이 (하루 제한 없음)</td><td class="n">+10</td></tr>
+    <tr><td>떠돌이 상인 이벤트 성공</td><td class="n">+30</td></tr>
+  </table></div>
+  <p class="sub">3분 넘게 가만히 있으면 플레이 시간이 멈춰요.</p>
+  <h3>두 줄의 보상</h3>
+  <ul>
+    <li><b>무료 줄</b>: 잎 5,000(여러 번) · 경험치 병 · 귀환 주문서 · 강화 망치, 30단계에 <span class="pill">[서버 개척자]</span> 칭호</li>
+    <li><b>유료 줄</b>: 후원하면 열려요(방법은 디스코드 공지). <b>꾸미기만</b> 들어 있고, 잎이나 강화처럼 남보다 앞서게 해 주는 건 없어요.<br>
+      <span class="sub">겨울 칭호 · 이름 색 · 발도장 · 오라 · 입장 연출 · 등 날개 · 손에 드는 것(사탕 지팡이 · 눈꽃 바람개비 · 눈사람 지팡이) · 머리 장식(산타 모자 등)</span></li>
+  </ul>
+  <p>받을 수 있는 칸은 <b>노랗게 깜박여요</b>. 눌러서 받으세요. 받은 겨울 꾸미기는 같은 창의 <b>겨울 꾸미기</b> 화면에서 켜고 끌 수 있어요.</p>
+  <div class="info"><b>알아 두기</b> 손에 드는 것과 머리 장식은 <b>받은 사람 것</b>이에요. 남에게 줘도 사라지고, 잃어버리면 겨울 꾸미기 화면에서 다시 꺼낼 수 있어요. 발도장은 상점의 <b>발자국</b>을 산 사람만 쓸 수 있어요.</div>
+</section>
+
+<!-- 11. 꾸미기 -->
+<section id="style">
+  <h2><span class="num">11</span>꾸미기 · 이름 색 · 칭호</h2>
+  <h3>상점 꾸미기 (한 번 사면 계속)</h3>
+  <div class="table-scroll"><table>
+    <tr><th>아이템</th><th>가격 (잎)</th></tr>
+    <tr><td>바람개비 7색 (손에 들면 돌아가요)</td><td class="n">각 50,000</td></tr>
+    <tr><td>무지개 바람개비</td><td class="n">150,000</td></tr>
+    <tr><td>동물 귀 머리띠 3종</td><td class="n">각 50,000</td></tr>
+    <tr><td>프로펠러 모자 · 천사 고리</td><td class="n">각 100,000</td></tr>
+    <tr><td>왕관</td><td class="n">500,000</td></tr>
+    <tr><td>발자국 (걸을 때 발밑에 효과 — 인벤토리 단추로 모양 고르기)</td><td class="n">50,000</td></tr>
+  </table></div>
+  <h3>이름 꾸미기</h3>
+  <p>상점 창의 <b>이름 꾸미기</b>에서 해요. 채팅 · 이름표 · 접속 목록에 보여요.</p>
+  <ul>
+    <li><b>이름 색</b>: 16색 각 <span class="pill">100,000 잎</span> · 무지개 <span class="pill">500,000 잎</span></li>
+    <li><b>칭호</b>: [농부] [광부] [어부] [요리사] [건축가] [모험가] [사냥꾼] 각 <span class="pill">100,000 잎</span> · [부자] <span class="pill">1,000,000 잎</span></li>
+    <li><b>도전해서 얻는 칭호</b>: 아래 표</li>
+  </ul>
+  <div class="table-scroll"><table>
+    <tr><th>칭호</th><th>얻는 법</th></tr>
+    <tr><td>[대장장이]</td><td>추가 강화로 마법 하나를 끝까지</td></tr>
+    <tr><td>[지주]</td><td>마을 부지 4칸을 한꺼번에</td></tr>
+    <tr><td>[잎 부자]</td><td>잎 순위 1위 (다른 사람이 10분 동안 1위면 넘어가요)</td></tr>
+    <tr><td>[삼시세퀘]</td><td>퀘스트 세 개를 다 깬 날 모두 합쳐 30일</td></tr>
+    <tr><td>[첫 장식] [반짝이 요정] [크리스마스 천사]</td><td>트리 기부 누적 2만 · 10만 · 40만 잎</td></tr>
+    <tr><td>[산타]</td><td>트리 기부 1등</td></tr>
+    <tr><td>[서버 개척자]</td><td>시즌패스 30단계 (무료 줄)</td></tr>
+    <tr><td>[검투사] [결투가] [투기장의 왕]</td><td>대결장 상점 (PVP 코인 30 · 80 · 200)</td></tr>
+  </table></div>
+</section>
+
+<!-- 12. 대결장 -->
+<section id="pvp">
+  <h2><span class="num">12</span>대결장 (PVP)</h2>
+  <div class="warn"><b>규칙</b> 대결장 안에서는 <b>경기 · 결투 중에만</b> 서로 때릴 수 있어요. 대결장 밖(본 월드)의 PVP는 서버 설정을 따라요.</div>
+  <p>마을의 <b>대결장 관리인</b>을 우클릭하면 창이 열려요. 대결장에서는 <b>죽지 않아요</b>. 져도 아이템 · 경험치를 잃지 않고 원래 자리로 돌아가요.</p>
+  <h3>난투장</h3>
+  <ul>
+    <li>2명방 · 4명방 중 골라 <b>방</b>을 만들거나 들어가요. 끝나고 돌아갈 곳도 같이 골라요.</li>
+    <li>2명 이상 모이면 <b>10초 뒤</b> 시작, <b>5분</b> 동안 해요. 마지막까지 남은 사람은 PVP 코인 <b>+5</b>.</li>
+    <li>쓰러뜨리면 PVP 코인 <b>+2</b> (같은 사람은 10분에 한 번만).</li>
+    <li>네 귀퉁이 <b>금 블록</b> 위에 3초 서 있으면 나가요(기권). 싸우고 5초 안에는 못 나가요.</li>
+  </ul>
+  <h3>1대1 결투</h3>
+  <ul>
+    <li>창에서 상대를 골라 신청하면, 상대 채팅에 <b>[수락] [거절]</b> 단추가 떠요.</li>
+    <li>3초 신호 뒤 시작, <b>3분</b>이 지나면 무승부. 결투장을 벗어나거나 나가면 기권이에요.</li>
+    <li>이기면 PVP 코인 <b>+10</b>, 져도 <b>+2</b> (같은 상대는 하루 3번까지).</li>
+  </ul>
+  <h3>장비</h3>
+  <ul>
+    <li><b>내 장비</b>: 지금 가진 그대로 싸워요.</li>
+    <li><b>같은 장비</b>: 둘 다 다이아 검 · 활 · 화살 · 사슬 갑옷 · 방패로 싸워요. 내 가방은 서버가 맡아 뒀다가 끝나면 그대로 돌려줘요(서버가 꺼져도 다음 접속 때 돌려받아요).</li>
+  </ul>
+  <p><b>PVP 코인</b>은 잎과 따로예요. 대결장 상점에서 대결장 칭호를 사는 데만 써요.</p>
+</section>
+
+<!-- 13. 이벤트 -->
+<section id="event">
+  <h2><span class="num">13</span>이벤트 · 순위판</h2>
+  <h3>떠돌이 상인</h3>
+  <ul>
+    <li>매시 정각마다 가끔(5%) 마을에 나타나요. 하루에 한 번만 와요.</li>
+    <li>상인이 <b>도전 과제</b>(보라색 발전 과제) 하나를 오늘의 부탁으로 내요. 그날 밤 12시 전에 깨면 <span class="pill">50,000 잎</span> + 시즌패스 <b>+30점</b>!</li>
+    <li>예전에 이미 깬 과제가 나오면 그날은 참여할 수 없어요.</li>
+  </ul>
+  <h3>크리스마스 트리 (12월 25일까지)</h3>
+  <ul>
+    <li>마을 트리를 우클릭하면 잎을 기부할 수 있어요.</li>
+    <li>모두의 기부가 <b>15만 · 45만 · 90만 · 150만 · 300만</b>에 닿을 때마다 트리에 전구 → 방울 → 금빛 구슬 줄 → 선물 → 별이 붙어요.</li>
+    <li>내 기부가 2만 · 10만 · 40만이면 칭호, <b>1등</b>은 <span class="pill">[산타]</span>예요(더 많이 낸 사람이 나오면 넘어가요).</li>
+  </ul>
+  <h3>순위판</h3>
+  <p>마을에 <b>잎 · 퀘스트 · 발전 과제 · 트리 기부</b> 순위판이 있어요. 1분마다 위 10명이 바뀌어요. 잎 1위는 <span class="pill">[잎 부자]</span> 칭호를 받아요.</p>
+</section>
+
+<!-- 14. 아이템 -->
+<section id="items">
+  <h2><span class="num">14</span>편한 아이템 (상점, 쓰면 없어짐)</h2>
+  <div class="table-scroll"><table>
+    <tr><th>아이템</th><th>하는 일</th><th>가격 (잎)</th></tr>
+    <tr><td>귀환 주문서</td><td>우클릭 → <b>스폰</b>이나 <b>내 침대</b> 고르기 → <b>3초</b> 가만히 있으면 이동. 움직이거나 맞으면 취소돼요(주문서는 그대로).</td><td class="n">5,000</td></tr>
+    <tr><td>경험치 병</td><td>마시면 경험치 5레벨</td><td class="n">3,000</td></tr>
+    <tr><td>강화 망치</td><td>추가 강화 재료 (<a href="#reinforce">9번</a>)</td><td class="n">10,000</td></tr>
+    <tr><td>폭죽 지팡이</td><td>폭죽을 쏴요 (100번)</td><td class="n">20,000</td></tr>
+    <tr><td>비눗방울 막대</td><td>비눗방울을 불어요 (100번)</td><td class="n">10,000</td></tr>
+  </table></div>
+</section>
+
+<!-- 15. FAQ -->
+<section id="faq">
+  <h2><span class="num">15</span>자주 묻는 것</h2>
+  <h3>"알 수 없는 레지스트리 항목"으로 튕겨요</h3>
+  <p>모드가 아직 최신으로 안 바뀐 거예요. 게임을 완전히 끄고 Prism에서 다시 실행하세요.</p>
+  <h3>"Unable to access jarfile"이 떠요</h3>
+  <p>zip을 제대로 가져오지 못한 거예요. 인스턴스를 지우고 접속 방법 3번부터 다시 하세요.</p>
+  <h3>모드 받는 중에 멈춰요</h3>
+  <p>인터넷 문제일 때가 많아요. 잠시 뒤 다시 실행하세요.</p>
+  <h3>화면이 깨지거나 자꾸 튕겨요</h3>
+  <p><b>LogPerf 없는 판</b>으로 바꿔서 해 보세요. 그래도 같으면 운영자에게 알려 주세요.</p>
+  <h3>업데이트는 어떻게 받아요?</h3>
+  <p>따로 할 일이 없어요. 서버에 새 판이 올라가면 다음에 게임을 켤 때 알아서 받아요.</p>
+  <h3>창이 안 열려요 / 사고팔기가 안 돼요</h3>
+  <p>주민에게서 너무 멀어지면 안 돼요. 주민 가까이에서 다시 우클릭해 주세요.</p>
+  <h3>버그를 찾았어요</h3>
+  <p>디스코드에 언제, 어디서, 무엇을 했는지 같이 적어 주세요. 스크린샷이 있으면 더 좋아요.</p>
+</section>
+
+<footer>Log Server · 시즌 1 튜토리얼 · 2026-10-20 기준 (서버 0.9.0)</footer>
+</div>
+</body>
+</html>
