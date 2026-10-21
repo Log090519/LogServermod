@@ -342,6 +342,9 @@ public final class SelfTest {
                 .then(Commands.literal("guideopen")
                         .executes(ctx -> guarded(ctx.getSource(), "아이템 안내 주기(진짜 접속)",
                                 () -> ItemGuideTest.openForPlayers(ctx.getSource(), m.guides()))))
+                .then(Commands.literal("lobby")
+                        .executes(ctx -> guarded(ctx.getSource(), "로비 보호",
+                                () -> LobbyTest.run(ctx.getSource(), m.coins()))))
                 .then(Commands.literal("misc")
                         .executes(ctx -> guarded(ctx.getSource(), "주민·지팡이·부적·귀환 주문서",
                                 () -> MiscTest.run(ctx.getSource(), m))))

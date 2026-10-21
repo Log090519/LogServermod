@@ -1,5 +1,6 @@
 package kr.servermod.mixin;
 
+import kr.servermod.plot.LobbyProtection;
 import kr.servermod.plotworld.PlotWorld;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -38,7 +39,26 @@ public abstract class PistonStayInPlotMixin {
     @Inject(method = "resolve", at = @At("RETURN"), cancellable = true)
     private void servermod$stayInPlot(CallbackInfoReturnable<Boolean> info) {
 
-        if (!info.getReturnValueZ() || level.dimension() != PlotWorld.KEY) {
+        if (!info.getReturnValueZ()) {
+            return;
+        }
+
+        // 로비(본 월드 마을, 10-21): 둑 밖(부지 등)의 피스톤은 로비 블록을 밀거나 끌거나 깨거나 머리를 내밀지 못한다
+        if (!LobbyProtection.protects(level, pistonPos)) {
+            boolean touches = extending && LobbyProtection.protects(level, startPos);
+            for (BlockPos pos : toPush) {
+                touches |= LobbyProtection.protects(level, pos) || LobbyProtection.protects(level, pos.relative(pushDirection));
+            }
+            for (BlockPos pos : toDestroy) {
+                touches |= LobbyProtection.protects(level, pos);
+            }
+            if (touches) {
+                info.setReturnValue(false);
+                return;
+            }
+        }
+
+        if (level.dimension() != PlotWorld.KEY) {
             return;
         }
 

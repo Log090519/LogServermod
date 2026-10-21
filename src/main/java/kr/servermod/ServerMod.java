@@ -24,6 +24,7 @@ import kr.servermod.dev.SelfTest;
 import kr.servermod.enchant.EnchantManager;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.guide.ItemGuides;
+import kr.servermod.plot.LobbyProtection;
 import kr.servermod.name.NameStyleCommand;
 import kr.servermod.name.NameStyleManager;
 import kr.servermod.name.TitleCatalog;
@@ -306,6 +307,9 @@ public class ServerMod implements ModInitializer {
         seasonBoards.forEach(RankingBoard::register);
         advancementTally.register();
         traderEvent.register();
+        // 로비(본 월드 마을) 보호 — 잔디 둑 끝까지(10-21). 다른 기능의 블록 우클릭(모루 · 마법부여대)보다 뒤에 건다
+        LobbyProtection.init(plotManager);
+        LobbyProtection.register();
         christmasTree.register();
         nameStyles.register();
         returnScrolls.register();
@@ -422,6 +426,7 @@ public class ServerMod implements ModInitializer {
             TraderEventCommand.register(dispatcher, traderEvent);
             ChristmasTreeCommand.register(dispatcher, christmasTree);
             PvpCommand.register(dispatcher, pvp);
+            LobbyProtection.registerCommand(dispatcher);
 
             // 개발 서버 전용 — 가짜 플레이어로 창·블록·부지 경로를 시험한다
             if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
