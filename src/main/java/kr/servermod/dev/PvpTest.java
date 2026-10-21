@@ -401,8 +401,19 @@ final class PvpTest {
             // ---- 사람끼리 규칙 — 믹스인 ----
             stand(a, out);
             stand(b, out);
-            report.check("믹스인 규칙: 밖에선 서로 못 때림(서버 PVP 규칙과 상관없이)",
+            report.check("믹스인 규칙: 대결장 월드 안이라도 경기 · 결투 밖에선 서로 못 때림(서버 PVP 규칙과 상관없이)",
                     Boolean.FALSE.equals(PvpManager.decide(a, b)) && Boolean.FALSE.equals(PvpManager.decide(b, a)));
+
+            // 본 월드는 서버 PVP 규칙대로(0.9.2 — 대결장이 정하지 않음 = null 이면 바닐라가 gamerule pvp 를 본다)
+            ServerLevel overworld = level.getServer().overworld();
+            Bot mainA = new Bot(overworld, java.util.UUID.randomUUID());
+            Bot mainB = new Bot(overworld, java.util.UUID.randomUUID());
+            mainA.setPos(0.5, 200, 0.5);
+            mainB.setPos(1.5, 200, 0.5);
+            report.check("믹스인 규칙: 본 월드끼리는 정하지 않음(서버 PVP 규칙대로)",
+                    PvpManager.decide(mainA, mainB) == null && PvpManager.decide(mainB, mainA) == null);
+            report.check("믹스인 규칙: 한쪽이라도 대결장 월드면 대결장 규칙(못 때림)",
+                    Boolean.FALSE.equals(PvpManager.decide(mainA, a)) && Boolean.FALSE.equals(PvpManager.decide(a, mainA)));
 
         } finally {
             for (Bot bot : bots) {

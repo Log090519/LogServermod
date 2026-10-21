@@ -289,12 +289,21 @@ public final class PvpManager {
     /**
      * 사람끼리 피해 — 대결장 규칙. 서버에서만 정해지고(그 밖엔 null = 바닐라) 둘 순서는 상관없다(화살은 쏜 쪽에서,
      * 맞은 쪽은 맞는 쪽에서 묻는다).
+     *
+     * <p><b>대결장 월드 밖은 정하지 않는다</b> — 서버 PVP 규칙({@code gamerule pvp})대로(0.9.2, 10-21 사용자 "gamerule pvp true 여도
+     * 안 때려진다 · 풀어 봐"). 0.8.6~0.9.1 은 밖을 전부 막아서 본 월드 PVP 를 켤 방법이 없었다. 둘 중 하나라도 대결장 월드에
+     * 있거나 결투 중이면 대결장 규칙(경기 · 결투 중에만).
      */
     public static Boolean decide(ServerPlayer self, Player other) {
 
         PvpManager manager = active;
 
         if (manager == null || !(other instanceof ServerPlayer them) || self == them) {
+            return null;
+        }
+
+        if (!PvpArena.inWorld(self.level()) && !PvpArena.inWorld(them.level())
+                && manager.duelOf(self.getUUID()) == null && manager.duelOf(them.getUUID()) == null) {
             return null;
         }
 
