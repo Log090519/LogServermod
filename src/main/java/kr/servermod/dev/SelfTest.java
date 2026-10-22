@@ -1,6 +1,7 @@
 package kr.servermod.dev;
 
 import kr.servermod.guide.ItemGuides;
+import kr.servermod.gui.Sounds;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.CommandDispatcher;
@@ -207,6 +208,20 @@ public final class SelfTest {
     }
 
     /** 시험이 도중에 터지면 브리가디어가 "unexpected error" 한 줄만 남기고 삼킨다 — 어디서 터졌는지 로그에 남긴다. */
+    /**
+     * 창 시험 묶음 — 묶음 전체를 창 단추 처리 안({@link Sounds#duringAction})에서 돌리고, 그동안 서버가 딸깍을 내려 한 번이
+     * 한 번이라도 있으면 실패(10-22 대결장 창 딸깍 두 번). 봇에겐 새 창이 안 열려(open 이 false) 여는 딸깍은 섞이지 않는다.
+     */
+    private static int windowGuarded(CommandSourceStack source, String what, IntSupplier test) {
+        int before = Sounds.blockedClicks();
+        int[] result = {0};
+        Sounds.duringAction(() -> result[0] = guarded(source, what, test));
+        int blocked = Sounds.blockedClicks() - before;
+        Report sound = new Report(source);
+        sound.check(what + ": 단추 처리 중 서버 딸깍 " + blocked + "번(0 이어야 — 클라이언트가 이미 딸깍)", blocked == 0);
+        return sound.finish(what + " 소리") == 1 ? result[0] : 0;
+    }
+
     private static int guarded(CommandSourceStack source, String what, IntSupplier test) {
         try {
             return test.getAsInt();
@@ -253,47 +268,47 @@ public final class SelfTest {
                         .executes(ctx -> guarded(ctx.getSource(), "전용 상점 창 열기(진짜 접속)",
                                 () -> ShopWindowTest.openForPlayers(ctx.getSource(), m.shop(), m.coins()))))
                 .then(Commands.literal("shopwindow")
-                        .executes(ctx -> guarded(ctx.getSource(), "전용 상점 창",
+                        .executes(ctx -> windowGuarded(ctx.getSource(), "전용 상점 창",
                                 () -> ShopWindowTest.run(ctx.getSource(), m.shop(), m.coins(), m.quests()))))
                 .then(Commands.literal("questwindow")
-                        .executes(ctx -> guarded(ctx.getSource(), "퀘스트 창",
+                        .executes(ctx -> windowGuarded(ctx.getSource(), "퀘스트 창",
                                 () -> QuestWindowTest.run(ctx.getSource(), m.quests(), m.coins()))))
                 .then(Commands.literal("questopen")
                         .executes(ctx -> guarded(ctx.getSource(), "퀘스트 창 열기(진짜 접속)",
                                 () -> QuestWindowTest.openForPlayers(ctx.getSource(), m.quests(), m.coins()))))
                 .then(Commands.literal("reinforcewindow")
-                        .executes(ctx -> guarded(ctx.getSource(), "추가 강화 창",
+                        .executes(ctx -> windowGuarded(ctx.getSource(), "추가 강화 창",
                                 () -> ReinforceWindowTest.run(ctx.getSource(), m.reinforce(), m.coins()))))
                 .then(Commands.literal("reinforceopen")
                         .executes(ctx -> guarded(ctx.getSource(), "추가 강화 창 열기(진짜 접속)",
                                 () -> ReinforceWindowTest.openForPlayers(ctx.getSource(), m.reinforce()))))
                 .then(Commands.literal("plotwindow")
-                        .executes(ctx -> guarded(ctx.getSource(), "부지 관리 창",
+                        .executes(ctx -> windowGuarded(ctx.getSource(), "부지 관리 창",
                                 () -> PlotWindowTest.run(ctx.getSource(), m.plots(), m.auctions(), m.coins()))))
                 .then(Commands.literal("plotopen")
                         .executes(ctx -> guarded(ctx.getSource(), "부지 관리 창 열기(진짜 접속)",
                                 () -> PlotWindowTest.openForPlayers(ctx.getSource(), m.plots(), m.coins()))))
                 .then(Commands.literal("enchantwindow")
-                        .executes(ctx -> guarded(ctx.getSource(), "특별 마법 부여 창",
+                        .executes(ctx -> windowGuarded(ctx.getSource(), "특별 마법 부여 창",
                                 () -> EnchantWindowTest.run(ctx.getSource(), m.coins()))))
                 .then(Commands.literal("enchantopen")
                         .executes(ctx -> guarded(ctx.getSource(), "특별 마법 부여 창 열기(진짜 접속)",
                                 () -> EnchantWindowTest.openForPlayers(ctx.getSource()))))
                 .then(Commands.literal("auctionwindow")
-                        .executes(ctx -> guarded(ctx.getSource(), "경매 창",
+                        .executes(ctx -> windowGuarded(ctx.getSource(), "경매 창",
                                 () -> AuctionWindowTest.run(ctx.getSource(), m.plots(), m.auctions(), m.coins()))))
                 .then(Commands.literal("auctionopen")
                         .executes(ctx -> guarded(ctx.getSource(), "경매 창 열기(진짜 접속)",
                                 () -> AuctionWindowTest.openForPlayers(ctx.getSource(), m.plots(), m.auctions(),
                                         m.coins()))))
                 .then(Commands.literal("footstepwindow")
-                        .executes(ctx -> guarded(ctx.getSource(), "발자국 창",
+                        .executes(ctx -> windowGuarded(ctx.getSource(), "발자국 창",
                                 () -> FootstepWindowTest.run(ctx.getSource(), m.coins()))))
                 .then(Commands.literal("footprintopen")
                         .executes(ctx -> guarded(ctx.getSource(), "시즌패스 발도장 주기(진짜 접속)",
                                 () -> MiscTest.footprintForPlayers(ctx.getSource(), m.pass()))))
                 .then(Commands.literal("pvp")
-                        .executes(ctx -> guarded(ctx.getSource(), "대결장",
+                        .executes(ctx -> windowGuarded(ctx.getSource(), "대결장",
                                 () -> PvpTest.run(ctx.getSource(), m.pvp(), m.styles()))))
                 .then(Commands.literal("pvpduo")
                         .executes(ctx -> guarded(ctx.getSource(), "대결장 — 진짜 클라이언트 둘",
@@ -302,19 +317,19 @@ public final class SelfTest {
                         .executes(ctx -> guarded(ctx.getSource(), "대결장 창 열기(진짜 접속)",
                                 () -> PvpTest.openForPlayers(ctx.getSource(), m.pvp(), m.styles()))))
                 .then(Commands.literal("plotworldwindow")
-                        .executes(ctx -> guarded(ctx.getSource(), "부지 관리인 창",
+                        .executes(ctx -> windowGuarded(ctx.getSource(), "부지 관리인 창",
                                 () -> PlotWorldWindowTest.run(ctx.getSource(), m.plotWorld(), m.coins()))))
                 .then(Commands.literal("plotworldopen")
                         .executes(ctx -> guarded(ctx.getSource(), "부지 관리인 창 열기(진짜 접속)",
                                 () -> PlotWorldWindowTest.openForPlayers(ctx.getSource(), m.coins()))))
                 .then(Commands.literal("smallwindows")
-                        .executes(ctx -> guarded(ctx.getSource(), "귀환 주문서 · 떠돌이 상인 · 트리 창",
+                        .executes(ctx -> windowGuarded(ctx.getSource(), "귀환 주문서 · 떠돌이 상인 · 트리 창",
                                 () -> SmallWindowsTest.run(ctx.getSource(), m.coins(), m.christmasTree(), m.trader()))))
                 .then(Commands.literal("smallopen")
                         .executes(ctx -> guarded(ctx.getSource(), "작은 창 셋 열기(진짜 접속)",
                                 () -> SmallWindowsTest.openForPlayers(ctx.getSource(), m.coins(), m.trader()))))
                 .then(Commands.literal("passwindow")
-                        .executes(ctx -> guarded(ctx.getSource(), "시즌패스 창",
+                        .executes(ctx -> windowGuarded(ctx.getSource(), "시즌패스 창",
                                 () -> PassWindowTest.run(ctx.getSource(), m.pass(), m.coins()))))
                 .then(Commands.literal("passopen")
                         .executes(ctx -> guarded(ctx.getSource(), "시즌패스 점수 주기(진짜 접속)",
@@ -337,11 +352,49 @@ public final class SelfTest {
                         .executes(ctx -> guarded(ctx.getSource(), "시즌 순위판",
                                 () -> RankingTest.run(ctx.getSource(), m))))
                 .then(Commands.literal("guide")
-                        .executes(ctx -> guarded(ctx.getSource(), "아이템 안내",
+                        .executes(ctx -> windowGuarded(ctx.getSource(), "아이템 안내",
                                 () -> ItemGuideTest.run(ctx.getSource(), m.guides(), m.coins()))))
                 .then(Commands.literal("guideopen")
                         .executes(ctx -> guarded(ctx.getSource(), "아이템 안내 주기(진짜 접속)",
                                 () -> ItemGuideTest.openForPlayers(ctx.getSource(), m.guides()))))
+                .then(Commands.literal("sounds")
+                        .executes(ctx -> guarded(ctx.getSource(), "딸깍 막이", () -> {
+                            // 창 단추 처리 안에서는 막고 밖(창 처음 열기 · 상자 창)에서는 그대로 — 묶음 감싸기 밖에서 따로 본다
+                            Report report = new Report(ctx.getSource());
+                            Bot bot = new Bot(ctx.getSource().getServer().overworld());
+                            int before = Sounds.blockedClicks();
+                            Sounds.duringAction(() -> Sounds.click(bot));
+                            boolean inside = Sounds.blockedClicks() == before + 1;
+                            Sounds.duringAction(() -> Sounds.duringAction(() -> Sounds.click(bot)));
+                            boolean nested = Sounds.blockedClicks() == before + 2;
+                            Sounds.click(bot);
+                            report.check("단추 처리 안 딸깍은 막음(" + inside + ") · 겹쳐 감싸도 막음(" + nested
+                                    + ") · 밖에서는 그대로 냄", inside && nested && Sounds.blockedClicks() == before + 2);
+                            boolean threw = false;
+                            try {
+                                Sounds.duringAction(() -> {
+                                    throw new IllegalStateException("시험");
+                                });
+                            } catch (IllegalStateException e) {
+                                threw = true;
+                            }
+                            Sounds.click(bot);
+                            report.check("처리 중 예외가 나도 막이가 풀린다(그 뒤 밖 딸깍은 그대로)",
+                                    threw && Sounds.blockedClicks() == before + 2);
+                            return report.finish("딸깍 막이");
+                        })))
+                .then(Commands.literal("config")
+                        .executes(ctx -> guarded(ctx.getSource(), "설정 파일 깨짐",
+                                () -> ConfigRobustnessTest.run(ctx.getSource()))))
+                .then(Commands.literal("tutorial")
+                        .executes(ctx -> guarded(ctx.getSource(), "튜토리얼 숫자",
+                                () -> TutorialFactsTest.run(ctx.getSource(), m.reinforce()))))
+                .then(Commands.literal("enchantodds")
+                        .executes(ctx -> guarded(ctx.getSource(), "특별 마법 부여 확률",
+                                () -> EnchantOddsTest.run(ctx.getSource(), m.enchanting(), m.coins()))))
+                .then(Commands.literal("mixins")
+                        .executes(ctx -> guarded(ctx.getSource(), "믹스인",
+                                () -> MixinAuditTest.run(ctx.getSource()))))
                 .then(Commands.literal("lobby")
                         .executes(ctx -> guarded(ctx.getSource(), "로비 보호",
                                 () -> LobbyTest.run(ctx.getSource(), m.coins()))))
@@ -1264,6 +1317,11 @@ public final class SelfTest {
 
         Bot(ServerLevel level, UUID id) {
             super(level, new GameProfile(id, BOT_NAME));
+        }
+
+        /** 이름으로 찾는 시험(결투 신청 등)용 — 보통 봇은 이름이 다 같다. 16자 안. */
+        Bot(ServerLevel level, UUID id, String name) {
+            super(level, new GameProfile(id, name));
         }
 
         @Override

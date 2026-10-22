@@ -1,5 +1,7 @@
 package kr.servermod.gui;
 
+import kr.servermod.ServerMod;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -24,9 +26,50 @@ public final class Sounds {
     private Sounds() {
     }
 
-    /** 창 화면을 넘겼다 — 아주 작게. */
+    /** 창 단추 누름을 처리하는 중인지(겹칠 수 있어 깊이로 센다). 서버 스레드에서만 만진다. */
+    private static int actionDepth;
+
+    /** 누름 처리 중이라 막은 딸깍 수 — 시험이 본다. */
+    private static int blockedClicks;
+
+    /**
+     * 클라이언트가 창 단추를 눌러 보낸 신호를 처리한다 — <b>그동안 {@link #click} 은 내지 않는다</b>(10-22). 단추를 누른 순간
+     * 클라이언트가 이미 딸깍을 내서, 서버까지 내면 두 번 들린다(대결장 창 베타 제보). 창마다 조심하는 대신 신호를 받는 곳에서
+     * 한 번에 막는다. 다른 소리(거절 · 구매 · 딩 …)는 그대로 — 뜻이 달라서 겹쳐도 된다.
+     */
+    public static void duringAction(Runnable handler) {
+        actionDepth++;
+        try {
+            handler.run();
+        } finally {
+            actionDepth--;
+        }
+    }
+
+    public static int blockedClicks() {
+        return blockedClicks;
+    }
+
+    /** 창 화면을 넘겼다 — 아주 작게. 창 단추 누름 처리 중이면 내지 않는다({@link #duringAction}). */
     public static void click(ServerPlayer player) {
+        if (actionDepth > 0) {
+            blockedClicks++;
+            // 개발 서버에선 어디서 냈는지 남긴다 — 시험이 이 줄을 찾는다
+            if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
+                ServerMod.LOGGER.warn("[sound] 단추 처리 중 서버 딸깍 — 막음: {}", caller());
+            }
+            return;
+        }
         play(player, SoundEvents.UI_BUTTON_CLICK, 0.25f, 1.0f);
+    }
+
+    /** Sounds 밖에서 부른 첫 자리(클래스.메서드:줄). */
+    private static String caller() {
+        return StackWalker.getInstance().walk(frames -> frames
+                .filter(frame -> !frame.getClassName().equals(Sounds.class.getName()))
+                .findFirst()
+                .map(frame -> frame.getClassName() + "." + frame.getMethodName() + ":" + frame.getLineNumber())
+                .orElse("?"));
     }
 
     /** NPC 에게 말을 걸었다. NPC 주민은 조용히 해 둬서(setSilent) 대신 낸다. */

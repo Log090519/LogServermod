@@ -24,6 +24,7 @@ import kr.servermod.dev.SelfTest;
 import kr.servermod.enchant.EnchantManager;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.guide.ItemGuides;
+import kr.servermod.gui.Sounds;
 import kr.servermod.plot.LobbyProtection;
 import kr.servermod.name.NameStyleCommand;
 import kr.servermod.name.NameStyleManager;
@@ -329,62 +330,63 @@ public class ServerMod implements ModInitializer {
         SeasonPassWindow.init(seasonPass);
         // 귀환 주문서 · 크리스마스 트리 창(10-12) — 떠돌이 상인 창은 누를 것이 없어 받는 신호가 없다
         ReturnScrollWindow.init(returnScrolls);
+        // 창 단추 신호는 전부 Sounds.duringAction 안에서 — 그동안 서버 딸깍을 안 낸다(클라이언트가 이미 냄, 10-22 두 번 들림)
         ServerPlayNetworking.registerGlobalReceiver(ReturnScrollWindow.Action.TYPE,
-                (payload, context) -> ReturnScrollWindow.handle(context.player(), payload));
+                (payload, context) -> Sounds.duringAction(() -> ReturnScrollWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ReturnScrollWindow.forget(handler.getPlayer()));
         PlotWorldWindow.init(plotWorld);
         ServerPlayNetworking.registerGlobalReceiver(PlotWorldWindow.Action.TYPE,
-                (payload, context) -> PlotWorldWindow.handle(context.player(), payload));
+                (payload, context) -> Sounds.duringAction(() -> PlotWorldWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PlotWorldWindow.forget(handler.getPlayer()));
         TreeWindow.init(christmasTree);
         ServerPlayNetworking.registerGlobalReceiver(TreeWindow.Action.TYPE,
-                (payload, context) -> TreeWindow.handle(context.player(), payload));
+                (payload, context) -> Sounds.duringAction(() -> TreeWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> TreeWindow.forget(handler.getPlayer()));
         ServerPlayNetworking.registerGlobalReceiver(SeasonPassActionPayload.TYPE,
-                (payload, context) -> SeasonPassWindow.handle(context.player(), payload));
+                (payload, context) -> Sounds.duringAction(() -> SeasonPassWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> SeasonPassWindow.forget(handler.getPlayer()));
         // 그 옆 발자국 단추(10-11) — 부적이 아이템이 아니라 사람에게 붙으면서 생겼다
         ServerPlayNetworking.registerGlobalReceiver(OpenFootstepPayload.TYPE,
                 (payload, context) -> footstepManager.open(context.player()));
         FootstepWindow.init(footstepManager, () -> shopManager.buyPrice(ModItems.FOOTSTEP_CHARM));
         ServerPlayNetworking.registerGlobalReceiver(FootstepActionPayload.TYPE,
-                (payload, context) -> FootstepWindow.handle(context.player(), payload));
+                (payload, context) -> Sounds.duringAction(() -> FootstepWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> FootstepWindow.forget(handler.getPlayer()));
         // 전용 상점 창에서 누른 것. 이 신호를 받는 서버여야 클라이언트가 창 신호를 알아듣는다(ShopWindow.open)
         ShopWindow.init(shopManager, questManager::fullDays);
         ServerPlayNetworking.registerGlobalReceiver(ShopActionPayload.TYPE,
-                (payload, context) -> ShopWindow.handle(context.player(), payload));
+                (payload, context) -> Sounds.duringAction(() -> ShopWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ShopWindow.forget(handler.getPlayer()));
         // 퀘스트 창(10-10) — 상점 창과 같은 틀
         QuestWindow.init(questManager);
         ServerPlayNetworking.registerGlobalReceiver(QuestActionPayload.TYPE,
-                (payload, context) -> QuestWindow.handle(context.player(), payload));
+                (payload, context) -> Sounds.duringAction(() -> QuestWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> QuestWindow.forget(handler.getPlayer()));
         // 추가 강화 창(10-10)
         ReinforceWindow.init(reinforceManager);
         ServerPlayNetworking.registerGlobalReceiver(ReinforceActionPayload.TYPE,
-                (payload, context) -> ReinforceWindow.handle(context.player(), payload));
+                (payload, context) -> Sounds.duringAction(() -> ReinforceWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ReinforceWindow.forget(handler.getPlayer()));
         // 부지 관리 창(10-10)
         PlotWindow.init(plotManager, auctionManager, coinManager);
         ServerPlayNetworking.registerGlobalReceiver(PlotActionPayload.TYPE,
-                (payload, context) -> PlotWindow.handle(context.player(), payload));
+                (payload, context) -> Sounds.duringAction(() -> PlotWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PlotWindow.forget(handler.getPlayer()));
         // 특별 마법 부여 창(10-11) — 보조 손 강화석으로 마법부여대를 누르면 연다
         EnchantWindow.init(enchantManager);
         ServerPlayNetworking.registerGlobalReceiver(EnchantActionPayload.TYPE,
-                (payload, context) -> EnchantWindow.handle(context.player(), payload));
+                (payload, context) -> Sounds.duringAction(() -> EnchantWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> EnchantWindow.forget(handler.getPlayer()));
         // 경매 창(10-11) — 부지 관리 창의 "경매장"·"경매 등록"이 연다
         AuctionWindow.init(plotManager, auctionManager, coinManager);
         ServerPlayNetworking.registerGlobalReceiver(AuctionActionPayload.TYPE,
-                (payload, context) -> AuctionWindow.handle(context.player(), payload));
+                (payload, context) -> Sounds.duringAction(() -> AuctionWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> AuctionWindow.forget(handler.getPlayer()));
 
         // 대결장 창(10-14)
         PvpWindow.init(pvp);
         ServerPlayNetworking.registerGlobalReceiver(PvpWindow.Action.TYPE,
-                (payload, context) -> PvpWindow.handle(context.player(), payload));
+                (payload, context) -> Sounds.duringAction(() -> PvpWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PvpWindow.forget(handler.getPlayer()));
 
         // 업적 칭호 — 해낸 순간 저절로 들어온다. 새 퀘스트가 생기면 여기에 더 건다.

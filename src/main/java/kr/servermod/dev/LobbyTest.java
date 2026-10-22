@@ -11,6 +11,9 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.players.ServerOpListEntry;
+import net.minecraft.world.level.block.piston.PistonStructureResolver;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -123,6 +126,39 @@ final class LobbyTest {
         int outAfter = count(level, boomOut);
         report.check("폭발: 로비 안 돌 " + lobbyBefore + " → " + lobbyAfter + "(그대로), 밖 돌 " + outBefore + " → " + outAfter + "(깨짐)",
                 lobbyAfter == lobbyBefore && outAfter < outBefore);
+
+        // ---- 피스톤: 둑 밖 피스톤이 로비 블록을 밀거나 끌지 못한다(10-22 보강) ----
+        int pz = 150;
+        int pe = LobbyProtection.eastEdge(pz);
+        int py = Y + 20;
+        level.getChunk(new BlockPos(pe + 6, py, pz));
+        set(level, placed, new BlockPos(pe + 2, py, pz), Blocks.STONE);
+        set(level, placed, new BlockPos(pe + 1, py, pz), Blocks.STONE);
+        boolean pushIn = new PistonStructureResolver(level, new BlockPos(pe + 3, py, pz), Direction.WEST, true).resolve();
+        set(level, placed, new BlockPos(pe + 5, py, pz), Blocks.STONE);
+        boolean pushOut = new PistonStructureResolver(level, new BlockPos(pe + 6, py, pz), Direction.WEST, true).resolve();
+        set(level, placed, new BlockPos(pe, py + 2, pz), Blocks.STONE);
+        boolean pull = new PistonStructureResolver(level, new BlockPos(pe + 2, py + 2, pz), Direction.WEST, false).resolve();
+        report.check("피스톤: 밖에서 둑 안으로 밀기 막힘(" + !pushIn + ") · 둑 안 블록 끌어오기 막힘(" + !pull + ") · 밖끼리는 그대로(" + pushOut + ")",
+                !pushIn && !pull && pushOut);
+
+        // ---- 바닐라 스폰 보호: 로비 보호가 켜져 있으면 끈다(10-22 보강 — 효과로 본다) ----
+        // 운영자가 한 명도 없으면 바닐라가 스스로 꺼서, 시험용 가짜 운영자를 잠깐 넣는다(우리 봇은 운영자가 아님)
+        Bot fakeOp = new Bot(level, java.util.UUID.randomUUID(), "LobbyFakeOp");
+        var ops = source.getServer().getPlayerList().getOps();
+        ops.add(new ServerOpListEntry(fakeOp.nameAndId(), LevelBasedPermissionSet.OWNER, false));
+        try {
+            BlockPos spawn = level.getRespawnData().pos();
+            LobbyProtection.setOn(false);
+            boolean vanilla = source.getServer().isUnderSpawnProtection(level, spawn, bot);
+            LobbyProtection.setOn(true);
+            boolean lobby = source.getServer().isUnderSpawnProtection(level, spawn, bot);
+            report.check("바닐라 스폰 보호: 로비 보호를 끄면 스폰 자리가 보호됨(" + vanilla + "), 켜면 꺼짐(" + !lobby + ")",
+                    vanilla && !lobby);
+        } finally {
+            ops.remove(fakeOp.nameAndId());
+            LobbyProtection.setOn(true);
+        }
 
         // ---- 끄면 풀림 ----
         LobbyProtection.setOn(false);

@@ -182,10 +182,9 @@ final class FootstepGui implements GuiPage {
         boolean on = !manager.enabled(player);
         manager.setEnabled(player, on);
 
+        // 켤 때만 소리 — 끌 때 서버 딸깍을 내면 새 창에선 클라이언트 딸깍과 두 번 들린다(10-22 소리 시험이 잡음)
         if (on) {
             Sounds.select(player);
-        } else {
-            Sounds.click(player);
         }
 
         player.sendSystemMessage(on

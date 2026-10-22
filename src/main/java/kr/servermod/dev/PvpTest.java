@@ -1,5 +1,7 @@
 package kr.servermod.dev;
 
+import kr.servermod.gui.Sounds;
+
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import kr.servermod.dev.SelfTest.Bot;
@@ -360,6 +362,38 @@ final class PvpTest {
                             && made.rooms().getFirst().toSpawn());
             PvpWindow.handle(a, new PvpWindow.Action(session, PvpWindow.Action.LEAVE, "", 0));
             report.check("창의 방 나가기 → 방이 없어짐", pvp.ffa().rooms().isEmpty());
+
+            // ---- 창 단추 소리(10-22 베타 "결투장 탭에서 딸깍 두 번") — 다 되는 누름인데 서버 딸깍은 0번 ----
+            Bot ga = new Bot(level, UUID.randomUUID(), "GuardA");
+            Bot gb = new Bot(level, UUID.randomUUID(), "GuardB");
+            for (Bot g : List.of(ga, gb)) {
+                g.vulnerable = true;
+                SelfTest.online(g, true);
+                bots.add(g);
+            }
+            come(pvp, ga, out.add(0, 0, 2));
+            come(pvp, gb, out.add(2, 0, 2));
+            int sa = PvpWindow.begin(ga);
+            int sb = PvpWindow.begin(gb);
+            int clicksBefore = Sounds.blockedClicks();
+            Sounds.duringAction(() -> PvpWindow.handle(ga, new PvpWindow.Action(sa, PvpWindow.Action.CHALLENGE, "GuardB", PvpManager.MODE_OWN)));
+            int afterChallenge = status(gb, sb, "GuardA");
+            Sounds.duringAction(() -> PvpWindow.handle(ga, new PvpWindow.Action(sa, PvpWindow.Action.CANCEL, "GuardB", 0)));
+            int afterCancel = status(gb, sb, "GuardA");
+            Sounds.duringAction(() -> PvpWindow.handle(ga, new PvpWindow.Action(sa, PvpWindow.Action.CHALLENGE, "GuardB", PvpManager.MODE_OWN)));
+            Sounds.duringAction(() -> PvpWindow.handle(gb, new PvpWindow.Action(sb, PvpWindow.Action.DECLINE, "GuardA", 0)));
+            int afterDecline = status(gb, sb, "GuardA");
+            Sounds.duringAction(() -> PvpWindow.handle(ga, new PvpWindow.Action(sa, PvpWindow.Action.CREATE, "", 2 * 10 + 1)));
+            boolean made2 = pvp.ffa().rooms().size() == 1;
+            Sounds.duringAction(() -> PvpWindow.handle(ga, new PvpWindow.Action(sa, PvpWindow.Action.LEAVE, "", 0)));
+            int clicks = Sounds.blockedClicks() - clicksBefore;
+            report.check("창 단추가 실제로 됨: 신청 → 받는 쪽에 \"받은 신청\"(" + afterChallenge + ") · 거두기 → 없음(" + afterCancel
+                            + ") · 거절 → 없음(" + afterDecline + ") · 방 만들기 · 나오기",
+                    afterChallenge == PvpWindow.Entry.INCOMING && afterCancel == PvpWindow.Entry.FREE
+                            && afterDecline == PvpWindow.Entry.FREE && made2 && pvp.ffa().rooms().isEmpty());
+            report.check("그 다섯 가지 누름에 서버 딸깍 " + clicks + "번(0 이어야 — 클라이언트가 이미 딸깍)", clicks == 0);
+            PvpWindow.forget(ga);
+            PvpWindow.forget(gb);
             stand(a, PvpArena.ffaSpawn(0));
             pvp.onJoin(a);
             report.check("대결장 월드에 있다가 다시 접속하면 밖으로", !PvpArena.inside(level, a.position()));
@@ -423,6 +457,12 @@ final class PvpTest {
         }
 
         return report.finish("대결장");
+    }
+
+    /** 창에서 본 이 사람 줄의 상태(FREE · SENT · INCOMING …). 줄이 없으면 -1. */
+    private static int status(Bot viewer, int session, String name) {
+        return PvpWindow.payload(viewer, session, false, "", true).players().stream()
+                .filter(entry -> entry.name().equals(name)).mapToInt(PvpWindow.Entry::status).findFirst().orElse(-1);
     }
 
     private static Bot bot(ServerLevel level, List<Bot> bots) {
