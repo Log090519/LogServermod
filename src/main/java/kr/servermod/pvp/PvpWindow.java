@@ -26,6 +26,9 @@ import java.util.UUID;
  * <p>다른 새 창과 같은 규칙: 열 때마다 창 번호를 새로 주고 지난 창의 누름은 버린다. 누름은 연 자리에서 {@link #REACH} 안에서만
  * (창 닫기만 예외). 들어가기 · 수락으로 대결장에 가면 그 창은 끝이다. 결과는 창 아래 한 줄로 알린다(채팅 대신). 우리 모드가
  * 없는 클라이언트면 열지 않는다 — 상자 창이 없어서 안내만 한다.
+ *
+ * <p><b>누름이 된 때는 서버가 딸깍을 내지 않는다</b> — 단추를 누른 순간 클라이언트가 이미 딸깍을 내서, 서버까지 내면 두 번
+ * 들린다(10-22 베타 제보 "결투장 탭에서 클릭 소리가 두 번"). 안 될 때만 거절 소리. 다른 새 창과 같은 규칙이다.
  */
 public final class PvpWindow {
 
@@ -124,9 +127,7 @@ public final class PvpWindow {
             }
             case Action.LEAVE -> {
                 boolean left = manager.ffa().leave(player);
-                if (left) {
-                    Sounds.click(player);
-                } else {
+                if (!left) {
                     Sounds.deny(player);
                 }
                 send(player, session.id(), left ? "방에서 나왔어요" : "들어간 방이 없어요", left);
@@ -134,9 +135,7 @@ public final class PvpWindow {
             case Action.CHALLENGE -> {
                 PvpManager.ChallengeResult result = manager.challenge(player, target, action.value());
                 boolean ok = result == PvpManager.ChallengeResult.SENT;
-                if (ok) {
-                    Sounds.click(player);
-                } else {
+                if (!ok) {
                     Sounds.deny(player);
                 }
                 send(player, session.id(), switch (result) {
@@ -165,7 +164,6 @@ public final class PvpWindow {
             }
             case Action.DECLINE -> {
                 if (target != null && manager.decline(player, target.getUUID())) {
-                    Sounds.click(player);
                     send(player, session.id(), action.name() + "님의 신청을 거절했어요", true);
                 } else {
                     Sounds.deny(player);
@@ -174,7 +172,6 @@ public final class PvpWindow {
             }
             case Action.CANCEL -> {
                 if (target != null && manager.cancel(player, target.getUUID())) {
-                    Sounds.click(player);
                     send(player, session.id(), action.name() + "님에게 보낸 신청을 거뒀어요", true);
                 } else {
                     Sounds.deny(player);
@@ -198,9 +195,7 @@ public final class PvpWindow {
     }
 
     private static void roomNote(ServerPlayer player, int session, FfaRooms.Result result, String ok) {
-        if (result == FfaRooms.Result.OK) {
-            Sounds.click(player);
-        } else {
+        if (result != FfaRooms.Result.OK) {
             Sounds.deny(player);
         }
         send(player, session, switch (result) {
