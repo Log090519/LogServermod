@@ -5,7 +5,6 @@ import kr.servermod.enchant.EnchantManager;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.event.ChristmasTree;
 import kr.servermod.event.TraderEvent;
-import kr.servermod.guide.ItemGuide;
 import kr.servermod.name.NameStyleManager;
 import kr.servermod.name.Title;
 import kr.servermod.name.TitleCatalog;
@@ -167,10 +166,9 @@ final class TutorialFactsTest {
                         && Arrays.equals(ChristmasTree.STAGES, new long[]{0, 150_000, 450_000, 900_000, 1_500_000, 3_000_000})
                         && Arrays.equals(ChristmasTree.TITLE_STEPS, new long[]{20_000, 100_000, 400_000}));
 
-        // ---- 14. 귀환 주문서 · 처음 얻은 아이템 안내 ----
-        report.check("귀환 주문서 3초 · 처음 얻은 아이템 안내 4종(강화석 · 강화 망치 · 귀환 주문서 · 경험치 병)",
-                (int) field("kr.servermod.consumable.ReturnScrollManager", "CAST_TICKS") == 60
-                        && ItemGuide.values().length == 4);
+        // ---- 14. 귀환 주문서 ----
+        report.check("귀환 주문서 3초",
+                (int) field("kr.servermod.consumable.ReturnScrollManager", "CAST_TICKS") == 60);
 
         return report.finish("튜토리얼 숫자");
     }

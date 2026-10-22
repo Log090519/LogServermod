@@ -223,9 +223,6 @@ final class DevPreview {
         } else if (MODE.equals("plotworldlive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::plotWorldLive);
             return;
-        } else if (MODE.equals("guidelive")) {
-            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::guideLive);
-            return;
         } else if (MODE.equals("smalllive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::smallLive);
             return;
@@ -2252,32 +2249,10 @@ final class DevPreview {
             minecraft.gui.setScreen(new ReturnScrollScreen(new ReturnScrollWindow.Payload(6, false)));
             hover(((ReturnScrollScreen) minecraft.gui.screen()).previewCard(1));
         }));
-        // 처음 얻은 아이템 안내(10-20) — 안내마다 한 장, 첫 장은 "남은 안내"와 [다음]
-        for (kr.servermod.guide.ItemGuide guide : kr.servermod.guide.ItemGuide.values()) {
-            boolean first = guide.ordinal() == 0;
-            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "guide_" + guide.id() + ".png", minecraft -> {
-                ItemGuideScreen.previewQueue(first ? new kr.servermod.guide.ItemGuides.Payload("hammer",
-                        BuiltInRegistries.ITEM.getKey(ModItems.REINFORCE_HAMMER)) : null);
-                // 아이템은 월드가 열린 뒤에 만든다(등록 때 만들면 "Components not bound yet")
-                minecraft.gui.setScreen(new ItemGuideScreen(guide, guideSample(guide)));
-                hover(((ItemGuideScreen) minecraft.gui.screen()).previewButton());
-            }));
-        }
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
-            ItemGuideScreen.previewQueue(null);
             hover(new int[]{-1, -1});
             minecraft.gui.setScreen(null);
         }));
-    }
-
-    /** 안내마다 보여 줄 아이템 하나. */
-    private static ItemStack guideSample(kr.servermod.guide.ItemGuide guide) {
-        return new ItemStack(switch (guide) {
-            case ENCHANT_STONE -> ModItems.PROCESSED_ENCHANT_STONE;
-            case HAMMER -> ModItems.REINFORCE_HAMMER;
-            case RETURN_SCROLL -> ModItems.RETURN_SCROLL;
-            case EXP_BOTTLE -> ModItems.EXP_BOTTLE;
-        });
     }
 
     private static TraderWindow.Payload sampleTrader(int status) {
@@ -2375,90 +2350,6 @@ final class DevPreview {
             default -> {
             }
         }
-    }
-
-    /**
-     * 아이템 안내 진짜 접속 시험(10-20) — 들어오면 인벤토리를 열어 둔다. 서버 콘솔 {@code selftest guideopen} 이 강화 망치 ·
-     * 귀환 주문서를 주면: 인벤토리가 열린 동안엔 안내가 줄에만 서고(창을 덮지 않음) → 닫으면 첫 안내가 뜨고 "다음" →
-     * 둘째 안내 "알겠어요" → 닫힘 → 같은 아이템을 계속 가져도 다시 안 뜸. 결과는 로그 {@code [guidelive]}.
-     */
-    private static void guideLive(Minecraft minecraft) {
-
-        if (minecraft.player == null) {
-            return;
-        }
-
-        minecraft.gui.toastManager().clear();
-        liveTicks++;
-        Screen screen = minecraft.gui.screen();
-
-        switch (livePhase) {
-            case 0 -> {
-                if (liveTicks == 40) {
-                    // 들어오자마자 가방에 남은 옛 시험 아이템 안내가 왔을 수 있다 — 비우고 시작(서버가 가방도 비운다)
-                    ItemGuideScreen.previewQueue(null);
-                    minecraft.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(minecraft.player));
-                    nextLive();
-                }
-            }
-            case 1 -> {
-                if (ItemGuideScreen.previewQueued() == 2) {
-                    guideLog(screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen,
-                            "안내 둘이 왔는데 인벤토리가 열려 있어 줄에만 섰다(창을 덮지 않음)");
-                    shot(minecraft, "live_guide_waiting.png");
-                    minecraft.gui.setScreen(null);
-                    nextLive();
-                } else if (liveTicks > 20 * 120) {
-                    guideLog(false, "2분 안에 안내가 안 옴 (줄 " + ItemGuideScreen.previewQueued() + ")");
-                    ServerMod.LOGGER.info("[guidelive] 끝");
-                    minecraft.stop();
-                }
-            }
-            case 2 -> {
-                if (screen instanceof ItemGuideScreen guide) {
-                    if (liveTicks >= 20) {
-                        guideLog(guide.previewGuide().equals("hammer") && ItemGuideScreen.previewQueued() == 1,
-                                "인벤토리를 닫고 " + liveTicks + "틱 뒤 첫 안내(" + guide.previewGuide() + ") · 남은 안내 "
-                                        + ItemGuideScreen.previewQueued());
-                        shot(minecraft, "live_guide_first.png");
-                        pressAt(guide, guide.previewButton());
-                        nextLive();
-                    }
-                } else if (liveTicks > 20 * 10) {
-                    guideLog(false, "인벤토리를 닫았는데 안내가 안 뜸");
-                    ServerMod.LOGGER.info("[guidelive] 끝");
-                    minecraft.stop();
-                }
-            }
-            case 3 -> {
-                if (liveTicks == 15) {
-                    boolean second = screen instanceof ItemGuideScreen guide && guide.previewGuide().equals("return_scroll")
-                            && ItemGuideScreen.previewQueued() == 0;
-                    guideLog(second, "[다음]을 누르면 바로 둘째 안내(귀환 주문서), 남은 안내 없음");
-                    shot(minecraft, "live_guide_second.png");
-                    if (screen instanceof ItemGuideScreen guide) {
-                        pressAt(guide, guide.previewButton());
-                    }
-                    nextLive();
-                }
-            }
-            case 4 -> {
-                if (liveTicks == 15) {
-                    guideLog(screen == null, "[알겠어요]를 누르면 닫힌다");
-                } else if (liveTicks == 20 * 5) {
-                    guideLog(screen == null && ItemGuideScreen.previewQueued() == 0,
-                            "같은 아이템을 계속 갖고 있어도 5초 동안 다시 안 뜬다");
-                    ServerMod.LOGGER.info("[guidelive] 끝");
-                    minecraft.stop();
-                }
-            }
-            default -> {
-            }
-        }
-    }
-
-    private static void guideLog(boolean ok, String text) {
-        ServerMod.LOGGER.info("[guidelive] {} {}", ok ? "PASS" : "FAIL", text);
     }
 
     private static void smallLog(boolean ok, String text) {

@@ -1,6 +1,5 @@
 package kr.servermod.dev;
 
-import kr.servermod.guide.ItemGuides;
 import kr.servermod.gui.Sounds;
 
 import com.mojang.authlib.GameProfile;
@@ -242,8 +241,7 @@ public final class SelfTest {
                            NameStyleManager styles, SnowmanWand snowmen, RankingBoard boards, TraderEvent trader,
                            ChristmasTree christmasTree, ShopManager shop, EnchantManager enchanting,
                            ReinforceManager reinforce, PlotManager plots, PlotAuctionManager auctions, NpcManager npcs,
-                           List<RankingBoard> seasonBoards, AdvancementTally advancements, PvpManager pvp,
-                           ItemGuides guides) {
+                           List<RankingBoard> seasonBoards, AdvancementTally advancements, PvpManager pvp) {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, Managers m) {
@@ -351,12 +349,6 @@ public final class SelfTest {
                 .then(Commands.literal("ranking")
                         .executes(ctx -> guarded(ctx.getSource(), "시즌 순위판",
                                 () -> RankingTest.run(ctx.getSource(), m))))
-                .then(Commands.literal("guide")
-                        .executes(ctx -> windowGuarded(ctx.getSource(), "아이템 안내",
-                                () -> ItemGuideTest.run(ctx.getSource(), m.guides(), m.coins()))))
-                .then(Commands.literal("guideopen")
-                        .executes(ctx -> guarded(ctx.getSource(), "아이템 안내 주기(진짜 접속)",
-                                () -> ItemGuideTest.openForPlayers(ctx.getSource(), m.guides()))))
                 .then(Commands.literal("sounds")
                         .executes(ctx -> guarded(ctx.getSource(), "딸깍 막이", () -> {
                             // 창 단추 처리 안에서는 막고 밖(창 처음 열기 · 상자 창)에서는 그대로 — 묶음 감싸기 밖에서 따로 본다

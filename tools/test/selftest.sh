@@ -15,7 +15,7 @@ for i in $(seq 1 40); do grep -q "BUILD SUCCESSFUL\|BUILD FAILED" run.log && bre
 if [ "${FULL:-0}" = 1 ]; then
   tail -n +$n run.log | sed 's/\x1b\[[0-9;]*m//g' | grep "selftest\]\|Exception\|ERROR\|Caused by" | sed 's/^\[[0-9:]*\] //'
 else
-  tail -n +$n run.log | sed 's/\x1b\[[0-9;]*m//g' | grep "selftest\] FAIL\|끝: \|Exception\|ERROR\|Caused by\|\tat kr.servermod" | sed 's/^\[[0-9:]*\] //' | head -60
+  tail -n +$n run.log | sed 's/\x1b\[[0-9;]*m//g' | grep "selftest\] FAIL\|끝: \|Exception\|ERROR\|Caused by\|\tat kr.servermod" | sed 's/^\[[0-9:]*\] //' | head -200
 fi
 mkdir -p /c/Users/PC/IdeaProjects/ServerMod/run/testlogs && cp run.log /c/Users/PC/IdeaProjects/ServerMod/run/testlogs/last_run.log
 ps aux | grep "tail -f cmds.txt" | grep -v grep | awk '{print $1}' | xargs -r kill 2>/dev/null

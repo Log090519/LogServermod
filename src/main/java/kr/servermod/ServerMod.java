@@ -23,7 +23,6 @@ import kr.servermod.database.Database;
 import kr.servermod.dev.SelfTest;
 import kr.servermod.enchant.EnchantManager;
 import kr.servermod.enchant.ModItems;
-import kr.servermod.guide.ItemGuides;
 import kr.servermod.gui.Sounds;
 import kr.servermod.plot.LobbyProtection;
 import kr.servermod.name.NameStyleCommand;
@@ -116,8 +115,6 @@ public class ServerMod implements ModInitializer {
     private NpcManager npcManager;
     private final EnchantManager enchantManager = new EnchantManager();
     private final FootstepManager footstepManager = new FootstepManager(database);
-    /** 모드 전용 아이템을 처음 얻으면 한 번 뜨는 안내(10-20) */
-    private final ItemGuides itemGuides = new ItemGuides(database);
     private final ReinforceManager reinforceManager = new ReinforceManager();
     private final WandManager wandManager = new WandManager();
     private final SnowmanWand snowmanWand = new SnowmanWand();
@@ -190,8 +187,6 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(AuctionActionPayload.TYPE, AuctionActionPayload.CODEC);
         // 대결장 창(10-14)
         PayloadTypeRegistry.clientboundPlay().register(PvpWindow.Payload.TYPE, PvpWindow.Payload.CODEC);
-        // 아이템 안내 — 처음 얻은 모드 전용 아이템(10-20)
-        PayloadTypeRegistry.clientboundPlay().register(ItemGuides.Payload.TYPE, ItemGuides.Payload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(PvpWindow.Action.TYPE, PvpWindow.Action.CODEC);
 
         // 나머지는 전용 서버에서만 켠다.
@@ -253,7 +248,6 @@ public class ServerMod implements ModInitializer {
             // 안내 주민은 월드가 열린 뒤에 세운다
             npcManager.onServerStarted(server);
             footstepManager.onServerStarted(server);
-            itemGuides.onServerStarted(server);
             reinforceManager.onServerStarted(server);
             nameStyles.onServerStarted(server);
             returnScrolls.onServerStarted(server);
@@ -288,7 +282,6 @@ public class ServerMod implements ModInitializer {
             returnScrolls.tick();
             plotWorld.tick();
             pvp.tick();
-            itemGuides.tick();
         });
 
         new PlotProtection(plotManager).register();
@@ -300,7 +293,6 @@ public class ServerMod implements ModInitializer {
         enchantManager.register();
         npcManager.register();
         footstepManager.register();
-        itemGuides.register();
         reinforceManager.register();
         wandManager.register();
         snowmanWand.register();
@@ -434,8 +426,7 @@ public class ServerMod implements ModInitializer {
             if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
                 SelfTest.register(dispatcher, new SelfTest.Managers(questManager, plotWorld, coinManager, seasonPass,
                         nameStyles, snowmanWand, leafBoard, traderEvent, christmasTree, shopManager, enchantManager,
-                        reinforceManager, plotManager, auctionManager, npcManager, seasonBoards, advancementTally, pvp,
-                        itemGuides));
+                        reinforceManager, plotManager, auctionManager, npcManager, seasonBoards, advancementTally, pvp));
             }
         });
 
