@@ -25,6 +25,7 @@ import kr.servermod.enchant.EnchantManager;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.gui.Sounds;
 import kr.servermod.plot.LobbyProtection;
+import kr.servermod.tutorial.WelcomeTutorial;
 import kr.servermod.name.NameStyleCommand;
 import kr.servermod.name.NameStyleManager;
 import kr.servermod.name.TitleCatalog;
@@ -129,6 +130,8 @@ public class ServerMod implements ModInitializer {
     private final PlotWorldManager plotWorld = new PlotWorldManager(database, coinManager);
     /** 대결장(10-14) — 난투장 · 결투장 · PVP 코인. */
     private final PvpManager pvp = new PvpManager(database, nameStyles);
+    /** 처음 들어오면 한 번 뜨는 튜토리얼 창(10-22) */
+    private final WelcomeTutorial welcomeTutorial = new WelcomeTutorial(database);
 
     /** 떠 있는 서버 — 잎이 바뀌었을 때 접속 중인 사람을 찾으려고. */
     private MinecraftServer server;
@@ -188,6 +191,9 @@ public class ServerMod implements ModInitializer {
         // 대결장 창(10-14)
         PayloadTypeRegistry.clientboundPlay().register(PvpWindow.Payload.TYPE, PvpWindow.Payload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(PvpWindow.Action.TYPE, PvpWindow.Action.CODEC);
+        // 처음 들어오면 뜨는 튜토리얼 창(10-22)
+        PayloadTypeRegistry.clientboundPlay().register(WelcomeTutorial.Open.TYPE, WelcomeTutorial.Open.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(WelcomeTutorial.Done.TYPE, WelcomeTutorial.Done.CODEC);
 
         // 나머지는 전용 서버에서만 켠다.
         //
@@ -254,6 +260,7 @@ public class ServerMod implements ModInitializer {
             // 대결장 — 부지 월드가 열린 뒤에 짓는다. 돌아갈 곳을 모를 땐 대결장 관리인 앞
             pvp.setAnchor(() -> npcManager.position(NpcType.PVP));
             pvp.onServerStarted(server);
+            welcomeTutorial.onServerStarted();
         });
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
@@ -308,6 +315,7 @@ public class ServerMod implements ModInitializer {
         returnScrolls.register();
         plotWorld.register();
         pvp.register();
+        welcomeTutorial.register();
 
         // 시즌패스 점수 — 퀘스트 보상을 받을 때마다(패스 창은 인벤토리 단추로만 연다, 10-11 사용자)
         questManager.onCompleted(seasonPass::onQuestCompleted);
@@ -421,6 +429,7 @@ public class ServerMod implements ModInitializer {
             ChristmasTreeCommand.register(dispatcher, christmasTree);
             PvpCommand.register(dispatcher, pvp);
             LobbyProtection.registerCommand(dispatcher);
+            welcomeTutorial.registerCommand(dispatcher);
 
             // 개발 서버 전용 — 가짜 플레이어로 창·블록·부지 경로를 시험한다
             if (FabricLoader.getInstance().isDevelopmentEnvironment()) {

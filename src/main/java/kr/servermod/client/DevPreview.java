@@ -172,6 +172,8 @@ final class DevPreview {
             passSteps();
         } else if (MODE.equals("smallwindows")) {
             smallWindowSteps();
+        } else if (MODE.equals("tutorial")) {
+            tutorialSteps();
         } else if (MODE.equals("plotworld")) {
             plotWorldSteps();
         } else if (MODE.equals("footprint")) {
@@ -222,6 +224,9 @@ final class DevPreview {
             return;
         } else if (MODE.equals("plotworldlive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::plotWorldLive);
+            return;
+        } else if (MODE.equals("tutoriallive")) {
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::tutorialLive);
             return;
         } else if (MODE.equals("smalllive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::smallLive);
@@ -2350,6 +2355,115 @@ final class DevPreview {
             default -> {
             }
         }
+    }
+
+    // =========================
+    // 처음 들어오면 뜨는 튜토리얼(10-22)
+    // =========================
+
+    /** 장마다 한 장 — 오른쪽 단추([다음] · 마지막은 [시작하기]) 위에 마우스. */
+    private static void tutorialSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+
+        for (int i = 0; i < TutorialScreen.PAGES.size(); i++) {
+            int index = i;
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "tutorial_" + (i + 1) + ".png", minecraft -> {
+                if (!(minecraft.gui.screen() instanceof TutorialScreen)) {
+                    minecraft.gui.setScreen(new TutorialScreen(false));
+                }
+                TutorialScreen screen = (TutorialScreen) minecraft.gui.screen();
+                screen.previewPage(index);
+                hover(screen.previewNext());
+            }));
+        }
+
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hover(new int[]{-1, -1});
+            minecraft.gui.setScreen(null);
+        }));
+    }
+
+    /**
+     * 튜토리얼 진짜 접속 시험(10-22) — 본 기록이 없는 채로 들어오면: 저절로 뜨는지 → [다음]으로 끝까지 넘기고 [시작하기]로
+     * 닫히는지 → {@code /튜토리얼} 로 다시 열리는지 → [건너뛰기]로 닫히는지. "봤음" 기록은 서버 로그 {@code 튜토리얼을 봤습니다}.
+     * 결과는 로그 {@code [tutoriallive]}.
+     */
+    private static void tutorialLive(Minecraft minecraft) {
+
+        if (minecraft.player == null) {
+            return;
+        }
+
+        minecraft.gui.toastManager().clear();
+        liveTicks++;
+        Screen screen = minecraft.gui.screen();
+        int pages = TutorialScreen.PAGES.size();
+
+        switch (livePhase) {
+            case 0 -> {
+                if (screen instanceof TutorialScreen tutorial) {
+                    tutorialLog(tutorial.previewPageIndex() == 0, "처음 들어오자 튜토리얼이 저절로 뜸(들어온 지 " + liveTicks + "틱)");
+                    nextLive();
+                } else if (liveTicks > 20 * 90) {
+                    tutorialLog(false, "90초 안에 튜토리얼이 안 뜸");
+                    ServerMod.LOGGER.info("[tutoriallive] 끝");
+                    minecraft.stop();
+                }
+            }
+            case 1 -> {
+                if (liveTicks == 20) {
+                    shot(minecraft, "live_tutorial_first.png");
+                } else if (liveTicks > 20 && liveTicks % 6 == 0 && screen instanceof TutorialScreen tutorial) {
+                    if (tutorial.previewPageIndex() == pages - 1) {
+                        shot(minecraft, "live_tutorial_last.png");
+                        pressAt(tutorial, tutorial.previewNext());
+                        nextLive();
+                    } else {
+                        pressAt(tutorial, tutorial.previewNext());
+                    }
+                } else if (liveTicks > 20 * 30) {
+                    tutorialLog(false, "30초 안에 끝까지 못 넘김");
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                if (liveTicks == 10) {
+                    tutorialLog(screen == null, pages + "장을 [다음]으로 넘기고 [시작하기]를 누르면 닫힘");
+                } else if (liveTicks == 40) {
+                    minecraft.player.connection.sendCommand("튜토리얼");
+                    nextLive();
+                }
+            }
+            case 3 -> {
+                if (screen instanceof TutorialScreen tutorial) {
+                    if (liveTicks >= 10) {
+                        tutorialLog(tutorial.previewPageIndex() == 0, "/튜토리얼 로 다시 열림(첫 장부터)");
+                        pressAt(tutorial, tutorial.previewSkip());
+                        nextLive();
+                    }
+                } else if (liveTicks > 20 * 10) {
+                    tutorialLog(false, "/튜토리얼 을 쳤는데 안 열림");
+                    ServerMod.LOGGER.info("[tutoriallive] 끝");
+                    minecraft.stop();
+                }
+            }
+            case 4 -> {
+                if (liveTicks == 10) {
+                    tutorialLog(screen == null, "[건너뛰기]를 누르면 닫힘");
+                } else if (liveTicks == 20 * 5) {
+                    tutorialLog(screen == null, "5초 동안 다시 안 뜸");
+                    ServerMod.LOGGER.info("[tutoriallive] 끝");
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void tutorialLog(boolean ok, String text) {
+        ServerMod.LOGGER.info("[tutoriallive] {} {}", ok ? "PASS" : "FAIL", text);
     }
 
     private static void smallLog(boolean ok, String text) {
