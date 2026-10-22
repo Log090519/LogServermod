@@ -120,8 +120,9 @@ public final class TutorialScreen extends Screen {
                 return;
             }
 
-            // 미리보기는 장면이 직접 연다
-            if (pending == null || DevPreview.staticPreview()) {
+            // 미리보기는 장면이 직접 연다. 다른 진짜 접속 시험(개발 클라이언트는 이름이 매번 달라 늘 "처음 온 사람")에는
+            // 끼어들지 않게 — 튜토리얼 시험(tutoriallive)에서만 띄운다
+            if (pending == null || DevPreview.MODE != null && !DevPreview.MODE.equals("tutoriallive")) {
                 return;
             }
 
