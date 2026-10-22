@@ -33,9 +33,9 @@ public final class ShopConfig {
     /**
      * {@link ShopCatalog} 기본값 판 — 기본 가격·구간을 바꾸면 올린다. 서버가 켜질 때 파일의 판이 낮으면 옛 파일을 남기고
      * 새 기본값으로 다시 쓴다({@link ConfigDefaults}). 1 = 10-07(판매가 20~30% 인상·2의 거듭제곱 구간이 들어간 값),
-     * 2 = 10-08(판매가 전부 두 배).
+     * 2 = 10-08(판매가 전부 두 배), 3 = 10-22(판매가 · 요리 또 두 배).
      */
-    public static final int DEFAULTS_VERSION = 2;
+    public static final int DEFAULTS_VERSION = 3;
 
     private final Map<Item, Long> buyPrices;
     private final Map<Item, Long> sellPrices;

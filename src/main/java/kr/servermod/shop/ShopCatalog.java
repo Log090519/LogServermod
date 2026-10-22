@@ -141,7 +141,7 @@ public final class ShopCatalog {
      * 사용자가 승인한 초안(2026-09-27). 재료값은 상점 판매가를 쓰고, 상점에 없는 재료는
      * 추정했다(날고기 12 · 달걀 5 · 우유병 3 · 설탕 3 · 버섯 5 · 비트 8 · 빵 24 · 토마토 소스 30).
      * 10-08 에 판매가를 전부 두 배로 올리면서 요리도 두 배 — 재료만 올리면 요리해서 남는 게 거의 없어진다
-     * (양배추말이는 양배추를 그냥 파는 쪽이 나아졌다). 그래서 지금 값은 위 식 × 2 다.
+     * (양배추말이는 양배추를 그냥 파는 쪽이 나아졌다). 10-22 에 판매가를 또 두 배로 올리며 요리도 같이 — 지금 값은 위 식 × 4 다.
      *
      * <p>가장 싼 재료가 기준인 이유: 양배추 롤은 고기를 넣든 버섯을 넣든 같은 요리다. 비싼 재료로
      * 값을 매기면 싼 재료로 만들어 차익을 남기는 길이 생긴다.
@@ -156,32 +156,32 @@ public final class ShopCatalog {
 
     /** 스튜·수프·파스타·밥 — 비싼 순. 열여섯이라 판매 창에서 두 줄(9 + 7)이다. */
     private static final List<Dish> MEAL_DISHES = List.of(
-            new Dish(fd("stuffed_pumpkin_block"), 300, "쌀 · 양파 2 · 버섯 · 감자 · 달콤한 열매 · 호박"),
-            new Dish(fd("fish_stew"), 200, "생선 · 토마토 소스 · 양파"),
-            new Dish(fd("onion_soup"), 180, "양파 2 · 빵 · 우유병"),
-            new Dish(fd("ratatouille"), 170, "토마토 · 양파 · 비트 · 양파나 토마토"),
-            new Dish(fd("squid_ink_pasta"), 170, "생선 · 파스타 · 토마토 · 먹물"),
-            new Dish(fd("pasta_with_meatballs"), 160, "다진 소고기 · 파스타 · 토마토 소스"),
-            new Dish(fd("pasta_with_mutton_chop"), 160, "양고기 · 파스타 · 토마토 소스"),
-            new Dish(fd("baked_cod_stew"), 150, "대구 · 감자 · 달걀 · 토마토"),
-            new Dish(fd("mushroom_rice"), 150, "갈색 버섯 · 빨간 버섯 · 쌀 · 당근 · 감자"),
-            new Dish(fd("vegetable_noodles"), 150, "당근 · 버섯 · 파스타 · 양배추 · 양파나 토마토"),
-            new Dish(fd("fried_rice"), 140, "쌀 · 달걀 · 당근 · 양파"),
-            new Dish(fd("chicken_soup"), 130, "닭고기 · 당근 · 양배추 · 양파나 토마토"),
-            new Dish(fd("vegetable_soup"), 120, "당근 · 감자 · 비트 · 양배추"),
-            new Dish(fd("beef_stew"), 80, "소고기 · 당근 · 감자"),
-            new Dish(fd("noodle_soup"), 80, "파스타 · 달걀 · 말린 켈프 · 돼지고기"),
-            new Dish(fd("pumpkin_soup"), 80, "호박 조각 · 양배추 · 돼지고기 · 우유병")
+            new Dish(fd("stuffed_pumpkin_block"), 600, "쌀 · 양파 2 · 버섯 · 감자 · 달콤한 열매 · 호박"),
+            new Dish(fd("fish_stew"), 400, "생선 · 토마토 소스 · 양파"),
+            new Dish(fd("onion_soup"), 360, "양파 2 · 빵 · 우유병"),
+            new Dish(fd("ratatouille"), 340, "토마토 · 양파 · 비트 · 양파나 토마토"),
+            new Dish(fd("squid_ink_pasta"), 340, "생선 · 파스타 · 토마토 · 먹물"),
+            new Dish(fd("pasta_with_meatballs"), 320, "다진 소고기 · 파스타 · 토마토 소스"),
+            new Dish(fd("pasta_with_mutton_chop"), 320, "양고기 · 파스타 · 토마토 소스"),
+            new Dish(fd("baked_cod_stew"), 300, "대구 · 감자 · 달걀 · 토마토"),
+            new Dish(fd("mushroom_rice"), 300, "갈색 버섯 · 빨간 버섯 · 쌀 · 당근 · 감자"),
+            new Dish(fd("vegetable_noodles"), 300, "당근 · 버섯 · 파스타 · 양배추 · 양파나 토마토"),
+            new Dish(fd("fried_rice"), 280, "쌀 · 달걀 · 당근 · 양파"),
+            new Dish(fd("chicken_soup"), 260, "닭고기 · 당근 · 양배추 · 양파나 토마토"),
+            new Dish(fd("vegetable_soup"), 240, "당근 · 감자 · 비트 · 양배추"),
+            new Dish(fd("beef_stew"), 160, "소고기 · 당근 · 감자"),
+            new Dish(fd("noodle_soup"), 160, "파스타 · 달걀 · 말린 켈프 · 돼지고기"),
+            new Dish(fd("pumpkin_soup"), 160, "호박 조각 · 양배추 · 돼지고기 · 우유병")
     );
 
     /** 음료·디저트·가벼운 것 — 비싼 순. 한 줄. */
     private static final List<Dish> TREAT_DISHES = List.of(
-            new Dish(fd("dumplings"), 60, "반죽 · 양배추 · 양파 · 고기나 갈색 버섯 (한 번에 2개)"),
-            new Dish(fd("glow_berry_custard"), 60, "발광 열매 · 우유병 · 달걀 · 설탕"),
-            new Dish(fd("apple_cider"), 50, "사과 2 · 설탕"),
-            new Dish(fd("cabbage_rolls"), 50, "양배추 · 고기·생선·채소·버섯 중 하나"),
-            new Dish(fd("hot_cocoa"), 50, "우유병 · 설탕 · 코코아 콩 2"),
-            new Dish(fd("bone_broth"), 30, "뼈 · 버섯이나 발광 열매")
+            new Dish(fd("dumplings"), 120, "반죽 · 양배추 · 양파 · 고기나 갈색 버섯 (한 번에 2개)"),
+            new Dish(fd("glow_berry_custard"), 120, "발광 열매 · 우유병 · 달걀 · 설탕"),
+            new Dish(fd("apple_cider"), 100, "사과 2 · 설탕"),
+            new Dish(fd("cabbage_rolls"), 100, "양배추 · 고기·생선·채소·버섯 중 하나"),
+            new Dish(fd("hot_cocoa"), 100, "우유병 · 설탕 · 코코아 콩 2"),
+            new Dish(fd("bone_broth"), 60, "뼈 · 버섯이나 발광 열매")
     );
 
     public static final List<Item> MEALS = MEAL_DISHES.stream().map(Dish::item).toList();
@@ -201,12 +201,12 @@ public final class ShopCatalog {
     }
 
     /**
-     * 요리의 제값 구간 — 다른 품목처럼 구간 하나가 1,600~2,600 잎쯤 되게. 요리마다 따로 센다
-     * (사용자 승인). 22종을 전부 구간까지 팔면 하루 최대 약 4.4만이다. 10-08 에 값을 두 배로 올리면서 문턱도 두 배로 —
+     * 요리의 제값 구간 — 다른 품목처럼 구간 하나가 3,200~5,200 잎쯤 되게(10-22 두 배 뒤). 요리마다 따로 센다
+     * (사용자 승인). 22종을 전부 구간까지 팔면 하루 최대 약 8.8만이다. 10-08 · 10-22 에 값을 두 배씩 올리면서 문턱도 두 배씩 —
      * 구간 개수(8·16·32)는 그대로다.
      */
     private static int dishQuota(long price) {
-        return price <= 80 ? 32 : price <= 160 ? 16 : 8;
+        return price <= 160 ? 32 : price <= 320 ? 16 : 8;
     }
 
     // =========================
@@ -577,29 +577,30 @@ public final class ShopCatalog {
 
         // 0.18.2 에서 전부 20~30% 올렸다(사용자: 코스메틱·소모처 가격에 비해 수입이 모자람).
         // 10-08 에 다시 전부 두 배(사용자: 보통 하루 1만~1.5만이라 모자람 — 퀘스트 보상도 두 배, 소모처 값은 그대로).
+        // 10-22 에 또 전부 두 배(베타 중 사용자: "내가 봐도 짜다, 건축 블록 같은 걸로 결국 계속 쓰게 된다" — 퀘스트 · 구간은 그대로).
         // 양파는 씨앗과 수확물이 같지만 구매 목록에 없어서(SEEDS 주석) 되파는 구멍 걱정은 없다.
-        prices.put(Items.WHEAT, 16L);
-        prices.put(Items.CARROT, 16L);
-        prices.put(Items.POTATO, 16L);
-        prices.put(CABBAGE, 36L);
-        prices.put(TOMATO, 30L);
-        prices.put(ONION, 24L);
-        prices.put(RICE_PANICLE, 30L);
+        prices.put(Items.WHEAT, 32L);
+        prices.put(Items.CARROT, 32L);
+        prices.put(Items.POTATO, 32L);
+        prices.put(CABBAGE, 72L);
+        prices.put(TOMATO, 60L);
+        prices.put(ONION, 48L);
+        prices.put(RICE_PANICLE, 60L);
 
         // 야생 덤불은 탐험해야만 나오고 심어서 불릴 수 없다. 대신 유한하다.
         for (Item wild : WILD) {
-            prices.put(wild, 100L);
+            prices.put(wild, 200L);
         }
 
-        prices.put(Items.COD, 60L);
-        prices.put(Items.SALMON, 60L);
-        prices.put(Items.TROPICAL_FISH, 60L);
-        prices.put(Items.PUFFERFISH, 120L);
+        prices.put(Items.COD, 120L);
+        prices.put(Items.SALMON, 120L);
+        prices.put(Items.TROPICAL_FISH, 120L);
+        prices.put(Items.PUFFERFISH, 240L);
 
-        prices.put(Items.IRON_INGOT, 36L);
-        prices.put(Items.GOLD_INGOT, 50L);
-        prices.put(Items.EMERALD, 70L);
-        prices.put(Items.DIAMOND, 120L);
+        prices.put(Items.IRON_INGOT, 72L);
+        prices.put(Items.GOLD_INGOT, 100L);
+        prices.put(Items.EMERALD, 140L);
+        prices.put(Items.DIAMOND, 240L);
 
         // 요리 — 값은 Dish 주석(가장 싼 재료값 × 1.8)
         Stream.concat(MEAL_DISHES.stream(), TREAT_DISHES.stream())
@@ -612,7 +613,7 @@ public final class ShopCatalog {
      * 제값 구간 — 오늘 이만큼까지는 제값을 다 받는다.
      *
      * <p>품목마다 <b>구간 하나가 700~1,000 코인</b>이 되도록 맞췄다(0.18.2 판매가 인상 뒤로는 800~1,200,
-     * 10-08 두 배 뒤로는 1,600~2,400 — 구간 개수는 그대로 두고 값만 올렸다). 그래서 무엇을
+     * 10-08 두 배 뒤로는 1,600~2,400, 10-22 또 두 배 뒤로는 3,200~4,800 — 구간 개수는 그대로 두고 값만 올렸다). 그래서 무엇을
      * 하든 한 시간쯤이면 구간을 채우고, 하루 목표 1만을 채우려면 여러 가지를 해야 한다.
      * 한 우물만 파면 구간을 넘겨 20% 를 받게 되므로 자연히 갈아타게 된다.
      *

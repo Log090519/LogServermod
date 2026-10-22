@@ -50,22 +50,22 @@ final class TutorialFactsTest {
 
         // ---- 4. 상점 ----
         Map<Item, Long> sell = ShopCatalog.defaultSellPrices();
-        report.check("판매가: 밀 · 당근 · 감자 16 · 양배추 36 · 토마토 30 · 벼 30 · 양파 24",
-                sell.get(Items.WHEAT) == 16 && sell.get(Items.CARROT) == 16 && sell.get(Items.POTATO) == 16
-                        && sell.get(ShopCatalog.CABBAGE) == 36 && sell.get(ShopCatalog.TOMATO) == 30
-                        && sell.get(ShopCatalog.RICE_PANICLE) == 30 && sell.get(ShopCatalog.ONION) == 24);
-        report.check("판매가: 야생 작물 7종 각 100", ShopCatalog.WILD.size() == 7
-                && ShopCatalog.WILD.stream().allMatch(item -> sell.get(item) == 100));
-        report.check("판매가: 대구 · 연어 · 열대어 60 · 복어 120 · 철 36 · 금 50 · 에메랄드 70 · 다이아 120",
-                sell.get(Items.COD) == 60 && sell.get(Items.SALMON) == 60 && sell.get(Items.TROPICAL_FISH) == 60
-                        && sell.get(Items.PUFFERFISH) == 120 && sell.get(Items.IRON_INGOT) == 36
-                        && sell.get(Items.GOLD_INGOT) == 50 && sell.get(Items.EMERALD) == 70 && sell.get(Items.DIAMOND) == 120);
+        report.check("판매가: 밀 · 당근 · 감자 32 · 양배추 72 · 토마토 60 · 벼 60 · 양파 48",
+                sell.get(Items.WHEAT) == 32 && sell.get(Items.CARROT) == 32 && sell.get(Items.POTATO) == 32
+                        && sell.get(ShopCatalog.CABBAGE) == 72 && sell.get(ShopCatalog.TOMATO) == 60
+                        && sell.get(ShopCatalog.RICE_PANICLE) == 60 && sell.get(ShopCatalog.ONION) == 48);
+        report.check("판매가: 야생 작물 7종 각 200", ShopCatalog.WILD.size() == 7
+                && ShopCatalog.WILD.stream().allMatch(item -> sell.get(item) == 200));
+        report.check("판매가: 대구 · 연어 · 열대어 120 · 복어 240 · 철 72 · 금 100 · 에메랄드 140 · 다이아 240",
+                sell.get(Items.COD) == 120 && sell.get(Items.SALMON) == 120 && sell.get(Items.TROPICAL_FISH) == 120
+                        && sell.get(Items.PUFFERFISH) == 240 && sell.get(Items.IRON_INGOT) == 72
+                        && sell.get(Items.GOLD_INGOT) == 100 && sell.get(Items.EMERALD) == 140 && sell.get(Items.DIAMOND) == 240);
         List<Item> dishes = ShopCatalog.MEALS.size() + ShopCatalog.TREATS.size() > 0
                 ? java.util.stream.Stream.concat(ShopCatalog.MEALS.stream(), ShopCatalog.TREATS.stream()).toList() : List.of();
         long dishMin = dishes.stream().mapToLong(sell::get).min().orElse(-1);
         long dishMax = dishes.stream().mapToLong(sell::get).max().orElse(-1);
-        report.check("요리 " + dishes.size() + "종 · " + dishMin + "~" + dishMax + " (튜토리얼: 22종 · 30~300)",
-                dishes.size() == 22 && dishMin == 30 && dishMax == 300);
+        report.check("요리 " + dishes.size() + "종 · " + dishMin + "~" + dishMax + " (튜토리얼: 22종 · 60~600)",
+                dishes.size() == 22 && dishMin == 60 && dishMax == 600);
 
         Map<Item, Integer> quota = ShopCatalog.defaultQuotas();
         report.check("제값 개수: 밀 · 당근 · 감자 128 · 양배추 · 토마토 · 양파 · 벼 64 · 철 64 · 금 · 에메랄드 32 · 다이아 16",
