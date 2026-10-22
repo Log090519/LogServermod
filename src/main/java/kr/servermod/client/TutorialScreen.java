@@ -9,6 +9,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.Item;
@@ -37,7 +38,7 @@ import static kr.servermod.client.LeafUi.*;
  */
 public final class TutorialScreen extends Screen {
 
-    /** 한 장 — 아이콘 · 제목 · 작은 제목 · 설명 줄. */
+    /** 한 장 — 아이콘 · 제목 · 작은 제목 · 설명 줄. 아이콘이 null 이면 잎 그림(창 머리의 내 잎과 같은 것). */
     record Page(String title, String sub, Item icon, List<String> lines) {
     }
 
@@ -52,7 +53,7 @@ public final class TutorialScreen extends Screen {
                     "상점 · 퀘스트 · 부지 · 부지 이동 · 대결장 관리인이 있어요.",
                     "창은 주민 근처(8칸 안)에서만 열려 있어요.",
                     "마을(잔디 안쪽)은 보호 구역이라 블록을 부수거나 놓을 수 없어요.")),
-            new Page("돈은 \"잎\"", "인벤토리를 열면 위쪽에 보여요", Items.OAK_LEAVES, List.of(
+            new Page("돈은 \"잎\"", "인벤토리를 열면 위쪽에 보여요", null, List.of(
                     "상점에 팔기 · 하루 퀘스트 · 시즌패스 · 이벤트로 벌어요.",
                     "부지 · 건축 자재 · 꾸미기 · 이름 색 · 칭호에 써요.",
                     "한 가지를 많이 팔수록 값이 내려가요. 여러 가지를 조금씩 파세요(자정에 다시 제값).")),
@@ -158,7 +159,7 @@ public final class TutorialScreen extends Screen {
 
             wrapped.add(lines);
             // 아이템은 월드가 열린 뒤에 만든다(클래스를 읽을 때 만들면 "Components not bound yet")
-            icons.add(new ItemStack(each.icon()));
+            icons.add(each.icon() == null ? ItemStack.EMPTY : new ItemStack(each.icon()));
             tallest = Math.max(tallest, count * LINE + (each.lines().size() - 1) * 4);
         }
 
@@ -207,7 +208,12 @@ public final class TutorialScreen extends Screen {
         // 아이콘 · 제목
         int y = top + HEADER + 8;
         box(g, left + PAD + 2, y, 40, 40, 3, C_PANEL_LIGHT, C_CARD_EDGE);
-        drawBig(g, icons.get(page), left + PAD + 6, y + 4);
+        if (current.icon() == null) {
+            // 잎 그림(14×15)을 두 배로
+            g.blitSprite(RenderPipelines.GUI_TEXTURED, LEAF, left + PAD + 8, y + 5, 28, 30);
+        } else {
+            drawBig(g, icons.get(page), left + PAD + 6, y + 4);
+        }
 
         int tx = left + PAD + 52;
         g.text(font, current.title(), tx, y + 9, C_TEXT, false);

@@ -10,5 +10,7 @@ cp $S/last_run.log $S/strict_selftest_server.log 2>/dev/null
 for t in shop quest reinforce plot footstep auction footprint pvp plotworld small pass enchant; do
   MODE=${t}live OPEN="selftest ${t}open" TAG=${t}live bash /c/Users/PC/IdeaProjects/ServerMod/tools/test/live.sh > $S/strict_live_$t.txt 2>&1
 done
+# 처음 들어오면 뜨는 튜토리얼 — 개발 클라이언트 이름이 매번 달라 늘 "처음 온 사람"이다(OPEN 은 아무 일 없는 명령)
+MODE=tutoriallive OPEN="list" TAG=tutoriallive bash /c/Users/PC/IdeaProjects/ServerMod/tools/test/live.sh > $S/strict_live_tutorial.txt 2>&1
 MODEA=duoA MODEB=duoB OPEN="selftest pvpduo" bash /c/Users/PC/IdeaProjects/ServerMod/tools/test/live2.sh > $S/strict_live2.txt 2>&1
 echo 끝 > $S/strict_done.txt
