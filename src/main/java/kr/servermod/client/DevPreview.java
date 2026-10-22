@@ -37,6 +37,7 @@ import kr.servermod.shop.ShopCatalog;
 import kr.servermod.shop.ShopWindowPayload;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.CameraType;
@@ -227,6 +228,11 @@ final class DevPreview {
             return;
         } else if (MODE.equals("tutoriallive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::tutorialLive);
+            return;
+        } else if (MODE.equals("wildfly")) {
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::wildFly);
+            HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "wildfly_frames"),
+                    (graphics, delta) -> wildFrame());
             return;
         } else if (MODE.equals("smalllive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::smallLive);
@@ -2460,6 +2466,116 @@ final class DevPreview {
             default -> {
             }
         }
+    }
+
+    // =========================
+    // 생야생 비행 프레임 재기(10-23) — 미니맵 모드 비교
+    // =========================
+
+    /** 초당 10칸(말 · 배 정도). 아무도 안 가 본 땅이라 청크를 새로 만들고, 미니맵도 처음 보는 땅을 계속 그린다. */
+    private static final double WILD_SPEED = 0.5;
+    private static final int WILD_WARMUP = 200;
+    private static final int WILD_MEASURE = 1200;
+    private static final List<Long> WILD_FRAMES = new ArrayList<>();
+    private static long wildLast;
+    private static boolean wildMeasuring;
+    private static double wildStartX;
+
+    /** 화면 한 장마다(HUD 를 그릴 때) — 재는 동안만 프레임 사이 시간을 모은다. */
+    private static void wildFrame() {
+        if (!wildMeasuring) {
+            wildLast = 0;
+            return;
+        }
+        long now = System.nanoTime();
+        if (wildLast != 0) {
+            WILD_FRAMES.add(now - wildLast);
+        }
+        wildLast = now;
+    }
+
+    /**
+     * 생야생 비행(10-23 사용자 "좀 더 생야생에서") — 월드에 들어오면 관전 모드로 x 50000 · y 130 에 가서 동쪽으로 초당 10칸씩
+     * 날며 10초 데운 뒤 60초 동안 프레임을 잰다. 결과는 로그 {@code [wildfly] RESULT}, 이름은 {@code -Dservermod.benchlabel}.
+     * 미니맵 모드가 처음 띄우는 창이 있으면 닫는다(그것도 로그에).
+     */
+    private static void wildFly(Minecraft minecraft) {
+
+        if (minecraft.player == null || minecraft.level == null) {
+            return;
+        }
+
+        if (minecraft.gui.screen() != null) {
+            if (livePhase == 0) {
+                return;   // 땅 불러오는 화면
+            }
+            ServerMod.LOGGER.info("[wildfly] 열린 창을 닫음: {}", minecraft.gui.screen().getClass().getName());
+            minecraft.gui.setScreen(null);
+        }
+
+        liveTicks++;
+
+        switch (livePhase) {
+            case 0 -> {
+                if (liveTicks == 40) {
+                    onServer(minecraft, player -> {
+                        player.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+                        player.teleportTo(50_000.5, 130, 0.5);
+                    });
+                    nextLive();
+                }
+            }
+            case 1 -> {
+                wildSteer(minecraft);
+                if (liveTicks == WILD_WARMUP) {
+                    WILD_FRAMES.clear();
+                    wildStartX = minecraft.player.getX();
+                    wildMeasuring = true;
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                wildSteer(minecraft);
+                if (liveTicks == WILD_MEASURE) {
+                    wildMeasuring = false;
+                    wildReport(minecraft);
+                    nextLive();
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void wildSteer(Minecraft minecraft) {
+        minecraft.player.setYRot(-90f);
+        minecraft.player.setXRot(25f);
+        minecraft.player.setDeltaMovement(WILD_SPEED, 0, 0);
+    }
+
+    private static void wildReport(Minecraft minecraft) {
+
+        List<Long> frames = new ArrayList<>(WILD_FRAMES);
+        frames.sort(null);
+        long total = frames.stream().mapToLong(Long::longValue).sum();
+        double avg = frames.size() / (total / 1e9);
+
+        ServerMod.LOGGER.info("[wildfly] RESULT {} avg {} low1 {} low01 {} max_ms {} frames {} moved {}",
+                System.getProperty("servermod.benchlabel", "?"),
+                String.format(java.util.Locale.ROOT, "%.1f", avg),
+                String.format(java.util.Locale.ROOT, "%.1f", worstFps(frames, 0.01)),
+                String.format(java.util.Locale.ROOT, "%.1f", worstFps(frames, 0.001)),
+                String.format(java.util.Locale.ROOT, "%.1f", frames.isEmpty() ? 0 : frames.get(frames.size() - 1) / 1e6),
+                frames.size(),
+                String.format(java.util.Locale.ROOT, "%.0f", minecraft.player.getX() - wildStartX));
+    }
+
+    /** 가장 느린 프레임 {@code share} 만큼의 평균을 FPS 로(1% low · 0.1% low). */
+    private static double worstFps(List<Long> sorted, double share) {
+        int count = Math.max(1, (int) Math.round(sorted.size() * share));
+        double mean = sorted.subList(sorted.size() - count, sorted.size()).stream().mapToLong(Long::longValue).average().orElse(0);
+        return mean == 0 ? 0 : 1e9 / mean;
     }
 
     private static void tutorialLog(boolean ok, String text) {
