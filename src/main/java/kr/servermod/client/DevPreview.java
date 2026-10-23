@@ -901,10 +901,9 @@ final class DevPreview {
 
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> {
             minecraft.gui.hud.getChat().clearMessages(false);
-            onServer(minecraft, player -> {
-                command(player, "선장 끝");
-                command(player, "선장 시작");
-            });
+            // 혼자 하는 월드는 서버 기능(선장 명령)이 꺼져 있다 — 명령이 보내는 신호를 그대로 보낸다
+            onServer(minecraft, player -> kr.servermod.gui.LiveCountdown.send(player, "  승선 마감까지 ", 252,
+                    "  승선 마감 — 항해 중", 0x55FFFF));
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "voyage_chat_1.png", minecraft -> lines[0] = lastChat(minecraft)));
         STEPS.add(new Step(60, CameraType.FIRST_PERSON, 0, "voyage_chat_2.png", minecraft -> {
@@ -919,7 +918,6 @@ final class DevPreview {
                 new VoyageScreen(new kr.servermod.event.VoyageWindow.Payload(0, true, false, 431)))));
         STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> {
             minecraft.gui.setScreen(null);
-            onServer(minecraft, player -> command(player, "선장 끝"));
         }));
     }
 

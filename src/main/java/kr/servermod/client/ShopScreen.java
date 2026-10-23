@@ -425,7 +425,8 @@ public final class ShopScreen extends Screen {
         row.count = entry.held();
         row.second = Component.literal(String.format("%,d 잎", entry.price()));
         row.secondColor = affordable ? C_GOOD : C_BAD;
-        if (single && entry.held() > 0) {
+        // "보유 중"은 한 번 사면 끝인 꾸미기용 — 낚시꾼 물건(낚싯대 · 양동이)은 여러 개 사도 된다
+        if (single && entry.held() > 0 && !fishing) {
             row.barLabel = "보유 중";
         }
         row.tooltip = buyDetails(stack, entry);
@@ -1309,7 +1310,8 @@ public final class ShopScreen extends Screen {
     private List<Component> buyDetails(ItemStack stack, ShopWindowPayload.BuyEntry entry) {
 
         List<Component> lines = new ArrayList<>();
-        lines.add(ShopCatalog.buyName(stack.getItem()));
+        // 마법부여 낚싯대(낚시꾼)는 판 이름 그대로
+        lines.add(FishingCatalog.name(stack.getItem(), entry.variant()));
 
         ItemLore lore = stack.getItem().components().get(DataComponents.LORE);
         if (lore != null) {
