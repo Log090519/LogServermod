@@ -1,11 +1,14 @@
 package kr.servermod.event;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import kr.servermod.gui.LiveCountdown;
 import kr.servermod.npc.PlaceCommands;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
 
 import java.util.List;
@@ -30,15 +33,15 @@ public final class VoyageCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, VoyageEvent event) {
 
         PlaceCommands captain = new PlaceCommands("선장", "선장", event.captain, () -> status(event), "시작", "끝");
-        dispatcher.register(captain.attach(Commands.literal("선장")
+        LiteralArgumentBuilder<CommandSourceStack> root = captain.attach(Commands.literal("선장")
                 .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
-                .executes(ctx -> captain.info(ctx.getSource()))
+                .executes(ctx -> live(ctx.getSource(), event, captain.info(ctx.getSource())))
                 .then(Commands.literal("시작").executes(ctx -> {
                     if (!event.start()) {
                         return captain.fail(ctx.getSource(), "이미 와 있습니다 — 먼저 /선장 끝");
                     }
                     captain.tell(ctx.getSource(), "불렀습니다", status(event));
-                    return 1;
+                    return live(ctx.getSource(), event, 1);
                 }))
                 .then(Commands.literal("끝").executes(ctx -> {
                     if (!event.end()) {
@@ -46,7 +49,10 @@ public final class VoyageCommand {
                     }
                     captain.tell(ctx.getSource(), "여행을 끝냈습니다", status(event));
                     return 1;
-                }))));
+                })));
+        // 정보에도 움직이는 시간 줄을 붙인다(같은 이름이라 공용 "정보"를 덮는다)
+        root.then(PlaceCommands.admin("정보").executes(ctx -> live(ctx.getSource(), event, captain.info(ctx.getSource()))));
+        dispatcher.register(root);
 
         PlaceCommands yacht = new PlaceCommands("요트 선장", "요트선장", event.yachtCaptain, List::of);
         dispatcher.register(yacht.attach(Commands.literal("요트선장")
@@ -59,12 +65,28 @@ public final class VoyageCommand {
                 .executes(ctx -> arrival.info(ctx.getSource()))));
     }
 
+    /**
+     * 승선을 받는 중이면 정보 아래에 "승선 마감까지 4:12" 줄 — 채팅에서 1초마다 줄어든다(10-24 사용자 "채팅이 안 움직인다",
+     * {@link LiveCountdown}). 콘솔 · 모드 없는 클라이언트엔 멈춘 글로.
+     */
+    private static int live(CommandSourceStack source, VoyageEvent event, int result) {
+        if (event.boardingOpen()) {
+            ServerPlayer player = source.getPlayer();
+            if (player == null || !LiveCountdown.send(player, "  승선 마감까지 ", event.boardingSecondsLeft(),
+                    "  승선 마감 — 항해 중", 0x55FFFF)) {
+                source.sendSystemMessage(Component.literal("  승선 마감까지 " + VoyageEvent.clock(event.boardingSecondsLeft()))
+                        .withStyle(ChatFormatting.AQUA));
+            }
+        }
+        return result;
+    }
+
     private static List<Component> status(VoyageEvent event) {
         if (!event.active()) {
             return List.of(Component.literal("여행 중 아님 — 오늘 밤: " + event.tonight()).withStyle(ChatFormatting.GRAY));
         }
         return List.of(Component.literal(event.boardingOpen()
-                ? "승선 받는 중 — 마감까지 " + VoyageEvent.clock(event.boardingSecondsLeft())
+                ? "승선 받는 중"
                 : "항해 중(승선 마감)").withStyle(ChatFormatting.AQUA));
     }
 }

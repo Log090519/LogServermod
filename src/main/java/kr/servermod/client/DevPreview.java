@@ -186,6 +186,8 @@ final class DevPreview {
             headSteps();
         } else if (MODE.equals("gui")) {
             guiSteps();
+        } else if (MODE.equals("voyage")) {
+            voyageSteps();
         } else if (MODE.equals("hotbar")) {
             hotbarSteps();
         } else if (MODE.equals("inventory")) {
@@ -889,6 +891,45 @@ final class DevPreview {
      * 핫바 겨울 꾸미기 켬/끔(10-23) — 켠 핫바 → 키(시험에서만 H 로 잠깐 묶음)를 눌러 끈 핫바 → 다시 켬. 키 이름 · 분류 이름이 번역되는지,
      * 누를 때마다 바뀌는지는 로그 {@code [hotbar]}.
      */
+    /**
+     * 선장(10-24) — /선장 시작 뒤 채팅의 "승선 마감까지" 줄이 진짜로 줄어드는지(1초 뒤 · 4초 뒤 글을 로그 {@code [voyage]} 로),
+     * 그리고 승선 · 하선 창 모양.
+     */
+    private static void voyageSteps() {
+
+        String[] lines = new String[2];
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            minecraft.gui.hud.getChat().clearMessages(false);
+            onServer(minecraft, player -> {
+                command(player, "선장 끝");
+                command(player, "선장 시작");
+            });
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "voyage_chat_1.png", minecraft -> lines[0] = lastChat(minecraft)));
+        STEPS.add(new Step(60, CameraType.FIRST_PERSON, 0, "voyage_chat_2.png", minecraft -> {
+            lines[1] = lastChat(minecraft);
+            ServerMod.LOGGER.info("[voyage] {} 채팅 시간 줄이 줄어듦: \"{}\" → \"{}\"",
+                    lines[0] != null && lines[0].contains("승선 마감까지") && !lines[0].equals(lines[1]) ? "PASS" : "FAIL",
+                    lines[0], lines[1]);
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "voyage_board.png", minecraft -> minecraft.gui.setScreen(
+                new VoyageScreen(new kr.servermod.event.VoyageWindow.Payload(0, false, true, 252)))));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "voyage_leave.png", minecraft -> minecraft.gui.setScreen(
+                new VoyageScreen(new kr.servermod.event.VoyageWindow.Payload(0, true, false, 431)))));
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            minecraft.gui.setScreen(null);
+            onServer(minecraft, player -> command(player, "선장 끝"));
+        }));
+    }
+
+    /** 채팅 맨 아래 줄 글. */
+    private static String lastChat(Minecraft minecraft) {
+        java.util.List<net.minecraft.client.multiplayer.chat.GuiMessage> all =
+                ((kr.servermod.mixin.ChatComponentAccessor) minecraft.gui.hud.getChat()).servermod$allMessages();
+        return all.isEmpty() ? null : all.getFirst().content().getString();
+    }
+
     private static void hotbarSteps() {
 
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> {

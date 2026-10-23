@@ -31,6 +31,7 @@
   "client": [
     "AbstractContainerScreenAccessor",
     "AbstractRecipeBookScreenMixin",
+    "ChatComponentAccessor",
     "CreativeInventoryCosmeticMixin",
     "HotbarSpriteMixin",
     "HumanoidCosmeticRenderMixin",

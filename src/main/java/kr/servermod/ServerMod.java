@@ -185,6 +185,8 @@ public class ServerMod implements ModInitializer {
         // 선장 창(10-24)
         PayloadTypeRegistry.clientboundPlay().register(VoyageWindow.Payload.TYPE, VoyageWindow.Payload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(VoyageWindow.Action.TYPE, VoyageWindow.Action.CODEC);
+        // 채팅의 움직이는 시간 줄(10-24)
+        PayloadTypeRegistry.clientboundPlay().register(kr.servermod.gui.LiveCountdown.TYPE, kr.servermod.gui.LiveCountdown.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(TreeWindow.Action.TYPE, TreeWindow.Action.CODEC);
         // 시즌패스 창(10-11) — 겨울 꾸미기도 같은 창
         PayloadTypeRegistry.clientboundPlay().register(SeasonPassWindowPayload.TYPE, SeasonPassWindowPayload.CODEC);
