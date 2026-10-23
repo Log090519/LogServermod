@@ -1,5 +1,8 @@
 package kr.servermod.pvp;
 
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import kr.servermod.ServerMod;
 import kr.servermod.gui.Sounds;
 import net.minecraft.ChatFormatting;
@@ -435,6 +438,14 @@ public final class FfaRooms {
 
         Match ended = match;
         match = null;
+
+        // 쏜 화살은 난투장에 꽂힌 채 남지 않게(10-24)
+        ServerLevel arena = server.getLevel(PvpArena.KEY);
+        if (arena != null) {
+            arena.getEntitiesOfClass(AbstractArrow.class, new AABB(PvpArena.OX - PvpArena.FFA_R - 2, PvpArena.FLOOR_Y - 2,
+                    PvpArena.OZ - PvpArena.FFA_R - 2, PvpArena.OX + PvpArena.FFA_R + 3, PvpArena.FLOOR_Y + 20,
+                    PvpArena.OZ + PvpArena.FFA_R + 3)).forEach(Entity::discard);
+        }
 
         for (UUID id : List.copyOf(ended.alive)) {
             ServerPlayer player = server.getPlayerList().getPlayer(id);

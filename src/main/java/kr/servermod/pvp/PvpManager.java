@@ -1,5 +1,6 @@
 package kr.servermod.pvp;
 
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import kr.servermod.ServerMod;
 import kr.servermod.database.Database;
 import kr.servermod.gui.Sounds;
@@ -802,6 +803,9 @@ public final class PvpManager {
         if (level == null) {
             return;
         }
+
+        // 쏜 화살 — 벽 · 바닥에 꽂힌 채 남아 다음 결투 사람이 주웠다(10-24 사용자 "결투 끝나고 화살 남아 있다")
+        level.getEntitiesOfClass(AbstractArrow.class, PvpArena.room(duel.room).inflate(1.0)).forEach(Entity::discard);
 
         for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, PvpArena.room(duel.room).inflate(1.0))) {
             if (duel.mode == MODE_KIT || isKit(item.getItem())) {
