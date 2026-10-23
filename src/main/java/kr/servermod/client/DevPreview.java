@@ -185,6 +185,8 @@ final class DevPreview {
             headSteps();
         } else if (MODE.equals("gui")) {
             guiSteps();
+        } else if (MODE.equals("hotbar")) {
+            hotbarSteps();
         } else if (MODE.equals("pvp")) {
             pvpSteps();
         } else if (MODE.equals("pvpsite")) {
@@ -728,6 +730,45 @@ final class DevPreview {
     // =========================
     // 겨울 창 꾸미기
     // =========================
+
+    /**
+     * 핫바 겨울 꾸미기 켬/끔(10-23) — 켠 핫바 → 키(시험에서만 H 로 잠깐 묶음)를 눌러 끈 핫바 → 다시 켬. 키 이름 · 분류 이름이 번역되는지,
+     * 누를 때마다 바뀌는지는 로그 {@code [hotbar]}.
+     */
+    private static void hotbarSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            WinterHotbar.set(true);
+            onServer(minecraft, player -> {
+                command(player, "gamemode survival " + player.getName().getString());
+                Item[] hotbar = {Items.DIAMOND_SWORD, Items.IRON_PICKAXE, ModItems.CANDY_CANE, Items.BREAD,
+                        Items.TORCH, ModItems.SANTA_HAT, Items.OAK_LOG, Items.COOKED_BEEF, Items.SNOWBALL};
+                for (int i = 0; i < hotbar.length; i++) {
+                    player.getInventory().setItem(i, new ItemStack(hotbar[i], i == 4 || i == 6 ? 32 : 1));
+                }
+            });
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 10, "hotbar_on.png", minecraft -> {
+            var key = WinterHotbar.previewKey();
+            ServerMod.LOGGER.info("[hotbar] {} 키 '{}' · 분류 '{}' · 기본 키 없음 {} · 지금 {}",
+                    key != null ? "PASS" : "FAIL",
+                    key == null ? "?" : Component.translatable(key.getName()).getString(),
+                    key == null ? "?" : key.getCategory().label().getString(),
+                    key != null && key.isUnbound(), WinterHotbar.on() ? "켜짐" : "꺼짐");
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 10, "hotbar_off.png", minecraft -> {
+            WinterHotbar.previewPress();
+        }));
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 10, null, minecraft -> {
+            ServerMod.LOGGER.info("[hotbar] {} 키를 누르면 꺼짐", !WinterHotbar.on() ? "PASS" : "FAIL");
+            WinterHotbar.previewPress();
+        }));
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 10, null, minecraft -> {
+            ServerMod.LOGGER.info("[hotbar] {} 한 번 더 누르면 켜짐", WinterHotbar.on() ? "PASS" : "FAIL");
+            WinterHotbar.previewUnbind();
+        }));
+    }
 
     private static void guiSteps() {
 

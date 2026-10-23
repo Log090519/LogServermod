@@ -74,6 +74,24 @@ public final class WinterHotbar {
         on = value;
     }
 
+    static KeyMapping previewKey() {
+        return toggle;
+    }
+
+    /** 미리보기 — 키를 잠깐 H 에 묶고 진짜로 한 번 누른다(다음 틱에 바뀐다). */
+    static void previewPress() {
+        InputConstants.Key h = InputConstants.Type.KEYSYM.getOrCreate(72);
+        toggle.setKey(h);
+        KeyMapping.resetMapping();
+        KeyMapping.click(h);
+    }
+
+    /** 미리보기가 끝나면 다시 키 없음으로. */
+    static void previewUnbind() {
+        toggle.setKey(InputConstants.UNKNOWN);
+        KeyMapping.resetMapping();
+    }
+
     private static boolean load() {
 
         if (!Files.exists(FILE)) {
