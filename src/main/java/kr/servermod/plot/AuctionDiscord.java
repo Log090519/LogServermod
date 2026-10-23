@@ -15,9 +15,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 /**
@@ -34,17 +31,15 @@ public final class AuctionDiscord {
     }
 
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve(ServerMod.MOD_ID + "-discord.json");
-    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
-    private static final DateTimeFormatter HOUR_MINUTE = DateTimeFormatter.ofPattern("HH:mm");
     private static final long RELOAD_MS = 30_000;
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
     private static final String DEFAULT = """
             {
-              "_설명": "경매 디스코드 알림. webhook_url 이 비어 있으면 안 보낸다. role_id 는 멘션할 역할 번호(디스코드 개발자 모드 → 역할 우클릭 → ID 복사, 비우면 멘션 없이). notice_minutes 는 예약 경매 시작 몇 분 전에 알릴지. 고친 값은 30초 안에 적용되고, /plot auction testnotice 로 시험 글을 보낼 수 있다.",
+              "_설명": "경매 디스코드 알림. webhook_url 이 비어 있으면 안 보낸다. role_id 는 멘션할 역할 번호(디스코드 개발자 모드 → 역할 우클릭 → ID 복사, 비우면 멘션 없이). notice_minutes 는 예약 경매 시작 몇 분 전에 알릴지(기본 15). 고친 값은 30초 안에 적용되고, /plot auction testnotice 로 시험 글을 보낼 수 있다.",
               "webhook_url": "",
               "role_id": "",
-              "notice_minutes": 10
+              "notice_minutes": 15
             }
             """;
 
@@ -68,15 +63,14 @@ public final class AuctionDiscord {
     }
 
     /** 예약 경매가 곧 시작한다. */
-    public static void soon(int plotId, long startingPrice, long startTime) {
+    public static void soon(int plotId, long startingPrice, boolean reset, long startTime) {
         long minutes = Math.max(1, Math.round((startTime - System.currentTimeMillis()) / 60_000.0));
-        String at = HOUR_MINUTE.format(Instant.ofEpochMilli(startTime).atZone(KST));
-        send("**부지 " + plotId + "번 경매가 " + minutes + "분 뒤(" + at + ") 시작해요!**\n" + rules(startingPrice));
+        send("**부지 " + plotId + "번**의 경매가 " + minutes + "분 뒤 시작해요!" + info(startingPrice, reset));
     }
 
     /** 바로 시작한 경매. */
-    public static void started(int plotId, long startingPrice) {
-        send("**부지 " + plotId + "번 경매가 지금 시작했어요!**\n" + rules(startingPrice));
+    public static void started(int plotId, long startingPrice, boolean reset) {
+        send("**부지 " + plotId + "번**의 경매가 지금 시작했어요!" + info(startingPrice, reset));
     }
 
     /** 관리자 시험({@code /plot auction testnotice}). 보낼 주소가 없으면 false. */
@@ -84,15 +78,20 @@ public final class AuctionDiscord {
         return send("경매 알림 시험이에요. 이 글이 보이면 디스코드 설정이 맞아요.");
     }
 
-    private static String rules(long startingPrice) {
-        return "시작가 " + String.format(Locale.ROOT, "%,d", startingPrice) + "잎 · 마지막 입찰 뒤 "
-                + PlotAuctionManager.SETTLE_MINUTES + "분 동안 아무도 안 부르면 낙찰";
+    /** 경매 정보 — 문구는 10-23 사용자가 준 그대로. */
+    private static String info(long startingPrice, boolean reset) {
+        return "\n\n----- 경매 정보 -----\n\n"
+                + "시작가 : " + String.format(Locale.ROOT, "%,d", startingPrice) + " 잎\n"
+                + "부지 유형 : " + (reset ? "초기화" : "유지") + "\n\n"
+                + "-----------------------\n\n"
+                + "# 입찰이 " + PlotAuctionManager.NO_BID_MINUTES + "분동안 없을 시 자동 취소되며, 입찰 시에 다음 입찰자가 "
+                + PlotAuctionManager.SETTLE_MINUTES + "분동안 없을 경우 낙찰됩니다.";
     }
 
     /** 디스코드에 보낼 글 — 역할 멘션은 그 역할 하나만 울리게(allowed_mentions, @everyone 같은 건 안 울림). */
     static String body(Settings settings, String text) {
         JsonObject json = new JsonObject();
-        json.addProperty("content", (settings.roleId().isEmpty() ? "" : "<@&" + settings.roleId() + "> ") + text);
+        json.addProperty("content", (settings.roleId().isEmpty() ? "" : "<@&" + settings.roleId() + ">\n") + text);
         JsonObject allowed = new JsonObject();
         allowed.add("parse", new JsonArray());
         JsonArray roles = new JsonArray();
@@ -156,11 +155,11 @@ public final class AuctionDiscord {
             String url = json.has("webhook_url") ? json.get("webhook_url").getAsString().trim() : "";
             // "<@&123>" · "@역할 123" 처럼 붙여 넣어도 숫자만 쓴다
             String role = json.has("role_id") ? json.get("role_id").getAsString().replaceAll("\\D", "") : "";
-            int minutes = json.has("notice_minutes") ? Math.max(1, json.get("notice_minutes").getAsInt()) : 10;
+            int minutes = json.has("notice_minutes") ? Math.max(1, json.get("notice_minutes").getAsInt()) : 15;
             return new Settings(url, role, minutes);
         } catch (IOException | RuntimeException e) {
             ServerMod.LOGGER.warn("디스코드 설정을 읽지 못했습니다 — 알림을 끈 채로 둡니다: {} ({})", FILE, e.toString());
-            return new Settings("", "", 10);
+            return new Settings("", "", 15);
         }
     }
 }

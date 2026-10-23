@@ -54,6 +54,9 @@ public class PlotAuctionManager {
 
     /** 낙찰까지 조용해야 하는 분 — 경매 창 안내용. */
     public static final int SETTLE_MINUTES = (int) (BID_SETTLE_TIMEOUT_MS / 60_000);
+
+    /** 유찰까지 분 — 디스코드 알림 안내용. */
+    static final int NO_BID_MINUTES = (int) (NO_BID_TIMEOUT_MS / 60_000);
     private static final long RELIST_COOLDOWN_MS = 4L * 60 * 60 * 1000;
 
     /** 레거시는 1초 주기 BukkitRunnable 이었다. 서버 틱에서 같은 주기로 돌린다. */
@@ -433,7 +436,7 @@ public class PlotAuctionManager {
         save(auction);
 
         if (auction.state == AuctionState.ACTIVE) {
-            AuctionDiscord.started(plotId, startingPrice);
+            AuctionDiscord.started(plotId, startingPrice, auction.resetOnSale);
         } else {
             discordSoon(auction, now);
         }
@@ -620,7 +623,8 @@ public class PlotAuctionManager {
         String key = auction.plotId + "@" + auction.startTime;
         if (!discordNoticed.contains(key) && auction.startTime - now <= AuctionDiscord.noticeMinutes() * 60_000L) {
             discordNoticed.add(key);
-            AuctionDiscord.soon(auction.plotId, auction.startingPrice == null ? 0 : auction.startingPrice, auction.startTime);
+            AuctionDiscord.soon(auction.plotId, auction.startingPrice == null ? 0 : auction.startingPrice,
+                    auction.resetOnSale, auction.startTime);
         }
     }
 
