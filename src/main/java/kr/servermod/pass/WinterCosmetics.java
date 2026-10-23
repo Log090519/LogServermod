@@ -1,5 +1,6 @@
 package kr.servermod.pass;
 
+import kr.servermod.cosmetic.CosmeticSlots;
 import kr.servermod.ServerMod;
 import kr.servermod.database.Database;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -377,7 +378,7 @@ public class WinterCosmetics {
         return TakeOut.SUCCESS;
     }
 
-    /** 가방(머리 칸·왼손 포함)에 가진 내 것 개수. */
+    /** 가방(머리 칸·왼손 포함)과 장식품 칸에 가진 내 것 개수 — 장식품 칸에 둔 걸 못 보면 "다시 꺼내기"로 하나 더 생긴다. */
     public static int countItem(ServerPlayer player, WinterItem item) {
 
         int count = 0;
@@ -390,6 +391,7 @@ public class WinterCosmetics {
             }
         }
 
+        count += CosmeticSlots.count(player, stack -> stack.is(item.item()) && player.getUUID().equals(WinterItem.owner(stack)));
         return count;
     }
 
@@ -429,6 +431,12 @@ public class WinterCosmetics {
                 inventory.setItem(slot, ItemStack.EMPTY);
             }
         }
+
+        // 장식품 칸 — 남의 것은 애초에 못 넣지만(CosmeticSlots.accepts) 명령어 등으로 들어온 것까지
+        removed += CosmeticSlots.removeIf(player, stack -> {
+            UUID owner = WinterItem.of(stack) == null ? null : WinterItem.owner(stack);
+            return owner != null && !owner.equals(player.getUUID());
+        });
 
         if (removed > 0) {
             player.sendSystemMessage(Component.literal("다른 사람의 시즌패스 물건이라 사라졌습니다. ")

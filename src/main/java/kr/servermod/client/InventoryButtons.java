@@ -3,6 +3,7 @@ package kr.servermod.client;
 import kr.servermod.ServerMod;
 import kr.servermod.cosmetic.FootstepOwnedPayload;
 import kr.servermod.cosmetic.OpenFootstepPayload;
+import kr.servermod.mixin.AbstractContainerScreenAccessor;
 import kr.servermod.pass.OpenPassPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -102,6 +103,24 @@ final class InventoryButtons {
                 for (int i = 0; i < kinds.size(); i++) {
                     widgets.add(button(kinds.get(i), x, y + STEP_Y * i));
                 }
+                return;
+            }
+
+            // 인벤토리 새 창(10-23)은 가방 판 맨 위 줄 오른쪽 끝 — 레시피북을 여닫으면 창이 밀리니 그릴 때마다 붙인다
+            if (InventoryLayout.enabled()) {
+                List<ImageButton> ours = new ArrayList<>();
+                for (Kind kind : kinds) {
+                    ImageButton button = button(kind, 0, 0);
+                    ours.add(button);
+                    widgets.add(button);
+                }
+                ScreenEvents.beforeExtract(screen).register((current, graphics, mouseX, mouseY, delta) -> {
+                    AbstractContainerScreenAccessor panel = (AbstractContainerScreenAccessor) current;
+                    for (int i = 0; i < ours.size(); i++) {
+                        ours.get(i).setX(InventoryLayout.headerButtonX(panel.servermod$getLeftPos(), i, ours.size()));
+                        ours.get(i).setY(InventoryLayout.headerButtonY(panel.servermod$getTopPos()));
+                    }
+                });
                 return;
             }
 

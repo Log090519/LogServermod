@@ -11,6 +11,7 @@
     "FireworkNoDamageMixin",
     "FluidSpreadMixin",
     "InteractionAccessor",
+    "InventoryMenuCosmeticMixin",
     "ItemDisplayAccessor",
     "ItemStackCorrectToolMixin",
     "JoinMessageMixin",
@@ -27,7 +28,13 @@
   ],
   "client": [
     "AbstractContainerScreenAccessor",
-    "HotbarSpriteMixin"
+    "AbstractRecipeBookScreenMixin",
+    "CreativeInventoryCosmeticMixin",
+    "HotbarSpriteMixin",
+    "HumanoidCosmeticRenderMixin",
+    "InventoryScreenLayoutMixin",
+    "RecipeBookComponentMixin",
+    "SlotAccessor"
   ],
   "server": [
     "LobbySpawnProtectionMixin"

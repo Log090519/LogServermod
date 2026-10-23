@@ -55,11 +55,17 @@ final class CoinsHud {
         coins = value;
     }
 
+    /** 서버가 알려 준 내 잎. 모르면 -1 — 인벤토리 새 창이 가방 판 맨 위 줄에 그린다({@link InventoryLayout}). */
+    static long coins() {
+        return coins;
+    }
+
     private static void draw(InventoryScreen screen, GuiGraphicsExtractor graphics) {
 
         long value = coins;
 
-        if (value < 0) {
+        // 인벤토리 새 창은 가방 판 안에 잎을 그린다(10-23 사용자 "잎이 창과 하나가 되게")
+        if (value < 0 || InventoryLayout.enabled()) {
             return;
         }
 

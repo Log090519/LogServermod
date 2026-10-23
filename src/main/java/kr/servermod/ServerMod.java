@@ -8,6 +8,7 @@ import kr.servermod.event.ChristmasTreeCommand;
 import kr.servermod.event.TraderEvent;
 import kr.servermod.event.TraderEventCommand;
 import kr.servermod.consumable.ReturnScrollManager;
+import kr.servermod.cosmetic.CosmeticSlots;
 import kr.servermod.cosmetic.FootstepManager;
 import kr.servermod.cosmetic.FootstepActionPayload;
 import kr.servermod.enchant.EnchantActionPayload;
@@ -194,6 +195,10 @@ public class ServerMod implements ModInitializer {
         // 처음 들어오면 뜨는 튜토리얼 창(10-22)
         PayloadTypeRegistry.clientboundPlay().register(WelcomeTutorial.Open.TYPE, WelcomeTutorial.Open.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(WelcomeTutorial.Done.TYPE, WelcomeTutorial.Done.CODEC);
+        // 갑옷 칸 옆 장식품 칸(10-23) — 첨부 등록 · 눈 단추 신호. 혼자 하는 월드에서도 돌게 전용 서버 검사보다 앞에서
+        PayloadTypeRegistry.serverboundPlay().register(CosmeticSlots.TogglePayload.TYPE, CosmeticSlots.TogglePayload.CODEC);
+        CosmeticSlots.init();
+        CosmeticSlots.registerReceiver();
 
         // 나머지는 전용 서버에서만 켠다.
         //

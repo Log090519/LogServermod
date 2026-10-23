@@ -387,6 +387,9 @@ public final class SelfTest {
                 .then(Commands.literal("mixins")
                         .executes(ctx -> guarded(ctx.getSource(), "믹스인",
                                 () -> MixinAuditTest.run(ctx.getSource()))))
+                .then(Commands.literal("cosmetic")
+                        .executes(ctx -> guarded(ctx.getSource(), "장식품 칸",
+                                () -> CosmeticSlotTest.run(ctx.getSource(), m.pass()))))
                 .then(Commands.literal("lobby")
                         .executes(ctx -> guarded(ctx.getSource(), "로비 보호",
                                 () -> LobbyTest.run(ctx.getSource(), m.coins()))))
