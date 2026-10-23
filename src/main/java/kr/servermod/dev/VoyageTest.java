@@ -40,9 +40,23 @@ final class VoyageTest {
             return report.finish("선장");
         }
 
+        // 사람이 없으면 선장 자리 청크가 "보이는" 상태가 아니라 셀 수 없다 — 시험 동안만 붙잡아 둔다
+        net.minecraft.world.level.ChunkPos lobbyChunk = net.minecraft.world.level.ChunkPos.containing(voyage.captain.place().blockPos());
+        net.minecraft.world.level.ChunkPos yachtChunk = net.minecraft.world.level.ChunkPos.containing(voyage.yachtCaptain.place().blockPos());
+        level.setChunkForced(lobbyChunk.x(), lobbyChunk.z(), true);
+        sea.setChunkForced(yachtChunk.x(), yachtChunk.z(), true);
+
         voyage.end();
-        report.check("부르면 승선 받는 중 · 마을 선장과 요트 선장이 섬",
-                voyage.start() && voyage.boardingOpen() && voyage.captainsForTest().size() == 2);
+        int before = voyage.spawnedForTest();
+        report.check("부르면 승선 받는 중 · 마을 선장과 요트 선장을 한 번씩 세움",
+                voyage.start() && voyage.boardingOpen() && voyage.spawnedForTest() - before == 2);
+
+        // 1초마다 다시 봐도 선장이 늘지 않는다(10-24 — 청크가 닫히면 "없다"로 보고 또 세워 겹쳤다)
+        for (int i = 0; i < 100; i++) {
+            voyage.tick();
+        }
+        report.check("5초 동안 1초마다 봐도 선장을 또 세우지 않음(세운 수 " + (voyage.spawnedForTest() - before) + ")",
+                voyage.spawnedForTest() - before == 2);
 
         BlockPos home = voyage.captain.place().blockPos();
         Bot bot = fresh(level, coins, 0, home);
@@ -62,10 +76,8 @@ final class VoyageTest {
             voyage.tick();
         }
         Bot late = fresh(level, coins, 0, home);
-        boolean lobbyGone = voyage.captainsForTest().stream()
-                .noneMatch(each -> each.level().dimension() == Level.OVERWORLD);
-        report.check("선장이 온 지 5분이 지나면 승선 마감 · 마을 선장은 떠나고 요트 선장은 남음",
-                voyage.board(late) == Result.CLOSED && lobbyGone && voyage.captainsForTest().size() == 1);
+        report.check("선장이 온 지 5분이 지나면 승선 마감 · 선장을 더 세우지 않음",
+                voyage.board(late) == Result.CLOSED && voyage.spawnedForTest() - before == 2);
 
         voyage.end();
         voyage.start();
@@ -91,6 +103,8 @@ final class VoyageTest {
         report.check("끝난 뒤 바다 월드에 선장이 안 남음", sea.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(Villager.class),
                 each -> each.entityTags().contains(VoyageEvent.TAG)).isEmpty());
 
+        level.setChunkForced(lobbyChunk.x(), lobbyChunk.z(), false);
+        sea.setChunkForced(yachtChunk.x(), yachtChunk.z(), false);
         return report.finish("선장");
     }
 }

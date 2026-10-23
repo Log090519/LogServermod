@@ -1,5 +1,8 @@
 package kr.servermod.event;
 
+import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.core.BlockPos;
 import kr.servermod.ServerMod;
 import kr.servermod.gui.Sounds;
 import kr.servermod.npc.NpcPosition;
@@ -77,9 +80,10 @@ public final class VoyageEvent {
 
     /** 마을 선장 — 사용자 지정(10-24 "-228.5 51 224.5 [-104.5 0.0]"). */
     public static final NpcPosition DEFAULT_CAPTAIN = new NpcPosition(-228.5, 51.0, 224.5, -104.5F);
-    /** 요트 선장 · 도착 자리 — 요트를 지은 뒤 명령으로 정한다. 그 전엔 바다 한가운데 물 위. */
-    public static final NpcPosition DEFAULT_YACHT_CAPTAIN = new NpcPosition(0.5, 63.0, 0.5, 0.0F);
-    public static final NpcPosition DEFAULT_ARRIVAL = new NpcPosition(0.5, 63.0, 2.5, 180.0F);
+    /** 요트 선장 — 사용자 지정(10-24 "3.5 63 -1.5 [12.5 0.0]"). */
+    public static final NpcPosition DEFAULT_YACHT_CAPTAIN = new NpcPosition(3.5, 63.0, -1.5, 12.5F);
+    /** 승선하면 서는 자리 — 사용자 지정(10-24 "1.5 63 5.5", 방향은 안 줘서 요트 선장을 보게). */
+    public static final NpcPosition DEFAULT_ARRIVAL = new NpcPosition(1.5, 63.0, 5.5, -164.0F);
 
     /** 첫 배와 둘째 배 사이 — 처음 말한 "3시간에 한 번". */
     public static final long GAP_MS = 3 * 60 * 60_000L;
@@ -110,9 +114,8 @@ public final class VoyageEvent {
     private final Random random = new Random();
     /** 승선한 사람과 그 시각. */
     private final Map<UUID, Long> boarded = new HashMap<>();
-    /** 지금 열린 청크에 있는 선장들. */
-    private final Set<Villager> captains = Collections.newSetFromMap(new IdentityHashMap<>());
     private int sinceCheck;
+    private int spawned;
 
     public final Spot captain = new Spot("captain", DEFAULT_CAPTAIN, false);
     public final Spot yachtCaptain = new Spot("yacht_captain", DEFAULT_YACHT_CAPTAIN, true);
@@ -146,16 +149,12 @@ public final class VoyageEvent {
 
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             if (entity instanceof Villager villager && villager.entityTags().contains(TAG)) {
-                if (expected(villager.entityTags().contains(YACHT_TAG))) {
-                    captains.add(villager);
-                } else {
+                if (!expected(villager.entityTags().contains(YACHT_TAG))) {
                     // 끝난 여행의 선장이 닫힌 청크에 남아 있었다
                     villager.discard();
                 }
             }
         });
-
-        ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> captains.remove(entity));
 
         // 바다 월드 보호 — 낚시만. 막아도 안내는 안 띄운다(누가 봐도 안 되는 곳이라)
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> !inSea(level) || isAdmin(player));
@@ -220,13 +219,8 @@ public final class VoyageEvent {
             }
         }
 
-        captains.removeIf(Entity::isRemoved);
-        // 승선이 끝났으면 마을 선장은 떠난다(배가 떠났다)
-        if (startedAt != null && !boardingOpen()) {
-            captains.stream().filter(each -> each.entityTags().contains(LOBBY_TAG)).toList().forEach(Entity::discard);
-            captains.removeIf(Entity::isRemoved);
-        }
-        ensureCaptains();
+        // 승선이 끝났으면 마을 선장은 떠난다(배가 떠났다) — ensure 가 있어야 할 때만 남긴다
+        ensureCaptains(false);
 
         // 여행 중이 아닌데(끝난 뒤 다시 들어왔거나 승선 안 하고 들어왔다) 바다에 있으면 마을로
         for (ServerPlayer player : new ArrayList<>(server.getPlayerList().getPlayers())) {
@@ -330,7 +324,7 @@ public final class VoyageEvent {
 
         startedAt = System.currentTimeMillis();
         boarded.clear();
-        ensureCaptains();
+        ensureCaptains(true);
         server.getPlayerList().broadcastSystemMessage(Component.literal(ARRIVAL_MESSAGE).withStyle(ChatFormatting.AQUA), false);
         return true;
     }
@@ -351,8 +345,7 @@ public final class VoyageEvent {
             }
         }
         boarded.clear();
-        captains.forEach(Entity::discard);
-        captains.clear();
+        ensureCaptains(false);
         return true;
     }
 
@@ -427,30 +420,64 @@ public final class VoyageEvent {
         return yacht ? active() : boardingOpen();
     }
 
-    private void ensureCaptains() {
-
-        captains.removeIf(Entity::isRemoved);
-
-        if (expected(false) && captains.stream().noneMatch(each -> each.entityTags().contains(LOBBY_TAG))) {
-            spawn(server.overworld(), captain.place(), LOBBY_TAG);
-        }
+    /**
+     * 있어야 할 선장은 하나만, 없어야 할 선장은 지운다. {@code open} 이면(부를 때 · 자리를 옮길 때) 청크를 열어서라도 세우고,
+     * 1초마다 볼 땐 청크가 열려 있을 때만 세운다 — 청크를 억지로 열면 금방 닫히며 선장이 저장돼 "없다"로 보여, 1초마다 또 세워
+     * 겹쳤다(10-24 사용자 "계속 소환돼서 겹쳐 있다"). 닫힌 청크에 저장된 선장은 열릴 때 그대로 돌아오고, 겹친 건 여기서 지운다.
+     */
+    private void ensureCaptains(boolean open) {
+        ensure(server.overworld(), captain.place(), LOBBY_TAG, expected(false), open);
         ServerLevel sea = server.getLevel(SEA);
-        if (sea != null && expected(true) && captains.stream().noneMatch(each -> each.entityTags().contains(YACHT_TAG))) {
-            spawn(sea, yachtCaptain.place(), YACHT_TAG);
+        if (sea != null) {
+            ensure(sea, yachtCaptain.place(), YACHT_TAG, expected(true), open);
         }
     }
 
-    private void respawn() {
-        captains.forEach(Entity::discard);
-        captains.clear();
-        if (server != null) {
-            ensureCaptains();
+    private void ensure(ServerLevel level, NpcPosition at, String tag, boolean wanted, boolean open) {
+
+        List<Villager> found = captains(level, tag);
+
+        if (!wanted) {
+            found.forEach(Entity::discard);
+            return;
         }
+        for (int i = 1; i < found.size(); i++) {
+            found.get(i).discard();
+        }
+        if (!found.isEmpty()) {
+            return;
+        }
+
+        BlockPos pos = at.blockPos();
+        if (open) {
+            level.getChunkAt(pos);
+            spawn(level, at, tag);
+        } else if (level.isPositionEntityTicking(pos)) {
+            // 청크가 돌아가고 있어야 거기 선 선장이 위 found 에 잡힌다 — 열려만 있고 안 돌아가는 가장자리 청크면 못 보고 또 세운다
+            spawn(level, at, tag);
+        }
+    }
+
+    /** 이 월드의 열린 청크에 서 있는 그 선장들. */
+    private static List<Villager> captains(ServerLevel level, String tag) {
+        return new ArrayList<>(level.getEntities(EntityTypeTest.forClass(Villager.class),
+                villager -> villager.isAlive() && villager.entityTags().contains(tag)));
+    }
+
+    private void respawn() {
+        if (server == null) {
+            return;
+        }
+        captains(server.overworld(), LOBBY_TAG).forEach(Entity::discard);
+        ServerLevel sea = server.getLevel(SEA);
+        if (sea != null) {
+            captains(sea, YACHT_TAG).forEach(Entity::discard);
+        }
+        ensureCaptains(true);
     }
 
     private void spawn(ServerLevel level, NpcPosition at, String tag) {
 
-        level.getChunkAt(at.blockPos());
         Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
 
         if (villager == null) {
@@ -474,13 +501,22 @@ public final class VoyageEvent {
         villager.addTag(tag);
 
         level.addFreshEntity(villager);
-        captains.add(villager);
+        spawned++;
     }
 
-    /** 지금 열린 청크에 서 있는 선장 수 — 시험용. */
+    /** 지금까지 세운 선장 수 — 시험용(1초마다 또 세우지 않는지). */
+    public int spawnedForTest() {
+        return spawned;
+    }
+
+    /** 열린 청크에 서 있는 선장들 — 시험용. */
     public List<Villager> captainsForTest() {
-        captains.removeIf(Entity::isRemoved);
-        return List.copyOf(captains);
+        List<Villager> all = new ArrayList<>(captains(server.overworld(), LOBBY_TAG));
+        ServerLevel sea = server.getLevel(SEA);
+        if (sea != null) {
+            all.addAll(captains(sea, YACHT_TAG));
+        }
+        return all;
     }
 
     /** 시험용 — 오늘 밤 두 시각(epoch millis). */
