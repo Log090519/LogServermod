@@ -521,7 +521,7 @@ public final class PvpScreen extends Screen {
                                     gray("쓰러져도 아이템은 안 잃어요"))
                             : List.of(Component.literal("같은 장비").withStyle(ChatFormatting.YELLOW),
                                     gray("내 인벤토리는 잠시 맡기고"), gray("둘 다 똑같은 장비로 싸워요"),
-                                    gray("다이아 검 · 사슬 갑옷 · 활 · 방패"), gray("끝나면 그대로 돌려받아요")), mouseX, mouseY);
+                                    gray("다이아 검 · 사슬 갑옷 · 활"), gray("끝나면 그대로 돌려받아요")), mouseX, mouseY);
                     return;
                 }
             }

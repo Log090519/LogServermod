@@ -834,7 +834,7 @@ public final class PvpManager {
     // =========================
 
     /**
-     * 같은 장비 — 다이아 검 · 활 · 화살 24 · 사슬 갑옷 · 방패. 바닐라 발전 과제가 공짜로 오르지 않게 골랐다(철 갑옷은 [차려입기],
+     * 같은 장비 — 다이아 검 · 활 · 화살 24 · 사슬 갑옷. 방패는 10-24 에 뺐다(사용자 — 도끼 없이 방패만 있으면 끝없이 막는다). 바닐라 발전 과제가 공짜로 오르지 않게 골랐다(철 갑옷은 [차려입기],
      * 먹을 것은 [균형 잡힌 식단] — 10-14 진짜 접속 시험에서 [차려입기]가 떠서 바꿈). 3분이라 먹을 것 없이 시작 때 배를 채운다.
      */
     private void giveKit(ServerPlayer player) {
@@ -847,7 +847,6 @@ public final class PvpManager {
         player.setItemSlot(EquipmentSlot.CHEST, kit(new ItemStack(Items.CHAINMAIL_CHESTPLATE)));
         player.setItemSlot(EquipmentSlot.LEGS, kit(new ItemStack(Items.CHAINMAIL_LEGGINGS)));
         player.setItemSlot(EquipmentSlot.FEET, kit(new ItemStack(Items.CHAINMAIL_BOOTS)));
-        player.setItemSlot(EquipmentSlot.OFFHAND, kit(new ItemStack(Items.SHIELD)));
     }
 
     private static ItemStack kit(ItemStack stack) {

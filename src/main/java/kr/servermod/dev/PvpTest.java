@@ -265,7 +265,7 @@ final class PvpTest {
                             && a.inventoryMenu.getCraftSlots().isEmpty()
                             && SelfTest.count(a, Items.DIAMOND_SWORD) == 1 && PvpManager.isKit(a.getItemBySlot(EquipmentSlot.HEAD))
                             && a.getItemBySlot(EquipmentSlot.HEAD).is(Items.CHAINMAIL_HELMET)
-                            && a.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD));
+                            && a.getItemBySlot(EquipmentSlot.OFFHAND).isEmpty() && SelfTest.count(a, Items.SHIELD) == 0);
 
             // 결투 중에 들어온 진짜 물건(주운 것 등)은 끝날 때 지우지 않는다
             a.getInventory().add(new ItemStack(Items.BREAD, 4));
