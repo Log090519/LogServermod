@@ -187,6 +187,16 @@ final class DevPreview {
             guiSteps();
         } else if (MODE.equals("hotbar")) {
             hotbarSteps();
+        } else if (MODE.equals("invmock")) {
+            // 인벤토리 새 창 시안 A(가로) · B(위아래) — 10-23
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "invmock_a.png",
+                    minecraft -> minecraft.gui.setScreen(new InventoryMockScreen(true))));
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "invmock_b.png",
+                    minecraft -> minecraft.gui.setScreen(new InventoryMockScreen(false))));
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "invmock_vanilla.png", minecraft -> minecraft.gui.setScreen(
+                    new net.minecraft.client.gui.screens.inventory.InventoryScreen(minecraft.player))));
+            STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> minecraft.gui.setScreen(null)));
         } else if (MODE.equals("pvp")) {
             pvpSteps();
         } else if (MODE.equals("pvpsite")) {
