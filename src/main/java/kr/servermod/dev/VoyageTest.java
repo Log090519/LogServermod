@@ -1,0 +1,86 @@
+package kr.servermod.dev;
+
+import kr.servermod.coin.CoinManager;
+import kr.servermod.dev.SelfTest.Bot;
+import kr.servermod.dev.SelfTest.Report;
+import kr.servermod.event.VoyageEvent;
+import kr.servermod.event.VoyageEvent.Result;
+import kr.servermod.event.VoyageWindow;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+
+import static kr.servermod.dev.ShopTest.fresh;
+
+/**
+ * /selftest voyage — 선장 · 바다 낚시 여행(10-24): 부르면 마을 · 요트 선장이 서고, 승선하면 바다 월드로, 15분 전엔 하선이 막히고
+ * 뒤엔 마을로, 5분이 지나면 승선 마감 · 마을 선장은 떠남, 끝나면 요트에 남은 사람도 마을로, 바다 월드 블록은 못 부숨.
+ * 시간은 기다리지 않고 {@link VoyageEvent#backdateForTest} 로 앞당긴다.
+ */
+final class VoyageTest {
+
+    private VoyageTest() {
+    }
+
+    static int run(CommandSourceStack source, CoinManager coins) {
+
+        Report report = new Report(source);
+        VoyageEvent voyage = VoyageWindow.event();
+        ServerLevel level = source.getServer().overworld();
+        ServerLevel sea = source.getServer().getLevel(VoyageEvent.SEA);
+
+        report.check("바다 월드가 있음(물 위 y 62가 물)", sea != null
+                && sea.getBlockState(new BlockPos(100, 62, 100)).is(Blocks.WATER)
+                && sea.getBlockState(new BlockPos(100, 63, 100)).isAir());
+        if (sea == null || voyage == null) {
+            return report.finish("선장");
+        }
+
+        voyage.end();
+        report.check("부르면 승선 받는 중 · 마을 선장과 요트 선장이 섬",
+                voyage.start() && voyage.boardingOpen() && voyage.captainsForTest().size() == 2);
+
+        BlockPos home = voyage.captain.place().blockPos();
+        Bot bot = fresh(level, coins, 0, home);
+        // 가짜 플레이어는 다른 월드로 정말 가지 않는다 — 보내진 곳(teleports)을 본다
+        report.check("승선하면 바다 월드 요트로", voyage.board(bot) == Result.OK && bot.teleports.getLast().newLevel() == sea);
+        int sent = bot.teleports.size();
+        report.check("승선하고 15분 전엔 하선 못 함", voyage.leave(bot) == Result.TOO_EARLY && bot.teleports.size() == sent);
+
+        boolean protectedSea = !PlayerBlockBreakEvents.BEFORE.invoker()
+                .beforeBlockBreak(sea, bot, new BlockPos(100, 62, 100), sea.getBlockState(new BlockPos(100, 62, 100)), null);
+        report.check("바다 월드에선 블록을 못 부숨(관리자 빼고)", protectedSea);
+
+        voyage.backdateForTest(VoyageEvent.LEAVE_AFTER_MS);
+        report.check("15분 뒤엔 하선 → 마을로", voyage.leave(bot) == Result.OK && bot.teleports.getLast().newLevel() == level);
+
+        for (int i = 0; i < 20; i++) {
+            voyage.tick();
+        }
+        Bot late = fresh(level, coins, 0, home);
+        boolean lobbyGone = voyage.captainsForTest().stream()
+                .noneMatch(each -> each.level().dimension() == Level.OVERWORLD);
+        report.check("선장이 온 지 5분이 지나면 승선 마감 · 마을 선장은 떠나고 요트 선장은 남음",
+                voyage.board(late) == Result.CLOSED && lobbyGone && voyage.captainsForTest().size() == 1);
+
+        voyage.end();
+        voyage.start();
+        Bot stay = fresh(level, coins, 0, home);
+        voyage.board(stay);
+        voyage.end();
+        report.check("여행이 끝나면 선장은 모두 떠남 · 요트에 남은 사람은 마을로(로그인 중이면)",
+                !voyage.active() && voyage.captainsForTest().isEmpty() && (stay.level().dimension() == Level.OVERWORLD
+                        || source.getServer().getPlayerList().getPlayer(stay.getUUID()) == null));
+        report.check("지금 없는 여행엔 승선 못 함", voyage.board(fresh(level, coins, 0, home)) == Result.NO_VOYAGE);
+
+        report.check("낚시 2배는 바다 월드에서만", VoyageEvent.inSea(sea) && !VoyageEvent.inSea(level));
+        report.check("끝난 뒤 바다 월드에 선장이 안 남음", sea.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(Villager.class),
+                each -> each.entityTags().contains(VoyageEvent.TAG)).isEmpty());
+
+        return report.finish("선장");
+    }
+}

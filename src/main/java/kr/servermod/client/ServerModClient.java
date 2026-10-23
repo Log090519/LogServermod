@@ -70,6 +70,8 @@ public class ServerModClient implements ClientModInitializer {
         // 귀환 주문서 · 떠돌이 상인 · 크리스마스 트리 창(10-12)
         ReturnScrollScreen.register();
         TraderScreen.register();
+        // 선장 창 — 승선 · 하선(10-24)
+        VoyageScreen.register();
         // 처음 들어오면 뜨는 튜토리얼 창(10-22)
         TutorialScreen.register();
         // 인벤토리 새 창(A안) · 갑옷 칸 옆 장식품 칸 눈 단추(10-23)

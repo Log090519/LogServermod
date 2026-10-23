@@ -396,6 +396,9 @@ public final class SelfTest {
                 .then(Commands.literal("auctiondiscord")
                         .executes(ctx -> guarded(ctx.getSource(), "경매 디스코드 알림",
                                 () -> AuctionDiscordTest.run(ctx.getSource()))))
+                .then(Commands.literal("voyage")
+                        .executes(ctx -> guarded(ctx.getSource(), "선장",
+                                () -> VoyageTest.run(ctx.getSource(), m.coins()))))
                 .then(Commands.literal("lobby")
                         .executes(ctx -> guarded(ctx.getSource(), "로비 보호",
                                 () -> LobbyTest.run(ctx.getSource(), m.coins()))))

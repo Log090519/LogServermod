@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:overworld",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "minecraft:mushroom_fields",
+      "features": false,
+      "lakes": false,
+      "layers": [
+        { "block": "minecraft:bedrock", "height": 1 },
+        { "block": "minecraft:stone", "height": 100 },
+        { "block": "minecraft:sand", "height": 4 },
+        { "block": "minecraft:water", "height": 22 }
+      ],
+      "structure_overrides": []
+    }
+  }
+}

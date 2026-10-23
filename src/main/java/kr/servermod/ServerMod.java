@@ -7,6 +7,9 @@ import kr.servermod.event.ChristmasTree;
 import kr.servermod.event.ChristmasTreeCommand;
 import kr.servermod.event.TraderEvent;
 import kr.servermod.event.TraderEventCommand;
+import kr.servermod.event.VoyageCommand;
+import kr.servermod.event.VoyageEvent;
+import kr.servermod.event.VoyageWindow;
 import kr.servermod.consumable.ReturnScrollManager;
 import kr.servermod.cosmetic.CosmeticSlots;
 import kr.servermod.cosmetic.FootstepManager;
@@ -112,6 +115,7 @@ public class ServerMod implements ModInitializer {
     private QuestManager questManager;
     private SeasonPassManager seasonPass;
     private TraderEvent traderEvent;
+    private VoyageEvent voyage;
     private ChristmasTree christmasTree;
     private WinterCosmetics winterCosmetics;
     private NpcManager npcManager;
@@ -178,6 +182,9 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(ReturnScrollWindow.Action.TYPE, ReturnScrollWindow.Action.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TraderWindow.Payload.TYPE, TraderWindow.Payload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TreeWindow.Payload.TYPE, TreeWindow.Payload.CODEC);
+        // 선장 창(10-24)
+        PayloadTypeRegistry.clientboundPlay().register(VoyageWindow.Payload.TYPE, VoyageWindow.Payload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(VoyageWindow.Action.TYPE, VoyageWindow.Action.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(TreeWindow.Action.TYPE, TreeWindow.Action.CODEC);
         // 시즌패스 창(10-11) — 겨울 꾸미기도 같은 창
         PayloadTypeRegistry.clientboundPlay().register(SeasonPassWindowPayload.TYPE, SeasonPassWindowPayload.CODEC);
@@ -217,6 +224,7 @@ public class ServerMod implements ModInitializer {
         winterCosmetics = new WinterCosmetics(database);
         seasonPass = new SeasonPassManager(database, coinManager, nameStyles, winterCosmetics);
         traderEvent = new TraderEvent(database, coinManager, seasonPass);
+        voyage = new VoyageEvent();
         christmasTree = new ChristmasTree(database, coinManager, nameStyles);
         npcManager = new NpcManager(shopManager, plotManager, auctionManager, questManager, plotWorld);
         seasonBoards = List.of(
@@ -248,6 +256,7 @@ public class ServerMod implements ModInitializer {
             questManager.onServerStarted(server);
             seasonPass.onServerStarted(server);
             traderEvent.onServerStarted(server);
+            voyage.onServerStarted(server);
             christmasTree.onServerStarted(server);
             leafBoard.onServerStarted(server);
             seasonBoards.forEach(board -> board.onServerStarted(server));
@@ -290,6 +299,7 @@ public class ServerMod implements ModInitializer {
             seasonBoards.forEach(RankingBoard::tick);
             advancementTally.tick();
             traderEvent.tick();
+            voyage.tick();
             christmasTree.tick();
             footstepManager.tick();
             returnScrolls.tick();
@@ -313,6 +323,8 @@ public class ServerMod implements ModInitializer {
         seasonBoards.forEach(RankingBoard::register);
         advancementTally.register();
         traderEvent.register();
+        // 선장 · 바다 낚시 여행(10-24) — 바다 월드 보호도 여기
+        voyage.register();
         // 로비(본 월드 마을) 보호 — 잔디 둑 끝까지(10-21). 다른 기능의 블록 우클릭(모루 · 마법부여대)보다 뒤에 건다
         LobbyProtection.init(plotManager);
         LobbyProtection.register();
@@ -340,6 +352,10 @@ public class ServerMod implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(ReturnScrollWindow.Action.TYPE,
                 (payload, context) -> Sounds.duringAction(() -> ReturnScrollWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ReturnScrollWindow.forget(handler.getPlayer()));
+        VoyageWindow.init(voyage);
+        ServerPlayNetworking.registerGlobalReceiver(VoyageWindow.Action.TYPE,
+                (payload, context) -> Sounds.duringAction(() -> VoyageWindow.handle(context.player(), payload)));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> VoyageWindow.forget(handler.getPlayer()));
         PlotWorldWindow.init(plotWorld);
         ServerPlayNetworking.registerGlobalReceiver(PlotWorldWindow.Action.TYPE,
                 (payload, context) -> Sounds.duringAction(() -> PlotWorldWindow.handle(context.player(), payload)));
@@ -432,6 +448,7 @@ public class ServerMod implements ModInitializer {
             SeasonPassCommand.register(dispatcher, seasonPass);
             RankingBoard.register(dispatcher, leafBoard, seasonBoards);
             TraderEventCommand.register(dispatcher, traderEvent);
+            VoyageCommand.register(dispatcher, voyage);
             ChristmasTreeCommand.register(dispatcher, christmasTree);
             PvpCommand.register(dispatcher, pvp);
             LobbyProtection.registerCommand(dispatcher);
