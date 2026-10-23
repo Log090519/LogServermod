@@ -74,6 +74,7 @@ public class ServerModClient implements ClientModInitializer {
         TutorialScreen.register();
         // 인벤토리 새 창(A안) · 갑옷 칸 옆 장식품 칸 눈 단추(10-23)
         InventoryLayout.register();
+        GuiScaleDefault.register();
         TreeScreen.register();
         // 부지 관리인 창(10-12)
         PlotWorldScreen.register();
