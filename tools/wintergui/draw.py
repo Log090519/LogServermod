@@ -360,7 +360,8 @@ def main():
     name = GUI + 'sprites/hud/hotbar.png'
     im = Image.open(io.BytesIO(jar.read(name))).convert('RGBA')
     hotbar(im)
-    target = out_root / 'sprites' / 'hud' / 'hotbar.png'
+    # 핫바는 우리 이름표로 — 켬/끔 키(client/WinterHotbar)가 바닐라 그림 대신 이걸 그린다(10-23)
+    target = PACK / 'assets' / 'log_servermod' / 'textures' / 'gui' / 'sprites' / 'hud' / 'winter_hotbar.png'
     target.parent.mkdir(parents=True, exist_ok=True)
     im.save(target)
     im.resize((im.width * 4, im.height * 4), Image.NEAREST).save(HERE / 'preview_hotbar.png')

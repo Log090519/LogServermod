@@ -93,6 +93,8 @@ public class ServerModClient implements ClientModInitializer {
         FabricLoader.getInstance().getModContainer(ServerMod.MOD_ID).ifPresent(mod -> ResourceLoader.registerBuiltinPack(
                 Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "winter_gui"), mod,
                 Component.literal("겨울 창 꾸미기"), PackActivationType.DEFAULT_ENABLED));
+        // 핫바 겨울 꾸미기만 따로 켬/끔 — 키 지정에서 고른 키로(10-23, 기본 키 없음)
+        WinterHotbar.register();
 
         // 머리 위 이름표에 칭호·이름 색. 서버가 탭 목록 이름으로 보내준 걸 그대로 쓴다
         // (서버에서 꾸미는 법은 NameStyleManager, 왜 탭 목록인지는 NameStyles 주석).

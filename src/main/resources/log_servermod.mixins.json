@@ -26,7 +26,8 @@
     "WildCropNoBonemealMixin"
   ],
   "client": [
-    "AbstractContainerScreenAccessor"
+    "AbstractContainerScreenAccessor",
+    "HotbarSpriteMixin"
   ],
   "server": [
     "LobbySpawnProtectionMixin"
