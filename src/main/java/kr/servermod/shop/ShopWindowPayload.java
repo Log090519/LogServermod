@@ -19,6 +19,7 @@ import java.util.List;
  * 품목 이름·설명·이름 색·칭호 모양은 안 보낸다: 모두 공용 코드에 있고, 서버는 영어 번역뿐이라 클라이언트가 자기 언어로 찾는다.
  *
  * @param shop   상점 주민에게서 열었는지. 아니면({@code /칭호}) 이름 꾸미기만 쓴다
+ * @param fishing 낚시꾼에게서 열었는지 — 어류 판매와 낚시 용품 구매만({@link FishingCatalog}, 10-24)
  * @param stones 가방의 강화석(가공)
  * @param color  지금 이름 색 id(없으면 빈 글자)
  * @param title  지금 칭호 id(없으면 빈 글자)
@@ -26,7 +27,7 @@ import java.util.List;
  * @param titles 가진 칭호 id
  * @param questDays [삼시세퀘]까지 쌓인 날 — 하루 퀘스트 셋을 다 깬 날(모두 합쳐). 칭호 줄에 n / 30일(10-10 사용자)
  */
-public record ShopWindowPayload(int session, boolean open, boolean shop, long coins, List<SellEntry> sell,
+public record ShopWindowPayload(int session, boolean open, boolean shop, boolean fishing, long coins, List<SellEntry> sell,
                                 List<BuyEntry> buy, int stones, String color, String title, List<String> colors,
                                 List<String> titles, int questDays) implements CustomPacketPayload {
 
@@ -37,7 +38,7 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, long co
     public static final int[] BUY_AMOUNTS = {1, 16, 32, 64, 256};
 
     /** 판매 카테고리 — 창 왼쪽 책갈피 순서. */
-    public static final List<String> SELL_CATEGORIES = List.of("광물", "농작물", "야생 작물", "어류", "요리", "음료·간식");
+    public static final List<String> SELL_CATEGORIES = List.of("광물", "농작물", "야생 작물", "요리", "음료·간식");
 
     /** 구매 카테고리 — 예전 건축자재 여섯 + 씨앗 + 특수 아이템(10-10 사용자: 둘 자리 바꾸기 — 특수 아이템이 맨 아래). */
     public static final List<String> BUY_CATEGORIES = List.of(
@@ -60,7 +61,7 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, long co
     }
 
     /** 구매 품목 한 줄 — 개당 값과 가방에 있는 개수. */
-    public record BuyEntry(Identifier item, int category, long price, int held) {
+    public record BuyEntry(Identifier item, int category, long price, int held, String variant) {
     }
 
     public static final Type<ShopWindowPayload> TYPE =
@@ -74,6 +75,7 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, long co
         ByteBufCodecs.VAR_INT.encode(buf, session);
         ByteBufCodecs.BOOL.encode(buf, open);
         ByteBufCodecs.BOOL.encode(buf, shop);
+        ByteBufCodecs.BOOL.encode(buf, fishing);
         ByteBufCodecs.VAR_LONG.encode(buf, coins);
 
         ByteBufCodecs.VAR_INT.encode(buf, sell.size());
@@ -100,6 +102,7 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, long co
             ByteBufCodecs.VAR_INT.encode(buf, entry.category());
             ByteBufCodecs.VAR_LONG.encode(buf, entry.price());
             ByteBufCodecs.VAR_INT.encode(buf, entry.held());
+            ByteBufCodecs.STRING_UTF8.encode(buf, entry.variant());
         }
 
         ByteBufCodecs.VAR_INT.encode(buf, stones);
@@ -115,6 +118,7 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, long co
         int session = ByteBufCodecs.VAR_INT.decode(buf);
         boolean open = ByteBufCodecs.BOOL.decode(buf);
         boolean shop = ByteBufCodecs.BOOL.decode(buf);
+        boolean fishing = ByteBufCodecs.BOOL.decode(buf);
         long coins = ByteBufCodecs.VAR_LONG.decode(buf);
 
         int sellSize = ByteBufCodecs.VAR_INT.decode(buf);
@@ -144,7 +148,8 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, long co
         List<BuyEntry> buy = new ArrayList<>(buySize);
         for (int n = 0; n < buySize; n++) {
             buy.add(new BuyEntry(Identifier.STREAM_CODEC.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
-                    ByteBufCodecs.VAR_LONG.decode(buf), ByteBufCodecs.VAR_INT.decode(buf)));
+                    ByteBufCodecs.VAR_LONG.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
+                    ByteBufCodecs.STRING_UTF8.decode(buf)));
         }
 
         int stones = ByteBufCodecs.VAR_INT.decode(buf);
@@ -154,7 +159,7 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, long co
         List<String> titles = readStrings(buf);
         int questDays = ByteBufCodecs.VAR_INT.decode(buf);
 
-        return new ShopWindowPayload(session, open, shop, coins, sell, buy, stones, color, title, colors, titles,
+        return new ShopWindowPayload(session, open, shop, fishing, coins, sell, buy, stones, color, title, colors, titles,
                 questDays);
     }
 

@@ -43,6 +43,11 @@ public record ShopActionPayload(int session, int action, Identifier item, int am
         return new ShopActionPayload(session, BUY, item, amount, "");
     }
 
+    /** 낚시꾼 물건 — 같은 아이템의 다른 판(마법부여 낚싯대)은 {@code id} 에 담는다({@link FishingCatalog}). */
+    public static ShopActionPayload buy(int session, Identifier item, int amount, String variant) {
+        return new ShopActionPayload(session, BUY, item, amount, variant);
+    }
+
     public static ShopActionPayload process(int session) {
         return new ShopActionPayload(session, PROCESS, NONE, 0, "");
     }

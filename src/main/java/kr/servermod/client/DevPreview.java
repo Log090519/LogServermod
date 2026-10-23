@@ -1060,6 +1060,16 @@ final class DevPreview {
      */
     private static void shopSteps() {
 
+        // 낚시꾼(10-24) — 어류 판매 · 낚시 용품 구매만
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "fishing_sell.png", minecraft -> {
+            onServer(minecraft, player -> command(player, "time set noon"));
+            minecraft.gui.setScreen(new ShopScreen(samplePayload(true, true)));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "fishing_buy.png", minecraft -> {
+            ShopScreen screen = shop(minecraft);
+            press(screen, screen.previewPill(1));
+            hover(screen.previewRow(1));
+        }));
         STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "shop_sell.png", minecraft -> {
             onServer(minecraft, player -> command(player, "time set noon"));
             minecraft.gui.setScreen(new ShopScreen(samplePayload(true)));
@@ -3774,11 +3784,16 @@ final class DevPreview {
      * {@code /칭호} 로 연 창(이름 꾸미기만).
      */
     private static ShopWindowPayload samplePayload(boolean atShop) {
+        return samplePayload(atShop, false);
+    }
+
+    /** {@code fishing} — 낚시꾼 창(어류 판매 · 낚시 용품 구매만). */
+    private static ShopWindowPayload samplePayload(boolean atShop, boolean fishing) {
 
         Map<Item, Long> prices = ShopCatalog.defaultSellPrices();
         Map<Item, Integer> quotas = ShopCatalog.defaultQuotas();
-        List<List<Item>> sellLists = List.of(ShopCatalog.ORES, ShopCatalog.CROPS, ShopCatalog.WILD,
-                ShopCatalog.FISH, ShopCatalog.MEALS, ShopCatalog.TREATS);
+        List<List<Item>> sellLists = fishing ? List.of(ShopCatalog.FISH) : List.of(ShopCatalog.ORES, ShopCatalog.CROPS,
+                ShopCatalog.WILD, ShopCatalog.MEALS, ShopCatalog.TREATS);
 
         int[] held = {0, 230, 64, 12, 640, 5, 31};
         double[] soldRatio = {0, 0.3, 1.4, 2.5, 9, 0.9, 0};
@@ -3830,13 +3845,20 @@ final class DevPreview {
         int[] buyHeld = {0, 0, 128, 0, 17, 0, 1, 0};
         List<ShopWindowPayload.BuyEntry> buy = new ArrayList<>();
 
-        for (int c = 0; c < buyLists.size() && atShop; c++) {
+        if (fishing) {
+            for (kr.servermod.shop.FishingCatalog.Offer offer : kr.servermod.shop.FishingCatalog.offers()) {
+                buy.add(new ShopWindowPayload.BuyEntry(BuiltInRegistries.ITEM.getKey(offer.item()), 0, offer.price(),
+                        offer.item() == Items.FISHING_ROD && offer.variant().isEmpty() ? 1 : 0, offer.variant()));
+            }
+        }
+
+        for (int c = 0; c < buyLists.size() && atShop && !fishing; c++) {
             List<Item> items = buyLists.get(c);
             for (int k = 0; k < items.size(); k++) {
                 long price = buyPrices.getOrDefault(items.get(k), 0L);
                 if (price > 0) {
                     buy.add(new ShopWindowPayload.BuyEntry(BuiltInRegistries.ITEM.getKey(items.get(k)), c, price,
-                            buyHeld[k % buyHeld.length]));
+                            buyHeld[k % buyHeld.length], ""));
                 }
             }
         }
@@ -3846,7 +3868,7 @@ final class DevPreview {
         List<String> ownedColors = List.of(colors[1].id());
         List<String> ownedTitles = List.of(TitleCatalog.SHOP.getFirst().id(), TitleCatalog.ACHIEVEMENTS.getFirst().id());
 
-        return new ShopWindowPayload(0, true, atShop, 123_456, sell, buy, atShop ? 3 : 0, "",
+        return new ShopWindowPayload(0, true, atShop, fishing, 123_456, sell, buy, atShop && !fishing ? 3 : 0, "",
                 TitleCatalog.SHOP.getFirst().id(), ownedColors, ownedTitles, 12);
     }
 

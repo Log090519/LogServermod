@@ -46,7 +46,14 @@ public enum NpcType {
      * (10-14 "주민 위치 -84.5 70 119.5 [45.0 0.0]"). 옮길 땐 {@code /주민 대결장관리인 설치}.
      */
     PVP("pvp", "대결장 관리인", ChatFormatting.RED,
-            VillagerProfession.WEAPONSMITH, -84.5, 70.0, 119.5, 45.0F);
+            VillagerProfession.WEAPONSMITH, -84.5, 70.0, 119.5, 45.0F),
+
+    /**
+     * 낚시꾼 — 어류 판매 · 낚시 용품 구매(10-24 사용자 "물고기 관련 기능을 -224.5 51 228.5 [172.5 0.0] 이 위치로 옮길게").
+     * 어류는 일반 상점에서 빠졌다({@link kr.servermod.shop.FishingCatalog}).
+     */
+    FISHING("fishing", "낚시꾼", ChatFormatting.DARK_AQUA,
+            VillagerProfession.FISHERMAN, -224.5, 51.0, 228.5, 172.5F);
 
     private final String id;
     private final String displayName;

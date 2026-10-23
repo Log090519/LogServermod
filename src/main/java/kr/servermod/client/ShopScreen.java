@@ -9,6 +9,7 @@ import kr.servermod.quest.QuestManager;
 import kr.servermod.shop.SellLedger;
 import kr.servermod.shop.ShopActionPayload;
 import kr.servermod.shop.ShopCatalog;
+import kr.servermod.shop.FishingCatalog;
 import kr.servermod.shop.ShopManager;
 import kr.servermod.shop.ShopWindowPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -170,6 +171,8 @@ public final class ShopScreen extends Screen {
 
     private int session;
     private boolean atShop;
+    /** 낚시꾼에게서 연 창 — 어류 판매 · 낚시 용품 구매만(10-24). */
+    private boolean fishing;
     private long coins;
     private List<ShopWindowPayload.SellEntry> sell = List.of();
     private List<ShopWindowPayload.BuyEntry> buy = List.of();
@@ -187,7 +190,7 @@ public final class ShopScreen extends Screen {
      */
     private final List<ItemStack> sellTabs = List.of(
             new ItemStack(Items.DIAMOND), new ItemStack(Items.WHEAT), new ItemStack(ShopCatalog.WILD_CABBAGES),
-            new ItemStack(Items.COD), new ItemStack(ShopCatalog.MEALS_ICON), new ItemStack(ShopCatalog.TREATS_ICON));
+            new ItemStack(ShopCatalog.MEALS_ICON), new ItemStack(ShopCatalog.TREATS_ICON));
 
     private final List<ItemStack> buyTabs = List.of(
             new ItemStack(Items.BRICKS), new ItemStack(Items.OAK_LOG), new ItemStack(Items.WOOL.pick(DyeColor.ORANGE)),
@@ -214,7 +217,7 @@ public final class ShopScreen extends Screen {
 
     ShopScreen(ShopWindowPayload payload) {
         super(Component.literal("상점"));
-        mode = payload.shop() ? lastMode : Mode.NAMES;
+        mode = startMode(payload);
         apply(payload);
     }
 
@@ -227,13 +230,17 @@ public final class ShopScreen extends Screen {
             if (minecraft.gui.screen() instanceof ShopScreen open
                     && (payload.open() || open.session == payload.session())) {
                 if (payload.open()) {
-                    open.mode = payload.shop() ? lastMode : Mode.NAMES;
+                    open.mode = startMode(payload);
                 }
                 open.update(payload);
             } else if (payload.open()) {
                 minecraft.gui.setScreen(new ShopScreen(payload));
             }
         });
+    }
+
+    private static Mode startMode(ShopWindowPayload payload) {
+        return payload.fishing() ? Mode.SELL : payload.shop() ? lastMode : Mode.NAMES;
     }
 
     void update(ShopWindowPayload payload) {
@@ -252,6 +259,7 @@ public final class ShopScreen extends Screen {
 
         session = payload.session();
         atShop = payload.shop();
+        fishing = payload.fishing();
         coins = payload.coins();
         sell = payload.sell();
         buy = payload.buy();
@@ -407,8 +415,10 @@ public final class ShopScreen extends Screen {
 
     private Row buyRow(Item item, ShopWindowPayload.BuyEntry entry) {
 
-        ItemStack stack = new ItemStack(item);
-        Row row = new Row(stack, ShopCatalog.buyName(item).getString());
+        // 마법부여 낚싯대(낚시꾼)는 반짝이는 낚싯대로
+        ItemStack stack = entry.variant().isEmpty() || minecraft == null || minecraft.level == null ? new ItemStack(item)
+                : FishingCatalog.stack(item, entry.variant(), minecraft.level.registryAccess());
+        Row row = new Row(stack, FishingCatalog.name(item, entry.variant()).getString());
         boolean single = item.getDefaultMaxStackSize() <= 1;
         boolean affordable = coins >= entry.price();
 
@@ -438,7 +448,7 @@ public final class ShopScreen extends Screen {
         for (int amount : ShopWindowPayload.BUY_AMOUNTS) {
             long total = entry.price() * amount;
             pop.options.add(new Option(amount + "개", String.format("-%,d 잎", total), coins >= total,
-                    () -> send(ShopActionPayload.buy(session, entry.item(), amount)), List.of()));
+                    () -> send(ShopActionPayload.buy(session, entry.item(), amount, entry.variant())), List.of()));
         }
 
         return pop;
@@ -451,7 +461,7 @@ public final class ShopScreen extends Screen {
         pop.width = 150;
         priceInfo(pop, entry.price());
         pop.options.add(new Option("구매", String.format("-%,d 잎", entry.price()), coins >= entry.price(),
-                () -> send(ShopActionPayload.buy(session, entry.item(), 1)), List.of()));
+                () -> send(ShopActionPayload.buy(session, entry.item(), 1, entry.variant())), List.of()));
         pop.options.add(new Option("취소", "", true, () -> {
         }, List.of()));
 
@@ -651,10 +661,13 @@ public final class ShopScreen extends Screen {
     }
 
     private int tab() {
-        return tabs[mode.ordinal()];
+        return fishing ? 0 : tabs[mode.ordinal()];
     }
 
     private List<ItemStack> tabIcons() {
+        if (fishing) {
+            return List.of(new ItemStack(mode == Mode.SELL ? Items.COD : Items.FISHING_ROD));
+        }
         return switch (mode) {
             case SELL -> sellTabs;
             case BUY -> buyTabs;
@@ -665,6 +678,9 @@ public final class ShopScreen extends Screen {
     }
 
     private String tabName(int index) {
+        if (fishing) {
+            return mode == Mode.SELL ? "어류" : "낚시 용품";
+        }
         return switch (mode) {
             case SELL -> ShopWindowPayload.SELL_CATEGORIES.get(index);
             case BUY -> ShopWindowPayload.BUY_CATEGORIES.get(index);
@@ -674,7 +690,7 @@ public final class ShopScreen extends Screen {
     }
 
     private List<Mode> modes() {
-        return atShop ? List.of(Mode.values()) : List.of(Mode.NAMES);
+        return fishing ? List.of(Mode.SELL, Mode.BUY) : atShop ? List.of(Mode.values()) : List.of(Mode.NAMES);
     }
 
     private int pillX(int index) {
@@ -1358,7 +1374,9 @@ public final class ShopScreen extends Screen {
             Mode each = modes.get(i);
             if (each != mode && inside(mx, my, pillX(i), top + 5, pillW(each), PILL_H)) {
                 mode = each;
-                lastMode = each;
+                if (!fishing) {
+                    lastMode = each;
+                }
                 rebuild();
                 click();
                 return true;

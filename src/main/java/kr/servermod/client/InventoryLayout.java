@@ -46,7 +46,7 @@ import static kr.servermod.client.LeafUi.*;
 public final class InventoryLayout {
 
     public static final int WIDTH = 351;
-    public static final int HEIGHT = 136;
+    public static final int HEIGHT = 126;
 
     private static final int ARMOR_PANEL_W = 67;
     private static final int CHARACTER_PANEL_X = 71;
@@ -57,11 +57,11 @@ public final class InventoryLayout {
     public static final int CHARACTER_X0 = 75;
     public static final int CHARACTER_Y0 = 4;
     public static final int CHARACTER_X1 = 167;
-    public static final int CHARACTER_Y1 = 89;
-    public static final int CHARACTER_SIZE = 38;
+    public static final int CHARACTER_Y1 = 80;
+    public static final int CHARACTER_SIZE = 35;
 
     public static final int RECIPE_BUTTON_X = 75;
-    public static final int RECIPE_BUTTON_Y = 102;
+    public static final int RECIPE_BUTTON_Y = 92;
 
     /** 레시피북(바닐라 147)과 창 사이. 이 폭보다 좁은 화면이면 레시피북만 보이는 바닐라 "좁은 화면" 모드. */
     public static final int BOOK_WIDTH = 147;
@@ -73,16 +73,16 @@ public final class InventoryLayout {
     private static final int ROW_STEP = CosmeticSlots.SLOT_STEP;
     private static final int OFFHAND_Y = 90;
     private static final int CRAFT_X = 100;
-    private static final int CRAFT_Y = 94;
+    private static final int CRAFT_Y = 84;
     private static final int RESULT_X = 150;
-    private static final int RESULT_Y = 103;
+    private static final int RESULT_Y = 93;
     private static final int BAG_X = 183;
-    private static final int BAG_Y = 41;
-    private static final int HOTBAR_Y = 101;
+    private static final int BAG_Y = 35;
+    private static final int HOTBAR_Y = 95;
 
     /** 잎 띠 · 오른쪽 끝 단추 줄. */
     private static final int HEADER_X = 182;
-    private static final int HEADER_Y = 18;
+    private static final int HEADER_Y = 12;
     private static final int HEADER_RIGHT = 344;
     private static final int COINS_W = 112;
 

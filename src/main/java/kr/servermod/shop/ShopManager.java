@@ -144,6 +144,22 @@ public class ShopManager {
         return cost;
     }
 
+    /** 정해진 물건 하나를 값만큼 받고 준다(낚시꾼 — 마법부여 낚싯대처럼 아이템만으로 안 정해지는 것). 잎이 모자라면 -1. */
+    public long buyStack(ServerPlayer player, ItemStack stack, long price) {
+
+        if (price <= 0 || coinManager.getCoins(player.getUUID()) < price
+                || !coinManager.removeCoins(player.getUUID(), price)) {
+            return -1;
+        }
+
+        ItemStack give = stack.copy();
+        if (!player.getInventory().add(give)) {
+            player.drop(give, false);
+        }
+
+        return price;
+    }
+
     /**
      * 인벤토리가 꽉 찼으면 남은 만큼 발밑에 떨어뜨린다.
      * 레거시는 addItem 반환값을 버려서 가득 찬 경우 아이템이 조용히 사라졌는데,

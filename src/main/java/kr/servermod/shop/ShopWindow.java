@@ -1,5 +1,9 @@
 package kr.servermod.shop;
 
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
+import kr.servermod.gui.GuiItems;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.gui.Sounds;
 import kr.servermod.name.NameColor;
@@ -49,7 +53,7 @@ public final class ShopWindow {
      */
     private static List<List<Item>> sellLists() {
         return List.of(ShopCatalog.ORES, ShopCatalog.CROPS, ShopCatalog.WILD,
-                ShopCatalog.FISH, ShopCatalog.MEALS, ShopCatalog.TREATS);
+                ShopCatalog.MEALS, ShopCatalog.TREATS);
     }
 
     /** 구매 카테고리 — {@link ShopWindowPayload#BUY_CATEGORIES} 와 같은 순서. 필드로 두지 않는 이유는 위와 같다. */
@@ -70,7 +74,7 @@ public final class ShopWindow {
      *
      * @param shop 상점 주민에게서 열었는지(아니면 이름 꾸미기만)
      */
-    private record Session(int id, boolean shop, ResourceKey<Level> level, Vec3 origin) {
+    private record Session(int id, boolean shop, boolean fishing, ResourceKey<Level> level, Vec3 origin) {
     }
 
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
@@ -92,15 +96,20 @@ public final class ShopWindow {
 
     /** 상점 주민 — 우리 모드가 있는 클라이언트면 창을 연다. 못 열면 false(부르는 쪽이 상자 창으로). */
     public static boolean open(ServerPlayer player) {
-        return open(player, true);
+        return open(player, true, false);
+    }
+
+    /** 낚시꾼 — 어류 판매 · 낚시 용품 구매만 보이는 같은 창(10-24). 못 열면 false. */
+    public static boolean openFishing(ServerPlayer player) {
+        return open(player, true, true);
     }
 
     /** {@code /칭호} — 이름 꾸미기만 쓰는 창. 못 열면 false. */
     public static boolean openNames(ServerPlayer player) {
-        return open(player, false);
+        return open(player, false, false);
     }
 
-    private static boolean open(ServerPlayer player, boolean atShop) {
+    private static boolean open(ServerPlayer player, boolean atShop, boolean fishing) {
 
         if (shop == null || !ServerPlayNetworking.canSend(player, ShopWindowPayload.TYPE)) {
             return false;
@@ -111,7 +120,7 @@ public final class ShopWindow {
         if (player.containerMenu != player.inventoryMenu) {
             player.closeContainer();
         }
-        int session = begin(player, atShop);
+        int session = begin(player, atShop, fishing);
         Sounds.click(player);
         ServerPlayNetworking.send(player, payload(player, session, true));
 
@@ -120,8 +129,12 @@ public final class ShopWindow {
 
     /** 창을 연 것으로 적고 창 번호를 돌려준다. 시험({@code dev/ShopWindowTest})은 신호 없이 여기부터 부른다. */
     public static int begin(ServerPlayer player, boolean atShop) {
+        return begin(player, atShop, false);
+    }
 
-        Session session = new Session(nextId++, atShop, player.level().dimension(), player.position());
+    public static int begin(ServerPlayer player, boolean atShop, boolean fishing) {
+
+        Session session = new Session(nextId++, atShop, fishing, player.level().dimension(), player.position());
         SESSIONS.put(player.getUUID(), session);
 
         return session.id();
@@ -151,9 +164,12 @@ public final class ShopWindow {
         boolean atShop = session.shop() && near(player, session);
 
         boolean valid = switch (action.action()) {
-            case ShopActionPayload.SELL -> atShop && sell(player, action);
-            case ShopActionPayload.BUY -> atShop && buy(player, action);
-            case ShopActionPayload.PROCESS -> atShop && process(player);
+            // 어류는 낚시꾼에서만, 나머지는 상점에서만(10-24)
+            case ShopActionPayload.SELL -> atShop
+                    && ShopCatalog.FISH.contains(BuiltInRegistries.ITEM.getValue(action.item())) == session.fishing()
+                    && sell(player, action);
+            case ShopActionPayload.BUY -> atShop && (session.fishing() ? buyFishing(player, action) : buy(player, action));
+            case ShopActionPayload.PROCESS -> atShop && !session.fishing() && process(player);
             case ShopActionPayload.SET_COLOR, ShopActionPayload.BUY_COLOR,
                  ShopActionPayload.SET_TITLE, ShopActionPayload.BUY_TITLE -> names(player, action);
             default -> false;
@@ -282,6 +298,7 @@ public final class ShopWindow {
 
         Session current = SESSIONS.get(player.getUUID());
         boolean atShop = current != null && current.id() == session && current.shop();
+        boolean fishing = atShop && current.fishing();
 
         NameStyleManager styles = shop.nameStyles();
         NameColor color = styles.color(player);
@@ -292,19 +309,20 @@ public final class ShopWindow {
         List<String> titles = TitleCatalog.ALL.stream()
                 .filter(each -> styles.owns(player, each)).map(Title::id).toList();
 
-        return new ShopWindowPayload(session, open, atShop, shop.coins(player),
-                atShop ? sellEntries(player) : List.of(),
-                atShop ? buyEntries(player) : List.of(),
-                atShop ? shop.countItems(player, ModItems.ENCHANT_STONE) : 0,
+        return new ShopWindowPayload(session, open, atShop, fishing, shop.coins(player),
+                atShop ? sellEntries(player, fishing) : List.of(),
+                atShop ? buyEntries(player, fishing) : List.of(),
+                atShop && !fishing ? shop.countItems(player, ModItems.ENCHANT_STONE) : 0,
                 color == null ? "" : color.id(), title == null ? "" : title.id(), colors, titles,
                 questDays.applyAsInt(player.getUUID()));
     }
 
     /** 판매 품목마다 지금 시세·가진 수·수량 단추별 받을 잎. */
-    private static List<ShopWindowPayload.SellEntry> sellEntries(ServerPlayer player) {
+    private static List<ShopWindowPayload.SellEntry> sellEntries(ServerPlayer player, boolean fishing) {
 
         List<ShopWindowPayload.SellEntry> entries = new ArrayList<>();
-        List<List<Item>> lists = sellLists();
+        // 낚시꾼은 어류 한 칸뿐(창의 책갈피 0)
+        List<List<Item>> lists = fishing ? List.of(ShopCatalog.FISH) : sellLists();
         int[] amounts = ShopWindowPayload.SELL_AMOUNTS;
 
         for (int category = 0; category < lists.size(); category++) {
@@ -344,9 +362,18 @@ public final class ShopWindow {
     }
 
     /** 구매 품목마다 개당 값과 가진 수. 색 블록은 16색 전부 보낸다(창이 종류마다 한 줄로 접는다). */
-    private static List<ShopWindowPayload.BuyEntry> buyEntries(ServerPlayer player) {
+    private static List<ShopWindowPayload.BuyEntry> buyEntries(ServerPlayer player, boolean fishing) {
 
         List<ShopWindowPayload.BuyEntry> entries = new ArrayList<>();
+
+        if (fishing) {
+            for (FishingCatalog.Offer offer : FishingCatalog.offers()) {
+                entries.add(new ShopWindowPayload.BuyEntry(BuiltInRegistries.ITEM.getKey(offer.item()), 0, offer.price(),
+                        shop.held(player, offer.item()), offer.variant()));
+            }
+            return entries;
+        }
+
         List<List<Item>> lists = buyLists();
 
         for (int category = 0; category < lists.size(); category++) {
@@ -354,12 +381,43 @@ public final class ShopWindow {
                 long price = shop.buyPrice(item);
                 if (price > 0) {
                     entries.add(new ShopWindowPayload.BuyEntry(BuiltInRegistries.ITEM.getKey(item), category, price,
-                            shop.held(player, item)));
+                            shop.held(player, item), ""));
                 }
             }
         }
 
         return entries;
+    }
+
+    /** 낚시꾼 물건 — 하나씩. 마법부여 낚싯대는 {@code action.id()} 로 가린다. */
+    private static boolean buyFishing(ServerPlayer player, ShopActionPayload action) {
+
+        Item item = BuiltInRegistries.ITEM.getValue(action.item());
+        FishingCatalog.Offer offer = FishingCatalog.find(item, action.id());
+
+        if (offer == null || action.amount() != 1) {
+            return false;
+        }
+
+        ItemStack stack = FishingCatalog.stack(item, offer.variant(), player.level().registryAccess());
+
+        if (shop.buyStack(player, stack, offer.price()) < 0) {
+            player.sendSystemMessage(GuiItems.text("잎이 부족합니다.", ChatFormatting.RED));
+            Sounds.deny(player);
+            return true;
+        }
+
+        if (offer.price() >= 10_000) {
+            Sounds.bigBuy(player);
+        } else {
+            Sounds.buy(player);
+        }
+
+        player.sendSystemMessage(Component.empty().withStyle(ChatFormatting.GREEN)
+                .append(FishingCatalog.name(item, offer.variant()))
+                .append(Component.literal(" 1개를 구매했습니다. "))
+                .append(Component.literal("-" + offer.price() + " 잎").withStyle(ChatFormatting.YELLOW)));
+        return true;
     }
 
     private static String orEmpty(String text) {

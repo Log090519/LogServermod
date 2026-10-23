@@ -70,8 +70,9 @@ final class ShopWindowTest {
         int session = ShopWindow.begin(bot, true);
         ShopWindowPayload payload = ShopWindow.payload(bot, session, true);
 
-        long sellable = ShopCatalog.SELLABLE.stream().filter(item -> shop.basePrice(item) > 0).count();
-        report.check("판매 목록: 팔 수 있는 것 전부(" + payload.sell().size() + " / " + sellable + "개) · 잎 "
+        long sellable = ShopCatalog.SELLABLE.stream()
+                .filter(item -> shop.basePrice(item) > 0 && !ShopCatalog.FISH.contains(item)).count();
+        report.check("판매 목록: 팔 수 있는 것 전부(어류는 낚시꾼 · " + payload.sell().size() + " / " + sellable + "개) · 잎 "
                 + payload.coins(), payload.sell().size() == sellable && payload.coins() == 1_000 && payload.shop());
 
         Set<Identifier> listed = new HashSet<>();
@@ -251,6 +252,42 @@ final class ShopWindowTest {
         ShopWindow.handle(bot, ShopActionPayload.close(again));
         ShopWindow.handle(bot, ShopActionPayload.sell(again, id(Items.CARROT), 1));
         report.check("지난 창 번호·닫은 뒤의 신호는 무시", count(bot, Items.CARROT) == 4);
+
+        // ---- 낚시꾼(10-24) — 어류 판매 · 낚시 용품 구매만, 어류는 상점 창에선 못 판다 ----
+        Bot fisher = fresh(level, coins, 20_000, spot);
+        fisher.getInventory().add(new ItemStack(Items.COD, 10));
+        int fishShop = ShopWindow.begin(fisher, true, true);
+        ShopWindowPayload fishing = ShopWindow.payload(fisher, fishShop, true);
+        report.check("낚시꾼 창: 판매는 어류 " + fishing.sell().size() + "종뿐 · 구매는 낚시 용품 " + fishing.buy().size() + "개 · 강화석 칸 없음",
+                fishing.fishing() && fishing.sell().size() == 4 && fishing.sell().stream().allMatch(e -> e.category() == 0)
+                        && fishing.buy().size() == kr.servermod.shop.FishingCatalog.offers().size() && fishing.stones() == 0);
+        report.check("상점 창 판매 목록엔 어류가 없음", ShopWindow.payload(fisher, ShopWindow.begin(fisher, true), true).sell().stream()
+                .noneMatch(e -> e.item().equals(id(Items.COD))));
+        int general = ShopWindow.begin(fisher, true);
+        ShopWindow.handle(fisher, ShopActionPayload.sell(general, id(Items.COD), 1));
+        boolean shopRefuses = count(fisher, Items.COD) == 10;
+        fishShop = ShopWindow.begin(fisher, true, true);
+        ShopWindow.handle(fisher, ShopActionPayload.sell(fishShop, id(Items.COD), 1));
+        report.check("어류는 상점 창에선 안 팔리고 낚시꾼 창에선 팔림", shopRefuses && count(fisher, Items.COD) == 9);
+
+        long fisherBefore = coins.getCoins(fisher.getUUID());
+        ShopWindow.handle(fisher, ShopActionPayload.buy(fishShop, id(Items.FISHING_ROD), 1, "lure"));
+        ItemStack rod = ItemStack.EMPTY;
+        for (int i = 0; i < fisher.getInventory().getContainerSize(); i++) {
+            if (fisher.getInventory().getItem(i).is(Items.FISHING_ROD)) {
+                rod = fisher.getInventory().getItem(i);
+            }
+        }
+        boolean lure = rod.getEnchantments().entrySet().stream()
+                .anyMatch(e -> e.getKey().is(net.minecraft.world.item.enchantment.Enchantments.LURE) && e.getIntValue() == 1);
+        report.check("미끼 I 낚싯대 — 마법부여가 붙어 오고 15,000잎", lure && coins.getCoins(fisher.getUUID()) == fisherBefore - 15_000);
+        ShopWindow.handle(fisher, ShopActionPayload.buy(fishShop, id(Items.FISHING_ROD), 1, "luck"));
+        ShopWindow.handle(fisher, ShopActionPayload.buy(fishShop, id(Items.FISHING_ROD), 16, ""));
+        ShopWindow.handle(fisher, ShopActionPayload.buy(fishShop, id(Items.GLASS), 1, ""));
+        report.check("잎이 모자라면(바다의 행운 I) · 여러 개 · 목록 밖은 거절", count(fisher, Items.FISHING_ROD) == 1
+                && count(fisher, Items.GLASS) == 0);
+        ShopWindow.handle(fisher, ShopActionPayload.buy(fishShop, id(Items.FISHING_ROD), 1, ""));
+        report.check("그냥 낚싯대 1,000잎", count(fisher, Items.FISHING_ROD) == 2);
 
         return report.finish("전용 상점 창");
     }

@@ -197,6 +197,12 @@ public class NpcManager {
                     PlotGui.open(player, plots, auctions);
                 }
             }
+            case FISHING -> {
+                if (!ShopWindow.openFishing(player)) {
+                    player.sendSystemMessage(Component.literal("낚시꾼 창은 서버 모드팩으로 접속해야 열 수 있어요.")
+                            .withStyle(ChatFormatting.RED));
+                }
+            }
             case PLOT_TRAVEL -> plotWorld.enter(player);
             case PLOT_WORLD -> {
                 // 부지 관리인(10-12) — 우리 모드가 있으면 직접 그린 새 창
