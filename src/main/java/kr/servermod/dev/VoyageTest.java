@@ -77,6 +77,16 @@ final class VoyageTest {
                         || source.getServer().getPlayerList().getPlayer(stay.getUUID()) == null));
         report.check("지금 없는 여행엔 승선 못 함", voyage.board(fresh(level, coins, 0, home)) == Result.NO_VOYAGE);
 
+        // 밤마다 두 번 — 18:30 ~ 21:00 한 번, 그 3시간 뒤 ~ 새벽 1시 한 번(10-24 사용자, 서버는 저녁 6시 ~ 새벽 2시)
+        long[] plan = voyage.planForTest();
+        java.time.ZonedDateTime first = java.time.Instant.ofEpochMilli(plan[0]).atZone(java.time.ZoneId.of("Asia/Seoul"));
+        java.time.ZonedDateTime second = java.time.Instant.ofEpochMilli(plan[1]).atZone(java.time.ZoneId.of("Asia/Seoul"));
+        int firstMin = first.getHour() * 60 + first.getMinute();
+        int secondMin = second.getHour() * 60 + second.getMinute() + (second.getHour() < 6 ? 1440 : 0);
+        report.check("오늘 밤 " + voyage.tonight() + " — 첫 배 18:30~21:00 · 둘째 배는 3시간 뒤 ~ 새벽 1시",
+                firstMin >= 18 * 60 + 30 && firstMin <= 21 * 60 && plan[1] - plan[0] >= VoyageEvent.GAP_MS
+                        && secondMin <= 25 * 60);
+
         report.check("낚시 2배는 바다 월드에서만", VoyageEvent.inSea(sea) && !VoyageEvent.inSea(level));
         report.check("끝난 뒤 바다 월드에 선장이 안 남음", sea.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(Villager.class),
                 each -> each.entityTags().contains(VoyageEvent.TAG)).isEmpty());

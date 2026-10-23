@@ -61,7 +61,7 @@ public final class VoyageCommand {
 
     private static List<Component> status(VoyageEvent event) {
         if (!event.active()) {
-            return List.of(Component.literal("여행 중 아님 — 3시간마다(0 · 3 · 6 … 21시) 온다").withStyle(ChatFormatting.GRAY));
+            return List.of(Component.literal("여행 중 아님 — 오늘 밤: " + event.tonight()).withStyle(ChatFormatting.GRAY));
         }
         return List.of(Component.literal(event.boardingOpen()
                 ? "승선 받는 중 — 마감까지 " + VoyageEvent.clock(event.boardingSecondsLeft())

@@ -39,6 +39,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -48,11 +50,13 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * 선장 · 바다 낚시 여행(10-24 사용자). 3시간마다(KST 0 · 3 · 6 … 21시) 마을에 선장이 나타나 "바다로 떠날 시간이 왔습니다!".
+ * 선장 · 바다 낚시 여행(10-24 사용자). 서버는 저녁 6시 ~ 새벽 2시 — 밤마다 두 번, 18:30 ~ 21:00 사이 아무 때 한 번과
+ * 그 3시간 뒤 ~ 새벽 1시 사이 아무 때 한 번 마을에 선장이 나타나 "바다로 떠날 시간이 왔습니다!".
  * 나타난 뒤 <b>5분 안에</b> 선장 창에서 "승선"을 누른 사람만 바다 월드({@link #SEA})의 요트로 간다. 요트에서는 낚시가 2배 빠르다
  * ({@code mixin/FishingSpeedMixin}). 승선하고 <b>15분</b>이 지나면 요트 선장 창에서 "하선"할 수 있고, 선장이 온 지 <b>30분</b>이면
  * 여행이 끝나 요트에 남은 사람은 모두 마을 선장 자리로 돌아온다.
@@ -77,7 +81,10 @@ public final class VoyageEvent {
     public static final NpcPosition DEFAULT_YACHT_CAPTAIN = new NpcPosition(0.5, 63.0, 0.5, 0.0F);
     public static final NpcPosition DEFAULT_ARRIVAL = new NpcPosition(0.5, 63.0, 2.5, 180.0F);
 
-    public static final int EVERY_HOURS = 3;
+    /** 첫 배와 둘째 배 사이 — 처음 말한 "3시간에 한 번". */
+    public static final long GAP_MS = 3 * 60 * 60_000L;
+    /** 정한 시각에 서버가 꺼져 있었으면 이만큼 안에 켜질 때만 떠난다. */
+    private static final long LATE_MS = 10 * 60_000L;
     public static final long BOARD_MS = 5 * 60_000L;
     public static final long LEAVE_AFTER_MS = 15 * 60_000L;
     public static final long VOYAGE_MS = 30 * 60_000L;
@@ -85,7 +92,7 @@ public final class VoyageEvent {
     public static final String ARRIVAL_MESSAGE = "바다로 떠날 시간이 왔습니다!";
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
-    private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH");
+    private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
     private static final int CHECK_TICKS = 20;
 
     public enum Result {
@@ -96,8 +103,11 @@ public final class VoyageEvent {
 
     /** 선장이 온 시각. 여행 중이 아니면 null. */
     private Long startedAt;
-    /** 마지막으로 연 정시("2026-10-24T15") — 같은 정시에 두 번 열지 않는다. */
-    private String openedHour;
+    /** 오늘 밤(저녁 날짜의 epoch day) · 정한 두 시각 · 이미 떠난 배 수. */
+    private long planNight = Long.MIN_VALUE;
+    private final long[] plan = new long[2];
+    private int sailed;
+    private final Random random = new Random();
     /** 승선한 사람과 그 시각. */
     private final Map<UUID, Long> boarded = new HashMap<>();
     /** 지금 열린 청크에 있는 선장들. */
@@ -198,12 +208,15 @@ public final class VoyageEvent {
         if (startedAt != null && now >= startedAt + VOYAGE_MS) {
             end();
         } else if (startedAt == null) {
-            ZonedDateTime kst = ZonedDateTime.now(KST);
-            String hour = HOUR.format(kst);
-            // 정시를 놓쳐도(그때 서버가 꺼져 있었다) 5분 안에 켜지면 연다
-            if (kst.getHour() % EVERY_HOURS == 0 && kst.getMinute() < 5 && !hour.equals(openedHour)) {
-                openedHour = hour;
-                start();
+            planTonight();
+            // 정한 시각을 놓쳤으면(그때 서버가 꺼져 있었다) 10분 안에 켜질 때만 연다
+            for (int i = 0; i < 2; i++) {
+                if (sailed <= i && now >= plan[i] && now < plan[i] + LATE_MS) {
+                    sailed = i + 1;
+                    savePlan();
+                    start();
+                    break;
+                }
             }
         }
 
@@ -222,6 +235,63 @@ public final class VoyageEvent {
                 player.sendSystemMessage(Component.literal("여행이 끝나 마을로 돌아왔습니다.").withStyle(ChatFormatting.AQUA));
             }
         }
+    }
+
+    // =========================
+    // 오늘 밤 일정
+    // =========================
+
+    /**
+     * 오늘 밤 두 시각을 정한다(이미 정했으면 그대로). 밤은 저녁 6시에 시작해 새벽 2시에 끝나서, 새벽(6시 전)은 전날 밤으로 친다.
+     * 정한 시각 · 몇 번 떠났는지는 {@code config/log_servermod-places.json} 에 적어 둬서 서버를 다시 켜도 다시 뽑지 않는다.
+     */
+    private void planTonight() {
+
+        ZonedDateTime kst = ZonedDateTime.now(KST);
+        LocalDate night = kst.getHour() < 6 ? kst.toLocalDate().minusDays(1) : kst.toLocalDate();
+        long key = night.toEpochDay();
+
+        if (key == planNight) {
+            return;
+        }
+
+        if (key == (long) PlaceConfig.number("voyage_night", -1)) {
+            planNight = key;
+            plan[0] = (long) PlaceConfig.number("voyage_first", 0);
+            plan[1] = (long) PlaceConfig.number("voyage_second", 0);
+            sailed = (int) PlaceConfig.number("voyage_sailed", 0);
+            return;
+        }
+
+        ZonedDateTime evening = night.atStartOfDay(KST);
+        long firstFrom = evening.plusHours(18).plusMinutes(30).toInstant().toEpochMilli();
+        long firstTo = evening.plusHours(21).toInstant().toEpochMilli();
+        long lastTo = evening.plusDays(1).plusHours(1).toInstant().toEpochMilli();
+
+        planNight = key;
+        plan[0] = randomMinute(firstFrom, firstTo);
+        plan[1] = randomMinute(plan[0] + GAP_MS, lastTo);
+        sailed = 0;
+        savePlan();
+    }
+
+    private long randomMinute(long from, long to) {
+        long minutes = Math.max(0, (to - from) / 60_000L);
+        return from + random.nextLong(minutes + 1) * 60_000L;
+    }
+
+    private void savePlan() {
+        PlaceConfig.setNumber("voyage_night", planNight);
+        PlaceConfig.setNumber("voyage_first", plan[0]);
+        PlaceConfig.setNumber("voyage_second", plan[1]);
+        PlaceConfig.setNumber("voyage_sailed", sailed);
+    }
+
+    /** 오늘 밤 두 시각("19:42 · 23:15") — 관리자 정보용. */
+    public String tonight() {
+        planTonight();
+        return CLOCK.format(Instant.ofEpochMilli(plan[0]).atZone(KST)) + " · "
+                + CLOCK.format(Instant.ofEpochMilli(plan[1]).atZone(KST)) + " (떠난 배 " + sailed + " / 2)";
     }
 
     // =========================
@@ -411,6 +481,12 @@ public final class VoyageEvent {
     public List<Villager> captainsForTest() {
         captains.removeIf(Entity::isRemoved);
         return List.copyOf(captains);
+    }
+
+    /** 시험용 — 오늘 밤 두 시각(epoch millis). */
+    public long[] planForTest() {
+        planTonight();
+        return plan.clone();
     }
 
     /** 시험용 — 선장이 온 시각 · 승선 시각을 앞당긴다. */
