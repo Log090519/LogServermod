@@ -451,6 +451,8 @@ public class ServerMod implements ModInitializer {
             RankingBoard.register(dispatcher, leafBoard, seasonBoards);
             TraderEventCommand.register(dispatcher, traderEvent);
             VoyageCommand.register(dispatcher, voyage);
+            // 관리자 /home — 월드 스폰으로 바로(10-24)
+            HomeCommand.register(dispatcher);
             ChristmasTreeCommand.register(dispatcher, christmasTree);
             PvpCommand.register(dispatcher, pvp);
             LobbyProtection.registerCommand(dispatcher);

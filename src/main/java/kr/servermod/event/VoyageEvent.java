@@ -118,8 +118,10 @@ public final class VoyageEvent {
     private int spawned;
 
     public final Spot captain = new Spot("captain", DEFAULT_CAPTAIN, false);
-    public final Spot yachtCaptain = new Spot("yacht_captain", DEFAULT_YACHT_CAPTAIN, true);
-    public final Spot arrival = new Spot("yacht_arrival", DEFAULT_ARRIVAL, true);
+    public final Spot yachtCaptain = new Spot("yacht_captain", DEFAULT_YACHT_CAPTAIN, true,
+            new NpcPosition(0.5, 63.0, 0.5, 0.0F));
+    public final Spot arrival = new Spot("yacht_arrival", DEFAULT_ARRIVAL, true,
+            new NpcPosition(0.5, 63.0, 2.5, 180.0F), new NpcPosition(1.5, 63.0, 5.5, -164.0F));
 
     /** 이 월드가 바다 월드인지 — 낚시 2배(믹스인)가 본다. */
     public static boolean inSea(Level level) {
@@ -544,17 +546,30 @@ public final class VoyageEvent {
         private final String key;
         private final NpcPosition fallback;
         private final boolean sea;
+        /** 예전 판의 기본 자리 — 설정에 이게 남아 있으면(원래대로 · 설치 전) 지금 기본 자리로 바꿔 쓴다. */
+        private final List<NpcPosition> oldDefaults;
         private NpcPosition at;
 
-        Spot(String key, NpcPosition fallback, boolean sea) {
+        Spot(String key, NpcPosition fallback, boolean sea, NpcPosition... oldDefaults) {
             this.key = key;
             this.fallback = fallback;
             this.sea = sea;
+            this.oldDefaults = List.of(oldDefaults);
             this.at = fallback;
         }
 
         void load() {
             at = PlaceConfig.get(key, fallback);
+            // 0.9.19 의 도착 방향(-164)처럼 예전 기본값이 설정에 남아 있으면 지금 기본값으로(10-24 사용자 "패치로 때워")
+            if (oldDefaults.stream().anyMatch(old -> same(old, at))) {
+                at = fallback;
+                PlaceConfig.set(key, fallback);
+            }
+        }
+
+        private static boolean same(NpcPosition a, NpcPosition b) {
+            return Math.abs(a.x() - b.x()) < 0.01 && Math.abs(a.y() - b.y()) < 0.01 && Math.abs(a.z() - b.z()) < 0.01
+                    && Math.abs(a.yaw() - b.yaw()) < 0.01;
         }
 
         @Override
