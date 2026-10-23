@@ -24,6 +24,7 @@ import kr.servermod.quest.QuestWindowPayload;
 import kr.servermod.reinforce.ReinforceWindowPayload;
 import kr.servermod.plot.PlotWindowPayload;
 import kr.servermod.event.ChristmasTree;
+import kr.servermod.mixin.AbstractContainerScreenAccessor;
 import kr.servermod.mixin.ItemDisplayAccessor;
 import kr.servermod.npc.NpcPosition;
 import kr.servermod.pass.SnowmanWand;
@@ -187,6 +188,8 @@ final class DevPreview {
             guiSteps();
         } else if (MODE.equals("hotbar")) {
             hotbarSteps();
+        } else if (MODE.equals("inventory")) {
+            inventorySteps();
         } else if (MODE.equals("invmock")) {
             // 인벤토리 새 창 시안 A(가로) · B(위아래) — 10-23
             STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
@@ -240,6 +243,12 @@ final class DevPreview {
             return;
         } else if (MODE.equals("tutoriallive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::tutorialLive);
+            return;
+        } else if (MODE.equals("cosmeticA")) {
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::cosmeticA);
+            return;
+        } else if (MODE.equals("cosmeticB")) {
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::cosmeticB);
             return;
         } else if (MODE.equals("wildfly")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::wildFly);
@@ -740,6 +749,134 @@ final class DevPreview {
     // =========================
     // 겨울 창 꾸미기
     // =========================
+
+    /**
+     * 인벤토리 새 창 · 장식품 칸(10-23) — 진짜 인벤토리 화면을 연다(혼자 하는 월드의 내장 서버에도 장식품 칸이 있다).
+     * 네더라이트 갑옷을 입히고 머리 장식품 칸에 왕관을 넣은 뒤: 새 창(GUI 3 · 4) → 레시피북(3 은 나란히, 4 는 좁은 화면) →
+     * 3인칭 정면(왕관이 투구 대신) → 눈 단추를 진짜로 눌러 투구 보이기 → 창작 인벤토리 가방 탭(장식품 칸이 안 겹치는지).
+     * 확인은 로그 {@code [inventory]}.
+     */
+    private static void inventorySteps() {
+
+        int[] scale = {0};
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            scale[0] = minecraft.options.guiScale().get();
+            CoinsHud.preview(1_191_691);
+            onServer(minecraft, player -> {
+                command(player, "gamemode survival " + player.getName().getString());
+                player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
+                player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
+                player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
+                player.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.NETHERITE_BOOTS));
+                player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(ModItems.ENCHANT_STONE, 3));
+                Item[] hotbar = {Items.DIAMOND_SWORD, Items.DIAMOND_PICKAXE, Items.DIAMOND_AXE, ModItems.REINFORCE_HAMMER,
+                        Items.COOKED_BEEF, Items.AIR, ModItems.RETURN_SCROLL, Items.AIR, Items.FISHING_ROD};
+                for (int i = 0; i < hotbar.length; i++) {
+                    player.getInventory().setItem(i, new ItemStack(hotbar[i], hotbar[i] == Items.COOKED_BEEF ? 32 : 1));
+                }
+                Item[] bag = {Items.OAK_LOG, Items.WHEAT, Items.CARROT, Items.AIR, Items.COBBLESTONE, Items.TORCH, Items.AIR,
+                        Items.AIR, Items.BREAD, Items.GLASS, ModItems.SANTA_HAT, Items.IRON_INGOT};
+                for (int i = 0; i < bag.length; i++) {
+                    player.getInventory().setItem(9 + i, new ItemStack(bag[i], bag[i] == ModItems.SANTA_HAT || bag[i] == Items.AIR ? 1 : 32));
+                }
+                player.inventoryMenu.slots.get(kr.servermod.cosmetic.CosmeticSlots.FIRST_MENU_SLOT).set(new ItemStack(ModItems.CROWN));
+            });
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+
+        // GUI 3 · 4 — 새 창, 그리고 레시피북
+        for (int gui : new int[]{3, 4}) {
+            STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "inv_gui" + gui + ".png", minecraft -> {
+                minecraft.options.guiScale().set(gui);
+                minecraft.resizeGui();
+                minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
+                hover(new int[]{-1, -1});
+                Screen screen = minecraft.gui.screen();
+                AbstractContainerScreenAccessor panel = (AbstractContainerScreenAccessor) screen;
+                ServerMod.LOGGER.info("[inventory] GUI {} — 화면 {}×{} · 창 왼쪽 위 {},{} · 칸 {}개 · 장식품 칸 보임 {}", gui,
+                        screen.width, screen.height, panel.servermod$getLeftPos(), panel.servermod$getTopPos(),
+                        minecraft.player.inventoryMenu.slots.size(),
+                        minecraft.player.inventoryMenu.slots.get(kr.servermod.cosmetic.CosmeticSlots.FIRST_MENU_SLOT).isActive());
+            }));
+            STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "inv_gui" + gui + "_book.png", minecraft -> {
+                Screen screen = minecraft.gui.screen();
+                for (var widget : Screens.getWidgets(screen)) {
+                    if (widget instanceof ImageButton book && widget.getX() < ((AbstractContainerScreenAccessor) screen).servermod$getLeftPos() + 100) {
+                        pressAt(screen, new int[]{book.getX() + 5, book.getY() + 5});
+                        break;
+                    }
+                }
+            }));
+            STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+                Screen screen = minecraft.gui.screen();
+                ServerMod.LOGGER.info("[inventory] GUI {} 레시피북 연 뒤 창 왼쪽 {}", gui,
+                        ((AbstractContainerScreenAccessor) screen).servermod$getLeftPos());
+                // 레시피북은 다음 장면에도 열린 채 기억된다 — 닫아 둔다
+                for (var widget : Screens.getWidgets(screen)) {
+                    if (widget instanceof ImageButton book && widget.getX() < ((AbstractContainerScreenAccessor) screen).servermod$getLeftPos() + 100) {
+                        pressAt(screen, new int[]{book.getX() + 5, book.getY() + 5});
+                        break;
+                    }
+                }
+                minecraft.gui.setScreen(null);
+            }));
+        }
+
+        // 왕관이 투구 대신 → 눈 단추를 진짜로 눌러 투구 보이기
+        STEPS.add(new Step(40, CameraType.THIRD_PERSON_FRONT, 0, "inv_cosmetic_crown.png", minecraft -> {
+            minecraft.options.guiScale().set(scale[0]);
+            minecraft.resizeGui();
+            ServerMod.LOGGER.info("[inventory] {} 머리 장식품 칸 왕관 · 장식품 보이기",
+                    kr.servermod.cosmetic.CosmeticSlots.data(minecraft.player).showsCosmetic(kr.servermod.cosmetic.CosmeticSlots.Part.HEAD)
+                            ? "PASS" : "FAIL");
+        }));
+        STEPS.add(new Step(20, CameraType.THIRD_PERSON_FRONT, 0, null, minecraft -> {
+            minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
+        }));
+        STEPS.add(new Step(20, CameraType.THIRD_PERSON_FRONT, 0, "inv_eye_hover.png", minecraft -> {
+            for (var widget : Screens.getWidgets(minecraft.gui.screen())) {
+                if (widget instanceof InventoryLayout.EyeButton eye && eye.part() == kr.servermod.cosmetic.CosmeticSlots.Part.HEAD) {
+                    hover(eye.previewCenter());
+                    pressAt(minecraft.gui.screen(), eye.previewCenter());
+                }
+            }
+        }));
+        STEPS.add(new Step(40, CameraType.THIRD_PERSON_FRONT, 0, "inv_cosmetic_helmet.png", minecraft -> {
+            hover(new int[]{-1, -1});
+            minecraft.gui.setScreen(null);
+            ServerMod.LOGGER.info("[inventory] {} 눈 단추를 누르면 투구 보이기",
+                    kr.servermod.cosmetic.CosmeticSlots.data(minecraft.player).armorShown(kr.servermod.cosmetic.CosmeticSlots.Part.HEAD)
+                            ? "PASS" : "FAIL");
+        }));
+
+        // 창작 인벤토리 가방 탭 — 장식품 칸이 핫바 줄에 겹치면 안 된다
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft,
+                player -> command(player, "gamemode creative " + player.getName().getString()))));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "inv_creative.png", minecraft -> {
+            CreativeModeInventoryScreen creative = new CreativeModeInventoryScreen(minecraft.player,
+                    minecraft.player.connection.enabledFeatures(), false);
+            minecraft.gui.setScreen(creative);
+            try {
+                var select = CreativeModeInventoryScreen.class.getDeclaredMethod("selectTab", net.minecraft.world.item.CreativeModeTab.class);
+                select.setAccessible(true);
+                select.invoke(creative, BuiltInRegistries.CREATIVE_MODE_TAB.getValueOrThrow(net.minecraft.world.item.CreativeModeTabs.INVENTORY));
+            } catch (ReflectiveOperationException e) {
+                ServerMod.LOGGER.info("[inventory] FAIL 창작 가방 탭을 못 엶 — {}", e.toString());
+            }
+            int hidden = 0;
+            for (var slot : creative.getMenu().slots) {
+                if (slot.container instanceof kr.servermod.cosmetic.CosmeticSlots.ClientContainer && slot.x < -1000) {
+                    hidden++;
+                }
+            }
+            ServerMod.LOGGER.info("[inventory] {} 창작 가방 탭에서 장식품 칸 {}개가 화면 밖", hidden == 4 ? "PASS" : "FAIL", hidden);
+        }));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            minecraft.gui.setScreen(null);
+            CoinsHud.preview(-1);
+        }));
+    }
 
     /**
      * 핫바 겨울 꾸미기 켬/끔(10-23) — 켠 핫바 → 키(시험에서만 H 로 잠깐 묶음)를 눌러 끈 핫바 → 다시 켬. 키 이름 · 분류 이름이 번역되는지,
@@ -2517,6 +2654,167 @@ final class DevPreview {
             default -> {
             }
         }
+    }
+
+    // =========================
+    // 장식품 칸 진짜 접속 두 명(10-23)
+    // =========================
+
+    /** 인벤토리 새 창에서 메뉴 칸 하나의 가운데(화면 좌표). */
+    private static int[] slotCenter(Screen screen, int menuSlot) {
+        AbstractContainerScreenAccessor panel = (AbstractContainerScreenAccessor) screen;
+        var slot = Minecraft.getInstance().player.inventoryMenu.slots.get(menuSlot);
+        return new int[]{panel.servermod$getLeftPos() + slot.x + 8, panel.servermod$getTopPos() + slot.y + 8};
+    }
+
+    /**
+     * A — 서버({@code selftest cosmeticduo})가 투구를 씌우고 가방 9번에 왕관을 주면: 인벤토리를 열어 왕관을 눌러 들고 머리 장식품
+     * 칸을 눌러 넣는다 → 서버가 저장해 돌려보내는지 → 8초 뒤(B 가 보는 동안) 눈 단추를 진짜로 눌러 "투구 보이기" → 끝.
+     * 결과는 로그 {@code [cosmeticA]}.
+     */
+    private static void cosmeticA(Minecraft minecraft) {
+
+        if (minecraft.player == null) {
+            return;
+        }
+
+        minecraft.gui.toastManager().clear();
+        liveTicks++;
+        var player = minecraft.player;
+        Screen screen = minecraft.gui.screen();
+        var head = kr.servermod.cosmetic.CosmeticSlots.Part.HEAD;
+
+        switch (livePhase) {
+            case 0 -> {
+                if (player.getInventory().getItem(9).is(ModItems.CROWN) && player.getItemBySlot(EquipmentSlot.HEAD).is(Items.NETHERITE_HELMET)) {
+                    minecraft.gui.setScreen(new InventoryScreen(player));
+                    nextLive();
+                } else if (liveTicks > 20 * 180) {
+                    cosmeticLog("cosmeticA", false, "3분 안에 서버가 왕관 · 투구를 안 줌");
+                    minecraft.stop();
+                }
+            }
+            case 1 -> {
+                if (liveTicks == 20 && screen instanceof InventoryScreen inventory) {
+                    shot(minecraft, "cosmetic_a_before.png");
+                    pressAt(inventory, slotCenter(inventory, 9));
+                    pressAt(inventory, slotCenter(inventory, kr.servermod.cosmetic.CosmeticSlots.FIRST_MENU_SLOT));
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                var data = kr.servermod.cosmetic.CosmeticSlots.data(player);
+                if (data.item(head).is(ModItems.CROWN) && player.getInventory().getItem(9).isEmpty()) {
+                    cosmeticLog("cosmeticA", true, "가방의 왕관을 눌러 들고 머리 장식품 칸을 누름 → 서버가 저장하고 돌려보냄(" + liveTicks + "틱)");
+                    shot(minecraft, "cosmetic_a_inventory.png");
+                    minecraft.gui.setScreen(null);
+                    nextLive();
+                } else if (liveTicks > 100) {
+                    cosmeticLog("cosmeticA", false, "5초 안에 장식품 칸에 안 들어감 — 가방 9번 " + player.getInventory().getItem(9)
+                            + " · 장식품 칸 " + data.item(head) + " · 손 " + player.inventoryMenu.getCarried());
+                    minecraft.stop();
+                }
+            }
+            case 3 -> {
+                if (liveTicks == 20 * 8) {
+                    minecraft.gui.setScreen(new InventoryScreen(player));
+                    nextLive();
+                }
+            }
+            case 4 -> {
+                if (liveTicks == 20 && screen instanceof InventoryScreen inventory) {
+                    for (var widget : Screens.getWidgets(inventory)) {
+                        if (widget instanceof InventoryLayout.EyeButton eye && eye.part() == head) {
+                            pressAt(inventory, eye.previewCenter());
+                        }
+                    }
+                    nextLive();
+                }
+            }
+            case 5 -> {
+                if (kr.servermod.cosmetic.CosmeticSlots.data(player).armorShown(head)) {
+                    cosmeticLog("cosmeticA", true, "눈 단추를 누르니 서버가 \"투구 보이기\"로 바꿔 돌려보냄(" + liveTicks + "틱)");
+                    shot(minecraft, "cosmetic_a_eye.png");
+                    minecraft.gui.setScreen(null);
+                    nextLive();
+                } else if (liveTicks > 100) {
+                    cosmeticLog("cosmeticA", false, "5초 안에 눈 단추가 안 먹음");
+                    minecraft.stop();
+                }
+            }
+            case 6 -> {
+                if (liveTicks == 20 * 10) {
+                    ServerMod.LOGGER.info("[cosmeticA] 끝");
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    /**
+     * B — A 를 마주 보고 선다. A 의 머리 장식품 칸 왕관이 내 화면에도 보이는지(첨부가 주변에 전해지고, A 를 그릴 때 투구 대신
+     * 머리 위 아이템으로 바뀌는지 — 그리기 상태까지 본다) → A 가 눈 단추를 누르면 내 화면에서도 투구로 돌아오는지.
+     */
+    private static void cosmeticB(Minecraft minecraft) {
+
+        if (minecraft.player == null || minecraft.level == null) {
+            return;
+        }
+
+        minecraft.gui.toastManager().clear();
+        liveTicks++;
+        var player = minecraft.player;
+        var other = minecraft.level.players().stream().filter(each -> each != player).findFirst().orElse(null);
+        var head = kr.servermod.cosmetic.CosmeticSlots.Part.HEAD;
+
+        switch (livePhase) {
+            case 0 -> {
+                if (other != null && kr.servermod.cosmetic.CosmeticSlots.data(other).showsCosmetic(head)
+                        && kr.servermod.cosmetic.CosmeticSlots.data(other).item(head).is(ModItems.CROWN)) {
+                    var state = minecraft.getEntityRenderDispatcher().getRenderer(other).createRenderState(other, 1f);
+                    boolean drawn = state instanceof net.minecraft.client.renderer.entity.state.HumanoidRenderState humanoid
+                            && humanoid.headEquipment.isEmpty() && !humanoid.headItem.isEmpty();
+                    cosmeticLog("cosmeticB", drawn, "A(" + other.getName().getString() + ")의 왕관이 내 화면에도 — 투구 대신 머리 위 아이템으로 그림");
+                    nextLive();
+                } else if (liveTicks > 20 * 180) {
+                    cosmeticLog("cosmeticB", false, "3분 안에 A 의 왕관이 안 보임");
+                    minecraft.stop();
+                }
+            }
+            case 1 -> {
+                if (liveTicks == 30) {
+                    shot(minecraft, "cosmetic_b_sees_crown.png");
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                if (other != null && kr.servermod.cosmetic.CosmeticSlots.data(other).armorShown(head)) {
+                    var state = minecraft.getEntityRenderDispatcher().getRenderer(other).createRenderState(other, 1f);
+                    boolean drawn = state instanceof net.minecraft.client.renderer.entity.state.HumanoidRenderState humanoid
+                            && humanoid.headEquipment.is(Items.NETHERITE_HELMET);
+                    cosmeticLog("cosmeticB", drawn, "A 가 눈 단추를 누르니 내 화면에서도 투구로");
+                    nextLive();
+                } else if (liveTicks > 20 * 90) {
+                    cosmeticLog("cosmeticB", false, "90초 안에 A 의 눈 단추가 안 전해짐");
+                    minecraft.stop();
+                }
+            }
+            case 3 -> {
+                if (liveTicks == 30) {
+                    shot(minecraft, "cosmetic_b_sees_helmet.png");
+                    ServerMod.LOGGER.info("[cosmeticB] 끝");
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void cosmeticLog(String tag, boolean ok, String text) {
+        ServerMod.LOGGER.info("[{}] {} {}", tag, ok ? "PASS" : "FAIL", text);
     }
 
     // =========================

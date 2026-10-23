@@ -165,4 +165,30 @@ final class CosmeticSlotTest {
 
         return report.finish("장식품 칸");
     }
+
+    /**
+     * /selftest cosmeticduo — 진짜 클라이언트 둘 시험({@code client/DevPreview} cosmeticA · cosmeticB). 접속한 순서대로 A · B 를
+     * 스폰 근처에 3칸 떨어져 마주 보게 세우고, 둘 다 네더라이트 투구를 씌우고 가방 첫 칸(9번)에 왕관을 준다. 장식품 칸은 비우고
+     * 눈 단추는 처음(장식품 보이기)으로.
+     */
+    static int openDuo(CommandSourceStack source) {
+
+        Report report = new Report(source);
+        var players = source.getServer().getPlayerList().getPlayers();
+        ServerLevel level = source.getServer().overworld();
+        var spawn = level.getRespawnData().pos();
+        int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, spawn.getX(), spawn.getZ());
+
+        for (int i = 0; i < players.size(); i++) {
+            var player = players.get(i);
+            player.setAttached(CosmeticSlots.DATA, CosmeticSlots.Data.EMPTY);
+            player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
+            player.getInventory().setItem(9, new ItemStack(ModItems.CROWN));
+            // A 는 남쪽(+Z)을, B 는 북쪽을 본다
+            player.teleportTo(level, spawn.getX() + 0.5, y, spawn.getZ() + 0.5 + i * 3, java.util.Set.of(), i == 0 ? 0 : 180, 0, true);
+        }
+
+        report.check("진짜 클라이언트 " + players.size() + "명 — 투구 · 가방 9번 왕관 · 장식품 칸 비움 · 마주 보게", players.size() == 2);
+        return report.finish("장식품 칸 둘");
+    }
 }
