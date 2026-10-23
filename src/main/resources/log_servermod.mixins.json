@@ -8,6 +8,7 @@
     "BlockPlaceQuestMixin",
     "DisplayAccessor",
     "DispenserStayInPlotMixin",
+    "FarmlandTrampleMixin",
     "FireworkNoDamageMixin",
     "FluidSpreadMixin",
     "InteractionAccessor",

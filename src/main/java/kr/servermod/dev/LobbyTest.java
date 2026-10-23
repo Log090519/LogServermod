@@ -72,6 +72,14 @@ final class LobbyTest {
 
         Bot bot = fresh(level, coins, 0, in.above(2));
 
+        // ---- 밭 밟기(10-24) — 로비 밭은 흙으로 안 바뀌고, 둑 밖(야생)은 바닐라대로 ----
+        for (BlockPos farm : List.of(in.below(), out.below())) {
+            set(level, placed, farm, Blocks.FARMLAND);
+            Blocks.FARMLAND.fallOn(level, Blocks.FARMLAND.defaultBlockState(), farm, bot, 3.0);
+        }
+        report.check("밭 밟기: 로비 밭은 그대로 · 둑 밖 밭은 흙으로(바닐라)",
+                level.getBlockState(in.below()).is(Blocks.FARMLAND) && level.getBlockState(out.below()).is(Blocks.DIRT));
+
         // ---- 부수기 ----
         set(level, placed, in, Blocks.STONE);
         set(level, placed, out, Blocks.STONE);

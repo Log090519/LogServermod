@@ -162,6 +162,26 @@ public final class LobbyProtection {
                 && (plots == null || !plots.isPlotArea(pos.getX(), pos.getZ()));
     }
 
+    /**
+     * 밭을 밟아도 흙으로 안 바뀌는 자리(mixin/FarmlandTrampleMixin) — 로비는 누구도, 본 월드 부지와 부지 월드 칸은 주인만 밟아 바꾼다
+     * (몹도 못 바꾼다). 그 밖(야생)은 바닐라 그대로.
+     */
+    public static boolean noTrample(Level level, BlockPos pos, net.minecraft.world.entity.Entity entity) {
+        if (protects(level, pos)) {
+            return true;
+        }
+        java.util.UUID owner;
+        if (level.dimension() == Level.OVERWORLD && plots != null && plots.isPlotArea(pos.getX(), pos.getZ())) {
+            Plot plot = plots.getPlotAt(pos.getX(), pos.getZ());
+            owner = plot == null ? null : plot.getOwner();
+        } else if (level.dimension() == kr.servermod.plotworld.PlotWorld.KEY) {
+            owner = kr.servermod.plotworld.PlotWorld.ownerAt(pos);
+        } else {
+            return false;
+        }
+        return !(entity instanceof Player player && player.getUUID().equals(owner));
+    }
+
     public static boolean isOn() {
         return on && west.length > 0;
     }
