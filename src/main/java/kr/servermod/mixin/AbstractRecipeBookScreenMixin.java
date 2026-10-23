@@ -1,5 +1,6 @@
 package kr.servermod.mixin;
 
+import kr.servermod.client.InventoryBookCover;
 import kr.servermod.client.InventoryLayout;
 import kr.servermod.client.InventoryRecipeBook;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -24,11 +25,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * 넓힌다. 바닐라는 화면 폭 379 아래면 레시피북만 보이게 하는데(인벤토리 176 + 레시피북 147 + 여백), 새 창은 그보다 넓다.
  */
 @Mixin(AbstractRecipeBookScreen.class)
-public abstract class AbstractRecipeBookScreenMixin<T extends RecipeBookMenu> extends AbstractContainerScreen<T> {
+public abstract class AbstractRecipeBookScreenMixin<T extends RecipeBookMenu> extends AbstractContainerScreen<T>
+        implements InventoryBookCover {
 
     @Shadow
     @Final
     private RecipeBookComponent<?> recipeBookComponent;
+
+    @Shadow
+    private boolean widthTooNarrow;
 
     private AbstractRecipeBookScreenMixin(T menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -43,6 +48,11 @@ public abstract class AbstractRecipeBookScreenMixin<T extends RecipeBookMenu> ex
     private void servermod$tellPanelWidth(CallbackInfo info) {
         ((InventoryRecipeBook) recipeBookComponent)
                 .servermod$setPanelWidth(servermod$newInventory() ? this.imageWidth : 0);
+    }
+
+    @Override
+    public boolean servermod$bookCovers() {
+        return widthTooNarrow && recipeBookComponent.isVisible();
     }
 
     @ModifyConstant(method = "init", constant = @Constant(intValue = 379))

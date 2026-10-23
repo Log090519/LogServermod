@@ -790,6 +790,8 @@ final class DevPreview {
             STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "inv_gui" + gui + ".png", minecraft -> {
                 minecraft.options.guiScale().set(gui);
                 minecraft.resizeGui();
+                // 레시피북은 월드마다 열림 상태가 기억된다 — 늘 닫힌 채로 시작해 단추로 연다
+                minecraft.player.getRecipeBook().setOpen(net.minecraft.world.inventory.RecipeBookType.CRAFTING, false);
                 minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
                 hover(new int[]{-1, -1});
                 Screen screen = minecraft.gui.screen();
@@ -832,6 +834,7 @@ final class DevPreview {
                             ? "PASS" : "FAIL");
         }));
         STEPS.add(new Step(20, CameraType.THIRD_PERSON_FRONT, 0, null, minecraft -> {
+            minecraft.player.getRecipeBook().setOpen(net.minecraft.world.inventory.RecipeBookType.CRAFTING, false);
             minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
         }));
         STEPS.add(new Step(20, CameraType.THIRD_PERSON_FRONT, 0, "inv_eye_hover.png", minecraft -> {
@@ -2660,6 +2663,16 @@ final class DevPreview {
     // 장식품 칸 진짜 접속 두 명(10-23)
     // =========================
 
+    /**
+     * 칸 하나를 누르고 뗀다 — 아이템을 든 채 칸을 누르면 바닐라는 "끌어서 나눠 놓기"를 시작하고 뗄 때 놓는다. 그래서 칸은 누르기만
+     * 하면 안 놓인다(10-23 장식품 칸 두 명 시험이 처음에 여기서 멈췄다).
+     */
+    private static void clickSlot(Screen screen, int[] point) {
+        MouseButtonEvent event = new MouseButtonEvent(point[0], point[1], new MouseButtonInfo(0, 0));
+        screen.mouseClicked(event, false);
+        screen.mouseReleased(event);
+    }
+
     /** 인벤토리 새 창에서 메뉴 칸 하나의 가운데(화면 좌표). */
     private static int[] slotCenter(Screen screen, int menuSlot) {
         AbstractContainerScreenAccessor panel = (AbstractContainerScreenAccessor) screen;
@@ -2697,8 +2710,8 @@ final class DevPreview {
             case 1 -> {
                 if (liveTicks == 20 && screen instanceof InventoryScreen inventory) {
                     shot(minecraft, "cosmetic_a_before.png");
-                    pressAt(inventory, slotCenter(inventory, 9));
-                    pressAt(inventory, slotCenter(inventory, kr.servermod.cosmetic.CosmeticSlots.FIRST_MENU_SLOT));
+                    clickSlot(inventory, slotCenter(inventory, 9));
+                    clickSlot(inventory, slotCenter(inventory, kr.servermod.cosmetic.CosmeticSlots.FIRST_MENU_SLOT));
                     nextLive();
                 }
             }
@@ -2706,8 +2719,7 @@ final class DevPreview {
                 var data = kr.servermod.cosmetic.CosmeticSlots.data(player);
                 if (data.item(head).is(ModItems.CROWN) && player.getInventory().getItem(9).isEmpty()) {
                     cosmeticLog("cosmeticA", true, "가방의 왕관을 눌러 들고 머리 장식품 칸을 누름 → 서버가 저장하고 돌려보냄(" + liveTicks + "틱)");
-                    shot(minecraft, "cosmetic_a_inventory.png");
-                    minecraft.gui.setScreen(null);
+                    // 사진은 1초 뒤 — 바로 찍으면 돌려받기 전 화면(아직 투구)이 찍힌다
                     nextLive();
                 } else if (liveTicks > 100) {
                     cosmeticLog("cosmeticA", false, "5초 안에 장식품 칸에 안 들어감 — 가방 9번 " + player.getInventory().getItem(9)
@@ -2716,7 +2728,10 @@ final class DevPreview {
                 }
             }
             case 3 -> {
-                if (liveTicks == 20 * 8) {
+                if (liveTicks == 20) {
+                    shot(minecraft, "cosmetic_a_inventory.png");
+                    minecraft.gui.setScreen(null);
+                } else if (liveTicks == 20 * 8) {
                     minecraft.gui.setScreen(new InventoryScreen(player));
                     nextLive();
                 }

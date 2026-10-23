@@ -3,6 +3,7 @@ package kr.servermod.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import kr.servermod.client.InventoryBookCover;
 import kr.servermod.client.InventoryLayout;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenPosition;
@@ -55,7 +56,10 @@ public abstract class InventoryScreenLayoutMixin extends AbstractRecipeBookScree
     private void servermod$panels(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier texture, int x, int y, float u, float v,
                                   int width, int height, int textureWidth, int textureHeight, Operation<Void> original) {
         if (InventoryLayout.enabled()) {
-            InventoryLayout.drawBackground(graphics, this.font, this.leftPos, this.topPos, this.menu);
+            // 좁은 화면에서 레시피북이 덮으면 아무것도 안 그린다(InventoryBookCover)
+            if (!((InventoryBookCover) (Object) this).servermod$bookCovers()) {
+                InventoryLayout.drawBackground(graphics, this.font, this.leftPos, this.topPos, this.menu);
+            }
         } else {
             original.call(graphics, pipeline, texture, x, y, u, v, width, height, textureWidth, textureHeight);
         }
@@ -67,6 +71,9 @@ public abstract class InventoryScreenLayoutMixin extends AbstractRecipeBookScree
     private void servermod$character(GuiGraphicsExtractor graphics, int x0, int y0, int x1, int y1, int size, float yOffset,
                                      float mouseX, float mouseY, LivingEntity entity, Operation<Void> original) {
         if (InventoryLayout.enabled()) {
+            if (((InventoryBookCover) (Object) this).servermod$bookCovers()) {
+                return;
+            }
             original.call(graphics, this.leftPos + InventoryLayout.CHARACTER_X0, this.topPos + InventoryLayout.CHARACTER_Y0,
                     this.leftPos + InventoryLayout.CHARACTER_X1, this.topPos + InventoryLayout.CHARACTER_Y1,
                     InventoryLayout.CHARACTER_SIZE, yOffset, mouseX, mouseY, entity);
