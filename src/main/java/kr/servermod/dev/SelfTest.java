@@ -393,6 +393,9 @@ public final class SelfTest {
                 .then(Commands.literal("cosmeticduo")
                         .executes(ctx -> guarded(ctx.getSource(), "장식품 칸 둘(진짜 접속)",
                                 () -> CosmeticSlotTest.openDuo(ctx.getSource()))))
+                .then(Commands.literal("auctiondiscord")
+                        .executes(ctx -> guarded(ctx.getSource(), "경매 디스코드 알림",
+                                () -> AuctionDiscordTest.run(ctx.getSource()))))
                 .then(Commands.literal("lobby")
                         .executes(ctx -> guarded(ctx.getSource(), "로비 보호",
                                 () -> LobbyTest.run(ctx.getSource(), m.coins()))))

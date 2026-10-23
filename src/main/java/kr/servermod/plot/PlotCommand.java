@@ -62,7 +62,9 @@ public final class PlotCommand {
                                                                                 IntegerArgumentType.getInteger(ctx, "hour"))))))))
                                 .then(Commands.literal("deny")
                                         .then(Commands.argument("plot", IntegerArgumentType.integer(1, 32))
-                                                .executes(ctx -> deny(ctx, auctions)))))
+                                                .executes(ctx -> deny(ctx, auctions))))
+                                .then(Commands.literal("testnotice")
+                                        .executes(ctx -> testNotice(ctx.getSource()))))
         );
     }
 
@@ -191,6 +193,21 @@ public final class PlotCommand {
         ctx.getSource().sendSuccess(() -> Component
                 .literal(plotId + "번 부지의 경매 신청을 거절했습니다. (등록비 전액 환불)")
                 .withStyle(ChatFormatting.GREEN), true);
+
+        return 1;
+    }
+
+    /** 디스코드 경매 알림 시험 글 — 웹훅 주소 · 역할을 넣은 뒤 확인용. */
+    private static int testNotice(CommandSourceStack source) {
+
+        if (!AuctionDiscord.test()) {
+            source.sendFailure(GuiItems.text("디스코드 웹훅 주소가 비어 있거나 이상합니다 — config/log_servermod-discord.json 의 webhook_url",
+                    ChatFormatting.RED));
+            return 0;
+        }
+
+        source.sendSuccess(() -> Component.literal("디스코드로 시험 글을 보냈습니다. 채널에 왔는지 확인하세요(실패하면 서버 로그에 남습니다).")
+                .withStyle(ChatFormatting.GREEN), false);
 
         return 1;
     }

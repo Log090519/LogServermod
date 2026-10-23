@@ -15,16 +15,18 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
  * 부지 경매. 레거시 PlotAuctionManager 를 그대로 옮겼고 경제 규칙은 손대지 않았다.
  *
  * 흐름: 등록 신청(등록비 차감) → 관리자 승인(시작가 지정, 예약 가능) → 입찰
- * → 마지막 입찰 후 3분 무입찰이면 낙찰 / 30분간 입찰이 없으면 유찰.
+ * → 마지막 입찰 후 5분 무입찰이면 낙찰 / 3시간 동안 입찰이 없으면 유찰.
  */
 public class PlotAuctionManager {
 
@@ -85,6 +87,9 @@ public class PlotAuctionManager {
     private MinecraftServer server;
     private int tickCounter;
 
+    /** 디스코드 "곧 시작"을 보낸 예약(부지@시각) — 메모리에만 둔다. 서버를 다시 켜면 그 사이 한 번 더 갈 수 있다. */
+    private final Set<String> discordNoticed = new HashSet<>();
+
     public PlotAuctionManager(Database database, CoinManager coinManager, PlotManager plotManager) {
         this.database = database;
         this.coinManager = coinManager;
@@ -94,6 +99,7 @@ public class PlotAuctionManager {
     public void onServerStarted(MinecraftServer server) {
         this.server = server;
         createTables();
+        AuctionDiscord.init();
     }
 
     // =========================
@@ -426,6 +432,12 @@ public class PlotAuctionManager {
 
         save(auction);
 
+        if (auction.state == AuctionState.ACTIVE) {
+            AuctionDiscord.started(plotId, startingPrice);
+        } else {
+            discordSoon(auction, now);
+        }
+
         notify(auction.sellerUuid, auction.state == AuctionState.ACTIVE
                 ? plotId + "번 부지 경매가 승인되어 시작되었습니다. (시작가 " + startingPrice + " 잎)"
                 : plotId + "번 부지 경매가 승인되었습니다. 예약된 시각에 시작됩니다.", ChatFormatting.GREEN);
@@ -581,6 +593,8 @@ public class PlotAuctionManager {
 
                 notify(auction.sellerUuid, auction.plotId + "번 부지 경매가 시작되었습니다.",
                         ChatFormatting.GREEN);
+            } else if (auction.startTime != null) {
+                discordSoon(auction, now);
             }
         }
 
@@ -598,6 +612,15 @@ public class PlotAuctionManager {
             if (auction.lastBidAt != null && now - auction.lastBidAt >= BID_SETTLE_TIMEOUT_MS) {
                 resolve(auction);
             }
+        }
+    }
+
+    /** 디스코드 "곧 시작" — 예약 시각 {@code notice_minutes} 분 전에 한 번({@link AuctionDiscord}). */
+    private void discordSoon(PlotAuction auction, long now) {
+        String key = auction.plotId + "@" + auction.startTime;
+        if (!discordNoticed.contains(key) && auction.startTime - now <= AuctionDiscord.noticeMinutes() * 60_000L) {
+            discordNoticed.add(key);
+            AuctionDiscord.soon(auction.plotId, auction.startingPrice == null ? 0 : auction.startingPrice, auction.startTime);
         }
     }
 
