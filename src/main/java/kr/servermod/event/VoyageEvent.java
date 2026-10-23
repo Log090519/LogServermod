@@ -82,8 +82,8 @@ public final class VoyageEvent {
     public static final NpcPosition DEFAULT_CAPTAIN = new NpcPosition(-228.5, 51.0, 224.5, -104.5F);
     /** 요트 선장 — 사용자 지정(10-24 "3.5 63 -1.5 [12.5 0.0]"). */
     public static final NpcPosition DEFAULT_YACHT_CAPTAIN = new NpcPosition(3.5, 63.0, -1.5, 12.5F);
-    /** 승선하면 서는 자리 — 사용자 지정(10-24 "1.5 63 5.5", 방향은 안 줘서 요트 선장을 보게). */
-    public static final NpcPosition DEFAULT_ARRIVAL = new NpcPosition(1.5, 63.0, 5.5, -164.0F);
+    /** 승선하면 서는 자리 — 사용자 지정(10-24 "1.5 63 5.5 [-180.0 0.0]"). */
+    public static final NpcPosition DEFAULT_ARRIVAL = new NpcPosition(1.5, 63.0, 5.5, -180.0F);
 
     /** 첫 배와 둘째 배 사이 — 처음 말한 "3시간에 한 번". */
     public static final long GAP_MS = 3 * 60 * 60_000L;
