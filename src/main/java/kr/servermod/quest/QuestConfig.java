@@ -1,5 +1,6 @@
 package kr.servermod.quest;
 
+import kr.servermod.StartupLog;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -106,7 +107,7 @@ public final class QuestConfig {
                 return QuestCatalog.defaults();
             }
 
-            ServerMod.LOGGER.info("퀘스트 {}개를 불러왔습니다: {}", quests.size(), path);
+            StartupLog.add("퀘스트", quests.size() + "개 (" + path + ")");
             return quests;
 
         } catch (IOException | RuntimeException e) {

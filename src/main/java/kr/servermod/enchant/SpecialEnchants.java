@@ -1,5 +1,6 @@
 package kr.servermod.enchant;
 
+import kr.servermod.StartupLog;
 import kr.servermod.ServerMod;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -56,7 +57,7 @@ public final class SpecialEnchants {
         }
 
         if (missing == 0) {
-            ServerMod.LOGGER.info("특별 인챈트 {}종을 확인했습니다.", enchants.holders.size());
+            StartupLog.add("특별 인챈트", enchants.holders.size() + "종");
         }
 
         return enchants;

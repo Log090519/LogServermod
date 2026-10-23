@@ -1,5 +1,6 @@
 package kr.servermod.shop;
 
+import kr.servermod.StartupLog;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
@@ -104,7 +105,7 @@ public final class ShopConfig {
             // 묶인 품목은 설정에서 따로 적혀 있어도 한 칸으로 센다
             ShopCatalog.normalizeQuotas(quota);
 
-            ServerMod.LOGGER.info("상점 설정을 읽었습니다: {}", path);
+            StartupLog.add("상점 설정", String.valueOf(path));
 
             // 예전 버전이 만든 파일에는 새로 생긴 칸이 없다. 그대로 두면 운영자가
             // 그런 설정이 있는 줄도 모르므로, 빠진 섹션이 있으면 채워서 다시 쓴다.

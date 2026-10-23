@@ -1,5 +1,6 @@
 package kr.servermod.plot;
 
+import kr.servermod.StartupLog;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -54,7 +55,10 @@ public final class AuctionDiscord {
 
     /** 서버가 켜질 때 — 설정 파일이 없으면 빈 값으로 만들어 둔다(사용자가 찾아 넣을 수 있게). */
     static void init() {
-        settings();
+        Settings settings = settings();
+        StartupLog.add("경매 디스코드 알림", settings.url().isEmpty() ? "꺼짐(웹훅 주소 없음)"
+                : "켜짐 · " + (settings.roleId().isEmpty() ? "멘션 없음" : "역할 멘션") + " · 예약 경매는 "
+                + settings.noticeMinutes() + "분 전");
     }
 
     /** 예약 시각 몇 분 전에 "곧 시작"을 보낼지. */

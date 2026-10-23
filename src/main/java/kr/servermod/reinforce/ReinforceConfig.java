@@ -1,5 +1,6 @@
 package kr.servermod.reinforce;
 
+import kr.servermod.StartupLog;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -177,7 +178,7 @@ public final class ReinforceConfig {
                 ServerMod.LOGGER.info("추가 강화 설정에 빠진 섹션을 채워 넣었습니다: {}", path);
             }
 
-            ServerMod.LOGGER.info("추가 강화 설정을 읽었습니다: 인챈트 {}종, 단계 {}개", maxLevels.size(), steps.size());
+            StartupLog.add("추가 강화", "인챈트 " + maxLevels.size() + "종 · 단계 " + steps.size() + "개");
 
         } catch (IOException | RuntimeException e) {
             // 설정이 깨져 있어도 서버는 떠야 하므로 기본값으로 계속 진행한다

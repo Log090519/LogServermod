@@ -1,5 +1,6 @@
 package kr.servermod.enchant;
 
+import kr.servermod.StartupLog;
 import kr.servermod.ServerMod;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.minecraft.ChatFormatting;
@@ -273,9 +274,8 @@ public final class ModItems {
 
         registerCreativeTab();
 
-        ServerMod.LOGGER.info("아이템을 등록했습니다: 강화석 3종, 바람개비 {}종, 머리 코스메틱 {}종, "
-                + "지팡이 2종, 시즌패스 손에 드는 것 3종·머리 장식 4종, 발자국 부적, 강화 망치, 귀환 주문서, 경험치 병.",
-                PINWHEELS.size(), 3 + ANIMAL_EARS.size());
+        StartupLog.add("아이템", "강화석 3 · 바람개비 " + PINWHEELS.size() + " · 머리 코스메틱 " + (3 + ANIMAL_EARS.size())
+                + " · 지팡이 2 · 시즌패스(손 3 · 머리 4) · 발자국 부적 · 강화 망치 · 귀환 주문서 · 경험치 병");
     }
 
     /**

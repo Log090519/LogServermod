@@ -1,5 +1,6 @@
 package kr.servermod.database;
 
+import kr.servermod.StartupLog;
 import kr.servermod.ServerMod;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -40,7 +41,7 @@ public class Database {
             return false;
         }
 
-        ServerMod.LOGGER.info("SQLite 데이터베이스에 연결되었습니다: {}", databaseFile);
+        StartupLog.add("데이터베이스", String.valueOf(databaseFile));
         return true;
     }
 

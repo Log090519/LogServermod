@@ -139,7 +139,6 @@ public class ServerMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        LOGGER.info("ServerMod 초기화 시작");
 
         // 아이템·인챈트 등록은 클라이언트에서도 해야 한다.
         // 서버와 레지스트리가 다르면 접속 자체가 거부된다(알 수 없는 레지스트리 항목).
@@ -206,7 +205,8 @@ public class ServerMod implements ModInitializer {
         // 자기 싱글플레이 월드를 열 때 내장 서버가 뜨면서 부지 경계 블록을 깔아버린다
         // (-80~-44, 118~190 / y=69). 남의 월드를 망가뜨리는 짓이라 반드시 막아야 한다.
         if (FabricLoader.getInstance().getEnvironmentType() != EnvType.SERVER) {
-            LOGGER.info("클라이언트 환경 - 아이템·인챈트만 등록하고 서버 기능은 켜지 않습니다.");
+            StartupLog.add("환경", "클라이언트 — 아이템 · 인챈트만 등록, 서버 기능은 끔");
+            StartupLog.flush("모드 준비", false);
             return;
         }
 
@@ -266,6 +266,7 @@ public class ServerMod implements ModInitializer {
             pvp.setAnchor(() -> npcManager.position(NpcType.PVP));
             pvp.onServerStarted(server);
             welcomeTutorial.onServerStarted();
+            StartupLog.flush("서버 준비 완료", false);
         });
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
@@ -444,7 +445,7 @@ public class ServerMod implements ModInitializer {
             }
         });
 
-        LOGGER.info("ServerMod 초기화 완료");
+        StartupLog.flush("모드 준비", true);
     }
 
     /** 이 사람 클라이언트에 지금 잎을 보낸다. 우리 모드가 없는 클라이언트(받을 수 없음)면 건너뛴다. */

@@ -1,5 +1,6 @@
 package kr.servermod.plot;
 
+import kr.servermod.StartupLog;
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.database.Database;
@@ -194,7 +195,7 @@ public class PlotManager {
             }
         }
 
-        ServerMod.LOGGER.info("부지 {}개를 등록했습니다.", plots.size());
+        StartupLog.add("부지", plots.size() + "개");
     }
 
     // =========================

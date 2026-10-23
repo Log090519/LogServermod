@@ -1,5 +1,6 @@
 package kr.servermod.plotworld;
 
+import kr.servermod.StartupLog;
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.database.Database;
@@ -521,6 +522,6 @@ public class PlotWorldManager {
             ServerMod.LOGGER.error("부지 월드 주인 목록을 읽지 못했습니다.", e);
         }
 
-        ServerMod.LOGGER.info("부지 월드: 팔린 칸 {}개를 불러왔습니다.", owners.size());
+        StartupLog.add("부지 월드", "팔린 칸 " + owners.size() + "개");
     }
 }

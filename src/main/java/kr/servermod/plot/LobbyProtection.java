@@ -1,5 +1,6 @@
 package kr.servermod.plot;
 
+import kr.servermod.StartupLog;
 import com.mojang.brigadier.CommandDispatcher;
 import kr.servermod.ServerMod;
 import kr.servermod.gui.GuiItems;
@@ -140,7 +141,7 @@ public final class LobbyProtection {
             east[row[0] - zMin] = row[2];
         }
 
-        ServerMod.LOGGER.info("로비 보호 구역: z {}~{} ({}줄)", zMin, zMax, rows.size());
+        StartupLog.add("로비 보호", "z " + zMin + "~" + zMax + " (" + rows.size() + "줄)");
     }
 
     /** 둑 안쪽(부지 구역 포함 — 모양만 본다). */
