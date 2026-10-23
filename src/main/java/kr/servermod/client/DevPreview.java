@@ -781,6 +781,10 @@ final class DevPreview {
                     player.getInventory().setItem(9 + i, new ItemStack(bag[i], bag[i] == ModItems.SANTA_HAT || bag[i] == Items.AIR ? 1 : 32));
                 }
                 player.inventoryMenu.slots.get(kr.servermod.cosmetic.CosmeticSlots.FIRST_MENU_SLOT).set(new ItemStack(ModItems.CROWN));
+                // 눈 단추 상태는 월드에 남는다 — 지난 시험이 누른 채 끝났으면 되돌려 장식품이 보이게 시작
+                if (!kr.servermod.cosmetic.CosmeticSlots.data(player).showsCosmetic(kr.servermod.cosmetic.CosmeticSlots.Part.HEAD)) {
+                    kr.servermod.cosmetic.CosmeticSlots.toggle(player, kr.servermod.cosmetic.CosmeticSlots.Part.HEAD);
+                }
             });
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
