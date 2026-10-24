@@ -3,7 +3,9 @@ package kr.servermod.client;
 import kr.servermod.name.Title;
 import kr.servermod.name.TitleCatalog;
 import kr.servermod.pvp.PvpManager;
+import kr.servermod.pvp.PvpSkins;
 import kr.servermod.pvp.PvpWindow;
+import kr.servermod.pvp.TrophyBlock;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -11,6 +13,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -210,6 +213,89 @@ public final class PvpScreen extends Screen {
 
     private int[] buyButton(int index) {
         return new int[]{left + W - PAD - 64, bodyY() + 22 + index * 30 + 7, 58, 14};
+    }
+
+    // ---- 상점 탭 — 칭호 · 무기 겉모습 · 트로피(10-24) ----
+
+    private static final int PAGE_TITLES = 0;
+    private static final int PAGE_SKINS = 1;
+    private static final int PAGE_TROPHIES = 2;
+    private static final String[] PAGES = {"칭호", "무기 겉모습", "트로피"};
+    private static final String[] PAGE_NOTES = {"상점 이름 꾸미기에서 달아요", "성능은 그대로예요", "부지에 놓는 장식이에요"};
+    /** 고른 갈래 — 창을 다시 열어도 남는다. */
+    private static int shopPage = PAGE_TITLES;
+
+    private int[] pageButton(int index) {
+        return new int[]{left + PAD + index * 66, bodyY(), 62, 13};
+    }
+
+    private static final int CARD_W = 78;
+    private static final int CARD_H = 48;
+
+    /** 겉모습 카드 — 열은 겉모습 순서, 줄은 검(위) · 활(아래). */
+    private int[] skinCard(int index) {
+        return new int[]{left + PAD + (index / 2) * (CARD_W + 4), bodyY() + 18 + (index % 2) * (CARD_H + 4), CARD_W, CARD_H};
+    }
+
+    /** 카드 단추 — 안 샀으면 구매 하나, 샀으면 0 입히기 · 1 결투. */
+    private int[] skinButton(int index, int which) {
+        int[] c = skinCard(index);
+        int y = c[1] + c[3] - 16;
+        if (!owned(index)) {
+            return new int[]{c[0] + 4, y, c[2] - 8, 13};
+        }
+        return which == 0 ? new int[]{c[0] + 4, y, 36, 13} : new int[]{c[0] + 42, y, c[2] - 46, 13};
+    }
+
+    private int[] stripButton() {
+        return new int[]{left + W - PAD - 64, bodyY() + 18 + 2 * (CARD_H + 4), 64, 13};
+    }
+
+    private static final int TROPHY_W = 106;
+
+    private int[] trophyCard(int tier) {
+        return new int[]{left + PAD + tier * (TROPHY_W + 4), bodyY() + 20, TROPHY_W, 84};
+    }
+
+    private int[] trophyButton(int tier) {
+        int[] c = trophyCard(tier);
+        return new int[]{c[0] + 8, c[1] + c[3] - 18, c[2] - 16, 14};
+    }
+
+    private boolean owned(int index) {
+        return (state.skinsOwned() & (1 << index)) != 0;
+    }
+
+    private boolean kitOn(int index) {
+        return (PvpSkins.bow(index) ? state.kitBow() : state.kitSword()) == index;
+    }
+
+    private boolean heldFits(int index) {
+        return state.heldKind() == (PvpSkins.bow(index) ? 2 : 1);
+    }
+
+    private static ItemStack skinIcon(int index) {
+        boolean bow = PvpSkins.bow(index);
+        ItemStack stack = new ItemStack(bow ? Items.BOW : Items.DIAMOND_SWORD);
+        stack.set(DataComponents.ITEM_MODEL, PvpSkins.skin(index).model(bow));
+        return stack;
+    }
+
+    /** "눈송이가" · "불꽃이" — 받침이 있으면 이, 없으면 가. */
+    private static String subject(String word) {
+        char last = word.charAt(word.length() - 1);
+        boolean batchim = last >= 0xAC00 && last <= 0xD7A3 && (last - 0xAC00) % 28 != 0;
+        return word + (batchim ? "이" : "가");
+    }
+
+    /** 겉모습마다 효과 이름 — 툴팁. */
+    private static String effectName(int index) {
+        return switch (PvpSkins.skin(index)) {
+            case FROST -> "눈송이";
+            case CHERRY -> "벚꽃잎";
+            case LAVA -> "불꽃";
+            case BONE -> "뼈 부스러기";
+        };
     }
 
     // =========================
@@ -467,8 +553,86 @@ public final class PvpScreen extends Screen {
 
     private void drawShop(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 
+        for (int i = 0; i < PAGES.length; i++) {
+            int[] b = pageButton(i);
+            boolean current = shopPage == i;
+            box(g, b[0], b[1], b[2], b[3], 2, current ? C_BUTTON : inside(mouseX, mouseY, b[0], b[1], b[2], b[3])
+                    ? C_TAB_HOVER : C_TAB, current ? C_BUTTON_EDGE : C_CARD_EDGE);
+            centered(g, font, PAGES[i], b[0] + b[2] / 2, b[1] + 3, current ? C_WHITE : C_TEXT);
+        }
+        int noteX = pageButton(PAGES.length - 1)[0] + 68;
+        g.text(font, fit(font, PAGE_NOTES[shopPage], left + W - PAD - noteX), noteX, bodyY() + 3, C_SUB, false);
+
+        switch (shopPage) {
+            case PAGE_SKINS -> drawSkins(g, mouseX, mouseY);
+            case PAGE_TROPHIES -> drawTrophies(g, mouseX, mouseY);
+            default -> drawTitles(g, mouseX, mouseY);
+        }
+    }
+
+    private void drawSkins(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+
+        for (int index = 0; index < PvpSkins.COUNT; index++) {
+
+            int[] c = skinCard(index);
+            boolean hover = inside(mouseX, mouseY, c[0], c[1], c[2], c[3]);
+            box(g, c[0], c[1], c[2], c[3], 3, hover ? C_CARD_HOVER : C_CARD, kitOn(index) ? C_BUTTON : C_CARD_EDGE);
+            g.item(skinIcon(index), c[0] + 4, c[1] + 4);
+            g.text(font, PvpWindow.skinName(index), c[0] + 23, c[1] + 5, C_TEXT, false);
+
+            boolean has = owned(index);
+            boolean enough = state.coins() >= PvpSkins.PRICE;
+            g.text(font, has ? "가짐" : PvpSkins.PRICE + " 코인", c[0] + 23, c[1] + 16, has ? C_GOOD : enough ? C_OK : C_BAD, false);
+
+            int[] first = skinButton(index, 0);
+            if (!has) {
+                drawButton(g, font, first[0], first[1], first[2], first[3], "구매", enough ? BUTTON_ON : BUTTON_OFF,
+                        inside(mouseX, mouseY, first[0], first[1], first[2], first[3]));
+                continue;
+            }
+            drawButton(g, font, first[0], first[1], first[2], first[3], "입히기", heldFits(index) ? BUTTON_ON : BUTTON_OFF,
+                    inside(mouseX, mouseY, first[0], first[1], first[2], first[3]));
+            int[] second = skinButton(index, 1);
+            drawButton(g, font, second[0], second[1], second[2], second[3], "결투", kitOn(index) ? BUTTON_USED : BUTTON_ON,
+                    inside(mouseX, mouseY, second[0], second[1], second[2], second[3]));
+        }
+
+        // 손에 든 것 · 벗기기
+        int[] strip = stripButton();
+        String held = switch (state.heldKind()) {
+            case 1 -> "검";
+            case 2 -> "활";
+            default -> "무기 없음";
+        };
+        if (state.heldKind() != 0) {
+            held += state.heldSkin() >= 0 ? " — " + kr.servermod.cosmetic.WeaponSkin.values()[state.heldSkin()].displayName()
+                    + " 겉모습" : " — 바닐라 모습";
+        }
+        g.text(font, fit(font, "손에 든 것: " + held, strip[0] - left - PAD - 8), left + PAD + 2, strip[1] + 3, C_SUB, false);
+        drawButton(g, font, strip[0], strip[1], strip[2], strip[3], "벗기기", state.heldSkin() >= 0 ? BUTTON_ON : BUTTON_OFF,
+                inside(mouseX, mouseY, strip[0], strip[1], strip[2], strip[3]));
+    }
+
+    private void drawTrophies(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+
+        TrophyBlock.Tier[] tiers = TrophyBlock.Tier.values();
+        for (int tier = 0; tier < tiers.length; tier++) {
+            int[] c = trophyCard(tier);
+            boolean hover = inside(mouseX, mouseY, c[0], c[1], c[2], c[3]);
+            box(g, c[0], c[1], c[2], c[3], 3, hover ? C_CARD_HOVER : C_CARD, C_CARD_EDGE);
+            drawBig(g, new ItemStack(tiers[tier].item()), c[0] + (c[2] - 32) / 2, c[1] + 6);
+            centered(g, font, tiers[tier].displayName(), c[0] + c[2] / 2, c[1] + 42, C_TEXT);
+            boolean enough = state.coins() >= tiers[tier].price();
+            centered(g, font, tiers[tier].price() + " 코인", c[0] + c[2] / 2, c[1] + 53, enough ? C_OK : C_BAD);
+            int[] b = trophyButton(tier);
+            drawButton(g, font, b[0], b[1], b[2], b[3], "구매", enough ? BUTTON_ON : BUTTON_OFF,
+                    inside(mouseX, mouseY, b[0], b[1], b[2], b[3]));
+        }
+    }
+
+    private void drawTitles(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+
         int y = bodyY();
-        g.text(font, "PVP 코인으로 대결장 칭호를 사요 — 상점 이름 꾸미기에서 바꿔 달아요", left + PAD + 2, y + 3, C_SUB, false);
         String name = minecraft.player == null ? "나" : minecraft.player.getName().getString();
 
         for (int i = 0; i < state.shop().size(); i++) {
@@ -549,7 +713,53 @@ public final class PvpScreen extends Screen {
             }
         }
 
-        if (tab == TAB_SHOP) {
+        if (tab == TAB_SHOP && shopPage == PAGE_SKINS) {
+            for (int index = 0; index < PvpSkins.COUNT; index++) {
+                int[] first = skinButton(index, 0);
+                if (owned(index) && !heldFits(index) && inside(mouseX, mouseY, first[0], first[1], first[2], first[3])) {
+                    g.setTooltipForNextFrame(font, Component.literal(PvpSkins.bow(index) ? "활을 손에 들고 눌러요"
+                            : "검을 손에 들고 눌러요").withStyle(ChatFormatting.RED), mouseX, mouseY);
+                    return;
+                }
+                int[] c = skinCard(index);
+                if (inside(mouseX, mouseY, c[0], c[1], c[2], c[3])) {
+                    boolean bow = PvpSkins.bow(index);
+                    List<Component> lines = new ArrayList<>(List.of(
+                            Component.literal(PvpWindow.skinName(index) + " 겉모습").withStyle(ChatFormatting.YELLOW),
+                            gray(bow ? "활에 입혀요" : "검이면 다 입혀요(나무 ~ 네더라이트)"),
+                            gray("성능은 그대로 · 남에게 줘도 겉모습이 따라가요"),
+                            gray(bow ? "맞히면 " + subject(effectName(index)) + " 터지고 화살에 꼬리가 남아요"
+                                    : "때리면 " + subject(effectName(index)) + " 터져요"),
+                            gray("한 번 사면 몇 번이고 입혔다 벗겼다 해요")));
+                    if (owned(index)) {
+                        lines.add(gray(kitOn(index) ? "같은 장비 결투에 이 겉모습을 써요(다시 누르면 안 써요)"
+                                : "[결투]를 누르면 같은 장비 결투에 이 겉모습을 써요"));
+                    }
+                    g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+                    return;
+                }
+            }
+        }
+
+        if (tab == TAB_SHOP && shopPage == PAGE_TROPHIES) {
+            TrophyBlock.Tier[] tiers = TrophyBlock.Tier.values();
+            for (int tier = 0; tier < tiers.length; tier++) {
+                int[] c = trophyCard(tier);
+                if (inside(mouseX, mouseY, c[0], c[1], c[2], c[3])) {
+                    List<Component> lines = new ArrayList<>(List.of(Component.literal(tiers[tier].displayName())
+                                    .withStyle(ChatFormatting.YELLOW), gray("부지에 놓는 장식이에요"), gray("놓는 사람을 보고 서요"),
+                            gray("여러 개 살 수 있어요")));
+                    if (state.coins() < tiers[tier].price()) {
+                        lines.add(Component.literal("PVP 코인이 " + (tiers[tier].price() - state.coins()) + " 모자라요")
+                                .withStyle(ChatFormatting.RED));
+                    }
+                    g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+                    return;
+                }
+            }
+        }
+
+        if (tab == TAB_SHOP && shopPage == PAGE_TITLES) {
             for (int i = 0; i < state.shop().size(); i++) {
                 PvpWindow.Offer offer = state.shop().get(i);
                 int[] b = buyButton(i);
@@ -690,13 +900,61 @@ public final class PvpScreen extends Screen {
                 }
             }
             default -> {
-                for (int i = 0; i < state.shop().size(); i++) {
-                    PvpWindow.Offer offer = state.shop().get(i);
-                    int[] b = buyButton(i);
-                    if (inside(mx, my, b[0], b[1], b[2], b[3]) && !offer.owned() && state.coins() >= offer.price()) {
-                        send(new PvpWindow.Action(session, PvpWindow.Action.BUY, "", i));
+                for (int i = 0; i < PAGES.length; i++) {
+                    int[] b = pageButton(i);
+                    if (inside(mx, my, b[0], b[1], b[2], b[3])) {
+                        if (shopPage != i) {
+                            shopPage = i;
+                            click();
+                        }
+                        return true;
+                    }
+                }
+                if (shopPage == PAGE_SKINS) {
+                    for (int index = 0; index < PvpSkins.COUNT; index++) {
+                        int[] first = skinButton(index, 0);
+                        if (inside(mx, my, first[0], first[1], first[2], first[3])) {
+                            if (!owned(index) && state.coins() >= PvpSkins.PRICE) {
+                                send(new PvpWindow.Action(session, PvpWindow.Action.BUY_SKIN, "", index));
+                                click();
+                            } else if (owned(index) && heldFits(index)) {
+                                send(new PvpWindow.Action(session, PvpWindow.Action.APPLY_SKIN, "", index));
+                                click();
+                            }
+                            return true;
+                        }
+                        int[] second = skinButton(index, 1);
+                        if (owned(index) && inside(mx, my, second[0], second[1], second[2], second[3])) {
+                            send(new PvpWindow.Action(session, PvpWindow.Action.KIT_SKIN, "", index));
+                            click();
+                            return true;
+                        }
+                    }
+                    int[] strip = stripButton();
+                    if (inside(mx, my, strip[0], strip[1], strip[2], strip[3]) && state.heldSkin() >= 0) {
+                        send(new PvpWindow.Action(session, PvpWindow.Action.STRIP_SKIN, "", 0));
                         click();
                         return true;
+                    }
+                } else if (shopPage == PAGE_TROPHIES) {
+                    TrophyBlock.Tier[] tiers = TrophyBlock.Tier.values();
+                    for (int tier = 0; tier < tiers.length; tier++) {
+                        int[] b = trophyButton(tier);
+                        if (inside(mx, my, b[0], b[1], b[2], b[3]) && state.coins() >= tiers[tier].price()) {
+                            send(new PvpWindow.Action(session, PvpWindow.Action.BUY_TROPHY, "", tier));
+                            click();
+                            return true;
+                        }
+                    }
+                } else {
+                    for (int i = 0; i < state.shop().size(); i++) {
+                        PvpWindow.Offer offer = state.shop().get(i);
+                        int[] b = buyButton(i);
+                        if (inside(mx, my, b[0], b[1], b[2], b[3]) && !offer.owned() && state.coins() >= offer.price()) {
+                            send(new PvpWindow.Action(session, PvpWindow.Action.BUY, "", i));
+                            click();
+                            return true;
+                        }
                     }
                 }
             }
@@ -784,6 +1042,21 @@ public final class PvpScreen extends Screen {
 
     int[] previewMode(int index) {
         return middle(modeButton(index));
+    }
+
+    /** 상점 갈래(0 칭호 · 1 무기 겉모습 · 2 트로피). */
+    int[] previewPage(int index) {
+        return middle(pageButton(index));
+    }
+
+    int[] previewSkinCard(int index) {
+        int[] c = skinCard(index);
+        return new int[]{c[0] + 30, c[1] + 10};
+    }
+
+    int[] previewTrophyCard(int tier) {
+        int[] c = trophyCard(tier);
+        return new int[]{c[0] + c[2] / 2, c[1] + 20};
     }
 
     /** 이름이 {@code name} 인 줄의 단추(0 오른쪽 · 1 수락). 없으면 창 밖. */

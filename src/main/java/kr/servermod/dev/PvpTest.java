@@ -9,6 +9,10 @@ import kr.servermod.dev.SelfTest.Report;
 import kr.servermod.name.NameStyleManager;
 import kr.servermod.name.Title;
 import kr.servermod.name.TitleCatalog;
+import kr.servermod.cosmetic.WeaponSkin;
+import kr.servermod.pvp.PvpSkins;
+import kr.servermod.pvp.TrophyBlock;
+import net.minecraft.world.InteractionHand;
 import kr.servermod.pvp.FfaRooms;
 import kr.servermod.pvp.PvpArena;
 import kr.servermod.pvp.PvpManager;
@@ -441,6 +445,8 @@ final class PvpTest {
                     plots != null && plots.getBlockState(new BlockPos(720, PvpArena.FLOOR_Y, 0)).is(Blocks.GRASS_BLOCK)
                             && plots.getBlockState(new BlockPos(720 + PvpArena.FFA_R + 1, PvpArena.FLOOR_Y + 3, 0)).isAir());
 
+            skins(report, pvp, level, bots);
+
             // ---- 사람끼리 규칙 — 믹스인 ----
             stand(a, out);
             stand(b, out);
@@ -472,6 +478,94 @@ final class PvpTest {
     private static int status(Bot viewer, int session, String name) {
         return PvpWindow.payload(viewer, session, false, "", true).players().stream()
                 .filter(entry -> entry.name().equals(name)).mapToInt(PvpWindow.Entry::status).findFirst().orElse(-1);
+    }
+
+    /**
+     * 상점의 무기 겉모습 · 트로피(10-24): 사기(코인 빠짐 · 두 번은 안 됨 · 처음 산 건 결투에 바로) · 손에 든 무기에 입히기(맞는 종류만) ·
+     * 벗기면 원래 아이템과 똑같음 · 결투에 쓰기 켜고 끄기 · 결투 지급 장비에 입혀짐 · 창 값 · 트로피 사기 · 부수면 그대로 나옴.
+     */
+    private static void skins(Report report, PvpManager pvp, ServerLevel level, List<Bot> bots) {
+
+        PvpSkins skins = pvp.skins();
+        Bot buyer = bot(level, bots);
+        UUID id = buyer.getUUID();
+        skins.resetForTest(id);
+        pvp.addCoins(id, buyer.getName().getString(), 1000);
+        int frostSword = PvpSkins.index(WeaponSkin.FROST, false);
+        int lavaBow = PvpSkins.index(WeaponSkin.LAVA, true);
+        int boneSword = PvpSkins.index(WeaponSkin.BONE, false);
+
+        long before = pvp.coins(id);
+        PvpSkins.Result first = skins.buy(buyer, frostSword);
+        report.check("겉모습 사기: 서리 검 " + PvpSkins.PRICE + " 코인 빠짐 · 가짐 · 처음 산 검 겉모습은 결투에 바로 씀",
+                first == PvpSkins.Result.OK && pvp.coins(id) == before - PvpSkins.PRICE && skins.owns(id, frostSword)
+                        && skins.kit(id, false) == frostSword && skins.kit(id, true) == -1);
+        report.check("같은 겉모습은 두 번 못 삼(코인 그대로)",
+                skins.buy(buyer, frostSword) == PvpSkins.Result.OWNED && pvp.coins(id) == before - PvpSkins.PRICE);
+        skins.buy(buyer, lavaBow);
+        skins.buy(buyer, boneSword);
+        report.check("활 겉모습은 따로 — 용암 활을 사면 활 결투 겉모습이 되고, 둘째 검 겉모습은 결투 겉모습을 안 바꿈",
+                skins.kit(id, true) == lavaBow && skins.kit(id, false) == frostSword);
+
+        buyer.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        boolean emptyRefused = skins.apply(buyer, frostSword) == PvpSkins.Result.WRONG_ITEM;
+        buyer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+        boolean bowOnSword = skins.apply(buyer, lavaBow) == PvpSkins.Result.WRONG_ITEM;
+        boolean applied = skins.apply(buyer, frostSword) == PvpSkins.Result.OK
+                && WeaponSkin.of(buyer.getMainHandItem()) == WeaponSkin.FROST;
+        boolean notOwned = skins.apply(buyer, PvpSkins.index(WeaponSkin.CHERRY, false)) == PvpSkins.Result.NOT_OWNED;
+        report.check("입히기: 빈손 · 검에 활 겉모습은 안 됨, 철 검에 서리 → 서리 겉모습, 안 산 벚꽃은 안 됨",
+                emptyRefused && bowOnSword && applied && notOwned);
+
+        PvpWindow.Payload shown = PvpWindow.payload(buyer, PvpWindow.begin(buyer), true, "", true);
+        report.check("창 값: 가진 겉모습(서리 검 · 해골 검 · 용암 활) · 결투 겉모습 · 손에 든 것(검 · 서리)",
+                shown.skinsOwned() == ((1 << frostSword) | (1 << lavaBow) | (1 << boneSword))
+                        && shown.kitSword() == frostSword && shown.kitBow() == lavaBow
+                        && shown.heldKind() == 1 && shown.heldSkin() == WeaponSkin.FROST.ordinal());
+        // 새 칸이 신호로 그대로 오가는지 — 하나라도 어긋나면 대결장 창이 아예 안 열린다
+        io.netty.buffer.ByteBuf wire = io.netty.buffer.Unpooled.buffer();
+        PvpWindow.Payload.CODEC.encode(wire, shown);
+        report.check("창 신호를 보내고 받으면 그대로(겉모습 칸 포함)",
+                PvpWindow.Payload.CODEC.decode(wire).equals(shown) && wire.readableBytes() == 0);
+        wire.release();
+        PvpWindow.forget(buyer);
+
+        boolean stripped = PvpSkins.strip(buyer) == PvpSkins.Result.OK
+                && ItemStack.isSameItemSameComponents(buyer.getMainHandItem(), new ItemStack(Items.IRON_SWORD));
+        report.check("벗기기: 원래 철 검과 똑같아짐 · 또 벗기면 \"없음\"",
+                stripped && PvpSkins.strip(buyer) == PvpSkins.Result.NOTHING);
+
+        skins.toggleKit(buyer, frostSword);
+        boolean off = skins.kit(id, false) == -1;
+        skins.toggleKit(buyer, boneSword);
+        boolean bone = skins.kit(id, false) == boneSword;
+        ItemStack kitSword = skins.dressKit(id, new ItemStack(Items.DIAMOND_SWORD), false);
+        ItemStack kitBow = skins.dressKit(id, new ItemStack(Items.BOW), true);
+        report.check("결투에 쓰기: 다시 누르면 안 씀 · 해골 검으로 바꿈 · 지급 다이아 검은 해골 · 활은 용암",
+                off && bone && WeaponSkin.of(kitSword) == WeaponSkin.BONE && WeaponSkin.of(kitBow) == WeaponSkin.LAVA);
+
+        // 트로피 — 코인 2,000 → 금(400)
+        pvp.addCoins(id, null, 2000);
+        long coins = pvp.coins(id);
+        buyer.getInventory().clearContent();
+        boolean bought = skins.buyTrophy(buyer, TrophyBlock.Tier.GOLD.ordinal()) == PvpSkins.Result.OK
+                && SelfTest.count(buyer, TrophyBlock.Tier.GOLD.item()) == 1
+                && pvp.coins(id) == coins - TrophyBlock.Tier.GOLD.price();
+        pvp.addCoins(id, null, -pvp.coins(id));
+        boolean poor = skins.buyTrophy(buyer, TrophyBlock.Tier.BRONZE.ordinal()) == PvpSkins.Result.NOT_ENOUGH;
+        report.check("트로피: 금 트로피 " + TrophyBlock.Tier.GOLD.price() + " 코인에 가방으로 · 코인이 없으면 못 삼", bought && poor);
+
+        BlockPos spot = BlockPos.containing(PvpArena.outside()).above(3);
+        level.setBlockAndUpdate(spot, TrophyBlock.Tier.SILVER.block().defaultBlockState()
+                .setValue(TrophyBlock.FACING, net.minecraft.core.Direction.EAST));
+        List<ItemStack> drops = net.minecraft.world.level.block.Block.getDrops(level.getBlockState(spot), level, spot, null);
+        report.check("트로피 블록: 방향이 있고 부수면 은 트로피 하나가 그대로 나옴",
+                level.getBlockState(spot).getValue(TrophyBlock.FACING) == net.minecraft.core.Direction.EAST
+                        && drops.size() == 1 && drops.getFirst().is(TrophyBlock.Tier.SILVER.item()));
+        level.setBlockAndUpdate(spot, Blocks.AIR.defaultBlockState());
+
+        skins.resetForTest(id);
+        buyer.getInventory().clearContent();
     }
 
     private static Bot bot(ServerLevel level, List<Bot> bots) {

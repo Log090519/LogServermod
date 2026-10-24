@@ -159,6 +159,10 @@ final class TutorialFactsTest {
                         && PvpManager.COUNTDOWN_MS == 3_000 && PvpManager.DUEL_LIMIT_MS == 180_000 && PvpManager.DUEL_WIN == 10
                         && PvpManager.DUEL_LOSE == 2 && PvpManager.PAIR_DAILY == 3
                         && PvpManager.SHOP.stream().mapToInt(PvpManager.Offer::price).boxed().toList().equals(List.of(30, 80, 200)));
+        report.check("대결장 상점: 무기 겉모습 넷(서리 · 벚꽃 · 용암 · 해골) × 검 · 활 각 120 · 트로피 동 100 · 은 200 · 금 400",
+                kr.servermod.pvp.PvpSkins.PRICE == 120 && kr.servermod.pvp.PvpSkins.COUNT == 8
+                        && Arrays.stream(kr.servermod.pvp.TrophyBlock.Tier.values()).mapToInt(kr.servermod.pvp.TrophyBlock.Tier::price)
+                        .boxed().toList().equals(List.of(100, 200, 400)));
 
         // ---- 13. 이벤트 ----
         report.check("떠돌이 상인 5% · 5만 잎 / 트리 15만 · 45만 · 90만 · 150만 · 300만 · 내 기부 2만 · 10만 · 40만",

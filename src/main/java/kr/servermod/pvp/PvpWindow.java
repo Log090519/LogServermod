@@ -190,8 +190,58 @@ public final class PvpWindow {
                     case UNKNOWN, FAILED -> "살 수 없어요";
                 }, result == PvpManager.BuyResult.BOUGHT);
             }
+            case Action.BUY_SKIN -> skinNote(player, session.id(), manager.skins().buy(player, action.value()), action.value(),
+                    "을(를) 샀어요 — 손에 든 무기에 [입히기]로 입혀요");
+            case Action.APPLY_SKIN -> skinNote(player, session.id(), manager.skins().apply(player, action.value()), action.value(),
+                    "을(를) 손에 든 무기에 입혔어요");
+            case Action.KIT_SKIN -> {
+                PvpSkins.Result result = manager.skins().toggleKit(player, action.value());
+                boolean on = result == PvpSkins.Result.OK
+                        && manager.skins().kit(player.getUUID(), PvpSkins.bow(action.value())) == action.value();
+                skinNote(player, session.id(), result, action.value(), on ? "을(를) 같은 장비 결투에 써요"
+                        : "을(를) 결투에 안 써요 — 바닐라 모습으로 싸워요");
+            }
+            case Action.STRIP_SKIN -> {
+                PvpSkins.Result result = PvpSkins.strip(player);
+                if (result != PvpSkins.Result.OK) {
+                    Sounds.deny(player);
+                }
+                send(player, session.id(), result == PvpSkins.Result.OK ? "손에 든 무기의 겉모습을 벗겼어요"
+                        : "손에 든 무기에 입힌 겉모습이 없어요", result == PvpSkins.Result.OK);
+            }
+            case Action.BUY_TROPHY -> {
+                PvpSkins.Result result = manager.skins().buyTrophy(player, action.value());
+                if (result != PvpSkins.Result.OK) {
+                    Sounds.deny(player);
+                }
+                send(player, session.id(), switch (result) {
+                    case OK -> TrophyBlock.Tier.values()[action.value()].displayName() + "를 샀어요 — 가방에 넣었어요";
+                    case NOT_ENOUGH -> "PVP 코인이 모자라요";
+                    default -> "살 수 없어요";
+                }, result == PvpSkins.Result.OK);
+            }
             default -> Sounds.deny(player);
         }
+    }
+
+    /** 겉모습 이름 — "서리 검", "용암 활". */
+    public static String skinName(int index) {
+        return PvpSkins.skin(index).displayName() + (PvpSkins.bow(index) ? " 활" : " 검");
+    }
+
+    private static void skinNote(ServerPlayer player, int session, PvpSkins.Result result, int index, String ok) {
+        if (result != PvpSkins.Result.OK) {
+            Sounds.deny(player);
+        }
+        boolean bow = index % 2 == 1;
+        send(player, session, switch (result) {
+            case OK -> skinName(index) + ok;
+            case OWNED -> "이미 가진 겉모습이에요";
+            case NOT_OWNED -> "먼저 사야 해요";
+            case NOT_ENOUGH -> "PVP 코인이 모자라요";
+            case WRONG_ITEM -> bow ? "활을 손에 들고 눌러 주세요" : "검을 손에 들고 눌러 주세요";
+            case NOTHING, UNKNOWN, FAILED -> "할 수 없어요";
+        }, result == PvpSkins.Result.OK);
     }
 
     private static void roomNote(ServerPlayer player, int session, FfaRooms.Result result, String ok) {
@@ -292,8 +342,15 @@ public final class PvpWindow {
                     Math.max(0, left), room.has(me)));
         }
 
+        // 손에 든 것 — 겉모습 입히기 · 벗기기 단추를 켜고 끈다(0 없음 · 1 검 · 2 활)
+        net.minecraft.world.item.ItemStack held = player.getMainHandItem();
+        int heldKind = PvpSkins.fits(held, false) ? 1 : PvpSkins.fits(held, true) ? 2 : 0;
+        kr.servermod.cosmetic.WeaponSkin heldSkin = kr.servermod.cosmetic.WeaponSkin.of(held);
+
         return new Payload(session, open, stats.coins(), stats.kills(), stats.deaths(), stats.wins(), stats.losses(),
                 manager.ffaCount(), PvpArena.ROOMS - manager.busyRooms(), manager.duelOf(me) != null, players, shop,
+                manager.skins().ownedMask(me), manager.skins().kit(me, false), manager.skins().kit(me, true), heldKind,
+                heldSkin == null ? -1 : heldSkin.ordinal(),
                 rooms, match == null ? "" : match.room().ownerName(), manager.ffa().inMatch(me), note, good);
     }
 
@@ -325,6 +382,7 @@ public final class PvpWindow {
      */
     public record Payload(int session, boolean open, long coins, int kills, int deaths, int wins, int losses,
                           int ffaCount, int freeRooms, boolean inDuel, List<Entry> players, List<Offer> shop,
+                          int skinsOwned, int kitSword, int kitBow, int heldKind, int heldSkin,
                           List<RoomEntry> rooms, String matchOwner, boolean inMatch,
                           String note, boolean good) implements CustomPacketPayload {
 
@@ -357,6 +415,11 @@ public final class PvpWindow {
                 ByteBufCodecs.VAR_INT.encode(buf, offer.price());
                 ByteBufCodecs.BOOL.encode(buf, offer.owned());
             }
+            ByteBufCodecs.VAR_INT.encode(buf, skinsOwned);
+            ByteBufCodecs.VAR_INT.encode(buf, kitSword);
+            ByteBufCodecs.VAR_INT.encode(buf, kitBow);
+            ByteBufCodecs.VAR_INT.encode(buf, heldKind);
+            ByteBufCodecs.VAR_INT.encode(buf, heldSkin);
             ByteBufCodecs.VAR_INT.encode(buf, rooms.size());
             for (RoomEntry room : rooms) {
                 ByteBufCodecs.VAR_INT.encode(buf, room.id());
@@ -397,6 +460,11 @@ public final class PvpWindow {
                 shop.add(new Offer(ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
                         ByteBufCodecs.BOOL.decode(buf)));
             }
+            int skinsOwned = ByteBufCodecs.VAR_INT.decode(buf);
+            int kitSword = ByteBufCodecs.VAR_INT.decode(buf);
+            int kitBow = ByteBufCodecs.VAR_INT.decode(buf);
+            int heldKind = ByteBufCodecs.VAR_INT.decode(buf);
+            int heldSkin = ByteBufCodecs.VAR_INT.decode(buf);
             int roomCount = ByteBufCodecs.VAR_INT.decode(buf);
             List<RoomEntry> rooms = new ArrayList<>(Math.min(roomCount, 64));
             for (int i = 0; i < roomCount; i++) {
@@ -409,7 +477,7 @@ public final class PvpWindow {
             String note = ByteBufCodecs.STRING_UTF8.decode(buf);
             boolean good = ByteBufCodecs.BOOL.decode(buf);
             return new Payload(session, open, coins, kills, deaths, wins, losses, ffaCount, freeRooms, inDuel, players,
-                    shop, rooms, matchOwner, inMatch, note, good);
+                    shop, skinsOwned, kitSword, kitBow, heldKind, heldSkin, rooms, matchOwner, inMatch, note, good);
         }
 
         @Override
@@ -419,7 +487,8 @@ public final class PvpWindow {
     }
 
     /**
-     * 클라이언트 → 서버: 난투 방 만들기(인원 × 10 + 스폰으로 1) · 들어가기(방 번호) · 나가기 · 결투 신청(이름 · 방식) · 수락 · 거절 · 거두기 · 칭호 사기(순서) · 창 닫음.
+     * 클라이언트 → 서버: 난투 방 만들기(인원 × 10 + 스폰으로 1) · 들어가기(방 번호) · 나가기 · 결투 신청(이름 · 방식) · 수락 · 거절 · 거두기 · 칭호 사기(순서) ·
+     * 무기 겉모습 사기 · 입히기 · 결투에 쓰기 · 벗기기 · 트로피 사기 · 창 닫음.
      * 사람 · 코인 · 자리는 서버가 다시 본다.
      */
     public record Action(int session, int action, String name, int value) implements CustomPacketPayload {
@@ -433,6 +502,12 @@ public final class PvpWindow {
         public static final int CLOSE = 6;
         public static final int JOIN = 7;
         public static final int LEAVE = 8;
+        /** 무기 겉모습(10-24) — value = 상점 칸(겉모습 순서 × 2 + 활이면 1). 트로피는 value = 동 0 · 은 1 · 금 2. */
+        public static final int BUY_SKIN = 9;
+        public static final int APPLY_SKIN = 10;
+        public static final int KIT_SKIN = 11;
+        public static final int STRIP_SKIN = 12;
+        public static final int BUY_TROPHY = 13;
 
         public static final Type<Action> TYPE =
                 new Type<>(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "pvp_action"));

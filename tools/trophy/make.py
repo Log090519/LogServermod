@@ -1,9 +1,12 @@
 """대결장 트로피 모델(금 · 은 · 동) — 바닐라 블록 그림(금 · 철 · 구리 블록, 받침은 윤나는 흑암)을 입힌 입체 모델.
 모양은 셋 다 같고 금속만 다르다(10-24 사용자 "금 · 은 · 동 값만 다르게").
-python tools/trophy/make.py  →  assets/log_servermod/models/item/trophy_*.json · items/trophy_*.json"""
+블록(TrophyBlock — 놓는 사람을 보고 선다)이라 블록 모델 · 방향별 블록 상태 · 아이템 정의 · 부수면 그대로 나오는 전리품 표까지.
+python tools/trophy/make.py  →  assets/log_servermod/{models/block,blockstates,items}/trophy_*.json · data/.../loot_table/blocks/"""
 import json, os
 
-ROOT = os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'main', 'resources', 'assets', 'log_servermod')
+RES = os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'main', 'resources')
+ROOT = os.path.join(RES, 'assets', 'log_servermod')
+DATA = os.path.join(RES, 'data', 'log_servermod')
 METALS = {'gold': 'minecraft:block/gold_block', 'silver': 'minecraft:block/iron_block', 'bronze': 'minecraft:block/copper_block'}
 BASE = 'minecraft:block/polished_blackstone'
 
@@ -51,11 +54,28 @@ def model(metal):
     }
 
 
+def write(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(data, f, indent=2)
+        f.write('\n')
+
+
 if __name__ == '__main__':
     for metal in METALS:
         name = 'trophy_' + metal
-        with open(os.path.join(ROOT, 'models', 'item', name + '.json'), 'w', encoding='utf-8', newline='\n') as f:
-            json.dump(model(metal), f, indent=2)
-        with open(os.path.join(ROOT, 'items', name + '.json'), 'w', encoding='utf-8', newline='\n') as f:
-            json.dump({'model': {'type': 'minecraft:model', 'model': 'log_servermod:item/' + name}}, f, indent=2)
+        model_id = 'log_servermod:block/' + name
+        write(os.path.join(ROOT, 'models', 'block', name + '.json'), model(metal))
+        # 모델은 북쪽을 보고 서 있다(손잡이가 동서) — 놓는 사람 쪽(FACING)으로 돌린다
+        write(os.path.join(ROOT, 'blockstates', name + '.json'), {'variants': {
+            f'facing={face}': ({'model': model_id, 'y': y} if y else {'model': model_id})
+            for face, y in (('north', 0), ('east', 90), ('south', 180), ('west', 270))}})
+        write(os.path.join(ROOT, 'items', name + '.json'), {'model': {'type': 'minecraft:model', 'model': model_id}})
+        write(os.path.join(DATA, 'loot_table', 'blocks', name + '.json'), {
+            'type': 'minecraft:block',
+            'pools': [{'rolls': 1, 'entries': [{'type': 'minecraft:item', 'name': 'log_servermod:' + name}],
+                       'conditions': [{'condition': 'minecraft:survives_explosion'}]}]})
+        old = os.path.join(ROOT, 'models', 'item', name + '.json')
+        if os.path.exists(old):
+            os.remove(old)
     print('ok')

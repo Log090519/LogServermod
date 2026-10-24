@@ -147,6 +147,8 @@ public class ServerMod implements ModInitializer {
         // 아이템·인챈트 등록은 클라이언트에서도 해야 한다.
         // 서버와 레지스트리가 다르면 접속 자체가 거부된다(알 수 없는 레지스트리 항목).
         ModItems.init();
+        // 대결장 트로피 블록(10-24) — 블록 · 아이템이라 양쪽 다
+        kr.servermod.pvp.TrophyBlock.init();
         // 파티클 종류도 양쪽이 알아야 한다 — 서버가 보낸 "비눗방울"을 클라이언트가 알아듣게
         ModParticles.init();
         // 2차 부지 월드(평지 + 도로)의 생성기. 차원 파일이 이름으로 부르므로 데이터팩보다 먼저
@@ -409,6 +411,8 @@ public class ServerMod implements ModInitializer {
 
         // 대결장 창(10-14)
         PvpWindow.init(pvp);
+        // 무기 겉모습 효과 — 때리면 터지고 화살엔 꼬리(10-24)
+        kr.servermod.cosmetic.WeaponSkin.register();
         ServerPlayNetworking.registerGlobalReceiver(PvpWindow.Action.TYPE,
                 (payload, context) -> Sounds.duringAction(() -> PvpWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PvpWindow.forget(handler.getPlayer()));

@@ -2108,6 +2108,27 @@ final class DevPreview {
             screen.update(samplePvp(16, "검투사 칭호를 샀어요 — 상점 이름 꾸미기에서 바꿔 달 수 있어요", false));
             hover(new int[]{0, 0});
         }));
+        // 상점의 무기 겉모습 · 트로피(10-24) — 예시: 서리 검(결투) · 벚꽃 검 · 용암 활(결투)을 가졌고 서리 검을 든 채
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_shop_skins.png", minecraft -> {
+            PvpScreen screen = pvp(minecraft);
+            screen.update(samplePvp(150, "서리 검을 손에 든 무기에 입혔어요", false));
+            pressAt(screen, screen.previewPage(1));
+            hover(new int[]{0, 0});
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_shop_skins_tip.png", minecraft -> {
+            PvpScreen screen = pvp(minecraft);
+            hover(screen.previewSkinCard(4));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_shop_trophies.png", minecraft -> {
+            PvpScreen screen = pvp(minecraft);
+            screen.update(samplePvp(250, "", false));
+            pressAt(screen, screen.previewPage(2));
+            hover(screen.previewTrophyCard(2));
+        }));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            PvpScreen screen = pvp(minecraft);
+            pressAt(screen, screen.previewPage(0));
+        }));
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
             hover(new int[]{-1, -1});
             minecraft.gui.setScreen(null);
@@ -2221,7 +2242,8 @@ final class DevPreview {
         if (myRoom) {
             rooms.add(new PvpWindow.RoomEntry(4, minecraftName(), 2, 4, false, PvpWindow.RoomEntry.COUNTDOWN, 9_000, true));
         }
-        return new PvpWindow.Payload(7, true, coins, 12, 4, 5, 3, 3, 1, false, players, shop, rooms, "Alex", false, note, true);
+        return new PvpWindow.Payload(7, true, coins, 12, 4, 5, 3, 3, 1, false, players, shop, 0b00100101, 0, 5, 1, 0, rooms,
+                "Alex", false, note, true);
     }
 
     private static String minecraftName() {

@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "log_servermod:item/trophy_bronze"
+    "model": "log_servermod:block/trophy_bronze"
   }
 }

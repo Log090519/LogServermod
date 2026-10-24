@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "log_servermod:block/trophy_silver"
+    },
+    "facing=east": {
+      "model": "log_servermod:block/trophy_silver",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "log_servermod:block/trophy_silver",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "log_servermod:block/trophy_silver",
+      "y": 270
+    }
+  }
+}

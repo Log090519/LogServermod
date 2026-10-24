@@ -116,6 +116,8 @@ public final class PvpManager {
 
     private final Database database;
     private final NameStyleManager nameStyles;
+    /** 상점의 무기 겉모습 · 트로피(10-24). */
+    private final PvpSkins skins;
     private MinecraftServer server;
 
     /** 돌아갈 곳을 모를 때 — 대결장 관리인 앞. */
@@ -138,6 +140,11 @@ public final class PvpManager {
     public PvpManager(Database database, NameStyleManager nameStyles) {
         this.database = database;
         this.nameStyles = nameStyles;
+        this.skins = new PvpSkins(database, this);
+    }
+
+    public PvpSkins skins() {
+        return skins;
     }
 
     public void setAnchor(Supplier<NpcPosition> anchor) {
@@ -844,8 +851,9 @@ public final class PvpManager {
     private void giveKit(ServerPlayer player) {
 
         Inventory inventory = player.getInventory();
-        inventory.add(kit(new ItemStack(Items.DIAMOND_SWORD)));
-        inventory.add(kit(new ItemStack(Items.BOW)));
+        // 상점에서 산 무기 겉모습 중 결투에 쓰기로 고른 것을 입혀 준다(10-24)
+        inventory.add(kit(skins.dressKit(player.getUUID(), new ItemStack(Items.DIAMOND_SWORD), false)));
+        inventory.add(kit(skins.dressKit(player.getUUID(), new ItemStack(Items.BOW), true)));
         inventory.add(kit(new ItemStack(Items.ARROW, 24)));
         player.setItemSlot(EquipmentSlot.HEAD, kit(new ItemStack(Items.CHAINMAIL_HELMET)));
         player.setItemSlot(EquipmentSlot.CHEST, kit(new ItemStack(Items.CHAINMAIL_CHESTPLATE)));
@@ -1259,27 +1267,36 @@ public final class PvpManager {
             return BuyResult.OWNED;
         }
 
-        // 한 번에 빼기 — 모자라면 아무것도 안 바뀐다
-        try (PreparedStatement statement = database.getConnection().prepareStatement(
-                "UPDATE pvp_players SET coins = coins - ? WHERE uuid = ? AND coins >= ?")) {
-            statement.setLong(1, offer.price());
-            statement.setString(2, id.toString());
-            statement.setLong(3, offer.price());
-            if (statement.executeUpdate() == 0) {
-                return BuyResult.NOT_ENOUGH;
-            }
-        } catch (SQLException e) {
-            ServerMod.LOGGER.error("PVP 상점에서 사지 못했습니다: {}", id, e);
-            return BuyResult.FAILED;
+        if (!spend(id, offer.price())) {
+            return BuyResult.NOT_ENOUGH;
         }
 
         if (!nameStyles.grant(id, offer.title().id())) {
-            record(id, null, offer.price(), 0, 0, 0, 0);
+            refund(id, offer.price());
             return BuyResult.FAILED;
         }
 
         Sounds.buy(player);
         return BuyResult.BOUGHT;
+    }
+
+    /** PVP 코인을 한 번에 뺀다 — 모자라면(또는 못 적으면) 아무것도 안 바뀌고 false. */
+    boolean spend(UUID id, long amount) {
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "UPDATE pvp_players SET coins = coins - ? WHERE uuid = ? AND coins >= ?")) {
+            statement.setLong(1, amount);
+            statement.setString(2, id.toString());
+            statement.setLong(3, amount);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("PVP 코인을 빼지 못했습니다: {}", id, e);
+            return false;
+        }
+    }
+
+    /** 뺀 뒤에 못 준 것 — 되돌린다. */
+    void refund(UUID id, long amount) {
+        record(id, null, amount, 0, 0, 0, 0);
     }
 
     public boolean owns(ServerPlayer player, Title title) {
@@ -1343,6 +1360,7 @@ public final class PvpManager {
                         z REAL NOT NULL,
                         yaw REAL NOT NULL
                     )""");
+            skins.createTables(statement);
         } catch (SQLException e) {
             ServerMod.LOGGER.error("대결장 표를 만들지 못했습니다.", e);
         }
