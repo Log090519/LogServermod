@@ -11,7 +11,8 @@
   versions/26.3/                       안 쓰는 옛 서버 jar(서버는 minecraft-server.jar = 26.2)
   world/dimensions/*/*/paper-world.yml · data/paper/   Paper 시절에 남은 파일(Fabric 은 안 읽는다)
 
-python tools/world/open_package.py <베타 백업.tar.gz> <오픈용.tar.gz>
+python tools/world/open_package.py <베타 백업.tar.gz> <오픈용.tar.gz> [우리 모드 jar]
+  우리 모드 jar 를 주면 mods/ 의 옛 Log_ServerMod-*.jar 를 그것으로 바꿔 담는다(시작 명령의 packwiz 가 빠져도 새 판으로 뜨게).
 """
 import fnmatch, sys, tarfile
 
@@ -32,16 +33,24 @@ def dropped(name):
     return any(fnmatch.fnmatch(name, pattern) or name == pattern.rstrip('/*') for pattern in DROP)
 
 
-def main(src, dst):
+def main(src, dst, mod=None):
     kept = removed = 0
     gone = []
     with tarfile.open(src, 'r:gz') as tin, tarfile.open(dst, 'w:gz') as tout:
         for member in tin:
+            if mod and fnmatch.fnmatch(member.name.lstrip('./'), 'mods/Log_ServerMod-*.jar'):
+                removed += 1
+                gone.append(member.name + ' (새 판으로 바꿈)')
+                continue
             if dropped(member.name):
                 removed += 1
                 gone.append(member.name)
                 continue
             tout.addfile(member, tin.extractfile(member) if member.isfile() else None)
+            kept += 1
+        if mod:
+            import os
+            tout.add(mod, arcname='mods/' + os.path.basename(mod))
             kept += 1
     print(f'담음 {kept} · 뺌 {removed}')
     for name in gone:
@@ -49,4 +58,4 @@ def main(src, dst):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
