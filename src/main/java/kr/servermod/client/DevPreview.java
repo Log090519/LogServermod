@@ -141,6 +141,11 @@ final class DevPreview {
     private static int step;
     private static int ticks;
 
+    /** 녹화 중인 장면 이름(null 이면 안 함)과 그 장면의 프레임 번호. */
+    private static String recording;
+    private static int recordFrame;
+    private static int recordTicks;
+
     private DevPreview() {
     }
 
@@ -188,6 +193,9 @@ final class DevPreview {
             guiSteps();
         } else if (MODE.equals("voyage")) {
             voyageSteps();
+        } else if (MODE.equals("skinsrec")) {
+            skinRecordSteps();
+            kr.servermod.cosmetic.WeaponSkin.register();
         } else if (MODE.equals("skins")) {
             skinSteps();
             // 때릴 때 · 화살 꼬리 효과는 서버 쪽 — 혼자 하는 월드의 내장 서버에도 이 장면에서만 건다
@@ -314,6 +322,13 @@ final class DevPreview {
         if (now.shot() != null && ticks == now.shotAt()) {
             Screenshot.grab(minecraft.gameDirectory, now.shot(), minecraft.gameRenderer.mainRenderTarget(), 1,
                     message -> {
+                    });
+        }
+
+        // 녹화 중이면 2틱(0.1초)마다 반 크기로 한 장 — tools/weaponskins/record.py 가 움직이는 그림으로 잇는다
+        if (recording != null && (recordTicks++ & 1) == 0) {
+            Screenshot.grab(minecraft.gameDirectory, String.format("rec_%s_%04d.png", recording, recordFrame++),
+                    minecraft.gameRenderer.mainRenderTarget(), 2, message -> {
                     });
         }
 
@@ -467,6 +482,110 @@ final class DevPreview {
     private static void clearPreview(ServerPlayer player) {
         player.level().getEntitiesOfClass(Entity.class, player.getBoundingBox().inflate(48),
                 each -> each.entityTags().contains(PREVIEW_TAG)).forEach(Entity::discard);
+    }
+
+    private static void record(String clip) {
+        recording = clip;
+        recordFrame = 0;
+        recordTicks = 0;
+    }
+
+    /**
+     * 무기 겉모습 녹화(10-24 사용자 "녹화도 해서 보여 줄 수 있나") — 0.1초마다 찍어 잇는다({@code rec_<장면>_####.png}).
+     * 검: 1인칭으로 들고 빛이 한 번 지나갈 때까지(64틱) → 앞 돼지를 두 번 때린다. 활: 1인칭으로 진짜로 당겼다 쏜다
+     * (쓰기 키를 누른 채로 25틱 → 떼기, 창작이라 화살 없이). 가방: 아이콘이 움직이는 모습.
+     */
+    private static void skinRecordSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            if (minecraft.player.isDeadOrDying()) {
+                minecraft.player.respawn();
+            }
+            onServer(minecraft, player -> command(player, "gamemode creative " + player.getName().getString()));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 15, null, minecraft -> {
+            buildStage(minecraft);
+            minecraft.gui.hud.getChat().clearMessages(false);
+        }));
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 15, null, minecraft -> onServer(minecraft, player -> {
+            ServerLevel level = player.level();
+            clearPreview(player);
+            player.getInventory().clearContent();
+            stageX = player.getX();
+            stageY = player.getY();
+            stageZ = player.getZ();
+            net.minecraft.world.entity.animal.pig.Pig pig = EntityTypes.PIG.create(level, EntitySpawnReason.COMMAND);
+            pig.snapTo(stageX, stageY, stageZ + 2.2, 180, 0);
+            pig.setNoAi(true);
+            pig.addTag(PREVIEW_TAG);
+            level.addFreshEntity(pig);
+        })));
+
+        // 검
+        for (kr.servermod.cosmetic.WeaponSkin skin : SKINS) {
+            STEPS.add(new Step(64, CameraType.FIRST_PERSON, 15, null, minecraft -> {
+                if (recording == null) {
+                    record("swords");
+                }
+                minecraft.gui.hud.getChat().clearMessages(false);
+                onServer(minecraft, player -> player.setItemInHand(InteractionHand.MAIN_HAND, skinned(skin, false)));
+            }));
+            for (int hit = 0; hit < 2; hit++) {
+                STEPS.add(new Step(20, CameraType.FIRST_PERSON, 15, null, minecraft -> {
+                    minecraft.player.swing(InteractionHand.MAIN_HAND);
+                    onServer(minecraft, player -> player.level().getEntitiesOfClass(
+                            net.minecraft.world.entity.animal.pig.Pig.class, player.getBoundingBox().inflate(6),
+                            each -> each.entityTags().contains(PREVIEW_TAG)).forEach(pig -> {
+                                player.resetAttackStrengthTicker();
+                                player.attack(pig);
+                                pig.setHealth(pig.getMaxHealth());
+                            }));
+                }));
+            }
+        }
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 15, null, minecraft -> recording = null));
+
+        // 활 — 1인칭(당기는 그림이 눈앞에), 쓰기 키를 누른 채 당겼다가 뗀다. 3인칭 뒤는 몸에 가려 활이 안 보였다
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, -3, null, minecraft -> onServer(minecraft, player -> {
+            clearPreview(player);
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        })));
+        for (kr.servermod.cosmetic.WeaponSkin skin : SKINS) {
+            STEPS.add(new Step(12, CameraType.FIRST_PERSON, -3, null, minecraft -> {
+                if (recording == null) {
+                    record("bows");
+                }
+                minecraft.gui.hud.getChat().clearMessages(false);
+                onServer(minecraft, player -> player.setItemInHand(InteractionHand.MAIN_HAND, skinned(skin, true)));
+            }));
+            STEPS.add(new Step(26, CameraType.FIRST_PERSON, -3, null, minecraft -> minecraft.options.keyUse.setDown(true)));
+            STEPS.add(new Step(40, CameraType.FIRST_PERSON, -3, null, minecraft -> minecraft.options.keyUse.setDown(false)));
+        }
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> recording = null));
+
+        // 가방 — 아이콘이 움직이는 모습(빛 한 바퀴 64틱)
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            command(player, "gamemode survival " + player.getName().getString());
+            player.getInventory().clearContent();
+            for (int i = 0; i < SKINS.length; i++) {
+                player.getInventory().setItem(9 + i, skinned(SKINS[i], false));
+                player.getInventory().setItem(i, skinned(SKINS[i], true));
+            }
+        })));
+        STEPS.add(new Step(70, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            minecraft.gui.hud.getChat().clearMessages(false);
+            minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
+            record("gui");
+        }));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            recording = null;
+            minecraft.gui.setScreen(null);
+            onServer(minecraft, player -> {
+                clearPreview(player);
+                player.getInventory().clearContent();
+                command(player, "gamemode creative " + player.getName().getString());
+            });
+        }));
     }
 
     /**

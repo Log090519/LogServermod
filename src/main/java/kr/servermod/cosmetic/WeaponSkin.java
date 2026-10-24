@@ -114,6 +114,10 @@ public enum WeaponSkin {
                 it.remove();
                 continue;
             }
+            // 막 나간 화살은 쏜 사람 눈앞이다 — 처음 몇 틱은 꼬리를 안 남긴다(1인칭 화면을 가린다)
+            if (arrow.tickCount < 4) {
+                continue;
+            }
             level.sendParticles(entry.getValue().trail, arrow.getX(), arrow.getY(), arrow.getZ(), 1, 0.02, 0.02, 0.02, 0);
         }
     }
