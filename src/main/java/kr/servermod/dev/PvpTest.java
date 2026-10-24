@@ -20,6 +20,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -128,12 +129,16 @@ final class PvpTest {
             report.check("경기에서 빠진 사람은 난투장에 있어도 못 때림", c3.getHealth() == c3.getMaxHealth());
             stand(b, out.add(1, 0, 0));
 
+            Vec3 center = PvpArena.ffaSpawn(0);
+            Arrow ffaArrow = new Arrow(level, center.x, center.y + 0.1, center.z, new ItemStack(Items.ARROW), null);
+            boolean ffaArrowIn = level.addFreshEntity(ffaArrow);
             c3.setHealth(2);
             hit(level, a, c3, 10);
             pvp.tick();
             report.check("마지막 한 사람 — 이김(+" + FfaRooms.LAST_BONUS + ") · 경기 끝 · 시작 직전 자리로",
                     ffa.match() == null && pvp.coins(a.getUUID()) == aAfter.coins() + PvpManager.FFA_KILL + FfaRooms.LAST_BONUS
                             && a.position().distanceTo(out) < 0.01);
+            report.check("난투가 끝나면 난투장의 화살을 치움", ffaArrowIn && ffaArrow.isRemoved());
 
             // 돌아갈 곳은 사람마다(10-15) · 꽉 차도 10초 · 같은 사람 10분 제한
             come(pvp, a, out);
@@ -233,6 +238,9 @@ final class PvpTest {
             ItemEntity dropped = new ItemEntity(level, floor.x, floor.y + 0.2, floor.z, new ItemStack(Items.APPLE, 2));
             dropped.setThrower(a);
             level.addFreshEntity(dropped);
+            // 결투 중 쏜 화살 — 끝나면 방에 남지 않게 치운다(10-24 사용자 "결투장 끝나고 화살 남아있다")
+            Arrow duelArrow = new Arrow(level, floor.x + 1, floor.y + 0.1, floor.z, new ItemStack(Items.ARROW), null);
+            boolean duelArrowIn = level.addFreshEntity(duelArrow);
 
             b.setHealth(2);
             hit(level, a, b, 10);
@@ -246,6 +254,7 @@ final class PvpTest {
                             && pvp.stats(b.getUUID()).losses() == bBefore.losses() + 1
                             && !PvpArena.inside(level, a.position()) && !PvpArena.inside(level, b.position())
                             && b.isAlive() && b.getHealth() == b.getMaxHealth());
+            report.check("결투가 끝나면 방에 떨어진 화살을 치움", duelArrowIn && duelArrow.isRemoved());
 
             // ---- 결투(같은 장비) — 기권 ----
             come(pvp, a, out);

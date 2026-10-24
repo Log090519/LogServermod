@@ -6,11 +6,13 @@ import kr.servermod.dev.SelfTest.Report;
 import kr.servermod.event.VoyageEvent;
 import kr.servermod.event.VoyageEvent.Result;
 import kr.servermod.event.VoyageWindow;
+import kr.servermod.mixin.FishingHookAccessor;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 
@@ -100,11 +102,39 @@ final class VoyageTest {
                         && secondMin <= 25 * 60);
 
         report.check("낚시 2배는 바다 월드에서만", VoyageEvent.inSea(sea) && !VoyageEvent.inSea(level));
+
+        // 믹스인이 붙었는지만 보던 것을 효과로 — 입질 기다림(바닐라 100~600틱)을 찌에서 정말 200번 뽑아 본다
+        Bot fisher = fresh(level, coins, 0, home);
+        int[] seaWait = lureWaits(fisher, sea, new BlockPos(20, 62, 20));
+        int[] mainWait = lureWaits(fisher, level, home);
+        report.check("바다 낚시 2배: 입질 기다림 200번 — 바다 " + seaWait[0] + "~" + seaWait[1] + "틱(평균 " + seaWait[2] + ") · 본 월드 "
+                        + mainWait[0] + "~" + mainWait[1] + "틱(평균 " + mainWait[2] + ")",
+                seaWait[0] >= 50 && seaWait[1] <= 300 && mainWait[0] >= 100 && mainWait[1] > 300 && mainWait[1] <= 600
+                        && Math.abs(seaWait[2] * 2 - mainWait[2]) < 60);
         report.check("끝난 뒤 바다 월드에 선장이 안 남음", sea.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(Villager.class),
                 each -> each.entityTags().contains(VoyageEvent.TAG)).isEmpty());
 
         level.setChunkForced(lobbyChunk.x(), lobbyChunk.z(), false);
         sea.setChunkForced(yachtChunk.x(), yachtChunk.z(), false);
         return report.finish("선장");
+    }
+
+    /** 찌를 그 월드에 만들어 입질 기다림을 200번 뽑는다 — {최소, 최대, 평균} 틱. 찌는 월드에 넣지 않는다. */
+    private static int[] lureWaits(Bot bot, ServerLevel where, BlockPos pos) {
+        FishingHook hook = new FishingHook(bot, where, 0, 0);
+        FishingHookAccessor access = (FishingHookAccessor) hook;
+        int min = Integer.MAX_VALUE;
+        int max = 0;
+        long sum = 0;
+        for (int i = 0; i < 200; i++) {
+            access.servermod$setTimeUntilLured(0);
+            access.servermod$catchingFish(pos);
+            int wait = access.servermod$timeUntilLured();
+            min = Math.min(min, wait);
+            max = Math.max(max, wait);
+            sum += wait;
+        }
+        bot.fishing = null;
+        return new int[]{min, max, (int) (sum / 200)};
     }
 }

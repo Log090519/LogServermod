@@ -10,6 +10,7 @@
     "DispenserStayInPlotMixin",
     "FarmlandTrampleMixin",
     "FireworkNoDamageMixin",
+    "FishingHookAccessor",
     "FishingSpeedMixin",
     "FluidSpreadMixin",
     "InteractionAccessor",

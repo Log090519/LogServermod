@@ -27,6 +27,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -49,6 +50,7 @@ import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -99,6 +101,7 @@ final class MiscTest {
         footstepCharm(report, level, m.coins(), base);
         Bot traveler = scrollWindow(report, level, m.coins(), base);
         wildCrops(report, level, base.offset(-24, 0, 0));
+        homeCommand(report, source, level, base.offset(0, 0, 24));
         int result = report.finish("주민·지팡이·부적·귀환 주문서 창");
 
         returnScroll(source, level, traveler);
@@ -167,6 +170,11 @@ final class MiscTest {
                 case PVP -> {
                     // 대결장(10-14)은 새 창뿐 — 우리 모드 신호를 못 받는 가짜 플레이어에겐 안내만, 상자 창 · 이동 없음
                     what = "대결장(새 창만 — 가짜 플레이어엔 안내만)";
+                    ok = bot.containerMenu == bot.inventoryMenu && bot.teleports.isEmpty();
+                }
+                case FISHING -> {
+                    // 낚시꾼(10-24)도 새 창뿐(상점 창의 낚시 모드)
+                    what = "낚시꾼(새 창만 — 가짜 플레이어엔 안내만)";
                     ok = bot.containerMenu == bot.inventoryMenu && bot.teleports.isEmpty();
                 }
                 default -> {
@@ -356,6 +364,45 @@ final class MiscTest {
         report.check("이미 해금했으면 옛 부적은 건드리지 않음(남에게 줄 수 있다)", count(old, ModItems.FOOTSTEP_CHARM) == 1
                 && footsteps.effect(old) == FootstepEffect.NOTE && !footsteps.enabled(old));
         old.closeContainer();
+    }
+
+    // =========================
+    // 관리자 /home(10-24)
+    // =========================
+
+    /**
+     * 진짜 명령으로 친다 — 관리자는 월드 스폰 근처로, 일반 사람은 명령이 없다(권한). performPrefixedCommand 는 /selftest 명령 안에서
+     * 부르면 이 명령이 끝난 뒤로 미뤄져서 디스패처로 바로 실행한다.
+     */
+    private static void homeCommand(Report report, CommandSourceStack source, ServerLevel level, BlockPos base) {
+
+        var server = source.getServer();
+        BlockPos spawn = level.getRespawnData().pos();
+
+        Bot plain = new Bot(level, java.util.UUID.randomUUID(), "HomePlain");
+        plain.snapTo(base.getX() + 0.5, base.getY() + 1, base.getZ() + 0.5);
+        boolean plainRefused = false;
+        try {
+            server.getCommands().getDispatcher().execute("home", plain.createCommandSourceStack());
+        } catch (Exception e) {
+            plainRefused = true;
+        }
+
+        Bot admin = new Bot(level, java.util.UUID.randomUUID(), "HomeAdmin");
+        admin.snapTo(base.getX() + 0.5, base.getY() + 1, base.getZ() + 0.5);
+        String error = "";
+        try {
+            server.getCommands().getDispatcher().execute("home",
+                    admin.createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER));
+        } catch (Exception e) {
+            error = " — " + e.getMessage();
+        }
+
+        TeleportTransition last = admin.teleports.isEmpty() ? null : admin.teleports.getLast();
+        double away = last == null ? -1 : last.position().distanceTo(Vec3.atBottomCenterOf(spawn));
+        report.check("관리자 /home — 월드 스폰(" + spawn.toShortString() + ") 근처로(" + (last == null ? "안 감" + error : (int) away + "칸") + ")"
+                        + " · 일반 사람은 명령이 없음(거절 " + plainRefused + " · 보내짐 " + plain.teleports.size() + "번)",
+                last != null && last.newLevel() == server.findRespawnDimension() && away < 16 && plainRefused && plain.teleports.isEmpty());
     }
 
     // =========================
