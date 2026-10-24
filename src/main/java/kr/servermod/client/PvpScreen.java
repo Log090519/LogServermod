@@ -221,7 +221,6 @@ public final class PvpScreen extends Screen {
     private static final int PAGE_SKINS = 1;
     private static final int PAGE_TROPHIES = 2;
     private static final String[] PAGES = {"칭호", "무기 겉모습", "트로피"};
-    private static final String[] PAGE_NOTES = {"상점 이름 꾸미기에서 달아요", "성능은 그대로예요", "부지에 놓는 장식이에요"};
     /** 고른 갈래 — 창을 다시 열어도 남는다. */
     private static int shopPage = PAGE_TITLES;
 
@@ -560,8 +559,6 @@ public final class PvpScreen extends Screen {
                     ? C_TAB_HOVER : C_TAB, current ? C_BUTTON_EDGE : C_CARD_EDGE);
             centered(g, font, PAGES[i], b[0] + b[2] / 2, b[1] + 3, current ? C_WHITE : C_TEXT);
         }
-        int noteX = pageButton(PAGES.length - 1)[0] + 68;
-        g.text(font, fit(font, PAGE_NOTES[shopPage], left + W - PAD - noteX), noteX, bodyY() + 3, C_SUB, false);
 
         switch (shopPage) {
             case PAGE_SKINS -> drawSkins(g, mouseX, mouseY);

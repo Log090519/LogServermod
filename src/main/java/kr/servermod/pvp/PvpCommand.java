@@ -18,7 +18,7 @@ import java.util.UUID;
  * 대결장 명령.
  * <ul>
  *   <li>{@code /대결 수락 <이름>} · {@code /대결 거절 <이름>} — 결투 신청 채팅의 [수락] · [거절]이 부른다(누구나)</li>
- *   <li>{@code /대결장 정보} · {@code /대결장 다시짓기} · {@code /대결장 코인 <이름> <수>} — 관리자</li>
+ *   <li>{@code /대결장 정보} · {@code /대결장 다시짓기} · {@code /대결장 코인 <이름> [수]} — 관리자(수가 없으면 지금 코인, 음수면 빼기)</li>
  * </ul>
  * 대결장 관리인의 자리는 다른 주민과 같이 {@code /주민 대결장관리인 설치} 등.
  */
@@ -74,7 +74,20 @@ public final class PvpCommand {
                     say(ctx.getSource(), "대결장을 다시 지었습니다");
                     return 1;
                 }))
+                // 이름만 치면 지금 코인, 수까지 치면 더하기(음수면 빼기) — 이름은 Tab 으로 접속자 중에서(10-24 보강)
                 .then(PlaceCommands.admin("코인").then(Commands.argument("이름", StringArgumentType.word())
+                        .suggests((ctx, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                ctx.getSource().getServer().getPlayerList().getPlayerNamesArray(), builder))
+                        .executes(ctx -> {
+                            String name = StringArgumentType.getString(ctx, "이름");
+                            ServerPlayer target = ctx.getSource().getServer().getPlayerList().getPlayerByName(name);
+                            if (target == null) {
+                                say(ctx.getSource(), name + " 님은 접속해 있지 않습니다");
+                                return 0;
+                            }
+                            say(ctx.getSource(), target.getName().getString() + " 님 PVP 코인 " + pvp.coins(target.getUUID()));
+                            return 1;
+                        })
                         .then(Commands.argument("수", IntegerArgumentType.integer())
                                 .executes(ctx -> {
                                     String name = StringArgumentType.getString(ctx, "이름");
@@ -87,6 +100,8 @@ public final class PvpCommand {
                                     pvp.addCoins(target.getUUID(), target.getName().getString(), amount);
                                     say(ctx.getSource(), name + " 님 PVP 코인 " + (amount >= 0 ? "+" : "") + amount
                                             + " → " + pvp.coins(target.getUUID()));
+                                    // 대결장 창을 열어 둔 사람이면 숫자가 바로 바뀌게
+                                    PvpWindow.refreshAll();
                                     return 1;
                                 })))));
     }
