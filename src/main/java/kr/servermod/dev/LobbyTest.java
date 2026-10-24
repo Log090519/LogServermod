@@ -59,10 +59,11 @@ final class LobbyTest {
         report.check("모양: 둑 바깥 북(-100, 100) · 서(-160, 155) · 동(-25, 150) · 남(-60, 209) · 서남 둥근 귀퉁이 바깥(-150, 195)은 밖",
                 !LobbyProtection.inArea(-100, 100) && !LobbyProtection.inArea(-160, 155) && !LobbyProtection.inArea(-25, 150)
                         && !LobbyProtection.inArea(-60, 209) && !LobbyProtection.inArea(-150, 195));
-        report.check("낚시터(10-24): 다리(-212, 208) · 발판(-212, 204) · 낚시꾼 방(-226, 226) · 앞바다(-212, 192)는 안, "
-                        + "마을과의 사이(-170, 200) · 낚시터 남쪽 밖(-212, 240)은 밖",
-                LobbyProtection.inArea(-212, 208) && LobbyProtection.inArea(-212, 204) && LobbyProtection.inArea(-226, 226)
-                        && LobbyProtection.inArea(-212, 192) && !LobbyProtection.inArea(-170, 200) && !LobbyProtection.inArea(-212, 240));
+        report.check("낚시터(10-24): 다리(-212, 208) · 발판(-212, 204) · 계단 통로(-226, 214) · 낚시꾼 방(-226, 226)은 안, "
+                        + "앞바다(-212, 200) · 다리 남쪽 물(-212, 216) · 다리와 통로 사이(-223, 208) · 마을과의 사이(-170, 200)는 밖",
+                LobbyProtection.inArea(-212, 208) && LobbyProtection.inArea(-212, 204) && LobbyProtection.inArea(-226, 214)
+                        && LobbyProtection.inArea(-226, 226) && !LobbyProtection.inArea(-212, 200) && !LobbyProtection.inArea(-212, 216)
+                        && !LobbyProtection.inArea(-223, 208) && !LobbyProtection.inArea(-170, 200));
         report.check("부지 32칸 구역(-60, 150)은 지키지 않고, 부지와 둑 사이 잔디(-38, 150)는 지킨다",
                 !LobbyProtection.protects(level, new BlockPos(-60, Y, 150)) && LobbyProtection.protects(level, new BlockPos(-38, Y, 150)));
         ServerLevel nether = source.getServer().getLevel(Level.NETHER);
