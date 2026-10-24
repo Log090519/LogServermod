@@ -58,6 +58,7 @@ import java.util.List;
  *
  * <p>모양은 둑을 따라 줄마다 서쪽 끝 ~ 동쪽 끝({@code log_servermod/lobby_area.txt}, 10-15 백업 월드의 높이에서 뽑았다 —
  * 둑 꼭대기에서 바깥으로 내려가 땅 높이로 돌아오는 발치까지). 높이는 전부. <b>부지 32칸 구역은 빼고</b> 부지 보호가 맡는다.
+ * 마을 서쪽의 <b>낚시터</b>(벚나무 다리 · 발판 · 낚시꾼과 선장의 물속 방 · 앞바다)도 같은 파일에 네모로 들어 있다(10-24 사용자).
  *
  * <p>관리자가 아니면 안에서:
  * <ul>
@@ -77,10 +78,9 @@ public final class LobbyProtection {
     private static final String NAME = "로비 보호";
     private static final String ON_KEY = "lobby_on";
 
-    /** 줄(z)마다 서쪽 끝 · 동쪽 끝 x. 없으면 비어 있음. */
+    /** 줄(z)마다 [서쪽 끝, 동쪽 끝] x 쌍들 — 한 줄에 떨어진 구역이 둘일 수 있다(마을 · 낚시터). 없으면 빈 배열. */
     private static int zMin;
-    private static int[] west = new int[0];
-    private static int[] east = new int[0];
+    private static int[][] spans = new int[0][];
 
     private static boolean on = true;
     private static PlotManager plots;
@@ -118,6 +118,13 @@ public final class LobbyProtection {
                     continue;
                 }
                 String[] parts = line.split("\\s+");
+                // 네모 서쪽x 동쪽x 북쪽z 남쪽z — 줄마다 쓰지 않고 한 번에
+                if (parts[0].equals("네모")) {
+                    for (int z = Integer.parseInt(parts[3]); z <= Integer.parseInt(parts[4]); z++) {
+                        rows.add(new int[]{z, Integer.parseInt(parts[1]), Integer.parseInt(parts[2])});
+                    }
+                    continue;
+                }
                 rows.add(new int[]{Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2])});
             }
         } catch (IOException | RuntimeException e) {
@@ -131,29 +138,44 @@ public final class LobbyProtection {
 
         zMin = rows.stream().mapToInt(row -> row[0]).min().getAsInt();
         int zMax = rows.stream().mapToInt(row -> row[0]).max().getAsInt();
-        west = new int[zMax - zMin + 1];
-        east = new int[zMax - zMin + 1];
-        java.util.Arrays.fill(west, Integer.MAX_VALUE);
-        java.util.Arrays.fill(east, Integer.MIN_VALUE);
+        spans = new int[zMax - zMin + 1][];
+        java.util.Arrays.fill(spans, new int[0]);
 
         for (int[] row : rows) {
-            west[row[0] - zMin] = row[1];
-            east[row[0] - zMin] = row[2];
+            int[] old = spans[row[0] - zMin];
+            int[] grown = java.util.Arrays.copyOf(old, old.length + 2);
+            grown[old.length] = row[1];
+            grown[old.length + 1] = row[2];
+            spans[row[0] - zMin] = grown;
         }
 
         StartupLog.add("로비 보호", "z " + zMin + "~" + zMax + " (" + rows.size() + "줄)");
     }
 
-    /** 둑 안쪽(부지 구역 포함 — 모양만 본다). */
+    /** 둑 안쪽 · 낚시터(부지 구역 포함 — 모양만 본다). */
     public static boolean inArea(int x, int z) {
         int i = z - zMin;
-        return i >= 0 && i < west.length && x >= west[i] && x <= east[i];
+        if (i < 0 || i >= spans.length) {
+            return false;
+        }
+        for (int k = 0; k < spans[i].length; k += 2) {
+            if (x >= spans[i][k] && x <= spans[i][k + 1]) {
+                return true;
+            }
+        }
+        return false;
     }
 
-    /** 이 줄(z)의 동쪽 끝 x — 시험용. 줄이 없으면 Integer.MIN_VALUE. */
+    /** 이 줄(z)의 가장 동쪽 끝 x — 시험용. 줄이 없으면 Integer.MIN_VALUE. */
     public static int eastEdge(int z) {
         int i = z - zMin;
-        return i >= 0 && i < east.length ? east[i] : Integer.MIN_VALUE;
+        int edge = Integer.MIN_VALUE;
+        if (i >= 0 && i < spans.length) {
+            for (int k = 1; k < spans[i].length; k += 2) {
+                edge = Math.max(edge, spans[i][k]);
+            }
+        }
+        return edge;
     }
 
     /** 이 자리를 로비 보호가 지키는지 — 켜져 있고, 본 월드이고, 둑 안이고, 부지 구역이 아님. 높이는 보지 않는다. */
@@ -183,7 +205,7 @@ public final class LobbyProtection {
     }
 
     public static boolean isOn() {
-        return on && west.length > 0;
+        return on && spans.length > 0;
     }
 
     /** 시험 · 명령용. */
@@ -351,12 +373,12 @@ public final class LobbyProtection {
     }
 
     private static Component state() {
-        if (west.length == 0) {
+        if (spans.length == 0) {
             return Component.literal("구역 파일을 못 읽어 꺼져 있음").withStyle(ChatFormatting.RED);
         }
-        int minX = java.util.Arrays.stream(west).min().getAsInt();
-        int maxX = java.util.Arrays.stream(east).max().getAsInt();
-        return Component.literal((on ? "켜짐" : "꺼짐") + " · 잔디 둑 안쪽 x " + minX + "~" + maxX + " · z " + zMin + "~"
-                + (zMin + west.length - 1) + " · 부지 32칸 제외 · 높이 전부");
+        int minX = java.util.Arrays.stream(spans).flatMapToInt(java.util.Arrays::stream).min().getAsInt();
+        int maxX = java.util.Arrays.stream(spans).flatMapToInt(java.util.Arrays::stream).max().getAsInt();
+        return Component.literal((on ? "켜짐" : "꺼짐") + " · 잔디 둑 안쪽 + 낚시터 x " + minX + "~" + maxX + " · z " + zMin + "~"
+                + (zMin + spans.length - 1) + " · 부지 32칸 제외 · 높이 전부");
     }
 }
