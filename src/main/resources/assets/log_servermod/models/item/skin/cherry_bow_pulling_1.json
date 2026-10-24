@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/bow_pulling_1",
+  "textures": {
+    "layer0": "log_servermod:item/skin/cherry_bow_pulling_1"
+  }
+}

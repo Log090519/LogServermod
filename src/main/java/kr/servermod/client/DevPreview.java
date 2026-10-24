@@ -188,6 +188,10 @@ final class DevPreview {
             guiSteps();
         } else if (MODE.equals("voyage")) {
             voyageSteps();
+        } else if (MODE.equals("skins")) {
+            skinSteps();
+            // 때릴 때 · 화살 꼬리 효과는 서버 쪽 — 혼자 하는 월드의 내장 서버에도 이 장면에서만 건다
+            kr.servermod.cosmetic.WeaponSkin.register();
         } else if (MODE.equals("hotbar")) {
             hotbarSteps();
         } else if (MODE.equals("inventory")) {
@@ -442,6 +446,152 @@ final class DevPreview {
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_button_creative.png",
                 minecraft -> minecraft.gui.setScreen(new CreativeModeInventoryScreen(minecraft.player,
                         minecraft.player.connection.enabledFeatures(), false))));
+    }
+
+    // =========================
+    // 무기 겉모습 · 대결장 트로피 시안(10-24)
+    // =========================
+
+    private static final kr.servermod.cosmetic.WeaponSkin[] SKINS = kr.servermod.cosmetic.WeaponSkin.values();
+
+    /** 다이아 검 · 활에 겉모습 모델만 바꿔 입힌다(null 이면 바닐라). */
+    private static ItemStack skinned(kr.servermod.cosmetic.WeaponSkin skin, boolean bow) {
+        ItemStack weapon = new ItemStack(bow ? Items.BOW : Items.DIAMOND_SWORD);
+        if (skin != null) {
+            weapon.set(net.minecraft.core.component.DataComponents.ITEM_MODEL, skin.model(bow));
+        }
+        return weapon;
+    }
+
+    /** 다음 장면에 지울 것 — 미리보기 표식. */
+    private static void clearPreview(ServerPlayer player) {
+        player.level().getEntitiesOfClass(Entity.class, player.getBoundingBox().inflate(48),
+                each -> each.entityTags().contains(PREVIEW_TAG)).forEach(Entity::discard);
+    }
+
+    /**
+     * 무기 겉모습(검 · 활 넷) — 1인칭으로 하나씩 들고, 가방에 나란히, 돼지를 때려 터지는 효과, 옆으로 지나가는 화살 꼬리,
+     * 그리고 트로피 셋(은 · 금 · 동, 가운데가 금)을 눈 발판에 세워 줄 · 금 가까이({@code skin_*.png} · {@code trophy_*.png}).
+     * 움직이는 그림은 한 장으로는 안 보여서 1인칭을 몇 틱 간격으로 두 장씩.
+     */
+    private static void skinSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            if (minecraft.player.isDeadOrDying()) {
+                minecraft.player.respawn();
+            }
+            minecraft.gui.hud.getChat().clearMessages(false);
+            onServer(minecraft, player -> command(player, "gamemode creative " + player.getName().getString()));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+
+        for (boolean bow : new boolean[]{false, true}) {
+            for (kr.servermod.cosmetic.WeaponSkin skin : SKINS) {
+                String name = skin.id() + (bow ? "_bow" : "_sword");
+                STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "skin_" + name + "_first.png", minecraft -> {
+                    minecraft.gui.hud.getChat().clearMessages(false);
+                    onServer(minecraft, player -> {
+                        player.setItemInHand(InteractionHand.MAIN_HAND, skinned(skin, bow));
+                        player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                    });
+                }));
+                // 빛이 지나가는 중간(10틱 뒤)
+                STEPS.add(new Step(8, CameraType.FIRST_PERSON, 0, "skin_" + name + "_first_b.png", 6, null));
+            }
+        }
+
+        // 가방 — 윗줄 검 넷, 아랫줄(핫바) 활 넷(가방은 생존이어야 뜬다)
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            command(player, "gamemode survival " + player.getName().getString());
+            player.getInventory().clearContent();
+            for (int i = 0; i < SKINS.length; i++) {
+                player.getInventory().setItem(9 + i, skinned(SKINS[i], false));
+                player.getInventory().setItem(i, skinned(SKINS[i], true));
+            }
+            player.getInventory().setItem(9 + SKINS.length, skinned(null, false));
+            player.getInventory().setItem(SKINS.length, skinned(null, true));
+        })));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "skin_gui.png", minecraft -> {
+            minecraft.gui.hud.getChat().clearMessages(false);
+            minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
+        }));
+
+        // 때릴 때 — 앞 2칸 돼지(움직이지 않게)를 그 검으로 때리고 4틱 뒤에 찍는다(벚꽃잎이 오래 떠 있어 장면 사이를 길게)
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 15, null, minecraft -> {
+            minecraft.gui.setScreen(null);
+            hideHud(minecraft, true);
+            onServer(minecraft, player -> {
+                command(player, "gamemode creative " + player.getName().getString());
+                player.getInventory().clearContent();
+                clearPreview(player);
+                stageX = player.getX();
+                stageY = player.getY();
+                stageZ = player.getZ();
+            });
+            minecraft.player.setYRot(0);
+        }));
+        for (kr.servermod.cosmetic.WeaponSkin skin : SKINS) {
+            STEPS.add(new Step(70, CameraType.FIRST_PERSON, 15, "skin_hit_" + skin.id() + ".png", 5, minecraft ->
+                    onServer(minecraft, player -> {
+                        ServerLevel level = player.level();
+                        clearPreview(player);
+                        net.minecraft.world.entity.animal.pig.Pig pig = EntityTypes.PIG.create(level, EntitySpawnReason.COMMAND);
+                        pig.snapTo(stageX, stageY, stageZ + 2.2, 180, 0);
+                        pig.setNoAi(true);
+                        pig.addTag(PREVIEW_TAG);
+                        level.addFreshEntity(pig);
+                        player.setItemInHand(InteractionHand.MAIN_HAND, skinned(skin, false));
+                        player.resetAttackStrengthTicker();
+                        player.attack(pig);
+                    })));
+        }
+
+        // 화살 꼬리 — 오른쪽에서 왼쪽으로 앞을 가로지르는 화살(그 활로 쏜 것)
+        for (kr.servermod.cosmetic.WeaponSkin skin : SKINS) {
+            STEPS.add(new Step(60, CameraType.FIRST_PERSON, 0, "skin_trail_" + skin.id() + ".png", 9, minecraft ->
+                    onServer(minecraft, player -> {
+                        ServerLevel level = player.level();
+                        clearPreview(player);
+                        net.minecraft.world.entity.projectile.arrow.Arrow arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(
+                                level, player, new ItemStack(Items.ARROW), skinned(skin, true));
+                        arrow.snapTo(stageX - 7, stageY + 1.8, stageZ + 6, 90, 0);
+                        arrow.setDeltaMovement(1.6, 0.12, 0);
+                        arrow.setNoGravity(true);
+                        arrow.addTag(PREVIEW_TAG);
+                        level.addFreshEntity(arrow);
+                    })));
+        }
+
+        // 트로피 — 앞 3칸에 은 · 금 · 동(시상대처럼 가운데가 금)
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 25, "trophy_row.png", minecraft -> onServer(minecraft, player -> {
+            ServerLevel level = player.level();
+            clearPreview(player);
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            player.teleportTo(stageX, stageY, stageZ);
+            String[] metals = {"silver", "gold", "bronze"};
+            for (int i = 0; i < metals.length; i++) {
+                Display.ItemDisplay display = EntityTypes.ITEM_DISPLAY.create(level, EntitySpawnReason.COMMAND);
+                ItemStack trophy = new ItemStack(Items.GOLD_BLOCK);
+                trophy.set(net.minecraft.core.component.DataComponents.ITEM_MODEL,
+                        Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "trophy_" + metals[i]));
+                ((ItemDisplayAccessor) display).servermod$setItemStack(trophy);
+                // 남쪽을 보고 서면 +x 가 화면 왼쪽
+                display.snapTo(stageX + (1 - i) * 1.5, stageY + 0.5, stageZ + 3, 180, 0);
+                display.addTag(PREVIEW_TAG);
+                level.addFreshEntity(display);
+            }
+        })));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 30, "trophy_gold_close.png",
+                minecraft -> lookAt(minecraft, stageX - 1.3, stageZ + 3 - 1.3, -45)));
+
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hideHud(minecraft, false);
+            onServer(minecraft, player -> {
+                clearPreview(player);
+                player.getInventory().clearContent();
+                player.teleportTo(stageX, stageY, stageZ);
+            });
+        }));
     }
 
     // =========================

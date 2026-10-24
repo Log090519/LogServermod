@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "log_servermod:item/skin/bone_sword"
+  }
+}

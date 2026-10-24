@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/bow",
+  "textures": {
+    "layer0": "log_servermod:item/skin/frost_bow"
+  }
+}
