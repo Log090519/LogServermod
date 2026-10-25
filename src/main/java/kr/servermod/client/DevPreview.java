@@ -479,6 +479,24 @@ final class DevPreview {
         return weapon;
     }
 
+    /** 화로 · 용광로 · 훈연기 — 재료 · 연료를 넣고 불 · 진행 화살표를 반쯤 채워 연다. */
+    private static void openFurnace(ServerPlayer player, String title, FurnaceLike menu) {
+        SimpleContainer slots = new SimpleContainer(3);
+        slots.setItem(0, new ItemStack(Items.RAW_IRON, 12));
+        slots.setItem(1, new ItemStack(Items.COAL, 5));
+        net.minecraft.world.inventory.SimpleContainerData data = new net.minecraft.world.inventory.SimpleContainerData(4);
+        data.set(0, 100);
+        data.set(1, 200);
+        data.set(2, 100);
+        data.set(3, 200);
+        player.openMenu(new SimpleMenuProvider((id, inventory, p) -> menu.create(id, inventory, slots, data), Component.translatable(title)));
+    }
+
+    private interface FurnaceLike {
+        net.minecraft.world.inventory.AbstractContainerMenu create(int id, net.minecraft.world.entity.player.Inventory inventory,
+                                                                    net.minecraft.world.Container slots, net.minecraft.world.inventory.ContainerData data);
+    }
+
     /** 다음 장면에 지울 것 — 미리보기 표식. */
     private static void clearPreview(ServerPlayer player) {
         player.level().getEntitiesOfClass(Entity.class, player.getBoundingBox().inflate(48),
@@ -1266,21 +1284,17 @@ final class DevPreview {
         })));
         STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_chest3.png", minecraft -> onServer(minecraft,
                 player -> player.openMenu(new SimpleMenuProvider((id, inventory, p) -> ChestMenu.threeRows(id, inventory), Component.literal("상자"))))));
-        // 화로 · 양조대는 불 · 진행 화살표가 반쯤 찬 모습으로(진행 그림이 잎 색 판 위에서 보이는지)
-        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_furnace.png", minecraft -> onServer(minecraft, player -> {
-            SimpleContainer slots = new SimpleContainer(3);
-            slots.setItem(0, new ItemStack(Items.RAW_IRON, 12));
-            slots.setItem(1, new ItemStack(Items.COAL, 5));
-            net.minecraft.world.inventory.SimpleContainerData data = new net.minecraft.world.inventory.SimpleContainerData(4);
-            data.set(0, 100);
-            data.set(1, 200);
-            data.set(2, 100);
-            data.set(3, 200);
-            player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new FurnaceMenu(id, inventory, slots, data), Component.literal("화로")));
-        })));
+        // 화로 · 양조대는 불 · 진행 화살표가 반쯤 찬 모습으로(진행 그림이 잎 색 판 위에서 보이는지). 제목은 바닐라 이름 그대로(한국어)
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_furnace.png", minecraft -> onServer(minecraft,
+                player -> openFurnace(player, "container.furnace", FurnaceMenu::new))));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_blast_furnace.png", minecraft -> onServer(minecraft,
+                player -> openFurnace(player, "container.blast_furnace", net.minecraft.world.inventory.BlastFurnaceMenu::new))));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_smoker.png", minecraft -> onServer(minecraft,
+                player -> openFurnace(player, "container.smoker", net.minecraft.world.inventory.SmokerMenu::new))));
         STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_crafting.png", minecraft -> onServer(minecraft,
-                player -> player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new CraftingMenu(id, inventory), Component.literal("제작"))))));
-        // 바닐라 창을 잎 색으로 다시 칠한 것(1.1.0) — 나머지 창도 한 장씩
+                player -> player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new CraftingMenu(id, inventory),
+                        Component.translatable("container.crafting"))))));
+        // 바닐라 창을 잎 색으로 다시 칠한 것 — 나머지 창도 한 장씩
         STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_brewing.png", minecraft -> onServer(minecraft, player -> {
             SimpleContainer slots = new SimpleContainer(5);
             slots.setItem(0, new ItemStack(Items.POTION));
@@ -1290,33 +1304,92 @@ final class DevPreview {
             data.set(0, 150);
             data.set(1, 12);
             player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new net.minecraft.world.inventory.BrewingStandMenu(id, inventory, slots, data),
-                    Component.literal("양조대")));
+                    Component.translatable("container.brewing")));
         })));
-        java.util.Map<String, net.minecraft.world.inventory.MenuConstructor> menus = new java.util.LinkedHashMap<>();
-        menus.put("anvil", (id, inventory, p) -> new net.minecraft.world.inventory.AnvilMenu(id, inventory));
-        menus.put("enchanting", (id, inventory, p) -> new net.minecraft.world.inventory.EnchantmentMenu(id, inventory));
-        menus.put("stonecutter", (id, inventory, p) -> new net.minecraft.world.inventory.StonecutterMenu(id, inventory));
-        menus.put("loom", (id, inventory, p) -> new net.minecraft.world.inventory.LoomMenu(id, inventory));
-        menus.put("grindstone", (id, inventory, p) -> new net.minecraft.world.inventory.GrindstoneMenu(id, inventory));
-        menus.put("smithing", (id, inventory, p) -> new net.minecraft.world.inventory.SmithingMenu(id, inventory));
-        menus.put("hopper", (id, inventory, p) -> new net.minecraft.world.inventory.HopperMenu(id, inventory));
-        menus.put("crafter", (id, inventory, p) -> new net.minecraft.world.inventory.CrafterMenu(id, inventory));
-        menus.put("cartography", (id, inventory, p) -> new net.minecraft.world.inventory.CartographyTableMenu(id, inventory));
-        menus.put("shulker", (id, inventory, p) -> new net.minecraft.world.inventory.ShulkerBoxMenu(id, inventory));
-        menus.put("dispenser", (id, inventory, p) -> new net.minecraft.world.inventory.DispenserMenu(id, inventory));
-        menus.put("villager", (id, inventory, p) -> new net.minecraft.world.inventory.MerchantMenu(id, inventory));
-        menus.forEach((name, menu) -> STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_" + name + ".png",
-                minecraft -> onServer(minecraft, player -> player.openMenu(new SimpleMenuProvider(menu, Component.literal(name)))))));
-        // Farmer's Delight 냄비 — 블록을 먼저 놓고(같은 틱에 열면 클라이언트에 블록이 아직 없어 연결이 끊긴다) 다음 단계에서 창을 연다
+        // 파일 이름 · 바닐라 제목(번역 키) · 창
+        Object[][] menus = {
+                {"anvil", "container.repair", (net.minecraft.world.inventory.MenuConstructor) (id, inventory, p) -> new net.minecraft.world.inventory.AnvilMenu(id, inventory)},
+                {"enchanting", "container.enchant", (net.minecraft.world.inventory.MenuConstructor) (id, inventory, p) -> new net.minecraft.world.inventory.EnchantmentMenu(id, inventory)},
+                {"stonecutter", "container.stonecutter", (net.minecraft.world.inventory.MenuConstructor) (id, inventory, p) -> new net.minecraft.world.inventory.StonecutterMenu(id, inventory)},
+                {"loom", "container.loom", (net.minecraft.world.inventory.MenuConstructor) (id, inventory, p) -> new net.minecraft.world.inventory.LoomMenu(id, inventory)},
+                {"grindstone", "container.grindstone_title", (net.minecraft.world.inventory.MenuConstructor) (id, inventory, p) -> new net.minecraft.world.inventory.GrindstoneMenu(id, inventory)},
+                {"smithing", "container.upgrade", (net.minecraft.world.inventory.MenuConstructor) (id, inventory, p) -> new net.minecraft.world.inventory.SmithingMenu(id, inventory)},
+                {"hopper", "container.hopper", (net.minecraft.world.inventory.MenuConstructor) (id, inventory, p) -> new net.minecraft.world.inventory.HopperMenu(id, inventory)},
+                {"crafter", "container.crafter", (net.minecraft.world.inventory.MenuConstructor) (id, inventory, p) -> new net.minecraft.world.inventory.CrafterMenu(id, inventory)},
+                {"cartography", "container.cartography_table", (net.minecraft.world.inventory.MenuConstructor) (id, inventory, p) -> new net.minecraft.world.inventory.CartographyTableMenu(id, inventory)},
+                {"shulker", "container.shulkerBox", (net.minecraft.world.inventory.MenuConstructor) (id, inventory, p) -> new net.minecraft.world.inventory.ShulkerBoxMenu(id, inventory)},
+                {"dispenser", "container.dispenser", (net.minecraft.world.inventory.MenuConstructor) (id, inventory, p) -> new net.minecraft.world.inventory.DispenserMenu(id, inventory)},
+                {"villager", "entity.minecraft.villager.farmer", (net.minecraft.world.inventory.MenuConstructor) (id, inventory, p) -> new net.minecraft.world.inventory.MerchantMenu(id, inventory)},
+        };
+        for (Object[] menu : menus) {
+            STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_" + menu[0] + ".png", minecraft -> onServer(minecraft, player -> player.openMenu(
+                    new SimpleMenuProvider((net.minecraft.world.inventory.MenuConstructor) menu[2], Component.translatable((String) menu[1]))))));
+        }
+        // 블록 · 동물의 창(냄비 · 신호기 · 말 · 당나귀 · 노틸러스) — 먼저 놓아 두고(같은 틱에 열면 클라이언트에 아직 없어 연결이 끊긴다)
+        // 다음 단계부터 하나씩 연다
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
             player.closeContainer();
-            player.level().setBlockAndUpdate(player.blockPosition().offset(3, 0, 0),
+            BlockPos at = player.blockPosition();
+            player.level().setBlockAndUpdate(at.offset(3, 0, 0),
                     BuiltInRegistries.BLOCK.getValue(Identifier.parse("farmersdelight:cooking_pot")).defaultBlockState());
+            player.level().setBlockAndUpdate(at.offset(-3, 0, 0), Blocks.BEACON.defaultBlockState());
+            // 창은 가까이(몇 칸 안)에서만 열린 채로 있다 — 멀면 열리자마자 닫힌다
+            for (String[] animal : new String[][]{{"horse", "0", "4"}, {"donkey", "0", "6"}, {"nautilus", "2", "-3"}}) {
+                Entity entity = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse("minecraft:" + animal[0]))
+                        .create(player.level(), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                BlockPos spot = at.offset(Integer.parseInt(animal[1]), 0, Integer.parseInt(animal[2]));
+                if (animal[0].equals("nautilus")) {
+                    // 땅 위에 두면 금방 마른다 — 물 한 칸 안에
+                    player.level().setBlockAndUpdate(spot, Blocks.WATER.defaultBlockState());
+                }
+                entity.setPos(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
+                entity.addTag(PREVIEW_TAG);
+                entity.addTag("gui_" + animal[0]);
+                if (entity instanceof net.minecraft.world.entity.Mob mob) {
+                    mob.setNoAi(true);
+                }
+                if (entity instanceof net.minecraft.world.entity.animal.equine.AbstractHorse horse) {
+                    horse.setTamed(true);
+                }
+                if (entity instanceof net.minecraft.world.entity.animal.equine.AbstractChestedHorse chested) {
+                    chested.setChest(true);
+                }
+                if (entity instanceof net.minecraft.world.entity.TamableAnimal tamable) {
+                    tamable.setTame(true, false);
+                }
+                player.level().addFreshEntity(entity);
+            }
         })));
         STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_cooking_pot.png", minecraft -> onServer(minecraft, player -> {
             if (player.level().getBlockEntity(player.blockPosition().offset(3, 0, 0)) instanceof net.minecraft.world.MenuProvider pot) {
                 player.openMenu(pot);
             }
+        })));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_beacon.png", minecraft -> onServer(minecraft, player -> {
+            if (player.level().getBlockEntity(player.blockPosition().offset(-3, 0, 0)) instanceof net.minecraft.world.MenuProvider beacon) {
+                player.openMenu(beacon);
+            }
+        })));
+        for (String animal : new String[]{"horse", "donkey", "nautilus"}) {
+            STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_" + animal + ".png", minecraft -> onServer(minecraft, player -> {
+                player.closeContainer();
+                var found = player.level().getEntitiesOfClass(Entity.class, player.getBoundingBox().inflate(16),
+                        each -> each.entityTags().contains("gui_" + animal));
+                ServerMod.LOGGER.info("[gui] {} {}마리 {}", animal, found.size(), found.stream().map(each -> each.getType().toShortString()
+                        + (each instanceof net.minecraft.world.entity.TamableAnimal tamable ? " 길들임 " + tamable.isTame() : "")).toList());
+                found.forEach(each -> {
+                    if (each instanceof net.minecraft.world.entity.HasCustomInventoryScreen screen) {
+                        screen.openCustomInventoryScreen(player);
+                    }
+                });
+            })));
+        }
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            player.closeContainer();
+            clearPreview(player);
+            player.level().setBlockAndUpdate(player.blockPosition().offset(3, 0, 0), Blocks.AIR.defaultBlockState());
+            player.level().setBlockAndUpdate(player.blockPosition().offset(-3, 0, 0), Blocks.AIR.defaultBlockState());
+            player.level().setBlockAndUpdate(player.blockPosition().offset(2, 0, -3), Blocks.AIR.defaultBlockState());
         })));
         STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_inventory.png", minecraft -> {
             minecraft.player.closeContainer();
