@@ -133,6 +133,8 @@ PROGRESS_SPRITES = [
     'container/brewing_stand/brew_progress.png', 'container/brewing_stand/bubbles.png',
 ]
 HOVER_SPRITES = ['container/slot_highlight_back.png', 'container/slot_highlight_front.png']
+# 가늘고 점점이 찍힌 회색 그림 — 밝기대로만 칠하면 연두 판에서 흐려서 더 진하게(제작기 레드스톤 화살표, 10-25 사용자 "제작기 화살표가 이상")
+DARK_SPRITES = ['container/crafter/unpowered_redstone.png']
 
 
 def is_outline(c):
@@ -236,6 +238,12 @@ def insets(im, x0, y0, x1, y1):
             by = max(p[1] for p in blob)
             square = len(blob) == (bx - ax + 1) * (by - ay + 1)
             lines = {p for p in around if value(*p) in DARK_GRAYS + (255,)}
+            # 회색 한 줄 테두리만 있는 네모(제작기 결과 칸) — 안이 바탕(198)이면 칸으로
+            perimeter = {(i, j) for i in range(ax, bx + 1) for j in range(ay, by + 1) if i in (ax, bx) or j in (ay, by)}
+            if (inside == perimeter and bx - ax >= 15 and by - ay >= 15
+                    and all(value(i, j) == 198 for i in range(ax + 1, bx) for j in range(ay + 1, by))):
+                wells.append((ax, ay, bx - ax + 1, by - ay + 1))
+                continue
             if len(blob) == 1:
                 # 칸 모서리의 회색 한 점(어두운 선과 흰 선이 만나는 곳) — 테두리로
                 if len(lines) >= 2:
@@ -340,6 +348,16 @@ def ghost(im):
                 px[x, y] = mix(PANEL_LIGHT, OUTLINE, k)[:3] + (c[3],)
 
 
+def dark_glyph(im):
+    """가는 회색 그림 — 밝기대로(tone)보다 한참 진하게(2.5 제곱)."""
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            c = px[x, y]
+            if neutral(c):
+                px[x, y] = mix(OUTLINE, PANEL, min(1, c[0] / 198) ** 2.5)[:3] + (c[3],)
+
+
 def hover(im):
     """마우스를 올린 칸의 빛 — 흰색 대신 초록(투명도는 바닐라보다 조금 낮게)."""
     px = im.load()
@@ -378,8 +396,15 @@ def label_free(im, width, height):
     return above and right
 
 
-def snowflakes(im, width, height, seed, garland):
-    """빈 바탕(7x7 이 통째로 바탕색)에 눈송이를 띄엄띄엄. 제목 줄·글자 줄은 비운다."""
+# 창 그림은 비어 있어도 게임이 그 위에 작은 그림을 따로 그리는 자리 — 눈송이를 안 놓는다(틈으로 비쳐 지저분했다)
+# (x, y, 너비, 높이). 제작기 레드스톤 화살표: CrafterScreen 이 화면 가운데 +9, -48 에 16x16
+KEEP_CLEAR = {
+    'container/crafter.png': [(95, 33, 20, 20)],
+}
+
+
+def snowflakes(im, width, height, seed, garland, clear=()):
+    """빈 바탕(7x7 이 통째로 바탕색)에 눈송이를 띄엄띄엄. 제목 줄·글자 줄 · clear 자리는 비운다."""
     px = im.load()
     rng = random.Random(seed)
     for gy in range(18, height - 10, 12):
@@ -388,6 +413,8 @@ def snowflakes(im, width, height, seed, garland):
             if height - 98 <= y0 + 6 and y0 <= height - 84:
                 continue
             if x0 < 4 or y0 < 16 or x0 + 7 > width - 4 or y0 + 7 > height - 9:
+                continue
+            if any(x0 < cx + cw and cx < x0 + 7 and y0 < cy + ch and cy < y0 + 7 for cx, cy, cw, ch in clear):
                 continue
             if not all(px[x0 + dx, y0 + dy] == PANEL for dx in range(7) for dy in range(7)):
                 continue
@@ -500,8 +527,9 @@ def lights(im, width, height):
         px[bx + 1, wire_y + 4] = dark
 
 
-def decorate(im, width, height, seed, winter=True):
-    """창 하나 — 잎 색으로 칠하고(창 밖에 붙은 조각 그림은 흰색을 진행 초록으로) 겨울 장식을 얹는다. (칸 수, 반짝이 줄)"""
+def decorate(im, width, height, seed, winter=True, clear=()):
+    """창 하나 — 잎 색으로 칠하고(창 밖에 붙은 조각 그림은 흰색을 진행 초록으로) 겨울 장식을 얹는다. (칸 수, 반짝이 줄)
+    clear: 게임이 위에 따로 그림을 그려 눈송이를 놓지 않을 자리(KEEP_CLEAR)."""
     has_garland = winter and label_free(im, width, height)
     slots = leaf(im, 0, 0, width, height)
     if im.width > width:
@@ -511,7 +539,7 @@ def decorate(im, width, height, seed, winter=True):
     if not winter:
         return slots, False
     candy_frame(im, width, height)
-    snowflakes(im, width, height, seed, has_garland)
+    snowflakes(im, width, height, seed, has_garland, clear)
     snow_top(im, width, seed)
     holly(im, width)
     if has_garland:
@@ -654,7 +682,7 @@ def main():
         if not rect:
             continue
         width, height = rect
-        slots, has_garland = decorate(im, width, height, seed=100 + i)
+        slots, has_garland = decorate(im, width, height, seed=100 + i, clear=KEEP_CLEAR.get(name[len(GUI):], ()))
         recolor(im, BROWN.get(name[len(GUI):], {}))
         save(im, out_root / name[len(GUI):])
         done.append((name[len(GUI):], width, height, slots, has_garland))
@@ -694,6 +722,8 @@ def main():
         sprite(jar, GUI + 'sprites/' + path, lambda im: leaf(im, 0, 0, im.width, im.height, corner=CLEAR, white=PROGRESS))
     for path in HOVER_SPRITES:
         sprite(jar, GUI + 'sprites/' + path, hover)
+    for path in DARK_SPRITES:
+        sprite(jar, GUI + 'sprites/' + path, dark_glyph)
     browns = [path for path in BROWN if path.count('/') == 2]
     for path in browns:
         sprite(jar, GUI + 'sprites/' + path, lambda im, table=BROWN[path]: recolor(im, table))
@@ -701,7 +731,7 @@ def main():
     for path in ghosts:
         sprite(jar, path, ghost)
     sprite(fd, FD_GUI + 'sprites/container/slot/bowl.png', ghost)
-    sprites = len(SPRITES) + len(PROGRESS_SPRITES) + len(HOVER_SPRITES) + len(browns) + len(ghosts) + 1
+    sprites = len(SPRITES) + len(PROGRESS_SPRITES) + len(HOVER_SPRITES) + len(DARK_SPRITES) + len(browns) + len(ghosts) + 1
 
     name = GUI + 'sprites/hud/hotbar.png'
     im = Image.open(io.BytesIO(jar.read(name))).convert('RGBA')
