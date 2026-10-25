@@ -95,7 +95,8 @@ public class ServerModClient implements ClientModInitializer {
         // 부지 관리 창 — 부지 주민을 누르면 서버가 연다(10-10)
         PlotScreen.register();
 
-        // 겨울 창 꾸미기(아이디어 3) — 바닐라 창 그림에 눈·호랑가시·전구(tools/wintergui). 기본으로 켜지고 리소스팩 목록에서
+        // 겨울 창 꾸미기(아이디어 3) — 바닐라 창 그림을 우리 창과 같은 잎 색으로 다시 칠하고(1.1.0) 눈·호랑가시·전구(tools/wintergui).
+        // 기본으로 켜지고 리소스팩 목록에서
         // 끌 수 있다. 서버 리소스팩과 달리 접속할 때 받기 창이 안 뜬다. 시즌 1(겨울)이 끝나면 이 등록을 지운다
         FabricLoader.getInstance().getModContainer(ServerMod.MOD_ID).ifPresent(mod -> ResourceLoader.registerBuiltinPack(
                 Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "winter_gui"), mod,

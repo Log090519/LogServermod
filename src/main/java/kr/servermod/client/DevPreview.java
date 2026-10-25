@@ -100,7 +100,8 @@ import java.util.function.Consumer;
  *   <li>{@code tree} — 크리스마스 트리 0~5단계 정면, 5단계 비스듬히·가까이·밤({@code tree_*.png})</li>
  *   <li>{@code head} — 머리 장식 넷을 마네킹 넷에 씌워 한 줄로, 하나씩 앞·옆·뒤·비스듬히, 밤(빛나는 왕관·코),
  *       내 머리에 쓴 3인칭, 가방 아이콘({@code head_*.png})</li>
- *   <li>{@code gui} — 겨울 창 꾸미기: 핫바, 6줄·3줄 상자, 화로, 제작대, 인벤토리(위에 내 잎 칸)({@code gui_*.png})</li>
+ *   <li>{@code gui} — 겨울 창 꾸미기(잎 색 바닐라 창): 핫바, 6줄·3줄 상자, 화로, 제작대, 양조대 · 모루 · 마법부여대 … 바닐라 창 하나씩,
+ *       냄비(Farmer's Delight), 인벤토리(위에 내 잎 칸)({@code gui_*.png})</li>
  *   <li>{@code shop} — 전용 상점 창: 판매·수량 고르기, 구매·수량·색 블록·16색 고르기·특수 아이템·구매 확인, 가공,
  *       이름 꾸미기 색·구매 확인·칭호, {@code /칭호} 로 연 창, 들어온 잎({@code shop_*.png})</li>
  *   <li>{@code shoplive} — 개발 서버에 접속해 진짜로 누른다: 서버가 창을 열면({@code /selftest shopopen}) 당근 1개 팔기 →
@@ -1265,10 +1266,58 @@ final class DevPreview {
         })));
         STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_chest3.png", minecraft -> onServer(minecraft,
                 player -> player.openMenu(new SimpleMenuProvider((id, inventory, p) -> ChestMenu.threeRows(id, inventory), Component.literal("상자"))))));
-        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_furnace.png", minecraft -> onServer(minecraft,
-                player -> player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new FurnaceMenu(id, inventory), Component.literal("화로"))))));
+        // 화로 · 양조대는 불 · 진행 화살표가 반쯤 찬 모습으로(진행 그림이 잎 색 판 위에서 보이는지)
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_furnace.png", minecraft -> onServer(minecraft, player -> {
+            SimpleContainer slots = new SimpleContainer(3);
+            slots.setItem(0, new ItemStack(Items.RAW_IRON, 12));
+            slots.setItem(1, new ItemStack(Items.COAL, 5));
+            net.minecraft.world.inventory.SimpleContainerData data = new net.minecraft.world.inventory.SimpleContainerData(4);
+            data.set(0, 100);
+            data.set(1, 200);
+            data.set(2, 100);
+            data.set(3, 200);
+            player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new FurnaceMenu(id, inventory, slots, data), Component.literal("화로")));
+        })));
         STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_crafting.png", minecraft -> onServer(minecraft,
                 player -> player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new CraftingMenu(id, inventory), Component.literal("제작"))))));
+        // 바닐라 창을 잎 색으로 다시 칠한 것(1.1.0) — 나머지 창도 한 장씩
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_brewing.png", minecraft -> onServer(minecraft, player -> {
+            SimpleContainer slots = new SimpleContainer(5);
+            slots.setItem(0, new ItemStack(Items.POTION));
+            slots.setItem(3, new ItemStack(Items.NETHER_WART));
+            slots.setItem(4, new ItemStack(Items.BLAZE_POWDER, 3));
+            net.minecraft.world.inventory.SimpleContainerData data = new net.minecraft.world.inventory.SimpleContainerData(2);
+            data.set(0, 150);
+            data.set(1, 12);
+            player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new net.minecraft.world.inventory.BrewingStandMenu(id, inventory, slots, data),
+                    Component.literal("양조대")));
+        })));
+        java.util.Map<String, net.minecraft.world.inventory.MenuConstructor> menus = new java.util.LinkedHashMap<>();
+        menus.put("anvil", (id, inventory, p) -> new net.minecraft.world.inventory.AnvilMenu(id, inventory));
+        menus.put("enchanting", (id, inventory, p) -> new net.minecraft.world.inventory.EnchantmentMenu(id, inventory));
+        menus.put("stonecutter", (id, inventory, p) -> new net.minecraft.world.inventory.StonecutterMenu(id, inventory));
+        menus.put("loom", (id, inventory, p) -> new net.minecraft.world.inventory.LoomMenu(id, inventory));
+        menus.put("grindstone", (id, inventory, p) -> new net.minecraft.world.inventory.GrindstoneMenu(id, inventory));
+        menus.put("smithing", (id, inventory, p) -> new net.minecraft.world.inventory.SmithingMenu(id, inventory));
+        menus.put("hopper", (id, inventory, p) -> new net.minecraft.world.inventory.HopperMenu(id, inventory));
+        menus.put("crafter", (id, inventory, p) -> new net.minecraft.world.inventory.CrafterMenu(id, inventory));
+        menus.put("cartography", (id, inventory, p) -> new net.minecraft.world.inventory.CartographyTableMenu(id, inventory));
+        menus.put("shulker", (id, inventory, p) -> new net.minecraft.world.inventory.ShulkerBoxMenu(id, inventory));
+        menus.put("dispenser", (id, inventory, p) -> new net.minecraft.world.inventory.DispenserMenu(id, inventory));
+        menus.put("villager", (id, inventory, p) -> new net.minecraft.world.inventory.MerchantMenu(id, inventory));
+        menus.forEach((name, menu) -> STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_" + name + ".png",
+                minecraft -> onServer(minecraft, player -> player.openMenu(new SimpleMenuProvider(menu, Component.literal(name)))))));
+        // Farmer's Delight 냄비 — 블록을 먼저 놓고(같은 틱에 열면 클라이언트에 블록이 아직 없어 연결이 끊긴다) 다음 단계에서 창을 연다
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            player.closeContainer();
+            player.level().setBlockAndUpdate(player.blockPosition().offset(3, 0, 0),
+                    BuiltInRegistries.BLOCK.getValue(Identifier.parse("farmersdelight:cooking_pot")).defaultBlockState());
+        })));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_cooking_pot.png", minecraft -> onServer(minecraft, player -> {
+            if (player.level().getBlockEntity(player.blockPosition().offset(3, 0, 0)) instanceof net.minecraft.world.MenuProvider pot) {
+                player.openMenu(pot);
+            }
+        })));
         STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_inventory.png", minecraft -> {
             minecraft.player.closeContainer();
             minecraft.gui.setScreen(new InventoryScreen(minecraft.player));

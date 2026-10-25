@@ -1,28 +1,38 @@
 # -*- coding: utf-8 -*-
-"""겨울 창 꾸미기(아이디어 3) — 바닐라 창 그림을 크리스마스 모양으로 다시 칠해 모드 안 리소스팩으로 넣는다.
+"""창 꾸미기 — 바닐라 창 그림을 우리 창(LeafUi)과 같은 잎 색으로 다시 칠하고, 그 위에 크리스마스 장식을 얹어 모드 안 리소스팩으로 넣는다.
 
     python tools/wintergui/draw.py
 
-- 바닐라 그림은 Loom 캐시의 클라이언트 jar 에서 바로 읽는다(바닐라 그림 위에 장식을 얹은 결과만 넣는다 —
-  리소스팩이 원래 하는 일).
-- 창마다 테두리(검은 선·흰 빛·회색 바탕)를 찾아서 같은 장식을 얹는다:
-  바탕: 회색 → 옅은 얼음색, 빈 곳에 은은한 눈송이.
-  테두리: 빨강·하양 사탕 지팡이 줄무늬(왼쪽·위는 밝게, 오른쪽·아래는 어둡게 — 바닐라 입체감 그대로).
+- 바닐라 그림은 Loom 캐시의 클라이언트 jar 에서, 냄비 창은 Gradle 캐시의 Farmer's Delight jar 에서 바로 읽는다
+  (다시 칠한 결과만 넣는다 — 리소스팩이 원래 하는 일).
+- 잎 색(10-25 사용자 "다 비슷한 GUI 를 쓰는 거긴 한데 그냥 다 할래" — 상점 · 인벤토리 같은 우리 창과 바닐라 창이 따로 놀았다):
+  칸 · 자리(회색 바탕 + 어두운 위 · 왼쪽 선 + 흰 아래 · 오른쪽 선)는 우리 인벤토리 칸과 같은 밝은 칸 + 연두 테두리 + 둥근 모서리,
+  나머지 회색(바탕 · 화살표 · 더하기 · 불꽃 자리 …)은 밝기 차이를 살려 진초록 ~ 연두 판 색으로. 색이 있는 것(마법부여 칸 · 지도 ·
+  경고 표시 …)은 그대로. 진행 화살표 · 양조 거품이 차오르는 흰색은 초록으로(연두 판 위에서 흰색은 안 보인다).
+  칸 위 회색 그림자 그림(투구 · 주괴 …)은 밝아진 칸에 맞춰 연한 초록 회색으로, 마우스를 올린 칸은 흰 빛 대신 초록 빛.
+- 겨울 장식(창마다 테두리를 찾아서 같은 장식을 얹는다):
+  테두리: 빨강·하양 사탕 지팡이 줄무늬(왼쪽·위는 밝게, 오른쪽·아래는 어둡게 — 바닐라 입체감 그대로), 바깥 선은 진초록.
+  바탕: 은은한 눈송이.
   윗변: 눈이 수북이 — 윗선이 한두 픽셀씩 오르내리고 그 아래 흰 눈(아래 가장자리 푸른 그늘). 제목 글자(y 6~) 위까지만.
   오른쪽 위: 호랑가시 잎 둘과 빨간 열매.
   "인벤토리" 글자 오른쪽 빈자리: 늘어진 반짝이 줄에 리본·방울(그 자리가 비어 있는 창만).
   아랫변: 전구 줄 — 늘어진 전선에 빨강·금·초록·파랑 전구, 둘레가 은은하게 빛난다.
+- 레시피북 판은 잎 색만(겨울 장식 없음 — 우리 인벤토리 창 옆에 붙는다).
+- 인벤토리 그림(container/inventory.png)은 안 넣는다 — 우리 인벤토리 창(InventoryLayout)이 직접 그린다.
 - 핫바: 바깥 테두리 한 바퀴만 사탕 줄무늬(눈은 안 덮는다 — 줄무늬가 부스러져 보였다).
 - 처음 판(0.1.19)은 눈·호랑가시·전구만 얹었더니 "GUI 너무 안 꾸민 것 같다, 좀 더 꾸며 줘"(10-07 사용자) → 바탕·테두리까지 바꿨다.
-- 결과는 src/main/resources/resourcepacks/winter_gui — ServerModClient 가 "겨울 창 꾸미기" 내장 리소스팩(기본 켬)으로 등록한다.
-  싫은 사람은 리소스팩 목록에서 끈다. 시즌이 끝나면 등록 한 줄을 지운다.
+  그때 바탕은 옅은 얼음색이었고, 1.1.0 에 잎 색으로.
+- 결과는 src/main/resources/resourcepacks/winter_gui(만들 때마다 assets 를 비우고 새로) — ServerModClient 가 "겨울 창 꾸미기"
+  내장 리소스팩(기본 켬)으로 등록한다. 싫은 사람은 리소스팩 목록에서 끈다(바닐라 회색 창으로 돌아간다).
 - 미리보기: tools/wintergui/preview_*.png(4배 확대).
 """
 import io
 import json
 import pathlib
 import random
+import shutil
 import zipfile
+from collections import deque
 
 from PIL import Image
 
@@ -31,17 +41,27 @@ ROOT = HERE.parents[1]
 JAR = pathlib.Path.home() / '.gradle' / 'caches' / 'fabric-loom' / '26.2' / 'minecraft-client.jar'
 PACK = ROOT / 'src' / 'main' / 'resources' / 'resourcepacks' / 'winter_gui'
 GUI = 'assets/minecraft/textures/gui/'
+FD_GUI = 'assets/farmersdelight/textures/gui/'
 
 # 26.2 리소스팩 형식(클라이언트 jar version.json 의 resource_major)
 PACK_FORMAT = 88
 
-OUTLINE = (0, 0, 0, 255)
+VANILLA_OUTLINE = (0, 0, 0, 255)
 CLEAR = (0, 0, 0, 0)
 VANILLA_PANEL = (198, 198, 198)
 
-PANEL = (210, 223, 237, 255)
-PANEL_FLAKE = (229, 238, 248, 255)
-PANEL_SHADOW = (186, 201, 219, 255)
+# 잎 색 — client/LeafUi 의 색 그대로
+OUTLINE = (59, 90, 43, 255)          # C_OUTLINE
+PANEL = (231, 239, 217, 255)         # C_PANEL
+PANEL_LIGHT = (244, 248, 236, 255)   # C_PANEL_LIGHT — 칸 바탕
+PANEL_SHADE = (204, 218, 182, 255)   # C_PANEL_SHADE
+CARD_EDGE = (188, 207, 162, 255)     # C_CARD_EDGE — 칸 테두리
+HIGHLIGHT = (250, 252, 245, 255)     # 바닐라 흰 빛 자리
+PROGRESS = (108, 192, 79, 255)       # C_BUTTON_HOVER — 진행 화살표 · 거품이 차오르는 색
+PROGRESS_SHADE = (78, 154, 55, 255)  # C_BUTTON
+HOVER = (78, 154, 55)                # 마우스를 올린 칸의 빛(바닐라는 흰색)
+
+PANEL_FLAKE = (242, 247, 233, 255)
 
 SNOW = (255, 255, 255, 255)
 SNOW_SHADE = (222, 234, 247, 255)
@@ -92,9 +112,31 @@ BOW = [
     '.R.R.',
 ]
 
+# 잎 색으로 다시 칠할 작은 그림(sprites/container/ 아래) — 나머지(마법부여 칸 · 지도 · 꾸러미 · 창작 탭 …)는 바닐라 그대로
+SPRITES = [
+    'container/slot.png', 'container/horse/chest_slots.png', 'container/crafter/disabled_slot.png',
+    'container/furnace/lit_progress.png', 'container/blast_furnace/lit_progress.png', 'container/smoker/lit_progress.png',
+    'container/anvil/error.png', 'container/cartography_table/error.png', 'container/grindstone/error.png',
+    'container/smithing/error.png', 'container/villager/out_of_stock.png', 'container/villager/trade_arrow.png',
+    'container/villager/trade_arrow_out_of_stock.png',
+    'container/beacon/button.png', 'container/beacon/button_selected.png', 'container/beacon/button_disabled.png',
+    'container/loom/scroller.png', 'container/loom/scroller_disabled.png',
+    'container/stonecutter/scroller.png', 'container/stonecutter/scroller_disabled.png',
+    'container/villager/scroller.png', 'container/villager/scroller_disabled.png',
+    'recipe_book/tab.png', 'recipe_book/tab_selected.png', 'recipe_book/slot_craftable.png',
+    'recipe_book/slot_many_craftable.png', 'recipe_book/slot_uncraftable.png', 'recipe_book/slot_many_uncraftable.png',
+    'recipe_book/filter_disabled.png', 'recipe_book/filter_disabled_highlighted.png',
+]
+# 흰색이 차오르는 진행 그림 — 흰색을 초록으로
+PROGRESS_SPRITES = [
+    'container/furnace/burn_progress.png', 'container/blast_furnace/burn_progress.png', 'container/smoker/burn_progress.png',
+    'container/brewing_stand/brew_progress.png', 'container/brewing_stand/bubbles.png',
+]
+HOVER_SPRITES = ['container/slot_highlight_back.png', 'container/slot_highlight_front.png']
+
 
 def is_outline(c):
-    return c[3] == 255 and c[:3] == (0, 0, 0)
+    return c[3] == 255 and c[:3] in (VANILLA_OUTLINE[:3], OUTLINE[:3])
 
 
 def is_vanilla_panel(c):
@@ -136,16 +178,179 @@ def mix(a, b, k):
     return tuple(int(a[i] * (1 - k) + b[i] * k) for i in range(3)) + (255,)
 
 
-# ================================================================== 창
-def recolor_panel(im, width, height):
-    """회색 바탕 → 얼음색."""
+# ================================================================== 잎 색
+def neutral(c):
+    return c[3] > 0 and c[0] == c[1] == c[2]
+
+
+def tone(v, alpha=255):
+    """바닐라 회색 밝기 → 잎 색. 0(검은 선) = 진초록 테두리, 198(바탕) = 연두 판, 255(흰 빛) = 거의 흰색.
+    가운데는 조금 어둡게 당겨(1.3 제곱) 화살표 · 더하기가 판 위에서 바닐라만큼 보이게."""
+    if v <= 198:
+        c = mix(OUTLINE, PANEL, (v / 198) ** 1.3)
+    else:
+        c = mix(PANEL, HIGHLIGHT, (v - 198) / 57)
+    return c[:3] + (alpha,)
+
+
+FILL_GRAYS = (139, 173)   # 칸 바탕(제작기 칸은 173)
+DARK_GRAYS = (55, 56)     # 칸 위 · 왼쪽 선(제작기는 56)
+
+
+def insets(im, x0, y0, x1, y1):
+    """칸 · 자리 — 회색 바탕 덩어리가 어두운 선(위 · 왼쪽)과 흰 선(아래 · 오른쪽)으로 둘린 것.
+    (wells, fills, edges): 꽉 찬 네모인 칸은 바깥 네모 (x, y, 너비, 높이)로 — 둥근 칸으로 다시 그린다.
+    네모가 아닌 것(양조대처럼 칸끼리 관으로 이어진 것 · 거래 목록)은 바탕 점 · 테두리 점으로 — 색만 칸과 같게.
+    화살표 · 더하기처럼 판(198) 위에 그냥 놓인 회색은 안 걸린다."""
     px = im.load()
-    for y in range(height):
-        for x in range(width):
-            if is_vanilla_panel(px[x, y]):
-                px[x, y] = PANEL
+    seen = set()
+    wells, fills, edges = [], set(), set()
+
+    def value(x, y):
+        if not (x0 <= x < x1 and y0 <= y < y1):
+            return None
+        c = px[x, y]
+        return c[0] if c[3] == 255 and c[0] == c[1] == c[2] else None
+
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            v = value(x, y)
+            if (x, y) in seen or v not in FILL_GRAYS:
+                continue
+            blob = []
+            todo = deque([(x, y)])
+            seen.add((x, y))
+            while todo:
+                cx, cy = todo.popleft()
+                blob.append((cx, cy))
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if (nx, ny) not in seen and value(nx, ny) == v:
+                        seen.add((nx, ny))
+                        todo.append((nx, ny))
+            inside = set(blob)
+            around = {(nx, ny) for cx, cy in blob for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1))
+                      if (nx, ny) not in inside}
+            ax = min(p[0] for p in blob)
+            bx = max(p[0] for p in blob)
+            ay = min(p[1] for p in blob)
+            by = max(p[1] for p in blob)
+            square = len(blob) == (bx - ax + 1) * (by - ay + 1)
+            lines = {p for p in around if value(*p) in DARK_GRAYS + (255,)}
+            if len(blob) == 1:
+                # 칸 모서리의 회색 한 점(어두운 선과 흰 선이 만나는 곳) — 테두리로
+                if len(lines) >= 2:
+                    edges |= inside
+                continue
+            if len(lines) < 0.75 * len(around):
+                continue
+            top = all(value(i, ay - 1) in DARK_GRAYS for i in range(ax - 1, bx + 1))
+            left = all(value(ax - 1, j) in DARK_GRAYS for j in range(ay - 1, by + 1))
+            bottom = all(value(i, by + 1) == 255 for i in range(ax, bx + 2))
+            right = all(value(bx + 1, j) == 255 for j in range(ay, by + 2))
+            if square and top and left and bottom and right:
+                wells.append((ax - 1, ay - 1, bx - ax + 3, by - ay + 3))
+            else:
+                fills |= inside
+                edges |= lines
+
+    # 바깥 테두리로 찾는 18x18 칸 — 제작기 칸은 안에 한 겹(밝은 위 · 왼쪽, 어두운 아래 · 오른쪽)이 더 있어 덩어리로는 안 걸린다
+    for y in range(y0, y1 - 17):
+        for x in range(x0, x1 - 17):
+            if (x, y, 18, 18) in wells or value(x, y) not in DARK_GRAYS or value(x + 1, y + 1) in DARK_GRAYS:
+                continue
+            if (all(value(x + i, y) in DARK_GRAYS and value(x, y + i) in DARK_GRAYS for i in range(17))
+                    and all(value(x + i, y + 17) == 255 and value(x + 17, y + i) == 255 for i in range(1, 18))):
+                wells.append((x, y, 18, 18))
+    return wells, fills, edges
 
 
+def slot_box(im, x, y, w, h, corner):
+    """우리 인벤토리 칸과 같은 모양(LeafUi.box 반지름 2) — 연두 테두리 · 밝은 바탕 · 깎은 모서리(corner 색)."""
+    px = im.load()
+    for j in range(h):
+        for i in range(w):
+            edge_row = j in (0, h - 1)
+            near_row = j in (1, h - 2)
+            if edge_row and (i < 2 or i >= w - 2) or near_row and (i < 1 or i >= w - 1):
+                px[x + i, y + j] = corner
+            elif edge_row or near_row and i in (1, w - 2) or i in (0, w - 1):
+                px[x + i, y + j] = CARD_EDGE
+            else:
+                px[x + i, y + j] = PANEL_LIGHT
+
+
+def leaf(im, x0, y0, x1, y1, corner=PANEL, white=None):
+    """한 구역을 잎 색으로 — 칸 · 자리는 우리 칸 모양, 나머지 회색은 밝기대로. white 를 주면 흰색(255)만 그 색으로."""
+    wells, fills, edges = insets(im, x0, y0, x1, y1)
+    px = im.load()
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            c = px[x, y]
+            if not neutral(c):
+                continue
+            if (x, y) in fills:
+                px[x, y] = PANEL_LIGHT
+            elif (x, y) in edges:
+                px[x, y] = CARD_EDGE
+            elif white and c[0] == 255:
+                px[x, y] = white[:3] + (c[3],)
+            elif white and c[0] == 104:   # 진행 화살표의 그늘
+                px[x, y] = PROGRESS_SHADE[:3] + (c[3],)
+            else:
+                px[x, y] = tone(c[0], c[3])
+    for box in wells:
+        slot_box(im, *box, corner)
+    return len(wells)
+
+
+# 석재 절단기 · 베틀 — 갈색 목록 · 단추를 초록으로(마법부여대는 갈색 그대로: 연두 위에서 비용 숫자(밝은 초록)가 안 보인다)
+LIST_DARK = {(81, 73, 58): (52, 80, 40), (107, 97, 76): (74, 108, 58), (33, 29, 23): (30, 48, 22)}
+CARD = {(160, 145, 114): (195, 213, 170), (224, 202, 159): (244, 248, 236), (84, 76, 59): (120, 150, 96)}
+CARD_HOVER = {(182, 136, 174): (176, 220, 150), (250, 185, 239): (225, 245, 210), (101, 76, 97): (78, 154, 55)}
+CARD_SELECTED = {(81, 73, 58): (78, 154, 55), (33, 29, 23): (45, 102, 32), (107, 97, 76): (108, 192, 79)}
+BROWN = {
+    'container/stonecutter.png': LIST_DARK,
+    'container/loom.png': LIST_DARK,
+    'container/stonecutter/recipe.png': {**LIST_DARK, **CARD},
+    'container/stonecutter/recipe_highlighted.png': {**LIST_DARK, **CARD_HOVER},
+    'container/stonecutter/recipe_selected.png': CARD_SELECTED,
+    'container/loom/pattern.png': {**LIST_DARK, **CARD},
+    'container/loom/pattern_highlighted.png': {**LIST_DARK, **CARD_HOVER},
+    'container/loom/pattern_selected.png': CARD_SELECTED,
+}
+
+
+def recolor(im, table):
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            c = px[x, y]
+            if c[3] and c[:3] in table:
+                px[x, y] = table[c[:3]] + (c[3],)
+
+
+def ghost(im):
+    """칸 위 그림자 그림(투구 · 주괴 …) — 바닐라는 회색 칸(139)보다 어두운 회색. 밝아진 칸에서 같은 만큼 진하게 보이게."""
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            c = px[x, y]
+            if neutral(c):
+                k = max(0.25, min(0.7, (139 - c[0]) / 139))
+                px[x, y] = mix(PANEL_LIGHT, OUTLINE, k)[:3] + (c[3],)
+
+
+def hover(im):
+    """마우스를 올린 칸의 빛 — 흰색 대신 초록(투명도는 바닐라보다 조금 낮게)."""
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            c = px[x, y]
+            if c[3]:
+                px[x, y] = HOVER + (max(18, c[3] * 3 // 4),)
+
+
+# ================================================================== 겨울 장식
 def candy_frame(im, width, height):
     """테두리 안쪽 두 줄(바닐라의 흰 빛·그늘 자리)을 사탕 줄무늬로."""
     px = im.load()
@@ -163,7 +368,7 @@ def candy_frame(im, width, height):
 
 def label_free(im, width, height):
     """반짝이 줄을 걸 자리가 비어 있는지 — "인벤토리" 글자 바로 위 두 줄(왼쪽 테두리부터)과,
-    글자 오른쪽의 늘어진 줄·방울 자리가 통째로 빈 회색이어야 한다."""
+    글자 오른쪽의 늘어진 줄·방울 자리가 통째로 빈 회색이어야 한다(바닐라 그림에서 본다)."""
     px = im.load()
     top = height - 96
     if top < 20:
@@ -208,7 +413,7 @@ def snow_top(im, width, seed):
                 continue
             px[x, y] = SNOW_DEEP if y == depth else SNOW_SHADE if y == depth - 1 else SNOW
         if px[x, depth + 1] == PANEL:
-            px[x, depth + 1] = PANEL_SHADOW
+            px[x, depth + 1] = PANEL_SHADE
 
 
 def holly(im, width):
@@ -295,9 +500,16 @@ def lights(im, width, height):
         px[bx + 1, wire_y + 4] = dark
 
 
-def decorate(im, width, height, seed):
-    has_garland = label_free(im, width, height)
-    recolor_panel(im, width, height)
+def decorate(im, width, height, seed, winter=True):
+    """창 하나 — 잎 색으로 칠하고(창 밖에 붙은 조각 그림은 흰색을 진행 초록으로) 겨울 장식을 얹는다. (칸 수, 반짝이 줄)"""
+    has_garland = winter and label_free(im, width, height)
+    slots = leaf(im, 0, 0, width, height)
+    if im.width > width:
+        leaf(im, width, 0, im.width, im.height, corner=CLEAR, white=PROGRESS)
+    if im.height > height:
+        leaf(im, 0, height, width, im.height, corner=CLEAR, white=PROGRESS)
+    if not winter:
+        return slots, False
     candy_frame(im, width, height)
     snowflakes(im, width, height, seed, has_garland)
     snow_top(im, width, seed)
@@ -305,7 +517,7 @@ def decorate(im, width, height, seed):
     if has_garland:
         garland(im, width, height)
     lights(im, width, height)
-    return has_garland
+    return slots, has_garland
 
 
 # ================================================================== 핫바
@@ -332,51 +544,113 @@ def symmetric(rows):
     return all(row == row[::-1] for row in rows)
 
 
+def fd_jar():
+    """gradle.properties 의 farmers_delight_version 과 같은 Farmer's Delight jar(Gradle 캐시)."""
+    props = dict(line.split('=', 1) for line in (ROOT / 'gradle.properties').read_text(encoding='utf-8').splitlines()
+                 if '=' in line and not line.startswith('#'))
+    version = props['farmers_delight_version'].strip()
+    cache = pathlib.Path.home() / '.gradle' / 'caches' / 'modules-2' / 'files-2.1' / 'maven.modrinth' / 'farmers-delight-refabricated'
+    jars = sorted((cache / version).glob('*/farmers-delight-refabricated-' + version + '.jar'))
+    assert jars, "Farmer's Delight jar 가 Gradle 캐시에 없습니다(./gradlew build 먼저): " + str(cache / version)
+    return zipfile.ZipFile(jars[0])
+
+
+def save(im, path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im.save(path)
+
+
+def preview(im, width, height, name):
+    im.crop((0, 0, width, height)).resize((width * 4, height * 4), Image.NEAREST).save(HERE / ('preview_' + name + '.png'))
+
+
 def main():
     for name, rows in (('호랑가시', HOLLY), ('눈송이', FLAKE), ('리본', BOW)):
         assert symmetric(rows), name + '가 좌우 대칭이 아닙니다'
 
     jar = zipfile.ZipFile(JAR)
+    if (PACK / 'assets').exists():
+        shutil.rmtree(PACK / 'assets')
     out_root = PACK / 'assets' / 'minecraft' / 'textures' / 'gui'
     done = []
 
+    # 창 — 인벤토리는 우리 창이 직접 그려서 뺀다
     containers = sorted(n for n in jar.namelist()
-                        if n.startswith(GUI + 'container/') and n.endswith('.png') and n.count('/') == 5)
+                        if n.startswith(GUI + 'container/') and n.endswith('.png') and n.count('/') == 5
+                        and not n.endswith('/inventory.png'))
     for i, name in enumerate(containers):
         im = Image.open(io.BytesIO(jar.read(name))).convert('RGBA')
         rect = panel_rect(im)
         if not rect:
             continue
         width, height = rect
-        has_garland = decorate(im, width, height, seed=100 + i)
-        target = out_root / name[len(GUI):]
-        target.parent.mkdir(parents=True, exist_ok=True)
-        im.save(target)
-        done.append((name[len(GUI):], width, height, has_garland))
-        if name.endswith(('generic_54.png', 'inventory.png', 'furnace.png')):
-            im.crop((0, 0, width, height)).resize((width * 4, height * 4), Image.NEAREST).save(
-                HERE / ('preview_' + pathlib.Path(name).stem + '.png'))
+        slots, has_garland = decorate(im, width, height, seed=100 + i)
+        recolor(im, BROWN.get(name[len(GUI):], {}))
+        save(im, out_root / name[len(GUI):])
+        done.append((name[len(GUI):], width, height, slots, has_garland))
+        if name.endswith(('generic_54.png', 'furnace.png', 'crafting_table.png', 'villager.png', 'brewing_stand.png')):
+            preview(im, width, height, pathlib.Path(name).stem)
+
+    # 레시피북 판 — 잎 색만(바닐라 판이 (1, 1)에서 시작해 테두리 찾기가 안 맞는다 — 그림 전체를 칠한다)
+    name = GUI + 'recipe_book.png'
+    im = Image.open(io.BytesIO(jar.read(name))).convert('RGBA')
+    slots = leaf(im, 0, 0, im.width, im.height)
+    save(im, out_root / 'recipe_book.png')
+    box = im.getbbox()
+    done.append(('recipe_book.png', box[2] - box[0], box[3] - box[1], slots, False))
+
+    # Farmer's Delight 냄비 창 — 바닐라 모양 판(오른쪽에 불꽃 · 진행 화살표 · 레시피북 단추 조각)
+    fd = fd_jar()
+    name = FD_GUI + 'cooking_pot.png'
+    im = Image.open(io.BytesIO(fd.read(name))).convert('RGBA')
+    width, height = panel_rect(im)
+    slots, has_garland = decorate(im, width, height, seed=99)
+    save(im, PACK / name)
+    done.append(('farmersdelight:cooking_pot.png', width, height, slots, has_garland))
+    preview(im, im.width if width < 200 else width, height, 'cooking_pot')
+
+    # 작은 그림 — mcmeta(9조각 늘이기)가 있으면 같이 넣는다(리소스팩은 그림과 같은 팩의 mcmeta 를 읽는다)
+    def sprite(source, path, work):
+        im = Image.open(io.BytesIO(source.read(path))).convert('RGBA')
+        work(im)
+        target = PACK / path
+        save(im, target)
+        if path + '.mcmeta' in source.namelist():
+            target.with_name(target.name + '.mcmeta').write_bytes(source.read(path + '.mcmeta'))
+
+    for path in SPRITES:
+        sprite(jar, GUI + 'sprites/' + path, lambda im: leaf(im, 0, 0, im.width, im.height, corner=CLEAR))
+    for path in PROGRESS_SPRITES:
+        sprite(jar, GUI + 'sprites/' + path, lambda im: leaf(im, 0, 0, im.width, im.height, corner=CLEAR, white=PROGRESS))
+    for path in HOVER_SPRITES:
+        sprite(jar, GUI + 'sprites/' + path, hover)
+    browns = [path for path in BROWN if path.count('/') == 2]
+    for path in browns:
+        sprite(jar, GUI + 'sprites/' + path, lambda im, table=BROWN[path]: recolor(im, table))
+    ghosts = sorted(n for n in jar.namelist() if n.startswith(GUI + 'sprites/container/slot/') and n.endswith('.png'))
+    for path in ghosts:
+        sprite(jar, path, ghost)
+    sprite(fd, FD_GUI + 'sprites/container/slot/bowl.png', ghost)
+    sprites = len(SPRITES) + len(PROGRESS_SPRITES) + len(HOVER_SPRITES) + len(browns) + len(ghosts) + 1
 
     name = GUI + 'sprites/hud/hotbar.png'
     im = Image.open(io.BytesIO(jar.read(name))).convert('RGBA')
     hotbar(im)
     # 핫바는 우리 이름표로 — 켬/끔 키(client/WinterHotbar)가 바닐라 그림 대신 이걸 그린다(10-23)
-    target = PACK / 'assets' / 'log_servermod' / 'textures' / 'gui' / 'sprites' / 'hud' / 'winter_hotbar.png'
-    target.parent.mkdir(parents=True, exist_ok=True)
-    im.save(target)
+    save(im, PACK / 'assets' / 'log_servermod' / 'textures' / 'gui' / 'sprites' / 'hud' / 'winter_hotbar.png')
     im.resize((im.width * 4, im.height * 4), Image.NEAREST).save(HERE / 'preview_hotbar.png')
 
     (PACK / 'pack.mcmeta').write_text(json.dumps({
         'pack': {
-            'description': '겨울 창 꾸미기 — 사탕 줄무늬 테두리, 눈, 호랑가시, 반짝이 줄, 전구',
+            'description': '겨울 창 꾸미기 — 잎 색 창, 사탕 줄무늬 테두리, 눈, 호랑가시, 반짝이 줄, 전구',
             'min_format': PACK_FORMAT,
             'max_format': PACK_FORMAT,
         }
     }, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
 
-    for name, w, h, g in done:
-        print('%-40s %dx%d%s' % (name, w, h, '  반짝이 줄' if g else ''))
-    print('창 %d개 + 핫바 → %s' % (len(done), PACK))
+    for name, w, h, slots, g in done:
+        print('%-40s %dx%d  칸 %d%s' % (name, w, h, slots, '  반짝이 줄' if g else ''))
+    print('창 %d개 + 작은 그림 %d개 + 핫바 → %s' % (len(done), sprites, PACK))
 
 
 if __name__ == '__main__':
