@@ -540,6 +540,76 @@ def hotbar(im):
             px[x, y] = colors[((x + y) // 2) % 2]
 
 
+# ================================================================== 팩 그림
+ICON = 64
+RES = ROOT / 'src' / 'main' / 'resources' / 'assets' / 'log_servermod' / 'textures'
+
+
+def vanilla_frame(w, h):
+    """바닐라 창과 같은 모양의 빈 판(검은 선 · 흰 빛 · 회색 그늘 · 회색 바탕) — 창과 똑같이 칠하고 장식하려고."""
+    im = Image.new('RGBA', (w, h), CLEAR)
+    px = im.load()
+    inset = {0: 2, 1: 1, h - 2: 1, h - 1: 2}
+    for y in range(h):
+        a = inset.get(y, 0)
+        for x in range(a, w - a):
+            px[x, y] = (VANILLA_PANEL + (255,))
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] == 0:
+                continue
+            edge = any(not (0 <= x + dx < w and 0 <= y + dy < h) or px[x + dx, y + dy][3] == 0
+                       for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            if edge:
+                px[x, y] = VANILLA_OUTLINE
+    for y in range(1, h - 1):
+        for x in range(1, w - 1):
+            if px[x, y][:3] != VANILLA_PANEL:
+                continue
+            if x <= 2 or y <= 2:
+                px[x, y] = (255, 255, 255, 255)
+            elif x >= w - 3 or y >= h - 3:
+                px[x, y] = (85, 85, 85, 255)
+    return im
+
+
+def vanilla_slot(im, x, y):
+    """바닐라 칸(18x18) — 어두운 위 · 왼쪽 선, 흰 아래 · 오른쪽 선, 회색 바탕."""
+    px = im.load()
+    for j in range(18):
+        for i in range(18):
+            if (i == 0 and j < 17) or (j == 0 and i < 17):
+                c = 55
+            elif i == 17 or j == 17:
+                c = 255 if (i, j) not in ((17, 0), (0, 17)) else 139
+            else:
+                c = 139
+            px[x + i, y + j] = (c, c, c, 255)
+
+
+def pack_icon(jar):
+    """리소스팩 목록에 뜨는 그림 — 창 꾸미기를 그대로 줄인 작은 창(우리 칸 넷에 잎 · 사탕 지팡이 · 눈덩이 · 가문비나무 묘목, 줄무늬 · 눈 · 호랑가시 · 전구)."""
+    im = vanilla_frame(ICON, ICON)
+    left, top = (ICON - 36) // 2, 15
+    for i in range(2):
+        for j in range(2):
+            vanilla_slot(im, left + i * 18, top + j * 18)
+    decorate(im, ICON, ICON, seed=7)
+    items = [
+        Image.open(RES / 'gui' / 'sprites' / 'coins' / 'leaf.png').convert('RGBA'),
+        Image.open(RES / 'item' / 'candy_cane.png').convert('RGBA'),
+        Image.open(io.BytesIO(jar.read('assets/minecraft/textures/item/snowball.png'))).convert('RGBA'),
+        Image.open(io.BytesIO(jar.read('assets/minecraft/textures/block/spruce_sapling.png'))).convert('RGBA'),
+    ]
+    for k, item in enumerate(items):
+        x = left + (k % 2) * 18 + 1 + (16 - item.width) // 2
+        y = top + (k // 2) * 18 + 1 + (16 - item.height) // 2
+        im.alpha_composite(item, (x, y))
+    big = im.resize((ICON * 2, ICON * 2), Image.NEAREST)
+    big.save(PACK / 'pack.png')
+    big.resize((ICON * 4, ICON * 4), Image.NEAREST).save(HERE / 'preview_pack.png')
+
+
 def symmetric(rows):
     return all(row == row[::-1] for row in rows)
 
@@ -640,9 +710,12 @@ def main():
     save(im, PACK / 'assets' / 'log_servermod' / 'textures' / 'gui' / 'sprites' / 'hud' / 'winter_hotbar.png')
     im.resize((im.width * 4, im.height * 4), Image.NEAREST).save(HERE / 'preview_hotbar.png')
 
+    pack_icon(jar)
+    # 리소스팩 목록의 설명 — 짧게(10-25 사용자 "그냥 간단하게 '전용 창 리소스팩'"). 두 줄까지만 보이고 끝에 게임이 " (내장)"을 붙인다.
+    # 이름 "겨울 창 꾸미기"는 ServerModClient 가 등록할 때 붙인다. 끄면 바닐라 회색 창으로 돌아간다
     (PACK / 'pack.mcmeta').write_text(json.dumps({
         'pack': {
-            'description': '겨울 창 꾸미기 — 잎 색 창, 사탕 줄무늬 테두리, 눈, 호랑가시, 반짝이 줄, 전구',
+            'description': '전용 창 리소스팩',
             'min_format': PACK_FORMAT,
             'max_format': PACK_FORMAT,
         }

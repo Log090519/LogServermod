@@ -1395,6 +1395,10 @@ final class DevPreview {
             minecraft.player.closeContainer();
             minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
         }));
+        // 리소스팩 목록 — 겨울 창 꾸미기 팩의 그림 · 설명 두 줄이 잘리지 않는지(바꾸지 않고 닫는다)
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "gui_packs.png", minecraft -> minecraft.gui.setScreen(
+                new net.minecraft.client.gui.screens.packs.PackSelectionScreen(minecraft.getResourcePackRepository(), repository -> {
+                }, minecraft.getResourcePackDirectory(), Component.translatable("resourcePack.title")))));
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
             minecraft.gui.setScreen(null);
             onServer(minecraft, player -> {
