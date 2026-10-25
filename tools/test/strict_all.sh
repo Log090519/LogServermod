@@ -5,7 +5,7 @@
 S=${S:-/c/Users/PC/IdeaProjects/ServerMod/run/testlogs}   # 로그 · 결과 파일(run/ 은 git 밖)
 mkdir -p "$S"
 rm -f $S/strict_*.txt
-WAIT=20 TAIL=30 FULL=1 bash /c/Users/PC/IdeaProjects/ServerMod/tools/test/selftest.sh "selftest mixins" "selftest sounds" "selftest tutorial" "selftest enchantodds" "selftest config" "selftest quest" "selftest pass" "selftest board" "selftest event" "selftest tree" "selftest shop" "selftest shopwindow" "selftest questwindow" "selftest reinforcewindow" "selftest plotwindow" "selftest enchantwindow" "selftest auctionwindow" "selftest footstepwindow" "selftest pvp" "selftest plotworldwindow" "selftest smallwindows" "selftest passwindow" "selftest enchant" "selftest name" "selftest mainplot" "selftest ranking" "selftest misc" "selftest lobby" "selftest plot" "selftest plot cleanup" > $S/strict_selftest.txt 2>&1
+WAIT=20 TAIL=30 FULL=1 bash /c/Users/PC/IdeaProjects/ServerMod/tools/test/selftest.sh "selftest mixins" "selftest sounds" "selftest tutorial" "selftest enchantodds" "selftest config" "selftest quest" "selftest pass" "selftest board" "selftest event" "selftest tree" "selftest shop" "selftest shopwindow" "selftest questwindow" "selftest reinforcewindow" "selftest plotwindow" "selftest enchantwindow" "selftest auctionwindow" "selftest footstepwindow" "selftest pvp" "selftest plotworldwindow" "selftest smallwindows" "selftest passwindow" "selftest enchant" "selftest name" "selftest mainplot" "selftest ranking" "selftest misc" "selftest cosmetic" "selftest auctiondiscord" "selftest voyage" "selftest lobby" "selftest plot" "selftest plot cleanup" > $S/strict_selftest.txt 2>&1
 cp $S/last_run.log $S/strict_selftest_server.log 2>/dev/null
 for t in shop quest reinforce plot footstep auction footprint pvp plotworld small pass enchant; do
   MODE=${t}live OPEN="selftest ${t}open" TAG=${t}live bash /c/Users/PC/IdeaProjects/ServerMod/tools/test/live.sh > $S/strict_live_$t.txt 2>&1
@@ -13,4 +13,6 @@ done
 # 처음 들어오면 뜨는 튜토리얼 — 개발 클라이언트 이름이 매번 달라 늘 "처음 온 사람"이다(OPEN 은 아무 일 없는 명령)
 MODE=tutoriallive OPEN="list" TAG=tutoriallive bash /c/Users/PC/IdeaProjects/ServerMod/tools/test/live.sh > $S/strict_live_tutorial.txt 2>&1
 MODEA=duoA MODEB=duoB OPEN="selftest pvpduo" bash /c/Users/PC/IdeaProjects/ServerMod/tools/test/live2.sh > $S/strict_live2.txt 2>&1
+# 장식품 칸 — A 가 머리 장식을 넣고 눈 단추를 누르면 B 화면에서도 바뀌는지
+MODEA=cosmeticA MODEB=cosmeticB OPEN="selftest cosmeticduo" bash /c/Users/PC/IdeaProjects/ServerMod/tools/test/live2.sh > $S/strict_live2_cosmetic.txt 2>&1
 echo 끝 > $S/strict_done.txt
