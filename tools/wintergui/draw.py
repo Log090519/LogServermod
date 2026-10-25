@@ -133,8 +133,6 @@ PROGRESS_SPRITES = [
     'container/brewing_stand/brew_progress.png', 'container/brewing_stand/bubbles.png',
 ]
 HOVER_SPRITES = ['container/slot_highlight_back.png', 'container/slot_highlight_front.png']
-# 가늘고 점점이 찍힌 회색 그림 — 밝기대로만 칠하면 연두 판에서 흐려서 더 진하게(제작기 레드스톤 화살표, 10-25 사용자 "제작기 화살표가 이상")
-DARK_SPRITES = ['container/crafter/unpowered_redstone.png']
 
 
 def is_outline(c):
@@ -348,16 +346,6 @@ def ghost(im):
                 px[x, y] = mix(PANEL_LIGHT, OUTLINE, k)[:3] + (c[3],)
 
 
-def dark_glyph(im):
-    """가는 회색 그림 — 밝기대로(tone)보다 한참 진하게(2.5 제곱)."""
-    px = im.load()
-    for y in range(im.height):
-        for x in range(im.width):
-            c = px[x, y]
-            if neutral(c):
-                px[x, y] = mix(OUTLINE, PANEL, min(1, c[0] / 198) ** 2.5)[:3] + (c[3],)
-
-
 def hover(im):
     """마우스를 올린 칸의 빛 — 흰색 대신 초록(투명도는 바닐라보다 조금 낮게)."""
     px = im.load()
@@ -397,7 +385,8 @@ def label_free(im, width, height):
 
 
 # 창 그림은 비어 있어도 게임이 그 위에 작은 그림을 따로 그리는 자리 — 눈송이를 안 놓는다(틈으로 비쳐 지저분했다)
-# (x, y, 너비, 높이). 제작기 레드스톤 화살표: CrafterScreen 이 화면 가운데 +9, -48 에 16x16
+# (x, y, 너비, 높이). 제작기 레드스톤 화살표: CrafterScreen 이 화면 가운데 +9, -48 에 16x16.
+# 화살표 그림 자체는 바닐라 그대로(10-25 사용자 "레드스톤 화살표인 거를 차라리 유지" — 단색 화살표로 바꿔 보고 되돌림)
 KEEP_CLEAR = {
     'container/crafter.png': [(95, 33, 20, 20)],
 }
@@ -722,8 +711,6 @@ def main():
         sprite(jar, GUI + 'sprites/' + path, lambda im: leaf(im, 0, 0, im.width, im.height, corner=CLEAR, white=PROGRESS))
     for path in HOVER_SPRITES:
         sprite(jar, GUI + 'sprites/' + path, hover)
-    for path in DARK_SPRITES:
-        sprite(jar, GUI + 'sprites/' + path, dark_glyph)
     browns = [path for path in BROWN if path.count('/') == 2]
     for path in browns:
         sprite(jar, GUI + 'sprites/' + path, lambda im, table=BROWN[path]: recolor(im, table))
@@ -731,7 +718,7 @@ def main():
     for path in ghosts:
         sprite(jar, path, ghost)
     sprite(fd, FD_GUI + 'sprites/container/slot/bowl.png', ghost)
-    sprites = len(SPRITES) + len(PROGRESS_SPRITES) + len(HOVER_SPRITES) + len(DARK_SPRITES) + len(browns) + len(ghosts) + 1
+    sprites = len(SPRITES) + len(PROGRESS_SPRITES) + len(HOVER_SPRITES) + len(browns) + len(ghosts) + 1
 
     name = GUI + 'sprites/hud/hotbar.png'
     im = Image.open(io.BytesIO(jar.read(name))).convert('RGBA')
