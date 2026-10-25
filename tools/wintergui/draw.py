@@ -133,6 +133,13 @@ PROGRESS_SPRITES = [
     'container/brewing_stand/brew_progress.png', 'container/brewing_stand/bubbles.png',
 ]
 HOVER_SPRITES = ['container/slot_highlight_back.png', 'container/slot_highlight_front.png']
+# 제작기 화살표 — 바닐라는 점점이 찍힌 레드스톤 가루 그림(전원 없음 회색 · 있음 빨강)이라 "픽셀 깨진 것마냥" 보였다.
+# 다른 창 화살표와 같은 꽉 찬 단색 화살표를 빨강으로(10-25 사용자 "단색이면 좋겠다" · "레드스톤 화살표인 거를 유지" ·
+# "빨간색이 안 보인다") — 전원 없음 진한 빨강, 전원 있음 밝은 빨강
+ARROW_SPRITES = {
+    'container/crafter/unpowered_redstone.png': (150, 36, 40),
+    'container/crafter/powered_redstone.png': (236, 52, 52),
+}
 
 
 def is_outline(c):
@@ -346,6 +353,19 @@ def ghost(im):
                 px[x, y] = mix(PANEL_LIGHT, OUTLINE, k)[:3] + (c[3],)
 
 
+def solid_arrow(color):
+    """16x16 단색 화살표 — 바닐라 제작대 화살표와 같은 꼴(굵기 3 자루, 한 칸에 한 줄씩 좁아지는 머리), 가운데 줄 7."""
+    im = Image.new('RGBA', (16, 16), CLEAR)
+    px = im.load()
+    for x in range(1, 9):
+        for y in range(6, 9):
+            px[x, y] = color
+    for k in range(7):
+        for y in range(1 + k, 14 - k):
+            px[9 + k, y] = color
+    return im
+
+
 def hover(im):
     """마우스를 올린 칸의 빛 — 흰색 대신 초록(투명도는 바닐라보다 조금 낮게)."""
     px = im.load()
@@ -386,7 +406,7 @@ def label_free(im, width, height):
 
 # 창 그림은 비어 있어도 게임이 그 위에 작은 그림을 따로 그리는 자리 — 눈송이를 안 놓는다(틈으로 비쳐 지저분했다)
 # (x, y, 너비, 높이). 제작기 레드스톤 화살표: CrafterScreen 이 화면 가운데 +9, -48 에 16x16.
-# 화살표 그림 자체는 바닐라 그대로(10-25 사용자 "레드스톤 화살표인 거를 차라리 유지" — 단색 화살표로 바꿔 보고 되돌림)
+# 화살표 그림은 ARROW_SPRITES(단색 빨강)
 KEEP_CLEAR = {
     'container/crafter.png': [(95, 33, 20, 20)],
 }
@@ -711,6 +731,8 @@ def main():
         sprite(jar, GUI + 'sprites/' + path, lambda im: leaf(im, 0, 0, im.width, im.height, corner=CLEAR, white=PROGRESS))
     for path in HOVER_SPRITES:
         sprite(jar, GUI + 'sprites/' + path, hover)
+    for path, color in ARROW_SPRITES.items():
+        save(solid_arrow(color + (255,)), PACK / (GUI + 'sprites/' + path))
     browns = [path for path in BROWN if path.count('/') == 2]
     for path in browns:
         sprite(jar, GUI + 'sprites/' + path, lambda im, table=BROWN[path]: recolor(im, table))
@@ -718,7 +740,7 @@ def main():
     for path in ghosts:
         sprite(jar, path, ghost)
     sprite(fd, FD_GUI + 'sprites/container/slot/bowl.png', ghost)
-    sprites = len(SPRITES) + len(PROGRESS_SPRITES) + len(HOVER_SPRITES) + len(browns) + len(ghosts) + 1
+    sprites = len(SPRITES) + len(PROGRESS_SPRITES) + len(HOVER_SPRITES) + len(ARROW_SPRITES) + len(browns) + len(ghosts) + 1
 
     name = GUI + 'sprites/hud/hotbar.png'
     im = Image.open(io.BytesIO(jar.read(name))).convert('RGBA')
