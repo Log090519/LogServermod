@@ -192,6 +192,8 @@ final class DevPreview {
             headSteps();
         } else if (MODE.equals("gui")) {
             guiSteps();
+        } else if (MODE.equals("parkour")) {
+            parkourSteps();
         } else if (MODE.equals("voyage")) {
             voyageSteps();
         } else if (MODE.equals("skinsrec")) {
@@ -843,6 +845,55 @@ final class DevPreview {
     private static void siteView(Minecraft minecraft, double x, double y, double z, float yaw) {
         onServer(minecraft, player -> player.teleportTo(x, y, z));
         minecraft.player.setYRot(yaw);
+    }
+
+    // =========================
+    // 도전 공원(파쿠르) 예시안 — 10-27
+    // =========================
+
+    /**
+     * 도전 공원 예시안을 서버 월드 사본(run/saves/parkourtest — 10-25 최신 백업에서 새로 복사, 원본은 그대로)에 짓고 찍는다.
+     * 짓는 건 tools/parkour/generate.py 가 그 사본의 데이터팩에 써 둔 {@code function parkour:build}, 찍을 자리는
+     * {@code run/parkour/cameras.json}({@code [{"shot", "x", "y", "z", "yaw", "pitch", "ticks"}]}) 그대로.
+     *
+     * <pre>
+     * JAVA_TOOL_OPTIONS=-Dservermod.preview=parkour ./gradlew runClient --args="--quickPlaySingleplayer parkourtest"
+     * </pre>
+     */
+    private static void parkourSteps() {
+
+        java.nio.file.Path file = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("parkour").resolve("cameras.json");
+        com.google.gson.JsonArray shots;
+        try {
+            shots = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file)).getAsJsonArray();
+        } catch (Exception e) {
+            ServerMod.LOGGER.error("[parkour] 찍을 자리 파일을 못 읽었습니다: {}", file, e);
+            return;
+        }
+
+        STEPS.add(new Step(60, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hideHud(minecraft, true);
+            onServer(minecraft, player -> {
+                command(player, "gamemode spectator " + player.getName().getString());
+                command(player, "time set noon");
+                command(player, "gamerule advance_time false");
+                command(player, "weather clear");
+                command(player, "function parkour:build");
+            });
+        }));
+
+        for (com.google.gson.JsonElement element : shots) {
+            com.google.gson.JsonObject shot = element.getAsJsonObject();
+            double x = shot.get("x").getAsDouble();
+            double y = shot.get("y").getAsDouble();
+            double z = shot.get("z").getAsDouble();
+            float yaw = shot.get("yaw").getAsFloat();
+            int ticks = shot.has("ticks") ? shot.get("ticks").getAsInt() : 50;
+            STEPS.add(new Step(ticks, CameraType.FIRST_PERSON, shot.get("pitch").getAsFloat(), shot.get("shot").getAsString(),
+                    minecraft -> siteView(minecraft, x, y, z, yaw)));
+        }
+
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> hideHud(minecraft, false)));
     }
 
     // =========================
