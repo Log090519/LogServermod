@@ -67,7 +67,7 @@ public final class PvpCommand {
                 .then(PlaceCommands.admin("다시짓기").executes(ctx -> {
                     ServerLevel level = pvp.level();
                     if (level == null) {
-                        say(ctx.getSource(), "부지 월드가 없어 지을 수 없습니다");
+                        say(ctx.getSource(), "대결장 월드가 없어 지을 수 없습니다");
                         return 0;
                     }
                     PvpArena.build(level);

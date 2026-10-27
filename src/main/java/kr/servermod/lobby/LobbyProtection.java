@@ -1,4 +1,4 @@
-package kr.servermod.plot;
+package kr.servermod.lobby;
 
 import kr.servermod.StartupLog;
 import com.mojang.brigadier.CommandDispatcher;
@@ -57,7 +57,7 @@ import java.util.List;
  * 안에서는 문 · 상자 · 모루 · 마법부여대까지 막혔다.
  *
  * <p>모양은 둑을 따라 줄마다 서쪽 끝 ~ 동쪽 끝({@code log_servermod/lobby_area.txt}, 10-15 백업 월드의 높이에서 뽑았다 —
- * 둑 꼭대기에서 바깥으로 내려가 땅 높이로 돌아오는 발치까지). 높이는 전부. <b>부지 32칸 구역은 빼고</b> 부지 보호가 맡는다.
+ * 둑 꼭대기에서 바깥으로 내려가 땅 높이로 돌아오는 발치까지). 높이는 전부. 옛 부지 32칸 자리도 들어간다(10-27 부지 폐지 — 그 전엔 빼고 부지 보호가 맡았다).
  * 마을 서쪽의 <b>낚시터</b>(벚나무 다리 · 발판 · 낚시꾼과 선장의 물속 방과 계단)도 지은 블록에 딱 맞춘 네모로 들어 있다(10-24 사용자).
  *
  * <p>관리자가 아니면 안에서:
@@ -68,7 +68,7 @@ import java.util.List;
  *   <li>액자 · 그림 · 갑옷 거치대 — 못 만진다. 사람 · 주민 · 안내 주민(보이지 않는 상호작용 상자)은 상관없다</li>
  * </ul>
  * 사람 말고도: 폭발이 안의 블록을 못 깬다({@code LobbyExplosionMixin}), 엔더맨이 못 집어 간다({@code LobbyEndermanMixin}),
- * 밖의 물 · 용암이 흘러 들어오지 못한다 · 밖의 피스톤이 못 건드린다({@code FluidSpreadMixin} · {@code PistonStayInPlotMixin}).
+ * 밖의 물 · 용암이 흘러 들어오지 못한다 · 밖의 피스톤이 못 건드린다({@code FluidSpreadMixin} · {@code PistonLobbyMixin}).
  * 켜져 있는 동안 바닐라 스폰 보호는 끈다({@code LobbySpawnProtectionMixin}) — 이게 더 넓고, 바닐라는 블록 우클릭까지 막아서.
  *
  * <p>관리자 명령 {@code /로비보호 [켜기|끄기]}. 켜짐은 {@code log_servermod-places.json} 의 {@code lobby_on}(DB 초기화에도 남음).
@@ -83,7 +83,6 @@ public final class LobbyProtection {
     private static int[][] spans = new int[0][];
 
     private static boolean on = true;
-    private static PlotManager plots;
 
     private LobbyProtection() {
     }
@@ -92,8 +91,7 @@ public final class LobbyProtection {
     // 구역
     // =========================
 
-    public static void init(PlotManager plotManager) {
-        plots = plotManager;
+    public static void init() {
         load();
         on = PlaceConfig.number(ON_KEY, 1) != 0;
     }
@@ -152,7 +150,7 @@ public final class LobbyProtection {
         StartupLog.add("로비 보호", "z " + zMin + "~" + zMax + " (" + rows.size() + "줄)");
     }
 
-    /** 둑 안쪽 · 낚시터(부지 구역 포함 — 모양만 본다). */
+    /** 둑 안쪽 · 낚시터. */
     public static boolean inArea(int x, int z) {
         int i = z - zMin;
         if (i < 0 || i >= spans.length) {
@@ -178,30 +176,14 @@ public final class LobbyProtection {
         return edge;
     }
 
-    /** 이 자리를 로비 보호가 지키는지 — 켜져 있고, 본 월드이고, 둑 안이고, 부지 구역이 아님. 높이는 보지 않는다. */
+    /** 이 자리를 로비 보호가 지키는지 — 켜져 있고, 본 월드이고, 둑 안. 높이는 보지 않는다. */
     public static boolean protects(Level level, BlockPos pos) {
-        return on && level.dimension() == Level.OVERWORLD && inArea(pos.getX(), pos.getZ())
-                && (plots == null || !plots.isPlotArea(pos.getX(), pos.getZ()));
+        return on && level.dimension() == Level.OVERWORLD && inArea(pos.getX(), pos.getZ());
     }
 
-    /**
-     * 밭을 밟아도 흙으로 안 바뀌는 자리(mixin/FarmlandTrampleMixin) — 로비는 누구도, 본 월드 부지와 부지 월드 칸은 주인만 밟아 바꾼다
-     * (몹도 못 바꾼다). 그 밖(야생)은 바닐라 그대로.
-     */
-    public static boolean noTrample(Level level, BlockPos pos, net.minecraft.world.entity.Entity entity) {
-        if (protects(level, pos)) {
-            return true;
-        }
-        java.util.UUID owner;
-        if (level.dimension() == Level.OVERWORLD && plots != null && plots.isPlotArea(pos.getX(), pos.getZ())) {
-            Plot plot = plots.getPlotAt(pos.getX(), pos.getZ());
-            owner = plot == null ? null : plot.getOwner();
-        } else if (level.dimension() == kr.servermod.plotworld.PlotWorld.KEY) {
-            owner = kr.servermod.plotworld.PlotWorld.ownerAt(pos);
-        } else {
-            return false;
-        }
-        return !(entity instanceof Player player && player.getUUID().equals(owner));
+    /** 밭을 밟아도 흙으로 안 바뀌는 자리(mixin/FarmlandTrampleMixin) — 로비는 누구도(몹도). 그 밖(야생)은 바닐라 그대로. */
+    public static boolean noTrample(Level level, BlockPos pos) {
+        return protects(level, pos);
     }
 
     public static boolean isOn() {
@@ -334,7 +316,7 @@ public final class LobbyProtection {
         }
     }
 
-    /** 부지 보호와 같은 이유 — 잔디처럼 대체되는 블록을 누르면 그 자리에 놓인다. */
+    /** 잔디처럼 대체되는 블록을 누르면 그 자리에 놓인다(옛 부지 보호와 같은 이유). */
     private static BlockPos placePosition(Level level, BlockHitResult hit) {
         BlockPos clicked = hit.getBlockPos();
         return level.getBlockState(clicked).canBeReplaced() ? clicked : clicked.relative(hit.getDirection());
@@ -379,6 +361,6 @@ public final class LobbyProtection {
         int minX = java.util.Arrays.stream(spans).flatMapToInt(java.util.Arrays::stream).min().getAsInt();
         int maxX = java.util.Arrays.stream(spans).flatMapToInt(java.util.Arrays::stream).max().getAsInt();
         return Component.literal((on ? "켜짐" : "꺼짐") + " · 잔디 둑 안쪽 + 낚시터 x " + minX + "~" + maxX + " · z " + zMin + "~"
-                + (zMin + spans.length - 1) + " · 부지 32칸 제외 · 높이 전부");
+                + (zMin + spans.length - 1) + " · 높이 전부");
     }
 }

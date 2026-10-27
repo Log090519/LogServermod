@@ -51,7 +51,7 @@ final class PvpTest {
         ServerLevel level = pvp.level();
 
         if (level == null) {
-            report.check("부지 월드 있음", false);
+            report.check("대결장 월드 있음", false);
             return report.finish("대결장");
         }
 
@@ -439,11 +439,6 @@ final class PvpTest {
             a.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             report.check("대결장 월드 보호 — 부수기 · 놓기 · 양동이는 막고 활은 그대로",
                     breakDenied && placeDenied && bucketDenied && bowAllowed);
-
-            ServerLevel plots = level.getServer().getLevel(kr.servermod.plotworld.PlotWorld.KEY);
-            report.check("부지 월드(720, 0)에 남았던 예전 대결장은 풀밭으로 되돌림",
-                    plots != null && plots.getBlockState(new BlockPos(720, PvpArena.FLOOR_Y, 0)).is(Blocks.GRASS_BLOCK)
-                            && plots.getBlockState(new BlockPos(720 + PvpArena.FFA_R + 1, PvpArena.FLOOR_Y + 3, 0)).isAir());
 
             skins(report, pvp, level, bots);
 

@@ -744,7 +744,7 @@ public final class PvpScreen extends Screen {
                 int[] c = trophyCard(tier);
                 if (inside(mouseX, mouseY, c[0], c[1], c[2], c[3])) {
                     List<Component> lines = new ArrayList<>(List.of(Component.literal(tiers[tier].displayName())
-                                    .withStyle(ChatFormatting.YELLOW), gray("부지에 놓는 장식이에요"), gray("놓는 사람을 보고 서요"),
+                                    .withStyle(ChatFormatting.YELLOW), gray("집에 놓는 장식이에요"), gray("놓는 사람을 보고 서요"),
                             gray("여러 개 살 수 있어요")));
                     if (state.coins() < tiers[tier].price()) {
                         lines.add(Component.literal("PVP 코인이 " + (tiers[tier].price() - state.coins()) + " 모자라요")

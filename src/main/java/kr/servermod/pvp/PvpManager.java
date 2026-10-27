@@ -8,7 +8,6 @@ import kr.servermod.name.NameStyleManager;
 import kr.servermod.name.Title;
 import kr.servermod.name.TitleCatalog;
 import kr.servermod.npc.NpcPosition;
-import kr.servermod.plotworld.PlotWorld;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
@@ -245,12 +244,6 @@ public final class PvpManager {
         ServerLevel level = level();
         if (level != null && !PvpArena.built(level)) {
             PvpArena.build(level);
-        }
-
-        // 0.8.6 때 부지 월드에 지었던 대결장 — 따로 된 월드로 옮겼으니 원래 풀밭으로(10-14 사용자 "월드를 새로 하나 파서")
-        ServerLevel plotWorld = server.getLevel(PlotWorld.KEY);
-        if (plotWorld != null) {
-            PvpArena.clearOldSite(plotWorld);
         }
     }
 

@@ -17,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 대결장의 생김새 — <b>대결장만 있는 따로 된 월드</b>(아무것도 없는 하늘, void 생물군계라 몹이 안 생긴다)에 모드가 직접 짓는다
  * (10-14 사용자 "PVP장 만들기" → 같은 날 "월드를 새로 하나 파서 거따가"). 차원 파일 {@code dimension/pvp_arena.json}.
- * 처음(0.8.6)엔 부지 월드 바둑판 동쪽 바깥에 지었다 — 그 자리는 {@link #clearOldSite} 가 풀밭으로 되돌린다.
+ * 처음(0.8.6)엔 부지 월드 바둑판 동쪽 바깥에 지었다(부지 월드는 10-27 에 없앴다).
  * 블록은 {@link PvpProtection} 이 지킨다. 좌표 계산은 여기 한 곳에만 둔다.
  *
  * <pre>
@@ -158,33 +158,6 @@ public final class PvpArena {
     // =========================
     // 짓기
     // =========================
-
-    /**
-     * 0.8.6 때 부지 월드(720, 0)에 지었던 대결장 — 남아 있으면 그 둘레를 원래 풀밭(풀 · 그 위 허공)으로 되돌린다. 바둑판 밖이라
-     * 처음부터 풀밭이었다. 되돌렸으면 true.
-     */
-    public static boolean clearOldSite(ServerLevel plotWorld) {
-
-        int ox = 720;
-        BlockPos mark = new BlockPos(ox, FLOOR_Y, 0);
-
-        if (!plotWorld.getBlockState(mark).is(Blocks.CHISELED_STONE_BRICKS)) {
-            return false;
-        }
-
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int x = ox - FFA_R - 2; x <= ox + FFA_R + 2; x++) {
-            for (int z = -FFA_R - 2; z <= ROOM_CZ + ROOM_RZ + 2; z++) {
-                plotWorld.setBlock(pos.set(x, FLOOR_Y, z), Blocks.GRASS_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
-                for (int y = 1; y <= WALL_HEIGHT + 3; y++) {
-                    plotWorld.setBlock(pos.set(x, FLOOR_Y + y, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-                }
-            }
-        }
-
-        ServerMod.LOGGER.info("부지 월드에 남은 예전 대결장(720, 0)을 풀밭으로 되돌렸습니다");
-        return true;
-    }
 
     /** 이미 지었는지 — 난투장 가운데 표시 블록과 귀퉁이 금 블록(예전 모양이면 다시 짓는다). */
     public static boolean built(ServerLevel level) {

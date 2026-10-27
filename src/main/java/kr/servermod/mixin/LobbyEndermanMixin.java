@@ -1,6 +1,6 @@
 package kr.servermod.mixin;
 
-import kr.servermod.plot.LobbyProtection;
+import kr.servermod.lobby.LobbyProtection;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.monster.EnderMan;
 import org.spongepowered.asm.mixin.Final;

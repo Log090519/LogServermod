@@ -1,6 +1,6 @@
 package kr.servermod.mixin;
 
-import kr.servermod.plot.LobbyProtection;
+import kr.servermod.lobby.LobbyProtection;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ServerExplosion;

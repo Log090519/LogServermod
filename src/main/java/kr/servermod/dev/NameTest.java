@@ -90,11 +90,11 @@ final class NameTest {
         click(bot, BACK);
         click(bot, MAIN_TITLE);
         int event = slotNamed(bot, "[첫 장식]");
-        report.check("칭호 창 둘째 줄에 시즌패스·트리 칭호, 셋째 줄 왼쪽에 업적 칭호 넷([대장장이]~[삼시세퀘])",
+        report.check("칭호 창 둘째 줄에 시즌패스·트리 칭호, 셋째 줄 왼쪽에 업적 칭호 셋([대장장이]~[삼시세퀘] — [지주]는 10-27 부지 폐지로 뺐다)",
                 event >= 9 && event <= 17 && shown(bot, event).contains("이벤트 칭호")
                         && slotNamed(bot, "[서버 개척자]") == 9
                         && shown(bot, FIRST_ACHIEVEMENT).startsWith("[대장장이]") && shown(bot, FIRST_ACHIEVEMENT).contains("업적 칭호")
-                        && slotNamed(bot, "[삼시세퀘]") == FIRST_ACHIEVEMENT + 3);
+                        && slotNamed(bot, "[삼시세퀘]") == FIRST_ACHIEVEMENT + 2);
         report.check("운영자 칭호는 안 가졌으면 안 보임", bot.containerMenu.getSlot(SPECIAL_CORNER).getItem().isEmpty());
 
         click(bot, slotNamed(bot, "[농부]"));

@@ -3,7 +3,6 @@ package kr.servermod.npc;
 import kr.servermod.ServerMod;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import kr.servermod.plotworld.PlotWorld;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
@@ -26,20 +25,6 @@ public enum NpcType {
 
     QUEST("quest", "퀘스트", ChatFormatting.AQUA,
             VillagerProfession.LIBRARIAN, -106.5, 74.0, 115.5, 25.0F),
-
-    PLOT("plot", "부지", ChatFormatting.DARK_GREEN,
-            VillagerProfession.CARTOGRAPHER, -145.5, 70.0, 156.5, -72.5F),
-
-    /**
-     * 본 월드 쪽 문 — 우클릭하면 부지 월드의 부지 관리인 앞으로 간다. 자리는 사용자 지정(09-27).
-     * 1차 부지 NPC 와 따로 둔 이유: 1차(본 월드 32칸)와 2차(부지 월드)를 나눠 보이게(사용자 결정).
-     */
-    PLOT_TRAVEL("plot_travel", "부지 이동", ChatFormatting.GREEN,
-            VillagerProfession.CLERIC, -111.5, 72.0, 158.5, -142.5F),
-
-    /** 부지 월드 쪽 문 겸 관리 창. "돌아가기"는 부지 이동 주민 앞으로. 자리는 사용자 지정(09-27, 광장 북서쪽 모서리). */
-    PLOT_WORLD("plot_world", "부지 관리인", ChatFormatting.GREEN,
-            VillagerProfession.CARTOGRAPHER, 1.5, 65.0, 1.5, -45.0F, PlotWorld.KEY),
 
     /**
      * 대결장 문 겸 창(10-14 사용자 "PVP장 만들기") — 난투장 들어가기 · 결투 신청 · 대결장 상점. 자리는 사용자 지정
@@ -82,10 +67,10 @@ public enum NpcType {
 
     /** 목록에 보이는 월드 이름. */
     public String worldName() {
-        return dimension == Level.OVERWORLD ? "본 월드" : "부지 월드";
+        return dimension == Level.OVERWORLD ? "본 월드" : dimension.identifier().getPath();
     }
 
-    /** 이 NPC 가 서는 월드. 부지 관리인만 부지 월드고 나머지는 본 월드다. */
+    /** 이 NPC 가 서는 월드(지금은 모두 본 월드 — 부지 관리인이 서던 부지 월드는 10-27 에 없앴다). */
     public ResourceKey<Level> dimension() {
         return dimension;
     }

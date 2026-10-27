@@ -61,8 +61,6 @@ public class ServerModClient implements ClientModInitializer {
         InventoryButtons.register();
         // 발자국 창 — 인벤토리의 발자국 단추를 누르면 서버가 연다(10-11)
         FootstepScreen.register();
-        // 경매 창(경매장 · 경매 등록) — 부지 관리 창의 단추를 누르면 서버가 연다(10-11)
-        AuctionScreen.register();
         // 특별 마법 부여 창 — 보조 손 강화석으로 마법부여대를 누르면 서버가 연다(10-11)
         EnchantScreen.register();
         // 시즌패스 창(겨울 꾸미기 포함) — 인벤토리의 시즌패스 단추를 누르면 서버가 연다(10-11)
@@ -80,8 +78,6 @@ public class ServerModClient implements ClientModInitializer {
         InventoryLayout.register();
         GuiScaleDefault.register();
         TreeScreen.register();
-        // 부지 관리인 창(10-12)
-        PlotWorldScreen.register();
         // 대결장 창(10-14)
         PvpScreen.register();
         // 인벤토리 화면 위에 내 잎(서버가 알려 준 값, 우리 서버에서만)
@@ -92,8 +88,6 @@ public class ServerModClient implements ClientModInitializer {
         QuestScreen.register();
         // 추가 강화 창 — 보조 손 망치로 모루를 누르면 서버가 연다(10-10)
         ReinforceScreen.register();
-        // 부지 관리 창 — 부지 주민을 누르면 서버가 연다(10-10)
-        PlotScreen.register();
 
         // 겨울 창 꾸미기(아이디어 3) — 바닐라 창 그림을 우리 창과 같은 잎 색으로 다시 칠하고(1.1.0) 눈·호랑가시·전구(tools/wintergui).
         // 기본으로 켜지고 리소스팩 목록에서

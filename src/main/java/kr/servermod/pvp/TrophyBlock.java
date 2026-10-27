@@ -128,7 +128,7 @@ public final class TrophyBlock extends HorizontalDirectionalBlock {
                     .component(DataComponents.LORE, new ItemLore(List.of(
                             Component.literal("대결장 상점에서 산 트로피예요.").withStyle(style -> style
                                     .withColor(ChatFormatting.GRAY).withItalic(false)),
-                            Component.literal("부지에 놓아 자랑해요.").withStyle(style -> style
+                            Component.literal("집에 놓아 자랑해요.").withStyle(style -> style
                                     .withColor(ChatFormatting.GRAY).withItalic(false)))))));
         }
     }

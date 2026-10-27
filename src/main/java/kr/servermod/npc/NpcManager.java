@@ -4,17 +4,10 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import kr.servermod.ServerMod;
 import kr.servermod.gui.Sounds;
-import kr.servermod.plot.PlotAuctionManager;
-import kr.servermod.plot.PlotGui;
-import kr.servermod.plot.PlotManager;
-import kr.servermod.plotworld.PlotWorldGui;
-import kr.servermod.plotworld.PlotWorldWindow;
 import kr.servermod.pvp.PvpWindow;
-import kr.servermod.plotworld.PlotWorldManager;
 import kr.servermod.quest.QuestGui;
 import kr.servermod.quest.QuestManager;
 import kr.servermod.quest.QuestWindow;
-import kr.servermod.plot.PlotWindow;
 import kr.servermod.shop.ShopGui;
 import kr.servermod.shop.ShopWindow;
 import kr.servermod.shop.ShopManager;
@@ -57,10 +50,7 @@ public class NpcManager {
     private static final int MISSING_BEFORE_SPAWN = 2;
 
     private final ShopManager shop;
-    private final PlotManager plots;
-    private final PlotAuctionManager auctions;
     private final QuestManager quests;
-    private final PlotWorldManager plotWorld;
 
     private Map<NpcType, NpcPosition> positions;
 
@@ -70,14 +60,10 @@ public class NpcManager {
     private MinecraftServer server;
     private int sinceLastCheck;
 
-    public NpcManager(ShopManager shop, PlotManager plots,
-                      PlotAuctionManager auctions, QuestManager quests, PlotWorldManager plotWorld) {
+    public NpcManager(ShopManager shop, QuestManager quests) {
 
         this.shop = shop;
-        this.plots = plots;
-        this.auctions = auctions;
         this.quests = quests;
-        this.plotWorld = plotWorld;
     }
 
     /**
@@ -120,9 +106,6 @@ public class NpcManager {
         this.server = server;
         this.positions = NpcConfig.load();
 
-        // 두 문(부지 이동 주민 ↔ 부지 관리인)이 서로의 앞자리로 보낸다. 옮겨도 따라가게 매번 지금 좌표를 읽는다
-        plotWorld.setAnchors(() -> positions.get(NpcType.PLOT_TRAVEL), () -> positions.get(NpcType.PLOT_WORLD));
-
         for (NpcType type : NpcType.values()) {
             keepLoaded(type, positions.get(type), true);
         }
@@ -146,6 +129,20 @@ public class NpcManager {
             // 여기서는 청크를 억지로 열지 않는다 — 아무도 없는 곳을 계속 로드할 이유가 없다
             ensure(type, false);
         }
+
+        removeRetired(server.overworld());
+    }
+
+    /** 10-27 부지 폐지로 없앤 주민(부지 · 부지 이동)의 표식 — 월드에 남아 있으면 그냥 주민이 되니 보이는 대로 치운다. */
+    private static final List<String> RETIRED_TAGS = List.of(
+            ServerMod.MOD_ID + "_plot_npc", ServerMod.MOD_ID + "_plot_travel_npc");
+
+    private static void removeRetired(ServerLevel level) {
+        level.getEntities(EntityTypeTest.forClass(Villager.class),
+                villager -> villager.entityTags().stream().anyMatch(RETIRED_TAGS::contains)).forEach(villager -> {
+            ServerMod.LOGGER.info("없앤 주민을 치웠습니다: {} ({})", villager.entityTags(), villager.blockPosition().toShortString());
+            villager.discard();
+        });
     }
 
     public void register() {
@@ -192,22 +189,10 @@ public class NpcManager {
                     QuestGui.open(player, quests);
                 }
             }
-            case PLOT -> {
-                if (!PlotWindow.open(player)) {
-                    PlotGui.open(player, plots, auctions);
-                }
-            }
             case FISHING -> {
                 if (!ShopWindow.openFishing(player)) {
                     player.sendSystemMessage(Component.literal("낚시꾼 창은 서버 모드팩으로 접속해야 열 수 있어요.")
                             .withStyle(ChatFormatting.RED));
-                }
-            }
-            case PLOT_TRAVEL -> plotWorld.enter(player);
-            case PLOT_WORLD -> {
-                // 부지 관리인(10-12) — 우리 모드가 있으면 직접 그린 새 창
-                if (!PlotWorldWindow.open(player)) {
-                    PlotWorldGui.open(player, plotWorld);
                 }
             }
             case PVP -> {

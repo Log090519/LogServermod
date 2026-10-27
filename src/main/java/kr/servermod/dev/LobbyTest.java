@@ -3,7 +3,7 @@ package kr.servermod.dev;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.dev.SelfTest.Bot;
 import kr.servermod.dev.SelfTest.Report;
-import kr.servermod.plot.LobbyProtection;
+import kr.servermod.lobby.LobbyProtection;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
@@ -52,7 +52,7 @@ final class LobbyTest {
         List<BlockPos> placed = new ArrayList<>();
 
         // ---- 모양(진짜 월드 기준 좌표) ----
-        report.check("모양: 월드 스폰(-109, 154) · 북쪽 둑 꼭대기(-100, 107) · 서쪽 부지 주민 건물(-147, 155) · 동쪽 둑 발치(-29, 150) · "
+        report.check("모양: 월드 스폰(-109, 154) · 북쪽 둑 꼭대기(-100, 107) · 서쪽 옛 부지 주민 건물(-147, 155) · 동쪽 둑 발치(-29, 150) · "
                         + "남쪽 둑(-60, 204)은 안",
                 LobbyProtection.inArea(-109, 154) && LobbyProtection.inArea(-100, 107) && LobbyProtection.inArea(-147, 155)
                         && LobbyProtection.inArea(-29, 150) && LobbyProtection.inArea(-60, 204));
@@ -64,8 +64,8 @@ final class LobbyTest {
                 LobbyProtection.inArea(-212, 208) && LobbyProtection.inArea(-212, 204) && LobbyProtection.inArea(-226, 214)
                         && LobbyProtection.inArea(-226, 226) && !LobbyProtection.inArea(-212, 200) && !LobbyProtection.inArea(-212, 216)
                         && !LobbyProtection.inArea(-223, 208) && !LobbyProtection.inArea(-170, 200));
-        report.check("부지 32칸 구역(-60, 150)은 지키지 않고, 부지와 둑 사이 잔디(-38, 150)는 지킨다",
-                !LobbyProtection.protects(level, new BlockPos(-60, Y, 150)) && LobbyProtection.protects(level, new BlockPos(-38, Y, 150)));
+        report.check("옛 부지 32칸 자리(-60, 150)도 둑 사이 잔디(-38, 150)도 지킨다(10-27 부지 폐지)",
+                LobbyProtection.protects(level, new BlockPos(-60, Y, 150)) && LobbyProtection.protects(level, new BlockPos(-38, Y, 150)));
         ServerLevel nether = source.getServer().getLevel(Level.NETHER);
         report.check("본 월드만 — 네더의 같은 좌표는 상관없음",
                 nether == null || !LobbyProtection.protects(nether, new BlockPos(-109, 70, 154)));

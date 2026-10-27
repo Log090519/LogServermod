@@ -78,8 +78,6 @@ final class MiscTest {
     /** 창 칸 — 상점 첫 화면 가공 · 퀘스트 쉬움 · 부지 목록 · 부지 지도 · 부적 켜짐 · 주문서 스폰/침대/닫기. */
     private static final int SHOP_PROCESS = 15;
     private static final int QUEST_EASY = 10;
-    private static final int PLOT_LIST = 11;
-    private static final int PLOT_WORLD_MAP = 20;
     private static final int CHARM_TOGGLE = 4;
     private static final int SCROLL_SPAWN = 11;
     private static final int SCROLL_BED = 15;
@@ -159,14 +157,6 @@ final class MiscTest {
                     what = "퀘스트 창";
                     ok = shown(bot, QUEST_EASY).contains("쉬움");
                 }
-                case PLOT -> {
-                    what = "부지 관리 창";
-                    ok = shown(bot, PLOT_LIST).equals("부지 목록");
-                }
-                case PLOT_WORLD -> {
-                    what = "부지 월드 관리 창";
-                    ok = shown(bot, PLOT_WORLD_MAP).equals("부지 지도");
-                }
                 case PVP -> {
                     // 대결장(10-14)은 새 창뿐 — 우리 모드 신호를 못 받는 가짜 플레이어에겐 안내만, 상자 창 · 이동 없음
                     what = "대결장(새 창만 — 가짜 플레이어엔 안내만)";
@@ -178,8 +168,8 @@ final class MiscTest {
                     ok = bot.containerMenu == bot.inventoryMenu && bot.teleports.isEmpty();
                 }
                 default -> {
-                    what = "부지 월드로 이동";
-                    ok = !bot.teleports.isEmpty() && bot.teleports.getLast().newLevel() == m.plotWorld().level();
+                    what = "(시험이 모르는 주민)";
+                    ok = false;
                 }
             }
             report.check(type.displayName() + " 주민 우클릭 → " + what, result.consumesAction() && ok);

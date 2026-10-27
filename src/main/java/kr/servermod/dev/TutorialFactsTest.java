@@ -9,9 +9,6 @@ import kr.servermod.name.NameStyleManager;
 import kr.servermod.name.Title;
 import kr.servermod.name.TitleCatalog;
 import kr.servermod.pass.SeasonPass;
-import kr.servermod.plot.PlotAuctionManager;
-import kr.servermod.plot.PlotManager;
-import kr.servermod.plotworld.PlotWorldManager;
 import kr.servermod.pvp.FfaRooms;
 import kr.servermod.pvp.PvpManager;
 import kr.servermod.quest.Difficulty;
@@ -110,18 +107,6 @@ final class TutorialFactsTest {
                 SeasonPass.questPoints(Difficulty.EASY) == 10 && SeasonPass.questPoints(Difficulty.NORMAL) == 20
                         && SeasonPass.questPoints(Difficulty.HARD) == 30 && QuestManager.TITLE_DAYS == 30
                         && (int) field("kr.servermod.quest.QuestManager", "GRACE_END_HOUR") == 1);
-
-        // ---- 6 · 7. 부지 · 경매 ----
-        report.check("마을 부지 10만 · 반납 2.5만 · 4칸 / 부지 월드 1.5만 · 반납 3,750",
-                PlotManager.PLOT_PRICE == 100_000 && PlotManager.SELL_REFUND == 25_000 && PlotManager.MAX_PLOTS_PER_PLAYER == 4
-                        && PlotWorldManager.PRICE == 15_000 && PlotWorldManager.REFUND == 3_750);
-        report.check("경매 등록비 2,000 · 시작가 최소 10만 · +5,000 / +10,000 · 5분 · 97%(3%) · 3시간 유찰 · 95% · 4시간",
-                PlotAuctionManager.LISTING_FEE == 2_000 && PlotAuctionManager.MIN_STARTING_PRICE == 100_000
-                        && PlotAuctionManager.MIN_BID_INCREMENT == 5_000 && PlotAuctionManager.JUMP_BID_INCREMENT == 10_000
-                        && PlotAuctionManager.SETTLE_MINUTES == 5 && PlotAuctionManager.SALE_FEE_RATE == 0.03
-                        && PlotAuctionManager.FAILED_LISTING_REFUND_RATE == 0.95
-                        && (long) field("kr.servermod.plot.PlotAuctionManager", "NO_BID_TIMEOUT_MS") == 3L * 3_600_000
-                        && (long) field("kr.servermod.plot.PlotAuctionManager", "RELIST_COOLDOWN_MS") == 4L * 3_600_000);
 
         // ---- 8 · 9. 마법 ----
         report.check("특별 마법 부여: 경험치 10레벨 · 수선 2% / 5%",

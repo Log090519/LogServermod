@@ -7,7 +7,7 @@
     "AnvilKeepLevelMixin",
     "BlockPlaceQuestMixin",
     "DisplayAccessor",
-    "DispenserStayInPlotMixin",
+    
     "FarmlandTrampleMixin",
     "FireworkNoDamageMixin",
     "FishingHookAccessor",
@@ -21,7 +21,7 @@
     "LivingEntityDamageMixin",
     "LobbyEndermanMixin",
     "LobbyExplosionMixin",
-    "PistonStayInPlotMixin",
+    "PistonLobbyMixin",
     "PlayerDestroySpeedMixin",
     "PlayerDisplayNameMixin",
     "ServerPlayerPvpMixin",

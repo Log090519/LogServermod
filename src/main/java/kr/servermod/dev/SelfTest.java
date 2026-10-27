@@ -14,8 +14,6 @@ import kr.servermod.event.TraderEventGui;
 import kr.servermod.npc.NpcManager;
 import kr.servermod.npc.NpcPosition;
 import kr.servermod.npc.PlaceCommands;
-import kr.servermod.plot.PlotAuctionManager;
-import kr.servermod.plot.PlotManager;
 import kr.servermod.mixin.ItemDisplayAccessor;
 import kr.servermod.mixin.TextDisplayAccessor;
 import kr.servermod.enchant.EnchantManager;
@@ -39,8 +37,6 @@ import kr.servermod.pass.WinterFootstep;
 import kr.servermod.pass.WinterHead;
 import kr.servermod.pass.WinterHeld;
 import kr.servermod.pass.WinterWings;
-import kr.servermod.plotworld.PlotWorld;
-import kr.servermod.plotworld.PlotWorldManager;
 import kr.servermod.quest.Difficulty;
 import kr.servermod.quest.QuestData;
 import kr.servermod.quest.QuestGui;
@@ -110,8 +106,6 @@ import java.util.function.IntSupplier;
  *
  * <pre>
  * /selftest quest          납품(창 클릭) · 채굴에서 놓은 블록 제외 · [삼시세퀘](세 개를 다 깬 날이 모두 합쳐 30일)
- * /selftest plot           붙은 내 부지 사이 도로에 짓기·부수기, 남의 도로는 막힘, 한 칸 반납
- * /selftest plot cleanup   남은 칸 반납
  * /selftest pass           시즌패스 — 점수, 단계, 무료·유료 받기(창 클릭), 모두 받기,
  *                          겨울 꾸미기(받으면 바로 켜짐, 창에서 바꾸기·끄기, 입장 문구 바꿔치기),
  *                          손에 드는 것(귀속, 남의 가방에선 사라짐, 다시 꺼내기, 눈사람 세우고 녹이기 ·
@@ -124,7 +118,6 @@ import java.util.function.IntSupplier;
  * /selftest shop           상점 — 판매(1개·64개·전부, 구간별 값, 묶음, 잔돈), 구매(낱개·묶음·확인 창·잎 부족·가방 참), 가공, 진열품 못 빼 감
  * /selftest enchant        강화석 부여·마법부여대 창, 특별 인챈트 효과(캐기·베기·피해), 추가 강화(망치·레벨·최대·[대장장이]), 모루 레벨 유지
  * /selftest name           이름 색·칭호 — 창에서 사기·바꾸기·떼기, 잎 부족·이미 가짐·살 수 없는 것, 채팅·탭 이름, 지급·회수, DB 다시 읽기
- * /selftest mainplot       본 월드 부지 — 사기·4칸·[지주]·보호·합친 경계·반납, 경매(신청·승인·입찰·낙찰·차순위·유찰·거절·초기화 판매)
  * /selftest ranking        시즌 순위판 — 퀘스트 깬 수 · 발전 과제 수 · 트리 기부, 처음엔 꺼져 있음, /순위판 아래 명령 한 벌
  * /selftest misc           주민 우클릭, 지팡이, 발자국 부적 창, 귀환 주문서(창·3초 뒤 이동·움직이거나 맞으면 취소·침대),
  *                          도를 넘은 행운, 폭죽 지팡이 폭죽은 아무도 안 다침, 주민이 제자리에 서 있는지
@@ -132,17 +125,11 @@ import java.util.function.IntSupplier;
  * /selftest questopen      접속한 사람에게 퀘스트를 정해 주고 퀘스트 창 열기(진짜 접속 시험 questlive 용)
  * /selftest reinforcewindow 추가 강화 창(10-10) — 창 내용·신호, 강화(단계만큼 거둠), 지난 레벨·허용 밖·멀리서·지난 창 거절
  * /selftest reinforceopen  접속한 사람에게 효율 V 곡괭이·망치·레벨을 주고 추가 강화 창 열기(reinforcelive 용)
- * /selftest plotwindow     부지 관리 창(10-10) — 창 내용·신호, 사기·반납, 또 사기·남의 칸·멀리서·관리자 아님·지난 창 거절
- * /selftest plotopen       접속한 사람에게 잎을 주고 부지 관리 창 열기(plotlive 용, 시험 칸 번호 = 경험치 레벨)
  * /selftest enchantwindow 특별 마법 부여 창(10-11) — 창 내용·신호, 부여(가공된 강화석부터·레벨 10), 멀리서·레벨 부족·지난 창 거절
  * /selftest enchantopen   접속한 사람에게 검·가공된 강화석·레벨을 주고 특별 마법 부여 창 열기(enchantlive 용)
- * /selftest auctionwindow  경매 창(10-11) — 경매 등록(다른 칸 거절)·경매장 내용·입찰, 이미 오른 값·판 사람·멀리서·지난 창 거절
- * /selftest auctionopen    봇 경매 하나 + 접속한 사람에게 부지 한 칸·잎을 주고 부지 관리 창 열기(auctionlive 용)
  * /selftest footstepwindow 발자국 창(10-11) — 창 내용·신호, 켜고 끄기·모양 고르기, 안 샀을 때·안 받은 발도장·지난 창 거절
  * /selftest footstepopen   접속한 사람에게 발자국 해금(footsteplive 용 — 창은 클라이언트가 인벤토리 단추로 연다)
  * /selftest footprintopen  접속한 사람에게 발자국·눈 장화 발도장 + 하늘 돌길(footprintlive 용, 진짜 서버에선 안 함)
- * /selftest plotworldwindow 부지 관리인 창(10-12) — 바둑판 · 사기 · 이어짐 · 이동 · 반납, 광장 · 멀리서 · 잎 부족 · 지난 창 거절
- * /selftest plotworldopen  접속한 사람에게 잎 10만 · 부지 관리인 창, 14초 뒤 다시 열기(plotworldlive 용, 진짜 서버에선 안 함)
  * /selftest pvp            대결장(10-14) — 밖에선 못 때림, 난투장(쓰러지면 밖으로 · 코인 · 10분 제한 · 금 블록 나가기),
  *                          결투(신청 · 수락 · 시작 신호 · 승패 코인 · 내 장비 / 같은 장비 맡기기 · 기권 · 나가기 · 꽉 참), 상점, 창 신호
  * /selftest pvpopen        접속한 사람에게 PVP 코인 30 · 대결장 창(pvplive 용, 진짜 서버에선 안 함)
@@ -164,8 +151,6 @@ public final class SelfTest {
     private static final String BOT_NAME = "SelfTestBot";
 
     /** 시험용 부지 칸. 사이 도로는 x 78~81 (가운데 79·80 매끄러운 돌), z 62~77. */
-    private static final PlotWorld.Cell CELL_A = new PlotWorld.Cell(3, 3);
-    private static final PlotWorld.Cell CELL_B = new PlotWorld.Cell(4, 3);
 
     private SelfTest() {
     }
@@ -237,10 +222,10 @@ public final class SelfTest {
     }
 
     /** 시험이 부르는 관리자들 — 시험이 늘 때마다 인자가 길어져서 하나로 묶었다(10-07). */
-    public record Managers(QuestManager quests, PlotWorldManager plotWorld, CoinManager coins, SeasonPassManager pass,
+    public record Managers(QuestManager quests, CoinManager coins, SeasonPassManager pass,
                            NameStyleManager styles, SnowmanWand snowmen, RankingBoard boards, TraderEvent trader,
                            ChristmasTree christmasTree, ShopManager shop, EnchantManager enchanting,
-                           ReinforceManager reinforce, PlotManager plots, PlotAuctionManager auctions, NpcManager npcs,
+                           ReinforceManager reinforce, NpcManager npcs,
                            List<RankingBoard> seasonBoards, AdvancementTally advancements, PvpManager pvp) {
     }
 
@@ -280,25 +265,12 @@ public final class SelfTest {
                 .then(Commands.literal("reinforceopen")
                         .executes(ctx -> guarded(ctx.getSource(), "추가 강화 창 열기(진짜 접속)",
                                 () -> ReinforceWindowTest.openForPlayers(ctx.getSource(), m.reinforce()))))
-                .then(Commands.literal("plotwindow")
-                        .executes(ctx -> windowGuarded(ctx.getSource(), "부지 관리 창",
-                                () -> PlotWindowTest.run(ctx.getSource(), m.plots(), m.auctions(), m.coins()))))
-                .then(Commands.literal("plotopen")
-                        .executes(ctx -> guarded(ctx.getSource(), "부지 관리 창 열기(진짜 접속)",
-                                () -> PlotWindowTest.openForPlayers(ctx.getSource(), m.plots(), m.coins()))))
                 .then(Commands.literal("enchantwindow")
                         .executes(ctx -> windowGuarded(ctx.getSource(), "특별 마법 부여 창",
                                 () -> EnchantWindowTest.run(ctx.getSource(), m.coins()))))
                 .then(Commands.literal("enchantopen")
                         .executes(ctx -> guarded(ctx.getSource(), "특별 마법 부여 창 열기(진짜 접속)",
                                 () -> EnchantWindowTest.openForPlayers(ctx.getSource()))))
-                .then(Commands.literal("auctionwindow")
-                        .executes(ctx -> windowGuarded(ctx.getSource(), "경매 창",
-                                () -> AuctionWindowTest.run(ctx.getSource(), m.plots(), m.auctions(), m.coins()))))
-                .then(Commands.literal("auctionopen")
-                        .executes(ctx -> guarded(ctx.getSource(), "경매 창 열기(진짜 접속)",
-                                () -> AuctionWindowTest.openForPlayers(ctx.getSource(), m.plots(), m.auctions(),
-                                        m.coins()))))
                 .then(Commands.literal("footstepwindow")
                         .executes(ctx -> windowGuarded(ctx.getSource(), "발자국 창",
                                 () -> FootstepWindowTest.run(ctx.getSource(), m.coins()))))
@@ -314,12 +286,6 @@ public final class SelfTest {
                 .then(Commands.literal("pvpopen")
                         .executes(ctx -> guarded(ctx.getSource(), "대결장 창 열기(진짜 접속)",
                                 () -> PvpTest.openForPlayers(ctx.getSource(), m.pvp(), m.styles()))))
-                .then(Commands.literal("plotworldwindow")
-                        .executes(ctx -> windowGuarded(ctx.getSource(), "부지 관리인 창",
-                                () -> PlotWorldWindowTest.run(ctx.getSource(), m.plotWorld(), m.coins()))))
-                .then(Commands.literal("plotworldopen")
-                        .executes(ctx -> guarded(ctx.getSource(), "부지 관리인 창 열기(진짜 접속)",
-                                () -> PlotWorldWindowTest.openForPlayers(ctx.getSource(), m.coins()))))
                 .then(Commands.literal("smallwindows")
                         .executes(ctx -> windowGuarded(ctx.getSource(), "귀환 주문서 · 떠돌이 상인 · 트리 창",
                                 () -> SmallWindowsTest.run(ctx.getSource(), m.coins(), m.christmasTree(), m.trader()))))
@@ -342,10 +308,6 @@ public final class SelfTest {
                 .then(Commands.literal("name")
                         .executes(ctx -> guarded(ctx.getSource(), "칭호·이름 색",
                                 () -> NameTest.run(ctx.getSource(), m.styles(), m.coins()))))
-                .then(Commands.literal("mainplot")
-                        .executes(ctx -> guarded(ctx.getSource(), "본 월드 부지",
-                                () -> MainPlotTest.run(ctx.getSource(), m.plots(), m.auctions(), m.coins(),
-                                        m.styles()))))
                 .then(Commands.literal("ranking")
                         .executes(ctx -> guarded(ctx.getSource(), "시즌 순위판",
                                 () -> RankingTest.run(ctx.getSource(), m))))
@@ -393,9 +355,6 @@ public final class SelfTest {
                 .then(Commands.literal("cosmeticduo")
                         .executes(ctx -> guarded(ctx.getSource(), "장식품 칸 둘(진짜 접속)",
                                 () -> CosmeticSlotTest.openDuo(ctx.getSource()))))
-                .then(Commands.literal("auctiondiscord")
-                        .executes(ctx -> guarded(ctx.getSource(), "경매 디스코드 알림",
-                                () -> AuctionDiscordTest.run(ctx.getSource()))))
                 .then(Commands.literal("voyage")
                         .executes(ctx -> guarded(ctx.getSource(), "선장",
                                 () -> VoyageTest.run(ctx.getSource(), m.coins()))))
@@ -404,11 +363,7 @@ public final class SelfTest {
                                 () -> LobbyTest.run(ctx.getSource(), m.coins()))))
                 .then(Commands.literal("misc")
                         .executes(ctx -> guarded(ctx.getSource(), "주민·지팡이·부적·귀환 주문서",
-                                () -> MiscTest.run(ctx.getSource(), m))))
-                .then(Commands.literal("plot")
-                        .executes(ctx -> plot(ctx.getSource(), m.plotWorld(), m.coins()))
-                        .then(Commands.literal("cleanup")
-                                .executes(ctx -> plotCleanup(ctx.getSource(), m.plotWorld())))));
+                                () -> MiscTest.run(ctx.getSource(), m)))));
     }
 
     // =========================
@@ -877,85 +832,6 @@ public final class SelfTest {
     }
 
     // =========================
-    // 부지 월드
-    // =========================
-
-    private static int plot(CommandSourceStack source, PlotWorldManager plotWorld, CoinManager coins) {
-
-        ServerLevel level = plotWorld.level();
-        Report report = new Report(source);
-
-        if (level == null) {
-            report.check("부지 월드 있음", false);
-            return report.finish("부지");
-        }
-
-        Bot bot = new Bot(level);
-        coins.createPlayer(BOT_ID, BOT_NAME);
-        coins.addCoins(BOT_ID, 2 * PlotWorldManager.PRICE);
-
-        for (int x = CELL_A.minX() - 8; x <= CELL_B.maxX() + 8; x += 16) {
-            level.getChunk(new BlockPos(x, PlotWorld.SURFACE_Y, CELL_A.minZ()));
-            level.getChunk(new BlockPos(x, PlotWorld.SURFACE_Y, CELL_A.maxZ()));
-        }
-
-        report.check("A 칸 구매", plotWorld.buy(bot, CELL_A) == PlotWorldManager.BuyResult.SUCCESS);
-        report.check("B 칸 구매", plotWorld.buy(bot, CELL_B) == PlotWorldManager.BuyResult.SUCCESS);
-
-        // 사이 도로(내 땅)에 돌 놓기 → 된다
-        BlockPos mergedRoad = new BlockPos(79, PlotWorld.SURFACE_Y, 70);
-        place(bot, level, mergedRoad);
-        report.check("붙은 내 칸 사이 도로에 놓기", level.getBlockState(mergedRoad.above()).is(Blocks.STONE));
-
-        // 사이 도로 바닥 부수기 → 된다 (반납하면 되돌아와야 한다)
-        BlockPos mergedFloor = new BlockPos(80, PlotWorld.SURFACE_Y, 70);
-        bot.gameMode.destroyBlock(mergedFloor);
-        report.check("사이 도로 바닥 부수기", level.getBlockState(mergedFloor).isAir());
-
-        // A 의 서쪽 도로는 이웃 칸이 빈 땅이라 합쳐지지 않았다 → 막힌다
-        BlockPos otherRoad = new BlockPos(59, PlotWorld.SURFACE_Y, 70);
-        place(bot, level, otherRoad);
-        report.check("안 합쳐진 도로에는 못 놓음", level.getBlockState(otherRoad.above()).isAir());
-
-        bot.gameMode.destroyBlock(otherRoad);
-        report.check("안 합쳐진 도로는 못 부숨", !level.getBlockState(otherRoad).isAir());
-
-        report.check("B 반납", plotWorld.sell(bot, CELL_B));
-
-        // 반납한 칸 쪽 도로는 몇 틱에 걸쳐 되돌아온다 — 5초 뒤에 블록을 본다
-        SelfTest.later(100, () -> {
-            Report later = new Report(source);
-            later.check("반납하면 사이 도로가 되돌아옴 — 놓은 돌은 사라지고, 부순 가운데 줄은 매끄러운 돌, 가장자리는 석재 벽돌",
-                    level.getBlockState(mergedRoad.above()).isAir()
-                            && level.getBlockState(mergedFloor).is(Blocks.SMOOTH_STONE)
-                            && level.getBlockState(new BlockPos(78, PlotWorld.SURFACE_Y, 70)).is(Blocks.STONE_BRICKS));
-            later.finish("부지(5초 뒤 확인)");
-        });
-
-        return report.finish("부지");
-    }
-
-    private static int plotCleanup(CommandSourceStack source, PlotWorldManager plotWorld) {
-
-        ServerLevel level = plotWorld.level();
-        Report report = new Report(source);
-
-        if (level != null) {
-            Bot bot = new Bot(level);
-
-            if (plotWorld.isOwner(BOT_ID, CELL_A)) {
-                report.check("A 반납", plotWorld.sell(bot, CELL_A));
-            }
-
-            if (plotWorld.isOwner(BOT_ID, CELL_B)) {
-                report.check("B 반납", plotWorld.sell(bot, CELL_B));
-            }
-        }
-
-        return report.finish("부지 정리");
-    }
-
-    // =========================
     // 잎 순위판
     // =========================
 
@@ -1175,8 +1051,8 @@ public final class SelfTest {
                 .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
         same.addAll(List.of("순위판 크기 0.5", "트리 크기 1.5", "순위판 제거", "트리 제거", "트리 미리보기 3",
                 "트리 초기화", "트리 초기화 확인", "상인이벤트 시작", "상인이벤트 끝",
-                "주민", "주민 목록", "주민 다시읽기", "주민 상점 정보", "주민 퀘스트 설치", "주민 부지이동 방향 북쪽",
-                "주민 부지관리인 원래대로", "npc 상점 방향 -90", "npc"));
+                "주민", "주민 목록", "주민 다시읽기", "주민 상점 정보", "주민 퀘스트 설치", "주민 낚시꾼 방향 북쪽",
+                "주민 대결장관리인 원래대로", "npc 상점 방향 -90", "npc"));
         List<String> broken = same.stream().filter(line -> !parses(source, line)).toList();
         report.check("순위판·트리·상인이벤트·주민 모두 정보·설치·방향·원래대로, 크기·제거는 순위판·트리"
                 + (broken.isEmpty() ? "" : " — 안 먹는 것: " + broken), broken.isEmpty());

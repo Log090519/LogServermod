@@ -3,7 +3,7 @@
   "id": "log_servermod",
   "version": "${version}",
   "name": "Log ServerMod",
-  "description": "Log Server 전용 모드 — 잎 · 상점 · 퀘스트 · 부지 · 경매 · 특별 마법 · 강화 · 시즌패스 · 대결장 · 낚시 여행. Farmer's Delight 연계.",
+  "description": "Log Server 전용 모드 — 잎 · 상점 · 퀘스트 · 특별 마법 · 강화 · 시즌패스 · 대결장 · 낚시 여행. Farmer's Delight 연계.",
   "icon": "assets/log_servermod/icon.png",
   "authors": [],
   "license": "ARR",

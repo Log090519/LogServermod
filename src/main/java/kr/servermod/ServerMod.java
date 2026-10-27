@@ -28,7 +28,7 @@ import kr.servermod.dev.SelfTest;
 import kr.servermod.enchant.EnchantManager;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.gui.Sounds;
-import kr.servermod.plot.LobbyProtection;
+import kr.servermod.lobby.LobbyProtection;
 import kr.servermod.tutorial.WelcomeTutorial;
 import kr.servermod.name.NameStyleCommand;
 import kr.servermod.name.NameStyleManager;
@@ -38,7 +38,6 @@ import kr.servermod.npc.NpcManager;
 import kr.servermod.pass.OpenPassPayload;
 import kr.servermod.pass.SeasonPassCommand;
 import kr.servermod.consumable.ReturnScrollWindow;
-import kr.servermod.plotworld.PlotWorldWindow;
 import kr.servermod.npc.NpcType;
 import kr.servermod.pvp.PvpCommand;
 import kr.servermod.pvp.PvpManager;
@@ -54,12 +53,6 @@ import kr.servermod.pass.SnowmanWand;
 import kr.servermod.pass.WinterCosmetics;
 import kr.servermod.pass.WingsPayload;
 import kr.servermod.perf.PerfReports;
-import kr.servermod.plot.PlotAuctionManager;
-import kr.servermod.plot.PlotCommand;
-import kr.servermod.plot.PlotManager;
-import kr.servermod.plot.PlotProtection;
-import kr.servermod.plotworld.PlotWorldGenerator;
-import kr.servermod.plotworld.PlotWorldManager;
 import kr.servermod.quest.QuestCommand;
 import kr.servermod.quest.QuestManager;
 import kr.servermod.quest.QuestActionPayload;
@@ -68,12 +61,6 @@ import kr.servermod.quest.QuestWindowPayload;
 import kr.servermod.reinforce.ReinforceActionPayload;
 import kr.servermod.reinforce.ReinforceWindow;
 import kr.servermod.reinforce.ReinforceWindowPayload;
-import kr.servermod.plot.AuctionActionPayload;
-import kr.servermod.plot.AuctionWindow;
-import kr.servermod.plot.AuctionWindowPayload;
-import kr.servermod.plot.PlotActionPayload;
-import kr.servermod.plot.PlotWindow;
-import kr.servermod.plot.PlotWindowPayload;
 import kr.servermod.ranking.AdvancementTally;
 import kr.servermod.ranking.LeafCrown;
 import kr.servermod.ranking.RankingBoard;
@@ -110,8 +97,6 @@ public class ServerMod implements ModInitializer {
     private final NameStyleManager nameStyles = new NameStyleManager(database, coinManager);
 
     private ShopManager shopManager;
-    private PlotManager plotManager;
-    private PlotAuctionManager auctionManager;
     private QuestManager questManager;
     private SeasonPassManager seasonPass;
     private TraderEvent traderEvent;
@@ -132,7 +117,6 @@ public class ServerMod implements ModInitializer {
     /** 시즌 랭킹 순위판 셋(10-08 사용자) — 퀘스트 · 발전 과제 · 트리 기부. 서버에서만 만든다. */
     private List<RankingBoard> seasonBoards = List.of();
     private final ReturnScrollManager returnScrolls = new ReturnScrollManager();
-    private final PlotWorldManager plotWorld = new PlotWorldManager(database, coinManager);
     /** 대결장(10-14) — 난투장 · 결투장 · PVP 코인. */
     private final PvpManager pvp = new PvpManager(database, nameStyles);
     /** 처음 들어오면 한 번 뜨는 튜토리얼 창(10-22) */
@@ -151,8 +135,6 @@ public class ServerMod implements ModInitializer {
         kr.servermod.pvp.TrophyBlock.init();
         // 파티클 종류도 양쪽이 알아야 한다 — 서버가 보낸 "비눗방울"을 클라이언트가 알아듣게
         ModParticles.init();
-        // 2차 부지 월드(평지 + 도로)의 생성기. 차원 파일이 이름으로 부르므로 데이터팩보다 먼저
-        PlotWorldGenerator.register();
         // 서버 → 클라 "이 사람 날개" 알림. 양쪽이 같은 이름표를 알아야 해서 여기서 등록한다
         PayloadTypeRegistry.clientboundPlay().register(WingsPayload.TYPE, WingsPayload.CODEC);
         // 서버 → 클라 "내 잎" — 인벤토리 화면 위에 띄운다(클라이언트 CoinsHud)
@@ -174,11 +156,6 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(QuestActionPayload.TYPE, QuestActionPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ReinforceWindowPayload.TYPE, ReinforceWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ReinforceActionPayload.TYPE, ReinforceActionPayload.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(PlotWindowPayload.TYPE, PlotWindowPayload.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(PlotActionPayload.TYPE, PlotActionPayload.CODEC);
-        // 부지 관리인 창(10-12)
-        PayloadTypeRegistry.clientboundPlay().register(PlotWorldWindow.Payload.TYPE, PlotWorldWindow.Payload.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(PlotWorldWindow.Action.TYPE, PlotWorldWindow.Action.CODEC);
         // 귀환 주문서 · 떠돌이 상인 · 크리스마스 트리 창(10-12)
         PayloadTypeRegistry.clientboundPlay().register(ReturnScrollWindow.Payload.TYPE, ReturnScrollWindow.Payload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ReturnScrollWindow.Action.TYPE, ReturnScrollWindow.Action.CODEC);
@@ -196,9 +173,6 @@ public class ServerMod implements ModInitializer {
         // 특별 마법 부여 창(10-11)
         PayloadTypeRegistry.clientboundPlay().register(EnchantWindowPayload.TYPE, EnchantWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(EnchantActionPayload.TYPE, EnchantActionPayload.CODEC);
-        // 경매 창(경매장 · 경매 등록, 10-11)
-        PayloadTypeRegistry.clientboundPlay().register(AuctionWindowPayload.TYPE, AuctionWindowPayload.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(AuctionActionPayload.TYPE, AuctionActionPayload.CODEC);
         // 대결장 창(10-14)
         PayloadTypeRegistry.clientboundPlay().register(PvpWindow.Payload.TYPE, PvpWindow.Payload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(PvpWindow.Action.TYPE, PvpWindow.Action.CODEC);
@@ -222,15 +196,13 @@ public class ServerMod implements ModInitializer {
         }
 
         shopManager = new ShopManager(coinManager, sellLedger, nameStyles);
-        plotManager = new PlotManager(database, coinManager);
-        auctionManager = new PlotAuctionManager(database, coinManager, plotManager);
         questManager = new QuestManager(database, coinManager, shopManager::buyPrice);
         winterCosmetics = new WinterCosmetics(database);
         seasonPass = new SeasonPassManager(database, coinManager, nameStyles, winterCosmetics);
         traderEvent = new TraderEvent(database, coinManager, seasonPass);
         voyage = new VoyageEvent();
         christmasTree = new ChristmasTree(database, coinManager, nameStyles);
-        npcManager = new NpcManager(shopManager, plotManager, auctionManager, questManager, plotWorld);
+        npcManager = new NpcManager(shopManager, questManager);
         seasonBoards = List.of(
                 new RankingBoard(RankingBoard.QUESTS, () -> questManager.topCompleted(RankingBoard.SIZE).stream()
                         .map(count -> new RankingBoard.Row(count.uuid(), coinManager.getName(count.uuid()), count.completed()))
@@ -247,16 +219,12 @@ public class ServerMod implements ModInitializer {
             shopManager.loadConfig();
 
             if (!database.connect()) {
-                LOGGER.error("데이터베이스를 열 수 없어 코인·부지 기능이 동작하지 않습니다.");
+                LOGGER.error("데이터베이스를 열 수 없어 코인 기능이 동작하지 않습니다.");
             }
         });
 
-        // 부지는 월드가 준비된 뒤에야 경계 블록을 놓을 수 있다
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             this.server = server;
-            plotManager.onServerStarted(server);
-            plotWorld.onServerStarted(server);
-            auctionManager.onServerStarted(server);
             questManager.onServerStarted(server);
             seasonPass.onServerStarted(server);
             traderEvent.onServerStarted(server);
@@ -290,10 +258,7 @@ public class ServerMod implements ModInitializer {
             database.disconnect();
         });
 
-        // 부지 반납 시 영역 초기화(틱당 조금씩) + 경매 상태 검사(1초 주기)
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            plotManager.tick();
-            auctionManager.tick();
             npcManager.tick();
             questManager.tick();
             seasonPass.tick();
@@ -307,11 +272,9 @@ public class ServerMod implements ModInitializer {
             christmasTree.tick();
             footstepManager.tick();
             returnScrolls.tick();
-            plotWorld.tick();
             pvp.tick();
         });
 
-        new PlotProtection(plotManager).register();
         // Log Perf(클라 최적화 모드)의 프레임 측정 결과 받기 — 알파 테스트용
         new PerfReports().register();
         questManager.register();
@@ -330,12 +293,11 @@ public class ServerMod implements ModInitializer {
         // 선장 · 바다 낚시 여행(10-24) — 바다 월드 보호도 여기
         voyage.register();
         // 로비(본 월드 마을) 보호 — 잔디 둑 끝까지(10-21). 다른 기능의 블록 우클릭(모루 · 마법부여대)보다 뒤에 건다
-        LobbyProtection.init(plotManager);
+        LobbyProtection.init();
         LobbyProtection.register();
         christmasTree.register();
         nameStyles.register();
         returnScrolls.register();
-        plotWorld.register();
         pvp.register();
         welcomeTutorial.register();
 
@@ -360,10 +322,6 @@ public class ServerMod implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(VoyageWindow.Action.TYPE,
                 (payload, context) -> Sounds.duringAction(() -> VoyageWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> VoyageWindow.forget(handler.getPlayer()));
-        PlotWorldWindow.init(plotWorld);
-        ServerPlayNetworking.registerGlobalReceiver(PlotWorldWindow.Action.TYPE,
-                (payload, context) -> Sounds.duringAction(() -> PlotWorldWindow.handle(context.player(), payload)));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PlotWorldWindow.forget(handler.getPlayer()));
         TreeWindow.init(christmasTree);
         ServerPlayNetworking.registerGlobalReceiver(TreeWindow.Action.TYPE,
                 (payload, context) -> Sounds.duringAction(() -> TreeWindow.handle(context.player(), payload)));
@@ -393,21 +351,11 @@ public class ServerMod implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(ReinforceActionPayload.TYPE,
                 (payload, context) -> Sounds.duringAction(() -> ReinforceWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ReinforceWindow.forget(handler.getPlayer()));
-        // 부지 관리 창(10-10)
-        PlotWindow.init(plotManager, auctionManager, coinManager);
-        ServerPlayNetworking.registerGlobalReceiver(PlotActionPayload.TYPE,
-                (payload, context) -> Sounds.duringAction(() -> PlotWindow.handle(context.player(), payload)));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PlotWindow.forget(handler.getPlayer()));
         // 특별 마법 부여 창(10-11) — 보조 손 강화석으로 마법부여대를 누르면 연다
         EnchantWindow.init(enchantManager);
         ServerPlayNetworking.registerGlobalReceiver(EnchantActionPayload.TYPE,
                 (payload, context) -> Sounds.duringAction(() -> EnchantWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> EnchantWindow.forget(handler.getPlayer()));
-        // 경매 창(10-11) — 부지 관리 창의 "경매장"·"경매 등록"이 연다
-        AuctionWindow.init(plotManager, auctionManager, coinManager);
-        ServerPlayNetworking.registerGlobalReceiver(AuctionActionPayload.TYPE,
-                (payload, context) -> Sounds.duringAction(() -> AuctionWindow.handle(context.player(), payload)));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> AuctionWindow.forget(handler.getPlayer()));
 
         // 대결장 창(10-14)
         PvpWindow.init(pvp);
@@ -422,11 +370,6 @@ public class ServerMod implements ModInitializer {
         questManager.onFullDay((player, days) -> {
             if (days >= QuestManager.TITLE_DAYS) {
                 nameStyles.grant(player.getUUID(), TitleCatalog.THREE_QUESTS);
-            }
-        });
-        plotManager.onAcquired(owner -> {
-            if (plotManager.ownedCount(owner) >= PlotManager.MAX_PLOTS_PER_PLAYER) {
-                nameStyles.grant(owner, TitleCatalog.LANDLORD);
             }
         });
 
@@ -447,7 +390,6 @@ public class ServerMod implements ModInitializer {
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             CoinCommand.register(dispatcher, coinManager);
-            PlotCommand.register(dispatcher, plotManager, auctionManager);
             QuestCommand.register(dispatcher, questManager);
             NpcCommand.register(dispatcher, npcManager);
             NameStyleCommand.register(dispatcher, nameStyles);
@@ -462,11 +404,11 @@ public class ServerMod implements ModInitializer {
             LobbyProtection.registerCommand(dispatcher);
             welcomeTutorial.registerCommand(dispatcher);
 
-            // 개발 서버 전용 — 가짜 플레이어로 창·블록·부지 경로를 시험한다
+            // 개발 서버 전용 — 가짜 플레이어로 창·블록 경로를 시험한다
             if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
-                SelfTest.register(dispatcher, new SelfTest.Managers(questManager, plotWorld, coinManager, seasonPass,
+                SelfTest.register(dispatcher, new SelfTest.Managers(questManager, coinManager, seasonPass,
                         nameStyles, snowmanWand, leafBoard, traderEvent, christmasTree, shopManager, enchantManager,
-                        reinforceManager, plotManager, auctionManager, npcManager, seasonBoards, advancementTally, pvp));
+                        reinforceManager, npcManager, seasonBoards, advancementTally, pvp));
             }
         });
 
