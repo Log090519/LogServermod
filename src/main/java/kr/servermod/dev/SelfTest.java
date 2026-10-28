@@ -226,7 +226,8 @@ public final class SelfTest {
                            NameStyleManager styles, SnowmanWand snowmen, RankingBoard boards, TraderEvent trader,
                            ChristmasTree christmasTree, ShopManager shop, EnchantManager enchanting,
                            ReinforceManager reinforce, NpcManager npcs,
-                           List<RankingBoard> seasonBoards, AdvancementTally advancements, PvpManager pvp) {
+                           List<RankingBoard> seasonBoards, AdvancementTally advancements, PvpManager pvp,
+                           kr.servermod.story.StoryManager story) {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, Managers m) {
@@ -361,6 +362,9 @@ public final class SelfTest {
                 .then(Commands.literal("lobby")
                         .executes(ctx -> guarded(ctx.getSource(), "로비 보호",
                                 () -> LobbyTest.run(ctx.getSource(), m.coins()))))
+                .then(Commands.literal("story")
+                        .executes(ctx -> guarded(ctx.getSource(), "원정 이야기",
+                                () -> StoryTest.run(ctx.getSource(), m.story(), m.coins()))))
                 .then(Commands.literal("misc")
                         .executes(ctx -> guarded(ctx.getSource(), "주민·지팡이·부적·귀환 주문서",
                                 () -> MiscTest.run(ctx.getSource(), m)))));

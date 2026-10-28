@@ -95,6 +95,8 @@ public class ServerMod implements ModInitializer {
     private final CoinManager coinManager = new CoinManager(database);
     private final SellLedger sellLedger = new SellLedger(database);
     private final NameStyleManager nameStyles = new NameStyleManager(database, coinManager);
+    /** 원정 이야기(10-27 — 11-01 부터 주 1장 · 12장, 이야기는 사용자가 쓴다). */
+    private final kr.servermod.story.StoryManager story = new kr.servermod.story.StoryManager(database, coinManager, nameStyles);
 
     private ShopManager shopManager;
     private QuestManager questManager;
@@ -226,6 +228,7 @@ public class ServerMod implements ModInitializer {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             this.server = server;
             questManager.onServerStarted(server);
+            story.onServerStarted(server);
             seasonPass.onServerStarted(server);
             traderEvent.onServerStarted(server);
             voyage.onServerStarted(server);
@@ -270,6 +273,7 @@ public class ServerMod implements ModInitializer {
             traderEvent.tick();
             voyage.tick();
             christmasTree.tick();
+            story.tick();
             footstepManager.tick();
             returnScrolls.tick();
             pvp.tick();
@@ -292,6 +296,9 @@ public class ServerMod implements ModInitializer {
         traderEvent.register();
         // 선장 · 바다 낚시 여행(10-24) — 바다 월드 보호도 여기
         voyage.register();
+        // 원정 이야기 — 주민 말 걸기 · 깃발 조사(블록 우클릭)는 로비 보호보다 먼저 받는다
+        story.register();
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> story.forget(handler.getPlayer().getUUID()));
         // 로비(본 월드 마을) 보호 — 잔디 둑 끝까지(10-21). 다른 기능의 블록 우클릭(모루 · 마법부여대)보다 뒤에 건다
         LobbyProtection.init();
         LobbyProtection.register();
@@ -403,12 +410,13 @@ public class ServerMod implements ModInitializer {
             PvpCommand.register(dispatcher, pvp);
             LobbyProtection.registerCommand(dispatcher);
             welcomeTutorial.registerCommand(dispatcher);
+            story.registerCommand(dispatcher);
 
             // 개발 서버 전용 — 가짜 플레이어로 창·블록 경로를 시험한다
             if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
                 SelfTest.register(dispatcher, new SelfTest.Managers(questManager, coinManager, seasonPass,
                         nameStyles, snowmanWand, leafBoard, traderEvent, christmasTree, shopManager, enchantManager,
-                        reinforceManager, npcManager, seasonBoards, advancementTally, pvp));
+                        reinforceManager, npcManager, seasonBoards, advancementTally, pvp, story));
             }
         });
 

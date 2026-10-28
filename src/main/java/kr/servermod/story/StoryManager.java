@@ -1,0 +1,694 @@
+package kr.servermod.story;
+
+import com.google.gson.JsonParser;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import kr.servermod.ServerMod;
+import kr.servermod.coin.CoinManager;
+import kr.servermod.database.Database;
+import kr.servermod.name.NameStyleManager;
+import kr.servermod.npc.PlaceCommands;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.entity.EntityTypeTest;
+
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * 원정 이야기(10-27 사용자 — 11-01 부터 주 1장 · 12장, 이야기는 사용자가 쓴다). 진행은 사람마다 따로 — 혼자 해도 여럿이 해도 똑같다.
+ *
+ * <ul>
+ *   <li>장: {@code log_servermod/story/chapter_NN.json}(모드 안) — 서버의 {@code config/log_servermod-story/chapter_NN.json} 이 있으면 그걸
+ *       먼저(모드를 다시 내지 않고 고쳐 보기, {@code /원정 다시읽기})</li>
+ *   <li>열림: {@code opens} 날(한국 시간) 0시부터, 앞 장을 끝낸 사람만. 관리자 {@code /원정 열기 <장>}은 날짜를 무시(서버를 끄면 풀림)</li>
+ *   <li>단계: 대사가 나오고 → 목표(talk · go · deliver · kill · inspect)를 하면 → 단계 보상 → 다음 단계 대사. 마지막 뒤엔 끝 대사 · 끝 보상</li>
+ *   <li>주민: 열린 장의 주민을 그 자리에 세워 둔다(표식 {@code log_servermod_story_<id>}, 안 움직이고 안 다침). 우클릭 = 말 걸기</li>
+ *   <li>잡기는 잡은 사람과 16칸 안에 있던 사람 모두 인정</li>
+ * </ul>
+ */
+public final class StoryManager {
+
+    private static final int CHAPTERS = 12;
+    private static final String TAG_PREFIX = ServerMod.MOD_ID + "_story_";
+    private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
+    private static final double KILL_SHARE_RADIUS = 16;
+
+    /** 한 사람의 한 장 진행 — step -1 = 아직 시작 안 함. */
+    static final class Progress {
+        int step = -1;
+        int count;
+        boolean done;
+    }
+
+    private final Database database;
+    private final CoinManager coins;
+    private final NameStyleManager styles;
+
+    private final Map<Integer, StoryChapter> chapters = new LinkedHashMap<>();
+    private final Set<Integer> forcedOpen = new HashSet<>();
+    private final Map<UUID, Map<Integer, Progress>> progress = new HashMap<>();
+
+    private MinecraftServer server;
+    private int ticks;
+
+    public StoryManager(Database database, CoinManager coins, NameStyleManager styles) {
+        this.database = database;
+        this.coins = coins;
+        this.styles = styles;
+    }
+
+    // =========================
+    // 시작 · 읽기
+    // =========================
+
+    public void onServerStarted(MinecraftServer server) {
+        this.server = server;
+        createTable();
+        reload();
+    }
+
+    /** 장 파일을 다시 읽는다. 몇 장을 읽었는지. */
+    public int reload() {
+
+        chapters.clear();
+        Path dir = FabricLoader.getInstance().getConfigDir().resolve(ServerMod.MOD_ID + "-story");
+
+        for (int n = 1; n <= CHAPTERS; n++) {
+            String name = String.format("chapter_%02d.json", n);
+            try {
+                String text = null;
+                if (Files.exists(dir.resolve(name))) {
+                    text = Files.readString(dir.resolve(name));
+                } else {
+                    try (InputStream in = StoryManager.class.getResourceAsStream("/log_servermod/story/" + name)) {
+                        if (in != null) {
+                            text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                        }
+                    }
+                }
+                if (text != null) {
+                    StoryChapter chapter = StoryChapter.parse(JsonParser.parseString(text).getAsJsonObject());
+                    chapters.put(chapter.number(), chapter);
+                }
+            } catch (Exception e) {
+                ServerMod.LOGGER.error("원정 이야기 {} 를 읽지 못했습니다", name, e);
+            }
+        }
+
+        ServerMod.LOGGER.info("원정 이야기 {}장 읽음", chapters.size());
+        return chapters.size();
+    }
+
+    public StoryChapter chapter(int number) {
+        return chapters.get(number);
+    }
+
+    public boolean isOpen(StoryChapter chapter) {
+        return forcedOpen.contains(chapter.number()) || !LocalDate.now(KOREA).isBefore(chapter.opens());
+    }
+
+    public void forceOpen(int number) {
+        forcedOpen.add(number);
+    }
+
+    // =========================
+    // 진행
+    // =========================
+
+    /** 지금 할 장 — 아직 안 끝낸 장 중 가장 앞(열렸고 앞 장을 끝낸 것). 없으면 null. */
+    public StoryChapter active(UUID uuid) {
+        for (StoryChapter chapter : chapters.values()) {
+            if (progressOf(uuid, chapter.number()).done) {
+                continue;
+            }
+            return isOpen(chapter) ? chapter : null;
+        }
+        return null;
+    }
+
+    Progress progressOf(UUID uuid, int chapter) {
+        return progress.computeIfAbsent(uuid, this::loadProgress).computeIfAbsent(chapter, n -> new Progress());
+    }
+
+    /** 시험용 — 이 사람의 진행을 처음으로. */
+    public void reset(UUID uuid) {
+        progress.remove(uuid);
+        try (PreparedStatement statement = database.getConnection().prepareStatement("DELETE FROM story_progress WHERE uuid = ?")) {
+            statement.setString(1, uuid.toString());
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("원정 진행을 지우지 못했습니다", e);
+        }
+    }
+
+    /** 시험용 — 지금 단계(시작 전 -1, 끝났으면 단계 수). */
+    public int step(UUID uuid, int chapter) {
+        Progress p = progressOf(uuid, chapter);
+        return p.done ? chapters.get(chapter).steps().size() : p.step;
+    }
+
+    public boolean done(UUID uuid, int chapter) {
+        return progressOf(uuid, chapter).done;
+    }
+
+    /** 주민에게 말 걸기(우클릭). */
+    public void talk(ServerPlayer player, String npcId) {
+
+        StoryChapter chapter = active(player.getUUID());
+        StoryChapter.Npc npc = findNpc(npcId);
+        String who = npc == null ? "?" : npc.name();
+
+        if (chapter == null) {
+            StoryChapter next = nextLocked(player.getUUID());
+            say(player, who, next == null ? "지금은 들려줄 이야기가 없네. 다음 원정을 기다려 주게."
+                    : "다음 이야기는 " + next.opens().getMonthValue() + "월 " + next.opens().getDayOfMonth() + "일에 열려.");
+            return;
+        }
+
+        Progress p = progressOf(player.getUUID(), chapter.number());
+
+        if (p.step < 0) {
+            if (!chapter.startNpc().equals(npcId)) {
+                say(player, who, "원정대장에게 먼저 가 보게.");
+                return;
+            }
+            p.step = 0;
+            p.count = 0;
+            save(player.getUUID(), chapter.number(), p);
+            player.sendSystemMessage(Component.literal("━━ " + chapter.number() + "장 · " + chapter.title() + " ━━")
+                    .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            showStep(player, chapter, p);
+            return;
+        }
+
+        StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
+
+        if (goal.type().equals("talk") && npcId.equals(goal.npc())) {
+            complete(player, chapter, p);
+            return;
+        }
+
+        if (goal.type().equals("deliver") && npcId.equals(goal.npc())) {
+            Item item = item(goal.item());
+            if (count(player, item) >= goal.count()) {
+                take(player, item, goal.count());
+                complete(player, chapter, p);
+            } else {
+                say(player, who, "아직 모자라네. (" + count(player, item) + "/" + goal.count() + ")");
+            }
+            return;
+        }
+
+        // 다른 걸 할 차례 — 지금 목표를 다시 알려 준다
+        objective(player, chapter, p);
+    }
+
+    private void complete(ServerPlayer player, StoryChapter chapter, Progress p) {
+
+        give(player, chapter.steps().get(p.step).reward());
+        p.step++;
+        p.count = 0;
+
+        if (p.step >= chapter.steps().size()) {
+            p.done = true;
+            save(player.getUUID(), chapter.number(), p);
+            for (StoryChapter.Line line : chapter.endDialog()) {
+                line(player, line);
+            }
+            give(player, chapter.endReward());
+            player.sendSystemMessage(Component.literal("━━ " + chapter.number() + "장 끝 ━━").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7f, 1.0f);
+            return;
+        }
+
+        save(player.getUUID(), chapter.number(), p);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.6f, 1.2f);
+        showStep(player, chapter, p);
+    }
+
+    private void showStep(ServerPlayer player, StoryChapter chapter, Progress p) {
+        for (StoryChapter.Line line : chapter.steps().get(p.step).dialog()) {
+            line(player, line);
+        }
+        objective(player, chapter, p);
+    }
+
+    private void objective(ServerPlayer player, StoryChapter chapter, Progress p) {
+        StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
+        String counted = goal.type().equals("kill") ? " (" + p.count + "/" + goal.count() + ")" : "";
+        player.sendSystemMessage(Component.literal("▶ 목표: " + goal.text() + counted).withStyle(ChatFormatting.AQUA));
+    }
+
+    // =========================
+    // 목표 — 가기 · 잡기 · 조사하기
+    // =========================
+
+    public void tick() {
+
+        if (server == null || ++ticks % 10 != 0) {
+            return;
+        }
+
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            checkGo(player);
+        }
+
+        if (ticks % 100 == 0) {
+            keepNpcsAndProps();
+        }
+    }
+
+    /** 가기 목표 — 그 장소 안에 들어왔는지(시험이 바로 부른다). */
+    public void checkGo(ServerPlayer player) {
+        StoryChapter chapter = active(player.getUUID());
+        if (chapter == null) {
+            return;
+        }
+        Progress p = progressOf(player.getUUID(), chapter.number());
+        if (p.step < 0) {
+            return;
+        }
+        StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
+        StoryChapter.Place place = goal.type().equals("go") ? chapter.places().get(goal.place()) : null;
+        if (place != null && place.contains(player.level().dimension(), player.position())) {
+            complete(player, chapter, p);
+        }
+    }
+
+    private void onKill(net.minecraft.world.entity.LivingEntity dead, net.minecraft.world.damagesource.DamageSource source) {
+
+        if (!(dead.level() instanceof ServerLevel level) || !(source.getEntity() instanceof ServerPlayer killer)) {
+            return;
+        }
+
+        Set<ServerPlayer> credited = new HashSet<>(level.getEntitiesOfClass(ServerPlayer.class,
+                dead.getBoundingBox().inflate(KILL_SHARE_RADIUS)));
+        credited.add(killer);
+        String type = BuiltInRegistries.ENTITY_TYPE.getKey(dead.getType()).toString();
+
+        for (ServerPlayer player : credited) {
+            StoryChapter chapter = active(player.getUUID());
+            if (chapter == null) {
+                continue;
+            }
+            Progress p = progressOf(player.getUUID(), chapter.number());
+            if (p.step < 0) {
+                continue;
+            }
+            StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
+            if (!goal.type().equals("kill") || !type.equals(full(goal.entity()))) {
+                continue;
+            }
+            StoryChapter.Place place = goal.place() == null ? null : chapter.places().get(goal.place());
+            if (place != null && !place.contains(level.dimension(), dead.position())) {
+                continue;
+            }
+            p.count++;
+            if (p.count >= goal.count()) {
+                complete(player, chapter, p);
+            } else {
+                save(player.getUUID(), chapter.number(), p);
+                player.sendOverlayMessage(Component.literal(goal.text() + " " + p.count + "/" + goal.count()).withStyle(ChatFormatting.AQUA));
+            }
+        }
+    }
+
+    /** 조사하기 목표 — 그 자리의 블록을 우클릭. 맞으면 true(다른 일은 막는다). */
+    public boolean inspect(ServerPlayer player, BlockPos pos) {
+        StoryChapter chapter = active(player.getUUID());
+        if (chapter == null) {
+            return false;
+        }
+        Progress p = progressOf(player.getUUID(), chapter.number());
+        if (p.step < 0) {
+            return false;
+        }
+        StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
+        if (goal.type().equals("inspect") && pos.equals(goal.pos()) && player.level().dimension() == goal.world()) {
+            complete(player, chapter, p);
+            return true;
+        }
+        return false;
+    }
+
+    // =========================
+    // 주민 · 소품
+    // =========================
+
+    public void register() {
+
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            if (level.isClientSide() || !(player instanceof ServerPlayer serverPlayer) || !(entity instanceof Villager villager)) {
+                return InteractionResult.PASS;
+            }
+            String id = npcIdOf(villager);
+            if (id == null) {
+                return InteractionResult.PASS;
+            }
+            if (hand == InteractionHand.MAIN_HAND) {
+                talk(serverPlayer, id);
+            }
+            return InteractionResult.SUCCESS;
+        });
+
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+            if (level.isClientSide() || hand != InteractionHand.MAIN_HAND || !(player instanceof ServerPlayer serverPlayer)) {
+                return InteractionResult.PASS;
+            }
+            return inspect(serverPlayer, hit.getBlockPos()) ? InteractionResult.SUCCESS : InteractionResult.PASS;
+        });
+
+        ServerLivingEntityEvents.AFTER_DEATH.register(this::onKill);
+    }
+
+    private static String npcIdOf(Villager villager) {
+        for (String tag : villager.entityTags()) {
+            if (tag.startsWith(TAG_PREFIX)) {
+                return tag.substring(TAG_PREFIX.length());
+            }
+        }
+        return null;
+    }
+
+    /** 열린 장의 주민을 그 자리에 세우고(없으면) 소품 블록을 맞춘다. 닫힌 장 · 없는 주민은 치운다. 청크가 열린 곳만. */
+    public void keepNpcsAndProps() {
+
+        Map<String, StoryChapter.Npc> wanted = new LinkedHashMap<>();
+        for (StoryChapter chapter : chapters.values()) {
+            if (!isOpen(chapter)) {
+                continue;
+            }
+            wanted.putAll(chapter.npcs());
+            for (StoryChapter.Prop prop : chapter.props()) {
+                ServerLevel level = server.getLevel(prop.world());
+                Block block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(full(prop.block())));
+                if (level != null && level.isLoaded(prop.pos()) && !level.getBlockState(prop.pos()).is(block)) {
+                    level.setBlockAndUpdate(prop.pos(), block.defaultBlockState());
+                }
+            }
+        }
+
+        for (ServerLevel level : server.getAllLevels()) {
+            for (Villager villager : level.getEntities(EntityTypeTest.forClass(Villager.class), v -> npcIdOf(v) != null)) {
+                StoryChapter.Npc npc = wanted.get(npcIdOf(villager));
+                if (npc == null || npc.world() != level.dimension()) {
+                    villager.discard();
+                }
+            }
+        }
+
+        for (StoryChapter.Npc npc : wanted.values()) {
+            ServerLevel level = server.getLevel(npc.world());
+            if (level == null || !level.isLoaded(npc.blockPos())) {
+                continue;
+            }
+            List<Villager> found = new ArrayList<>(level.getEntities(EntityTypeTest.forClass(Villager.class),
+                    v -> v.entityTags().contains(TAG_PREFIX + npc.id())));
+            for (int i = 1; i < found.size(); i++) {
+                found.get(i).discard();
+            }
+            if (found.isEmpty()) {
+                spawn(level, npc);
+            } else if (found.getFirst().distanceToSqr(npc.x(), npc.y(), npc.z()) > 1) {
+                found.getFirst().snapTo(npc.x(), npc.y(), npc.z(), npc.yaw(), 0F);
+                found.getFirst().setYHeadRot(npc.yaw());
+            }
+        }
+    }
+
+    private static void spawn(ServerLevel level, StoryChapter.Npc npc) {
+        Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+        if (villager == null) {
+            return;
+        }
+        villager.snapTo(npc.x(), npc.y(), npc.z(), npc.yaw(), 0F);
+        villager.setYHeadRot(npc.yaw());
+        ResourceKey<VillagerProfession> profession = ResourceKey.create(Registries.VILLAGER_PROFESSION, Identifier.parse(full(npc.profession())));
+        villager.setVillagerData(villager.getVillagerData().withProfession(level.registryAccess(), profession));
+        villager.setVillagerDataFinalized(true);
+        villager.setNoAi(true);
+        villager.setInvulnerable(true);
+        villager.setSilent(true);
+        villager.setPersistenceRequired();
+        villager.setCustomName(Component.literal(npc.name()).withStyle(ChatFormatting.GOLD));
+        villager.setCustomNameVisible(true);
+        villager.addTag(TAG_PREFIX + npc.id());
+        level.addFreshEntity(villager);
+    }
+
+    private StoryChapter.Npc findNpc(String id) {
+        StoryChapter.Npc found = null;
+        for (StoryChapter chapter : chapters.values()) {
+            if (chapter.npcs().containsKey(id)) {
+                found = chapter.npcs().get(id);
+            }
+        }
+        return found;
+    }
+
+    private StoryChapter nextLocked(UUID uuid) {
+        for (StoryChapter chapter : chapters.values()) {
+            if (!progressOf(uuid, chapter.number()).done) {
+                return isOpen(chapter) ? null : chapter;
+            }
+        }
+        return null;
+    }
+
+    // =========================
+    // 보상 · 아이템
+    // =========================
+
+    private void give(ServerPlayer player, StoryChapter.Reward reward) {
+
+        if (reward == null || reward.isEmpty()) {
+            return;
+        }
+        if (reward.leaves() > 0) {
+            coins.addCoins(player.getUUID(), reward.leaves());
+            player.sendSystemMessage(Component.literal("+ " + String.format("%,d", reward.leaves()) + " 잎").withStyle(ChatFormatting.GREEN));
+        }
+        for (StoryChapter.ItemReward each : reward.items()) {
+            ItemStack stack = new ItemStack(item(each.item()), each.count());
+            player.sendSystemMessage(Component.literal("+ ").append(stack.getHoverName()).append(" ×" + each.count()).withStyle(ChatFormatting.GREEN));
+            if (!player.getInventory().add(stack)) {
+                player.drop(stack, false);
+            }
+        }
+        if (reward.title() != null && styles.grant(player.getUUID(), reward.title())) {
+            player.sendSystemMessage(Component.literal("+ 칭호 " + reward.title()).withStyle(ChatFormatting.GREEN));
+        }
+    }
+
+    static Item item(String id) {
+        return BuiltInRegistries.ITEM.getValue(Identifier.parse(full(id)));
+    }
+
+    private static int count(ServerPlayer player, Item item) {
+        int total = 0;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (stack.is(item)) {
+                total += stack.getCount();
+            }
+        }
+        return total;
+    }
+
+    private static void take(ServerPlayer player, Item item, int amount) {
+        for (int i = 0; i < player.getInventory().getContainerSize() && amount > 0; i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (stack.is(item)) {
+                int used = Math.min(amount, stack.getCount());
+                stack.shrink(used);
+                amount -= used;
+            }
+        }
+    }
+
+    private static String full(String id) {
+        return id.contains(":") ? id : "minecraft:" + id;
+    }
+
+    // =========================
+    // 말
+    // =========================
+
+    private static void line(ServerPlayer player, StoryChapter.Line line) {
+        if (line.speaker() == null || line.speaker().isEmpty()) {
+            player.sendSystemMessage(Component.literal(line.text()).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        } else {
+            say(player, line.speaker(), line.text());
+        }
+    }
+
+    private static void say(ServerPlayer player, String speaker, String text) {
+        MutableComponent message = Component.literal("[" + speaker + "] ").withStyle(ChatFormatting.GOLD)
+                .append(Component.literal(text).withStyle(ChatFormatting.WHITE));
+        player.sendSystemMessage(message);
+    }
+
+    // =========================
+    // 명령
+    // =========================
+
+    public void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("원정")
+                .executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    StoryChapter chapter = active(player.getUUID());
+                    if (chapter == null) {
+                        StoryChapter next = nextLocked(player.getUUID());
+                        player.sendSystemMessage(Component.literal(next == null ? "지금 할 수 있는 원정 이야기가 없어요."
+                                : "다음 이야기(" + next.number() + "장)는 " + next.opens() + " 에 열려요.").withStyle(ChatFormatting.GRAY));
+                        return 1;
+                    }
+                    Progress p = progressOf(player.getUUID(), chapter.number());
+                    player.sendSystemMessage(Component.literal(chapter.number() + "장 · " + chapter.title()
+                            + (p.step < 0 ? " — 아직 시작 안 함" : " — " + (p.step + 1) + "/" + chapter.steps().size() + "단계"))
+                            .withStyle(ChatFormatting.AQUA));
+                    if (p.step < 0) {
+                        StoryChapter.Npc start = chapter.npcs().get(chapter.startNpc());
+                        player.sendSystemMessage(Component.literal("▶ " + (start == null ? "?" : start.name()) + "에게 말을 걸어 시작하세요.")
+                                .withStyle(ChatFormatting.AQUA));
+                    } else {
+                        objective(player, chapter, p);
+                    }
+                    return 1;
+                })
+                .then(PlaceCommands.admin("다시읽기").executes(ctx -> {
+                    int n = reload();
+                    ctx.getSource().sendSystemMessage(Component.literal("[원정] " + n + "장 읽음"));
+                    return 1;
+                }))
+                .then(PlaceCommands.admin("열기").then(Commands.argument("장", IntegerArgumentType.integer(1, CHAPTERS))
+                        .executes(ctx -> {
+                            forceOpen(IntegerArgumentType.getInteger(ctx, "장"));
+                            ctx.getSource().sendSystemMessage(Component.literal("[원정] " + IntegerArgumentType.getInteger(ctx, "장")
+                                    + "장을 날짜와 상관없이 열었습니다(서버를 끄면 풀림)"));
+                            return 1;
+                        })))
+                .then(PlaceCommands.admin("초기화").then(Commands.argument("이름", StringArgumentType.word())
+                        .executes(ctx -> {
+                            ServerPlayer target = ctx.getSource().getServer().getPlayerList().getPlayerByName(StringArgumentType.getString(ctx, "이름"));
+                            if (target == null) {
+                                ctx.getSource().sendSystemMessage(Component.literal("[원정] 접속해 있지 않습니다"));
+                                return 0;
+                            }
+                            reset(target.getUUID());
+                            ctx.getSource().sendSystemMessage(Component.literal("[원정] " + target.getName().getString() + " 님 진행을 처음으로"));
+                            return 1;
+                        }))));
+    }
+
+    // =========================
+    // DB
+    // =========================
+
+    private void createTable() {
+        try (var statement = database.getConnection().createStatement()) {
+            statement.executeUpdate("""
+                    CREATE TABLE IF NOT EXISTS story_progress (
+                        uuid TEXT NOT NULL,
+                        chapter INTEGER NOT NULL,
+                        step INTEGER NOT NULL,
+                        count INTEGER NOT NULL,
+                        done INTEGER NOT NULL,
+                        PRIMARY KEY (uuid, chapter)
+                    )""");
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("원정 진행 표를 만들지 못했습니다", e);
+        }
+    }
+
+    private Map<Integer, Progress> loadProgress(UUID uuid) {
+        Map<Integer, Progress> out = new HashMap<>();
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "SELECT chapter, step, count, done FROM story_progress WHERE uuid = ?")) {
+            statement.setString(1, uuid.toString());
+            try (ResultSet rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    Progress p = new Progress();
+                    p.step = rows.getInt("step");
+                    p.count = rows.getInt("count");
+                    p.done = rows.getInt("done") != 0;
+                    out.put(rows.getInt("chapter"), p);
+                }
+            }
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("원정 진행을 읽지 못했습니다", e);
+        }
+        return out;
+    }
+
+    private void save(UUID uuid, int chapter, Progress p) {
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "INSERT OR REPLACE INTO story_progress (uuid, chapter, step, count, done) VALUES (?, ?, ?, ?, ?)")) {
+            statement.setString(1, uuid.toString());
+            statement.setInt(2, chapter);
+            statement.setInt(3, p.step);
+            statement.setInt(4, p.count);
+            statement.setInt(5, p.done ? 1 : 0);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("원정 진행을 저장하지 못했습니다", e);
+        }
+    }
+
+    /** 나가면 기억에서 뺀다(DB 에 다 있다). */
+    public void forget(UUID uuid) {
+        progress.remove(uuid);
+    }
+
+    static EntityType<?> entityType(String id) {
+        return BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(full(id)));
+    }
+
+    List<StoryChapter> chapters() {
+        return new ArrayList<>(chapters.values());
+    }
+}

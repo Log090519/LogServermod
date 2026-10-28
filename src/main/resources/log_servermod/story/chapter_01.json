@@ -1,0 +1,52 @@
+{
+  "_설명": "시험용 1장(10-27) — 사용자 이야기가 오면 이 파일을 바꾼다. 양식은 docs/story/장_양식.md",
+  "chapter": 1,
+  "title": "베이스캠프 (시험)",
+  "opens": "2026-10-27",
+  "start_npc": "captain",
+  "npcs": [
+    {"id": "captain", "name": "원정대장 한겨울", "profession": "cartographer", "world": "overworld", "pos": [-62.5, 70, 154.5], "yaw": 90}
+  ],
+  "places": [
+    {"id": "north_ridge", "name": "북쪽 능선", "world": "overworld", "pos": [-62, 77, 108], "radius": 9}
+  ],
+  "props": [
+    {"world": "overworld", "pos": [-55, 70, 160], "block": "red_banner"}
+  ],
+  "steps": [
+    {
+      "dialog": [
+        ["원정대장 한겨울", "왔구나. 마을 동쪽에서 지도에 없던 설산이 보인다는 소문, 들었나?"],
+        ["원정대장 한겨울", "원정을 떠나기 전에 몸부터 풀자. 북쪽 능선에 올라가서 산을 한번 보고 오게."]
+      ],
+      "objective": {"type": "go", "place": "north_ridge", "text": "북쪽 능선에 올라가기"},
+      "reward": {"leaves": 500}
+    },
+    {
+      "dialog": [
+        ["", "능선 위로 차가운 바람이 분다. 멀리 하얀 산줄기가 보인다."],
+        ["원정대장 한겨울", "봤나? 저기다. 내려오는 길에 캠프 옆 빨간 깃발을 확인해 주게. 예전 원정대가 남긴 거라네."]
+      ],
+      "objective": {"type": "inspect", "world": "overworld", "pos": [-55, 70, 160], "text": "캠프 옆 빨간 깃발 조사하기"},
+      "reward": {"leaves": 500}
+    },
+    {
+      "dialog": [
+        ["", "깃발 천 안쪽에 희미한 글씨가 있다. \"…정상에서 …를 보았다…\""],
+        ["원정대장 한겨울", "산에는 짐승보다 무서운 것들이 있지. 좀비 두 마리만 처리해서 실력을 보여 주게."]
+      ],
+      "objective": {"type": "kill", "entity": "zombie", "count": 2, "text": "좀비 잡기"},
+      "reward": {"leaves": 500}
+    },
+    {
+      "dialog": [
+        ["원정대장 한겨울", "좋아. 마지막으로 눈덩이 세 개만 가져오게. 설산에서 쓸 신호용이야."]
+      ],
+      "objective": {"type": "deliver", "item": "snowball", "count": 3, "npc": "captain", "text": "원정대장에게 눈덩이 3개 가져다주기"}
+    }
+  ],
+  "end_dialog": [
+    ["원정대장 한겨울", "준비는 끝났네. 다음 주에 진짜 원정을 떠나세. 이 망원경은 선물이야."]
+  ],
+  "end_reward": {"leaves": 3000, "items": [{"item": "spyglass", "count": 1}]}
+}

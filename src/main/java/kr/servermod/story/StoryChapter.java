@@ -1,0 +1,162 @@
+package kr.servermod.story;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 원정 이야기 한 장(10-27) — {@code log_servermod/story/chapter_NN.json} 하나. 사용자가 양식(docs/story/장_양식.md)으로 쓴
+ * 이야기를 이 모양으로 옮긴다. 장 = 주민 · 장소 · 소품(놓아 둘 블록) · 단계(대사 → 목표 → 보상) · 끝 대사 · 끝 보상.
+ */
+public record StoryChapter(int number, String title, LocalDate opens, String startNpc, Map<String, Npc> npcs,
+                           Map<String, Place> places, List<Prop> props, List<Step> steps, List<Line> endDialog,
+                           Reward endReward) {
+
+    /** 대사 한 줄. 화자가 비면 해설. */
+    public record Line(String speaker, String text) {
+    }
+
+    public record Npc(String id, String name, String profession, ResourceKey<Level> world, double x, double y, double z, float yaw) {
+
+        public BlockPos blockPos() {
+            return BlockPos.containing(x, y, z);
+        }
+    }
+
+    public record Place(String id, String name, ResourceKey<Level> world, double x, double y, double z, double radius) {
+
+        public boolean contains(ResourceKey<Level> level, Vec3 pos) {
+            return level == world && pos.distanceToSqr(x, y, z) <= radius * radius;
+        }
+    }
+
+    /** 장이 열려 있는 동안 늘 그 자리에 있어야 하는 블록(조사할 깃발 등). */
+    public record Prop(ResourceKey<Level> world, BlockPos pos, String block) {
+    }
+
+    /**
+     * 목표 — type: talk(npc) · go(place) · deliver(item, count, npc) · kill(entity, count, place 선택) · inspect(pos 의 블록 우클릭).
+     * text 는 플레이어에게 보일 설명.
+     */
+    public record Objective(String type, String text, String npc, String place, String item, String entity, int count,
+                            ResourceKey<Level> world, BlockPos pos) {
+    }
+
+    public record ItemReward(String item, int count) {
+    }
+
+    public record Reward(long leaves, List<ItemReward> items, String title) {
+
+        static final Reward NONE = new Reward(0, List.of(), null);
+
+        boolean isEmpty() {
+            return leaves == 0 && items.isEmpty() && title == null;
+        }
+    }
+
+    public record Step(List<Line> dialog, Objective objective, Reward reward) {
+    }
+
+    // =========================
+    // 읽기
+    // =========================
+
+    static StoryChapter parse(JsonObject json) {
+
+        Map<String, Npc> npcs = new LinkedHashMap<>();
+        for (JsonElement each : array(json, "npcs")) {
+            JsonObject o = each.getAsJsonObject();
+            double[] at = xyz(o.getAsJsonArray("pos"));
+            npcs.put(o.get("id").getAsString(), new Npc(o.get("id").getAsString(), o.get("name").getAsString(),
+                    str(o, "profession", "minecraft:cartographer"), world(str(o, "world", "overworld")), at[0], at[1], at[2],
+                    o.has("yaw") ? o.get("yaw").getAsFloat() : 0F));
+        }
+
+        Map<String, Place> places = new LinkedHashMap<>();
+        for (JsonElement each : array(json, "places")) {
+            JsonObject o = each.getAsJsonObject();
+            double[] at = xyz(o.getAsJsonArray("pos"));
+            places.put(o.get("id").getAsString(), new Place(o.get("id").getAsString(), str(o, "name", o.get("id").getAsString()),
+                    world(str(o, "world", "overworld")), at[0], at[1], at[2], o.has("radius") ? o.get("radius").getAsDouble() : 5));
+        }
+
+        List<Prop> props = new ArrayList<>();
+        for (JsonElement each : array(json, "props")) {
+            JsonObject o = each.getAsJsonObject();
+            props.add(new Prop(world(str(o, "world", "overworld")), pos(o.getAsJsonArray("pos")), o.get("block").getAsString()));
+        }
+
+        List<Step> steps = new ArrayList<>();
+        for (JsonElement each : array(json, "steps")) {
+            JsonObject o = each.getAsJsonObject();
+            steps.add(new Step(lines(o, "dialog"), objective(o.getAsJsonObject("objective")), reward(o.getAsJsonObject("reward"))));
+        }
+
+        return new StoryChapter(json.get("chapter").getAsInt(), json.get("title").getAsString(),
+                LocalDate.parse(json.get("opens").getAsString()), json.get("start_npc").getAsString(), npcs, places, props, steps,
+                lines(json, "end_dialog"), reward(json.getAsJsonObject("end_reward")));
+    }
+
+    private static Objective objective(JsonObject o) {
+        return new Objective(o.get("type").getAsString(), str(o, "text", ""), str(o, "npc", null), str(o, "place", null),
+                str(o, "item", null), str(o, "entity", null), o.has("count") ? o.get("count").getAsInt() : 1,
+                world(str(o, "world", "overworld")), o.has("pos") ? pos(o.getAsJsonArray("pos")) : null);
+    }
+
+    private static Reward reward(JsonObject o) {
+
+        if (o == null) {
+            return Reward.NONE;
+        }
+
+        List<ItemReward> items = new ArrayList<>();
+        for (JsonElement each : array(o, "items")) {
+            JsonObject item = each.getAsJsonObject();
+            items.add(new ItemReward(item.get("item").getAsString(), item.has("count") ? item.get("count").getAsInt() : 1));
+        }
+        return new Reward(o.has("leaves") ? o.get("leaves").getAsLong() : 0, items, str(o, "title", null));
+    }
+
+    private static List<Line> lines(JsonObject o, String key) {
+        List<Line> out = new ArrayList<>();
+        for (JsonElement each : array(o, key)) {
+            JsonArray pair = each.getAsJsonArray();
+            out.add(new Line(pair.get(0).getAsString(), pair.get(1).getAsString()));
+        }
+        return out;
+    }
+
+    private static JsonArray array(JsonObject o, String key) {
+        return o.has(key) ? o.getAsJsonArray(key) : new JsonArray();
+    }
+
+    private static String str(JsonObject o, String key, String fallback) {
+        return o.has(key) ? o.get(key).getAsString() : fallback;
+    }
+
+    private static double[] xyz(JsonArray a) {
+        return new double[]{a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble()};
+    }
+
+    private static BlockPos pos(JsonArray a) {
+        return new BlockPos(a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt());
+    }
+
+    /** "overworld" · "minecraft:overworld" · "log_servermod:sea" 처럼. */
+    static ResourceKey<Level> world(String name) {
+        Identifier id = Identifier.parse(name.contains(":") ? name : "minecraft:" + name);
+        return ResourceKey.create(Registries.DIMENSION, id);
+    }
+}
