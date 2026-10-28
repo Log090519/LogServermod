@@ -184,6 +184,8 @@ final class DevPreview {
             guiSteps();
         } else if (MODE.equals("parkour")) {
             parkourSteps();
+        } else if (MODE.equals("story")) {
+            storySteps();
         } else if (MODE.equals("voyage")) {
             voyageSteps();
         } else if (MODE.equals("skinsrec")) {
@@ -238,6 +240,10 @@ final class DevPreview {
             return;
         } else if (MODE.equals("pvplive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::pvpLive);
+            return;
+        } else if (MODE.equals("storylive")) {
+            // 원정 이야기(10-28) — 서버가 selftest storyopen 으로 진행시키는 동안 채팅이 올 때마다 찍는다
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::storyLive);
             return;
         } else if (MODE.equals("tutoriallive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::tutorialLive);
@@ -826,6 +832,104 @@ final class DevPreview {
     private static void siteView(Minecraft minecraft, double x, double y, double z, float yaw) {
         onServer(minecraft, player -> player.teleportTo(x, y, z));
         minecraft.player.setYRot(yaw);
+    }
+
+    private static int storyChats = -1;
+    private static int storyPending = -1;
+    private static int storyShots;
+    private static int storyQuiet;
+
+    private static void storyLive(Minecraft minecraft) {
+
+        if (minecraft.player == null || minecraft.level == null) {
+            return;
+        }
+
+        minecraft.getTutorial().setStep(TutorialSteps.NONE);
+        minecraft.gui.toastManager().clear();
+        int chats = ((kr.servermod.mixin.ChatComponentAccessor) minecraft.gui.hud.getChat()).servermod$allMessages().size();
+        if (storyChats < 0) {
+            storyChats = chats;
+        }
+        if (chats != storyChats) {
+            storyChats = chats;
+            storyPending = 14;
+            storyQuiet = 0;
+        } else {
+            storyQuiet++;
+        }
+        if (storyPending > 0 && --storyPending == 0) {
+            shot(minecraft, String.format("story_live_%02d.png", ++storyShots));
+        }
+        // 마지막 장면(/원정)까지 찍고 조용해지면 끝
+        if ((storyShots >= 7 && storyQuiet > 120) || storyQuiet > 2400) {
+            ServerMod.LOGGER.info("[storylive] 끝 — {}장 찍음", storyShots);
+            minecraft.stop();
+        }
+    }
+
+    // =========================
+    // 원정 이야기 — 시험용 1장을 채팅 화면으로(10-28)
+    // =========================
+
+    /**
+     * 시험용 1장을 진짜 화면으로 끝까지 — 원정대장 · 시작 대사 · 능선 · 깃발 · 좀비 · 납품 · 끝 대사 · {@code /원정}({@code story_*.png}).
+     * 월드는 run/saves/storytest(10-25 최신 백업에서 새로 복사 — 원본은 그대로). 채팅이 보이게 화면 아래 칸은 그대로 둔다.
+     *
+     * <pre>
+     * JAVA_TOOL_OPTIONS=-Dservermod.preview=story ./gradlew runClient --args="--quickPlaySingleplayer storytest"
+     * </pre>
+     */
+    private static void storySteps() {
+
+        STEPS.add(new Step(140, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            command(player, "gamemode survival " + player.getName().getString());
+            command(player, "time set noon");
+            command(player, "gamerule advance_time false");
+            command(player, "weather clear");
+            command(player, "difficulty easy");
+            kr.servermod.story.StoryManager.current().reset(player.getUUID());
+            player.teleportTo(-66.5, 70, 154.5);
+        })));
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 5, "story_1_captain.png", minecraft -> {
+            onServer(minecraft, player -> kr.servermod.story.StoryManager.current().keepNpcsAndProps());
+            minecraft.player.setYRot(-90);
+        }));
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 5, "story_2_start.png",
+                minecraft -> onServer(minecraft, player -> kr.servermod.story.StoryManager.current().talk(player, "captain"))));
+        STEPS.add(new Step(50, CameraType.FIRST_PERSON, 15, "story_3_ridge.png", minecraft -> {
+            onServer(minecraft, player -> {
+                int y = player.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, -62, 108);
+                player.teleportTo(-61.5, y, 108.5);
+            });
+            minecraft.player.setYRot(180);
+        }));
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 20, "story_4_flag.png", minecraft -> {
+            onServer(minecraft, player -> {
+                player.teleportTo(-57.5, 70, 160.5);
+                kr.servermod.story.StoryManager.current().inspect(player, new BlockPos(-55, 70, 160));
+            });
+            minecraft.player.setYRot(-90);
+        }));
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 5, "story_5_kill.png", minecraft -> onServer(minecraft, player -> {
+            for (int i = 0; i < 2; i++) {
+                net.minecraft.world.entity.monster.zombie.Zombie zombie = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(player.level(),
+                        net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                zombie.snapTo(player.getX() + 3, player.getY(), player.getZ() + i, 90, 0);
+                player.level().addFreshEntity(zombie);
+                zombie.hurtServer(player.level(), player.damageSources().playerAttack(player), 1000F);
+            }
+        })));
+        STEPS.add(new Step(50, CameraType.FIRST_PERSON, 5, "story_6_end.png", minecraft -> {
+            onServer(minecraft, player -> {
+                player.teleportTo(-66.5, 70, 154.5);
+                player.getInventory().add(new ItemStack(Items.SNOWBALL, 3));
+                kr.servermod.story.StoryManager.current().talk(player, "captain");
+            });
+            minecraft.player.setYRot(-90);
+        }));
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 5, "story_7_command.png",
+                minecraft -> minecraft.player.connection.sendCommand("원정")));
     }
 
     // =========================

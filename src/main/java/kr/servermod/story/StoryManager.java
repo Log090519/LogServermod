@@ -105,8 +105,16 @@ public final class StoryManager {
     // 시작 · 읽기
     // =========================
 
+    /** 미리보기(DevPreview story)가 혼자 하는 월드의 내장 서버에서 부른다. 서버가 안 떴으면 null. */
+    private static StoryManager current;
+
+    public static StoryManager current() {
+        return current;
+    }
+
     public void onServerStarted(MinecraftServer server) {
         this.server = server;
+        current = this;
         createTable();
         reload();
     }

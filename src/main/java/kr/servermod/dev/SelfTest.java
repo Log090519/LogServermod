@@ -365,6 +365,8 @@ public final class SelfTest {
                 .then(Commands.literal("story")
                         .executes(ctx -> guarded(ctx.getSource(), "원정 이야기",
                                 () -> StoryTest.run(ctx.getSource(), m.story(), m.coins()))))
+                .then(Commands.literal("storyopen")
+                        .executes(ctx -> StoryTest.showForPlayers(ctx.getSource(), m.story())))
                 .then(Commands.literal("misc")
                         .executes(ctx -> guarded(ctx.getSource(), "주민·지팡이·부적·귀환 주문서",
                                 () -> MiscTest.run(ctx.getSource(), m)))));

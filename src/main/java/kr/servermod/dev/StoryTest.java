@@ -115,6 +115,54 @@ final class StoryTest {
         return report.finish("원정 이야기");
     }
 
+    /**
+     * 진짜 접속 시험(storylive)용 — 접속한 사람을 시험용 1장 처음부터 끝까지 차례로 진행시킨다(장면 사이 4초). 클라이언트는 채팅이 올 때마다 찍는다.
+     */
+    static int showForPlayers(CommandSourceStack source, StoryManager story) {
+
+        var server = source.getServer();
+        story.forceOpen(1);
+
+        for (net.minecraft.server.level.ServerPlayer player : server.getPlayerList().getPlayers()) {
+            String name = player.getName().getString();
+            Runnable tpCaptain = () -> command(server, "tp " + name + " -66.5 70 154.5 -90 5");
+            story.reset(player.getUUID());
+            command(server, "time set noon");
+            command(server, "weather clear");
+            command(server, "gamemode survival " + name);
+            tpCaptain.run();
+            SelfTest.later(40, story::keepNpcsAndProps);
+            SelfTest.later(80, () -> story.talk(player, "captain"));
+            SelfTest.later(160, () -> {
+                int y = player.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, -62, 108);
+                command(server, "tp " + name + " -61.5 " + y + " 108.5 180 15");
+            });
+            SelfTest.later(240, () -> {
+                command(server, "tp " + name + " -57.5 70 160.5 -90 20");
+                story.inspect(player, new BlockPos(-55, 70, 160));
+            });
+            SelfTest.later(320, () -> {
+                for (int i = 0; i < 2; i++) {
+                    Mob zombie = EntityTypes.ZOMBIE.create(player.level(), EntitySpawnReason.COMMAND);
+                    zombie.snapTo(player.getX() + 3, player.getY(), player.getZ() + i, 90, 0);
+                    player.level().addFreshEntity(zombie);
+                    zombie.hurtServer(player.level(), player.damageSources().playerAttack(player), 1000F);
+                }
+            });
+            SelfTest.later(400, () -> {
+                tpCaptain.run();
+                player.getInventory().add(new ItemStack(Items.SNOWBALL, 3));
+                story.talk(player, "captain");
+            });
+            SelfTest.later(480, () -> server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "원정"));
+        }
+        return 1;
+    }
+
+    private static void command(net.minecraft.server.MinecraftServer server, String command) {
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command);
+    }
+
     private static void kill(ServerLevel level, Bot bot, EntityType<? extends Mob> type) {
         Mob mob = type.create(level, EntitySpawnReason.COMMAND);
         if (mob == null) {
