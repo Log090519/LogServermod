@@ -862,7 +862,7 @@ final class DevPreview {
             shot(minecraft, String.format("story_live_%02d.png", ++storyShots));
         }
         // 마지막 장면(/원정)까지 찍고 조용해지면 끝
-        if ((storyShots >= 7 && storyQuiet > 120) || storyQuiet > 2400) {
+        if ((storyShots >= 10 && storyQuiet > 500) || storyQuiet > 2400) {
             ServerMod.LOGGER.info("[storylive] 끝 — {}장 찍음", storyShots);
             minecraft.stop();
         }

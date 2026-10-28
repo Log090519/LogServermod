@@ -28,7 +28,13 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     public record Line(String speaker, String text) {
     }
 
-    public record Npc(String id, String name, String profession, ResourceKey<Level> world, double x, double y, double z, float yaw) {
+    /** 데려다줄 자리 — 단계가 시작될 때(단계의 warp) 또는 주민에게 말을 걸 때(주민의 warp, 할 이야기가 없을 때) 보낸다. */
+    public record Warp(ResourceKey<Level> world, double x, double y, double z, float yaw) {
+    }
+
+    /** warp 가 있으면 할 이야기가 없을 때 말을 걸면 그리로 보내 준다(설산 캠프지기 → 마을 등). */
+    public record Npc(String id, String name, String profession, ResourceKey<Level> world, double x, double y, double z, float yaw,
+                      Warp warp) {
 
         public BlockPos blockPos() {
             return BlockPos.containing(x, y, z);
@@ -66,7 +72,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         }
     }
 
-    public record Step(List<Line> dialog, Objective objective, Reward reward) {
+    /** warp 가 있으면 대사 뒤에 그 자리로 보낸다 — 그 뒤 단계에서도 다른 월드에 가 있으면 이야기 주민이 다시 데려다준다. */
+    public record Step(List<Line> dialog, Objective objective, Reward reward, Warp warp) {
     }
 
     // =========================
@@ -81,7 +88,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             double[] at = xyz(o.getAsJsonArray("pos"));
             npcs.put(o.get("id").getAsString(), new Npc(o.get("id").getAsString(), o.get("name").getAsString(),
                     str(o, "profession", "minecraft:cartographer"), world(str(o, "world", "overworld")), at[0], at[1], at[2],
-                    o.has("yaw") ? o.get("yaw").getAsFloat() : 0F));
+                    o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, warp(o.getAsJsonObject("warp"))));
         }
 
         Map<String, Place> places = new LinkedHashMap<>();
@@ -101,7 +108,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         List<Step> steps = new ArrayList<>();
         for (JsonElement each : array(json, "steps")) {
             JsonObject o = each.getAsJsonObject();
-            steps.add(new Step(lines(o, "dialog"), objective(o.getAsJsonObject("objective")), reward(o.getAsJsonObject("reward"))));
+            steps.add(new Step(lines(o, "dialog"), objective(o.getAsJsonObject("objective")), reward(o.getAsJsonObject("reward")),
+                    warp(o.getAsJsonObject("warp"))));
         }
 
         return new StoryChapter(json.get("chapter").getAsInt(), json.get("title").getAsString(),
@@ -113,6 +121,14 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         return new Objective(o.get("type").getAsString(), str(o, "text", ""), str(o, "npc", null), str(o, "place", null),
                 str(o, "item", null), str(o, "entity", null), o.has("count") ? o.get("count").getAsInt() : 1,
                 world(str(o, "world", "overworld")), o.has("pos") ? pos(o.getAsJsonArray("pos")) : null);
+    }
+
+    private static Warp warp(JsonObject o) {
+        if (o == null) {
+            return null;
+        }
+        double[] at = xyz(o.getAsJsonArray("pos"));
+        return new Warp(world(str(o, "world", "overworld")), at[0], at[1], at[2], o.has("yaw") ? o.get("yaw").getAsFloat() : 0F);
     }
 
     private static Reward reward(JsonObject o) {
@@ -154,8 +170,11 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         return new BlockPos(a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt());
     }
 
-    /** "overworld" · "minecraft:overworld" · "log_servermod:sea" 처럼. */
+    /** "overworld" · "minecraft:overworld" · "log_servermod:sea" 처럼. "expedition" = 설산 원정 월드. */
     static ResourceKey<Level> world(String name) {
+        if (name.equals("expedition")) {
+            return Expedition.KEY;
+        }
         Identifier id = Identifier.parse(name.contains(":") ? name : "minecraft:" + name);
         return ResourceKey.create(Registries.DIMENSION, id);
     }

@@ -39,6 +39,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.phys.Vec3;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -68,6 +70,8 @@ import java.util.UUID;
  *   <li>단계: 대사가 나오고 → 목표(talk · go · deliver · kill · inspect)를 하면 → 단계 보상 → 다음 단계 대사. 마지막 뒤엔 끝 대사 · 끝 보상</li>
  *   <li>주민: 열린 장의 주민을 그 자리에 세워 둔다(표식 {@code log_servermod_story_<id>}, 안 움직이고 안 다침). 우클릭 = 말 걸기</li>
  *   <li>잡기는 잡은 사람과 16칸 안에 있던 사람 모두 인정</li>
+ *   <li>데려가기(10-28): 단계의 warp = 대사 뒤 그 자리로(설산 월드 {@link Expedition} 등). 그 뒤 다른 월드에 와 있으면 이야기 주민이
+ *       다시 데려다준다. 주민의 warp = 할 이야기가 없을 때 말을 걸면 그리로(캠프지기 → 마을)</li>
  * </ul>
  */
 public final class StoryManager {
@@ -117,6 +121,7 @@ public final class StoryManager {
         current = this;
         createTable();
         reload();
+        Expedition.setUp(server);
     }
 
     /** 장 파일을 다시 읽는다. 몇 장을 읽었는지. */
@@ -211,6 +216,10 @@ public final class StoryManager {
         String who = npc == null ? "?" : npc.name();
 
         if (chapter == null) {
+            if (npc != null && npc.warp() != null) {
+                warp(player, npc.warp());
+                return;
+            }
             StoryChapter next = nextLocked(player.getUUID());
             say(player, who, next == null ? "지금은 들려줄 이야기가 없네. 다음 원정을 기다려 주게."
                     : "다음 이야기는 " + next.opens().getMonthValue() + "월 " + next.opens().getDayOfMonth() + "일에 열려.");
@@ -251,8 +260,41 @@ public final class StoryManager {
             return;
         }
 
+        // 이야기가 다른 월드에서 이어지는데 돌아와 있으면(귀환 주문서 등) 다시 데려다준다
+        StoryChapter.Warp there = warpOf(chapter, p.step);
+        if (there != null && player.level().dimension() != there.world()) {
+            say(player, who, "다시 데려다주지.");
+            warp(player, there);
+            return;
+        }
+        if (there == null && npc != null && npc.warp() != null) {
+            warp(player, npc.warp());
+            return;
+        }
+
         // 다른 걸 할 차례 — 지금 목표를 다시 알려 준다
         objective(player, chapter, p);
+    }
+
+    /** 이 단계까지 중 가장 마지막 단계 warp — 지금 이야기가 벌어지는 자리. 없으면 null. */
+    private static StoryChapter.Warp warpOf(StoryChapter chapter, int step) {
+        for (int i = step; i >= 0; i--) {
+            if (chapter.steps().get(i).warp() != null) {
+                return chapter.steps().get(i).warp();
+            }
+        }
+        return null;
+    }
+
+    private void warp(ServerPlayer player, StoryChapter.Warp warp) {
+        ServerLevel level = server.getLevel(warp.world());
+        if (level == null) {
+            ServerMod.LOGGER.warn("원정 이야기: 없는 월드 {}", warp.world().identifier());
+            return;
+        }
+        player.teleport(new TeleportTransition(level, new Vec3(warp.x(), warp.y(), warp.z()), Vec3.ZERO, warp.yaw(), 0F,
+                TeleportTransition.DO_NOTHING));
+        level.playSound(null, warp.x(), warp.y(), warp.z(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.6f, 1.2f);
     }
 
     private void complete(ServerPlayer player, StoryChapter chapter, Progress p) {
@@ -279,8 +321,12 @@ public final class StoryManager {
     }
 
     private void showStep(ServerPlayer player, StoryChapter chapter, Progress p) {
-        for (StoryChapter.Line line : chapter.steps().get(p.step).dialog()) {
+        StoryChapter.Step step = chapter.steps().get(p.step);
+        for (StoryChapter.Line line : step.dialog()) {
             line(player, line);
+        }
+        if (step.warp() != null) {
+            warp(player, step.warp());
         }
         objective(player, chapter, p);
     }
