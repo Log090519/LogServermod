@@ -24,6 +24,15 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                            Map<String, Place> places, List<Prop> props, List<Step> steps, List<Line> endDialog,
                            Reward endReward, Warp camp) {
 
+    /** 보이는 이름 — 0장은 프롤로그(10-29 사용자: 오픈 뒤 첫 주 11-08 까지는 프롤로그만). */
+    public static String label(int number) {
+        return number == 0 ? "프롤로그" : number + "장";
+    }
+
+    public String label() {
+        return label(number);
+    }
+
     /** 장 파일에 camp 가 없을 때 — 설산 캠프(사용자가 고른 자리 바로 아래 기슭 남쪽, 10-28). */
     static final Warp DEFAULT_CAMP = new Warp(Expedition.KEY, -1690.5, 93, 1978.5, 180F);
 

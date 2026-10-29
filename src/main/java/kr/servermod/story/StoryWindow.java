@@ -102,7 +102,7 @@ public final class StoryWindow {
         StoryChapter chapter = story.chapterFor(player);
         String line;
         if (chapter != null) {
-            line = chapter.number() + "장 · " + chapter.title();
+            line = chapter.label() + " · " + chapter.title();
         } else {
             StoryChapter next = story.nextLockedFor(player.getUUID());
             line = next == null ? "지금 할 이야기가 없어요" : "다음 이야기는 " + next.opens().getMonthValue() + "월 " + next.opens().getDayOfMonth() + "일";

@@ -65,7 +65,8 @@ import java.util.UUID;
  * 원정 이야기(10-27 사용자 — 11-01 부터 주 1장 · 12장, 이야기는 사용자가 쓴다). 진행은 사람마다 따로 — 혼자 해도 여럿이 해도 똑같다.
  *
  * <ul>
- *   <li>장: {@code log_servermod/story/chapter_NN.json}(모드 안) — 서버의 {@code config/log_servermod-story/chapter_NN.json} 이 있으면 그걸
+ *   <li>장: {@code chapter_00.json} = 프롤로그(10-29 사용자 — 오픈 11-01 부터 첫 주는 프롤로그만, 1장은 11-08), 1~12장.
+ *       {@code log_servermod/story/chapter_NN.json}(모드 안) — 서버의 {@code config/log_servermod-story/chapter_NN.json} 이 있으면 그걸
  *       먼저(모드를 다시 내지 않고 고쳐 보기, {@code /원정 다시읽기})</li>
  *   <li>열림: {@code opens} 날(한국 시간) 0시부터, 앞 장을 끝낸 사람만. 관리자 {@code /원정 열기 <장>}은 날짜를 무시(서버를 끄면 풀림)</li>
  *   <li>단계: 대사가 나오고 → 목표(talk · go · deliver · kill · inspect)를 하면 → 단계 보상 → 다음 단계 대사. 마지막 뒤엔 끝 대사 · 끝 보상</li>
@@ -151,7 +152,7 @@ public final class StoryManager {
         chapters.clear();
         Path dir = FabricLoader.getInstance().getConfigDir().resolve(ServerMod.MOD_ID + "-story");
 
-        for (int n = 1; n <= CHAPTERS; n++) {
+        for (int n = 0; n <= CHAPTERS; n++) {
             String name = String.format("chapter_%02d.json", n);
             try {
                 String text = null;
@@ -310,11 +311,11 @@ public final class StoryManager {
             p.step = 0;
             p.count = 0;
             save(player.getUUID(), chapter.number(), p);
-            player.sendSystemMessage(Component.literal("━━ " + chapter.number() + "장 · " + chapter.title() + " ━━")
+            player.sendSystemMessage(Component.literal("━━ " + chapter.label() + " · " + chapter.title() + " ━━")
                     .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             showStep(player, chapter, p);
         } else {
-            player.sendSystemMessage(Component.literal("━━ " + chapter.number() + "장 · " + chapter.title() + " (이어서) ━━")
+            player.sendSystemMessage(Component.literal("━━ " + chapter.label() + " · " + chapter.title() + " (이어서) ━━")
                     .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             objective(player, chapter, p);
         }
@@ -394,7 +395,7 @@ public final class StoryManager {
                 line(player, line);
             }
             give(player, chapter.endReward());
-            player.sendSystemMessage(Component.literal("━━ " + chapter.number() + "장 끝 ━━").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            player.sendSystemMessage(Component.literal("━━ " + chapter.label() + " 끝 ━━").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7f, 1.0f);
             if (StoryMode.active(player)) {
                 mode.finishLater(player);
@@ -766,11 +767,11 @@ public final class StoryManager {
                     if (chapter == null) {
                         StoryChapter next = nextLocked(player.getUUID());
                         player.sendSystemMessage(Component.literal(next == null ? "지금 할 수 있는 원정 이야기가 없어요."
-                                : "다음 이야기(" + next.number() + "장)는 " + next.opens() + " 에 열려요.").withStyle(ChatFormatting.GRAY));
+                                : "다음 이야기(" + next.label() + ")는 " + next.opens() + " 에 열려요.").withStyle(ChatFormatting.GRAY));
                         return 1;
                     }
                     Progress p = progressOf(player.getUUID(), chapter.number());
-                    player.sendSystemMessage(Component.literal(chapter.number() + "장 · " + chapter.title()
+                    player.sendSystemMessage(Component.literal(chapter.label() + " · " + chapter.title()
                             + (p.step < 0 ? " — 아직 시작 안 함" : " — " + (p.step + 1) + "/" + chapter.steps().size() + "단계"))
                             .withStyle(ChatFormatting.AQUA));
                     if (p.step < 0) {
@@ -787,11 +788,11 @@ public final class StoryManager {
                     ctx.getSource().sendSystemMessage(Component.literal("[원정] " + n + "장 읽음"));
                     return 1;
                 }))
-                .then(PlaceCommands.admin("열기").then(Commands.argument("장", IntegerArgumentType.integer(1, CHAPTERS))
+                .then(PlaceCommands.admin("열기").then(Commands.argument("장", IntegerArgumentType.integer(0, CHAPTERS))
                         .executes(ctx -> {
                             forceOpen(IntegerArgumentType.getInteger(ctx, "장"));
                             ctx.getSource().sendSystemMessage(Component.literal("[원정] " + IntegerArgumentType.getInteger(ctx, "장")
-                                    + "장을 날짜와 상관없이 열었습니다(서버를 끄면 풀림)"));
+                                    + "장(0 = 프롤로그)을 날짜와 상관없이 열었습니다(서버를 끄면 풀림)"));
                             return 1;
                         })))
                 .then(PlaceCommands.admin("초기화").then(Commands.argument("이름", StringArgumentType.word())

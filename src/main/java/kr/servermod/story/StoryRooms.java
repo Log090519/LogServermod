@@ -50,7 +50,7 @@ public final class StoryRooms {
         }
 
         public String name() {
-            return members.get(owner) + "의 " + chapter + "장 파티 - " + difficulty.label;
+            return members.get(owner) + "의 " + StoryChapter.label(chapter) + " 파티 - " + difficulty.label;
         }
 
         public int id() {
@@ -123,7 +123,7 @@ public final class StoryRooms {
             return "꽉 찬 방이에요";
         }
         if (story.chapterFor(player).number() != room.chapter) {
-            return "지금 할 장이 달라요(" + room.chapter + "장 방)";
+            return "지금 할 장이 달라요(" + StoryChapter.label(room.chapter) + " 방)";
         }
         room.members.put(player.getUUID(), player.getName().getString());
         return null;
