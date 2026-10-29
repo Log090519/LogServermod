@@ -241,10 +241,10 @@ public final class StoryMode {
             difficulty = Difficulty.NORMAL;
         }
         Run run = new Run(nextRun++, chapterNumber, difficulty, multi);
-        ServerLevel level = Expedition.open(server, run.id);
+        ServerLevel level = Expedition.open(server, run.id, chapter.land());
         if (level == null) {
             for (ServerPlayer player : going) {
-                player.sendSystemMessage(Component.literal("설산을 열지 못했어요. 관리자에게 알려 주세요.").withStyle(ChatFormatting.RED));
+                player.sendSystemMessage(Component.literal("원정 땅을 열지 못했어요. 관리자에게 알려 주세요.").withStyle(ChatFormatting.RED));
             }
             return null;
         }
@@ -351,7 +351,7 @@ public final class StoryMode {
 
         StoryChapter chapter = story.chapter(state.chapter());
         Run run = new Run(nextRun++, state.chapter(), state.difficulty(), false);
-        ServerLevel level = chapter == null ? null : Expedition.open(server, run.id);
+        ServerLevel level = chapter == null ? null : Expedition.open(server, run.id, chapter.land());
         if (level == null) {
             // 장이 없어졌거나 땅이 없음 — 갇히지 않게 그냥 끝낸다
             states.put(player.getUUID(), state);

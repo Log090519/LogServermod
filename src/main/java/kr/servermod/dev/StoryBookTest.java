@@ -40,7 +40,8 @@ final class StoryBookTest {
             {
               "chapter": 0, "title": "시험 프롤로그", "opens": "2026-10-01", "start_npc": "captain",
               "difficulty": false,
-              "camp": {"world": "expedition", "pos": [-1690.5, 93, 1978.5], "yaw": 180},
+              "land": {"template": "expedition", "border": [-1683, 1939, 200], "biome": "frozen_ocean"},
+              "camp":{"world": "expedition", "pos": [-1690.5, 93, 1978.5], "yaw": 180},
               "places": [{"id": "wreck", "world": "expedition", "pos": [-1683, 119, 1939], "radius": 8}],
               "breaks": [{"block": "decorated_pot", "item": "log_servermod:lamp_oil", "count": 1}],
               "steps": [
@@ -111,6 +112,8 @@ final class StoryBookTest {
                 return report.finish("프롤로그 준비");
             }
             ServerLevel snow = run.level();
+            report.check("장의 땅 — 경계가 장 파일 그대로(중심 -1683, 1939 · 200칸)", snow.getWorldBorder().getSize() == 200
+                    && snow.getWorldBorder().getCenterX() == -1683 && snow.getWorldBorder().getCenterZ() == 1939);
             Bot in = new Bot(snow, id, "BookBot");
             mode.standIn(in);
             report.check("시작 전엔 풀린 단서 없음", story.unlockedClues(id).isEmpty());

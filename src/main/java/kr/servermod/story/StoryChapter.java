@@ -20,10 +20,11 @@ import java.util.Map;
  * 원정 이야기 한 장(10-27) — {@code log_servermod/story/chapter_NN.json} 하나. 사용자가 양식(docs/story/장_양식.md)으로 쓴
  * 이야기를 이 모양으로 옮긴다. 장 = 주민 · 장소 · 소품(놓아 둘 블록) · 단계(대사 → 목표 → 보상) · 끝 대사 · 끝 보상.
  * {@code "difficulty": false} 면 난이도가 없는 장(프롤로그, 10-29 사용자) — 창에 난이도 칸이 없고 늘 보통 세기.
+ * {@code "land"} = 판 땅(없으면 설산 — {@link Expedition.Land}). 장 파일의 월드 "expedition" 은 어느 땅이든 "그 사람의 판 월드".
  */
 public record StoryChapter(int number, String title, LocalDate opens, String startNpc, Map<String, Npc> npcs,
                            Map<String, Place> places, List<Prop> props, List<Step> steps, List<Line> endDialog,
-                           Reward endReward, Warp camp, boolean difficulty, List<BreakRule> breaks) {
+                           Reward endReward, Warp camp, boolean difficulty, List<BreakRule> breaks, Expedition.Land land) {
 
     /** 보이는 이름 — 0장은 프롤로그(10-29 사용자: 오픈 뒤 첫 주 11-08 까지는 프롤로그만). */
     public static String label(int number) {
@@ -153,7 +154,18 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                 LocalDate.parse(json.get("opens").getAsString()), json.get("start_npc").getAsString(), npcs, places, props, steps,
                 lines(json, "end_dialog"), reward(json.getAsJsonObject("end_reward")),
                 json.has("camp") ? warp(json.getAsJsonObject("camp")) : DEFAULT_CAMP,
-                !json.has("difficulty") || json.get("difficulty").getAsBoolean(), breaks);
+                !json.has("difficulty") || json.get("difficulty").getAsBoolean(), breaks, land(json.getAsJsonObject("land")));
+    }
+
+    /** {@code "land": {"template": "prologue", "border": [x, z, 크기], "biome": "plains"}} — 없으면 설산. */
+    private static Expedition.Land land(JsonObject o) {
+        if (o == null) {
+            return Expedition.SNOW;
+        }
+        JsonArray border = o.getAsJsonArray("border");
+        String biome = str(o, "biome", "plains");
+        return new Expedition.Land(o.get("template").getAsString(), border.get(0).getAsDouble(), border.get(1).getAsDouble(),
+                border.get(2).getAsDouble(), ResourceKey.create(Registries.BIOME, Identifier.parse(biome.contains(":") ? biome : "minecraft:" + biome)));
     }
 
     private static Objective objective(JsonObject o) {

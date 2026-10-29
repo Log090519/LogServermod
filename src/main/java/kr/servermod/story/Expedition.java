@@ -49,12 +49,17 @@ public final class Expedition {
             Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "expedition"));
 
     /**
-     * 경계 640칸 정사각형 x -1980..-1340, z 1560..2200 — 큰 설산(고른 자리 바로 북쪽)과 서쪽 설산이 다 들어가고, 바깥으로도 땅이 보인다
-     * (북서쪽 모서리만 땅이 끝남). 큰 설산의 북쪽 끝 40칸 정도는 밖이다.
+     * 판의 땅 — 원본 폴더 {@code world/dimensions/log_servermod/<template>} · 월드 경계 · 옮겨 심은 땅 밖(빈 하늘)의 생물 군계.
+     * 장마다 다를 수 있다(10-29: 프롤로그는 설산이 아니라 바닷가 마을 — 장 파일 {@code "land"}).
      */
-    static final double BORDER_X = -1660;
-    static final double BORDER_Z = 1880;
-    static final double BORDER_SIZE = 640;
+    public record Land(String template, double borderX, double borderZ, double borderSize, ResourceKey<Biome> biome) {
+    }
+
+    /**
+     * 설산 — 경계 640칸 정사각형 x -1980..-1340, z 1560..2200. 큰 설산(고른 자리 바로 북쪽)과 서쪽 설산이 다 들어가고, 바깥으로도
+     * 땅이 보인다(북서쪽 모서리만 땅이 끝남). 큰 설산의 북쪽 끝 40칸 정도는 밖이다.
+     */
+    public static final Land SNOW = new Land("expedition", -1660, 1880, 640, Biomes.SNOWY_SLOPES);
 
     private static final String PREFIX = "exp_";
     private static final String[] FOLDERS = {"region", "entities", "poi"};
@@ -97,24 +102,28 @@ public final class Expedition {
                 .resolve(key.identifier().getNamespace()).resolve(key.identifier().getPath());
     }
 
-    static Path template(MinecraftServer server) {
-        return dimensionPath(server, KEY);
+    static Path template(MinecraftServer server, Land land) {
+        return server.getWorldPath(LevelResource.ROOT).resolve("dimensions").resolve(ServerMod.MOD_ID).resolve(land.template());
     }
 
-    /** 원본 땅이 있는지(개발 월드 · 옛 서버에는 없을 수 있다). */
+    /** 설산 원본 땅이 있는지(개발 월드 · 옛 서버에는 없을 수 있다). */
     public static boolean hasTemplate(MinecraftServer server) {
-        return Files.isDirectory(template(server).resolve("region"));
+        return hasTemplate(server, SNOW);
+    }
+
+    public static boolean hasTemplate(MinecraftServer server, Land land) {
+        return Files.isDirectory(template(server, land).resolve("region"));
     }
 
     /** 판 월드를 띄운다(이미 떠 있으면 그대로). 원본이 없거나 복사가 안 되면 null. */
-    public static ServerLevel open(MinecraftServer server, int run) {
+    public static ServerLevel open(MinecraftServer server, int run, Land land) {
 
         RuntimeLevelHandle open = OPEN.get(run);
         if (open != null) {
             return open.asLevel();
         }
-        if (!hasTemplate(server)) {
-            ServerMod.LOGGER.warn("설산 원본 땅이 없습니다: {}", template(server));
+        if (!hasTemplate(server, land)) {
+            ServerMod.LOGGER.warn("원정 원본 땅이 없습니다: {}", template(server, land));
             return null;
         }
 
@@ -123,7 +132,7 @@ public final class Expedition {
             Path dir = dimensionPath(server, key);
             deleteTree(dir);
             for (String folder : FOLDERS) {
-                Path from = template(server).resolve(folder);
+                Path from = template(server, land).resolve(folder);
                 if (Files.isDirectory(from)) {
                     copyTree(from, dir.resolve(folder));
                 }
@@ -135,16 +144,16 @@ public final class Expedition {
 
         RuntimeLevelConfig config = new RuntimeLevelConfig()
                 .setDimensionType(BuiltinDimensionTypes.OVERWORLD)
-                .setGenerator(emptySky(server))
+                .setGenerator(emptySky(server, land.biome()))
                 .mirrorOverworldGameState();
         RuntimeLevelHandle handle = Fantasy.get(server).getOrOpenPersistentLevel(key.identifier(), config);
         OPEN.put(run, handle);
 
         ServerLevel level = handle.asLevel();
         WorldBorder border = level.getWorldBorder();
-        border.setCenter(BORDER_X, BORDER_Z);
-        border.setSize(BORDER_SIZE);
-        ServerMod.LOGGER.info("설산 판 {} 열림", run);
+        border.setCenter(land.borderX(), land.borderZ());
+        border.setSize(land.borderSize());
+        ServerMod.LOGGER.info("원정 판 {} 열림 — 땅 {}", run, land.template());
         return level;
     }
 
@@ -187,10 +196,10 @@ public final class Expedition {
         return next;
     }
 
-    private static FlatLevelSource emptySky(MinecraftServer server) {
-        Holder<Biome> snowy = server.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.SNOWY_SLOPES);
-        FlatLevelGeneratorSettings settings = new FlatLevelGeneratorSettings(Optional.empty(), snowy, List.of())
-                .withBiomeAndLayers(List.of(new FlatLayerInfo(1, Blocks.AIR)), Optional.empty(), snowy);
+    private static FlatLevelSource emptySky(MinecraftServer server, ResourceKey<Biome> biome) {
+        Holder<Biome> outside = server.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(biome);
+        FlatLevelGeneratorSettings settings = new FlatLevelGeneratorSettings(Optional.empty(), outside, List.of())
+                .withBiomeAndLayers(List.of(new FlatLayerInfo(1, Blocks.AIR)), Optional.empty(), outside);
         return new FlatLevelSource(settings);
     }
 
