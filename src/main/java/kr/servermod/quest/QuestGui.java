@@ -35,6 +35,10 @@ public final class QuestGui {
     }
 
     public static void open(ServerPlayer player, QuestManager quests) {
+        if (kr.servermod.story.StoryMode.active(player)) {
+            kr.servermod.story.StoryMode.deny(player);
+            return;
+        }
         ChestGui.open(player, new Main(quests));
     }
 

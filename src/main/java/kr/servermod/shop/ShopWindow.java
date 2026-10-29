@@ -110,6 +110,10 @@ public final class ShopWindow {
     }
 
     private static boolean open(ServerPlayer player, boolean atShop, boolean fishing) {
+        if (kr.servermod.story.StoryMode.active(player)) {
+            kr.servermod.story.StoryMode.deny(player);
+            return false;
+        }
 
         if (shop == null || !ServerPlayNetworking.canSend(player, ShopWindowPayload.TYPE)) {
             return false;

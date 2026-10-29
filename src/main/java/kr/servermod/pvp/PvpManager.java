@@ -482,10 +482,10 @@ public final class PvpManager {
         if (from == to) {
             return ChallengeResult.SELF;
         }
-        if (duelOf(from.getUUID()) != null || ffa.inMatch(from.getUUID())) {
+        if (duelOf(from.getUUID()) != null || ffa.inMatch(from.getUUID()) || kr.servermod.story.StoryMode.active(from)) {
             return ChallengeResult.BUSY;
         }
-        if (duelOf(to.getUUID()) != null || ffa.inMatch(to.getUUID())) {
+        if (duelOf(to.getUUID()) != null || ffa.inMatch(to.getUUID()) || kr.servermod.story.StoryMode.active(to)) {
             return ChallengeResult.THEY_BUSY;
         }
 

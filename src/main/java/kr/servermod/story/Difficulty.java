@@ -1,0 +1,31 @@
+package kr.servermod.story;
+
+/**
+ * 원정 난이도(10-29 사용자: 쉬움 · 보통 · 어려움 · 하드코어 — 하드코어는 "바닐라 최대 인챈트로도 힘들게", 죽으면 그 장 처음부터).
+ * 설산 몹은 판 사람들이 같이 보는 몹이라 몹이 아니라 <b>그 사람이 받는 피해 ×{@link #taken}, 주는 피해 ÷{@link #dealt}</b> 로 건다
+ * (같은 몹이 난이도마다 다른 세기가 된다). 값은 시작값 — 시험하며 맞춘다.
+ */
+public enum Difficulty {
+
+    EASY("쉬움", 0.5f, 1f, "몹이 약해요"),
+    NORMAL("보통", 1f, 1f, "기본 세기예요"),
+    HARD("어려움", 1.5f, 1.5f, "몹이 세고 단단해요"),
+    HARDCORE("하드코어", 3f, 4f, "최대 인챈트로도 힘들어요 · 죽으면 그 장 처음부터");
+
+    public final String label;
+    public final float taken;
+    public final float dealt;
+    public final String description;
+
+    Difficulty(String label, float taken, float dealt, String description) {
+        this.label = label;
+        this.taken = taken;
+        this.dealt = dealt;
+        this.description = description;
+    }
+
+    public static Difficulty of(int ordinal) {
+        Difficulty[] all = values();
+        return ordinal >= 0 && ordinal < all.length ? all[ordinal] : NORMAL;
+    }
+}

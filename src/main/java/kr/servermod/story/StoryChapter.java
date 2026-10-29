@@ -22,19 +22,33 @@ import java.util.Map;
  */
 public record StoryChapter(int number, String title, LocalDate opens, String startNpc, Map<String, Npc> npcs,
                            Map<String, Place> places, List<Prop> props, List<Step> steps, List<Line> endDialog,
-                           Reward endReward) {
+                           Reward endReward, Warp camp) {
+
+    /** 장 파일에 camp 가 없을 때 — 설산 캠프(사용자가 고른 자리 바로 아래 기슭 남쪽, 10-28). */
+    static final Warp DEFAULT_CAMP = new Warp(Expedition.KEY, -1690.5, 93, 1978.5, 180F);
 
     /** 대사 한 줄. 화자가 비면 해설. */
     public record Line(String speaker, String text) {
     }
 
-    /** 데려다줄 자리 — 단계가 시작될 때(단계의 warp) 또는 주민에게 말을 걸 때(주민의 warp, 할 이야기가 없을 때) 보낸다. */
+    /** 데려다줄 자리 — 단계가 시작될 때(단계의 warp), 장에 들어올 때 · 쓰러졌을 때(장의 camp). "expedition" 이면 그 사람의 판 월드. */
     public record Warp(ResourceKey<Level> world, double x, double y, double z, float yaw) {
     }
 
-    /** warp 가 있으면 할 이야기가 없을 때 말을 걸면 그리로 보내 준다(설산 캠프지기 → 마을 등). */
+    /**
+     * role — "gate": 마을 원정대장(우클릭 = 원정대장 창 — 싱글/멀티 · 난이도 · 시작), "exit": 설산 원정대장(이야기 목표가 아니면
+     * 우클릭 = 본 월드로 돌아가기 확인). 없으면 이야기 주민.
+     */
     public record Npc(String id, String name, String profession, ResourceKey<Level> world, double x, double y, double z, float yaw,
-                      Warp warp) {
+                      String role) {
+
+        public boolean gate() {
+            return "gate".equals(role);
+        }
+
+        public boolean exit() {
+            return "exit".equals(role);
+        }
 
         public BlockPos blockPos() {
             return BlockPos.containing(x, y, z);
@@ -44,7 +58,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     public record Place(String id, String name, ResourceKey<Level> world, double x, double y, double z, double radius) {
 
         public boolean contains(ResourceKey<Level> level, Vec3 pos) {
-            return level == world && pos.distanceToSqr(x, y, z) <= radius * radius;
+            return Expedition.matches(world, level) && pos.distanceToSqr(x, y, z) <= radius * radius;
         }
     }
 
@@ -88,7 +102,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             double[] at = xyz(o.getAsJsonArray("pos"));
             npcs.put(o.get("id").getAsString(), new Npc(o.get("id").getAsString(), o.get("name").getAsString(),
                     str(o, "profession", "minecraft:cartographer"), world(str(o, "world", "overworld")), at[0], at[1], at[2],
-                    o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, warp(o.getAsJsonObject("warp"))));
+                    o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, str(o, "role", null)));
         }
 
         Map<String, Place> places = new LinkedHashMap<>();
@@ -114,7 +128,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
 
         return new StoryChapter(json.get("chapter").getAsInt(), json.get("title").getAsString(),
                 LocalDate.parse(json.get("opens").getAsString()), json.get("start_npc").getAsString(), npcs, places, props, steps,
-                lines(json, "end_dialog"), reward(json.getAsJsonObject("end_reward")));
+                lines(json, "end_dialog"), reward(json.getAsJsonObject("end_reward")),
+                json.has("camp") ? warp(json.getAsJsonObject("camp")) : DEFAULT_CAMP);
     }
 
     private static Objective objective(JsonObject o) {
@@ -128,7 +143,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             return null;
         }
         double[] at = xyz(o.getAsJsonArray("pos"));
-        return new Warp(world(str(o, "world", "overworld")), at[0], at[1], at[2], o.has("yaw") ? o.get("yaw").getAsFloat() : 0F);
+        return new Warp(world(str(o, "world", "expedition")), at[0], at[1], at[2], o.has("yaw") ? o.get("yaw").getAsFloat() : 0F);
     }
 
     private static Reward reward(JsonObject o) {

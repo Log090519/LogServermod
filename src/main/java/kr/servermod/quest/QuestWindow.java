@@ -47,6 +47,10 @@ public final class QuestWindow {
     /** 퀘스트 주민 — 새 창을 연다. 못 열면 false(부르는 쪽이 상자 창으로). */
     public static boolean open(ServerPlayer player) {
 
+        if (kr.servermod.story.StoryMode.active(player)) {
+            kr.servermod.story.StoryMode.deny(player);
+            return false;
+        }
         if (quests == null || !ServerPlayNetworking.canSend(player, QuestWindowPayload.TYPE)) {
             return false;
         }

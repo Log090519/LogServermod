@@ -855,6 +855,16 @@ final class DevPreview {
             storyChats = chats;
             storyPending = 14;
             storyQuiet = 0;
+            // 원정대장 창(10-29) — 서버가 보낸 "[시험] …" 한 줄로 창 안 장면을 바꿔 찍는다
+            String last = ((kr.servermod.mixin.ChatComponentAccessor) minecraft.gui.hud.getChat()).servermod$allMessages()
+                    .getFirst().content().getString();
+            if (minecraft.gui.screen() instanceof StoryScreen story) {
+                if (last.contains("확인 장면")) {
+                    story.previewConfirm(last.contains("하드코어") ? 3 : 1);
+                } else if (last.contains("멀티 장면")) {
+                    story.previewMulti();
+                }
+            }
         } else {
             storyQuiet++;
         }

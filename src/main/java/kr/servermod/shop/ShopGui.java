@@ -28,6 +28,10 @@ public final class ShopGui implements GuiPage {
 
     /** 상점을 처음 열 때 (명령어나 NPC에서 호출) */
     public static void open(ServerPlayer player, ShopManager shop) {
+        if (kr.servermod.story.StoryMode.active(player)) {
+            kr.servermod.story.StoryMode.deny(player);
+            return;
+        }
         ChestGui.open(player, new ShopGui(shop));
     }
 

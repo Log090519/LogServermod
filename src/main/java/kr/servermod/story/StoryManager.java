@@ -38,6 +38,7 @@ import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
@@ -70,8 +71,10 @@ import java.util.UUID;
  *   <li>단계: 대사가 나오고 → 목표(talk · go · deliver · kill · inspect)를 하면 → 단계 보상 → 다음 단계 대사. 마지막 뒤엔 끝 대사 · 끝 보상</li>
  *   <li>주민: 열린 장의 주민을 그 자리에 세워 둔다(표식 {@code log_servermod_story_<id>}, 안 움직이고 안 다침). 우클릭 = 말 걸기</li>
  *   <li>잡기는 잡은 사람과 16칸 안에 있던 사람 모두 인정</li>
- *   <li>데려가기(10-28): 단계의 warp = 대사 뒤 그 자리로(설산 월드 {@link Expedition} 등). 그 뒤 다른 월드에 와 있으면 이야기 주민이
- *       다시 데려다준다. 주민의 warp = 할 이야기가 없을 때 말을 걸면 그리로(캠프지기 → 마을)</li>
+ *   <li>스토리 모드(10-29, {@link StoryMode}): 마을 원정대장(role gate) = 원정대장 창({@link StoryWindow}) — 싱글/멀티 · 난이도를 골라
+ *       자기 판의 설산({@link Expedition})으로. 장 시작은 여기서만. 설산 원정대장(role exit) = 본 월드로 돌아가기. 장을 끝내면 본 월드로</li>
+ *   <li>데려가기: 단계의 warp = 대사 뒤 그 자리로, 장의 camp = 들어올 때 · 쓰러졌을 때. 월드 "expedition" = 그 사람의 판 월드</li>
+ *   <li>멀티 판은 진행이 하나 — 누가 목표를 해도 같은 단계의 판 사람 모두 다음 단계</li>
  * </ul>
  */
 public final class StoryManager {
@@ -96,6 +99,9 @@ public final class StoryManager {
     private final Set<Integer> forcedOpen = new HashSet<>();
     private final Map<UUID, Map<Integer, Progress>> progress = new HashMap<>();
 
+    private final StoryMode mode;
+    private final StoryRooms rooms = new StoryRooms(this);
+
     private MinecraftServer server;
     private int ticks;
 
@@ -103,6 +109,19 @@ public final class StoryManager {
         this.database = database;
         this.coins = coins;
         this.styles = styles;
+        this.mode = new StoryMode(database, this);
+    }
+
+    public StoryMode mode() {
+        return mode;
+    }
+
+    public StoryRooms rooms() {
+        return rooms;
+    }
+
+    MinecraftServer server() {
+        return server;
     }
 
     // =========================
@@ -121,7 +140,9 @@ public final class StoryManager {
         current = this;
         createTable();
         reload();
-        Expedition.setUp(server);
+        rooms.clear();
+        mode.onServerStarted(server);
+        StoryWindow.init(this);
     }
 
     /** 장 파일을 다시 읽는다. 몇 장을 읽었는지. */
@@ -208,18 +229,23 @@ public final class StoryManager {
         return progressOf(uuid, chapter).done;
     }
 
-    /** 주민에게 말 걸기(우클릭). */
+    /** 스토리 모드인 사람은 그 판의 장(끝냈으면 null), 아니면 지금 할 장. */
+    public StoryChapter chapterFor(ServerPlayer player) {
+        StoryMode.Run run = mode.runOf(player);
+        if (run != null) {
+            return progressOf(player.getUUID(), run.chapter).done ? null : chapters.get(run.chapter);
+        }
+        return active(player.getUUID());
+    }
+
+    /** 이야기 주민에게 말 걸기(우클릭) — 말 걸기 · 납품 목표, 아니면 지금 목표를 다시 알려 준다. */
     public void talk(ServerPlayer player, String npcId) {
 
-        StoryChapter chapter = active(player.getUUID());
+        StoryChapter chapter = chapterFor(player);
         StoryChapter.Npc npc = findNpc(npcId);
         String who = npc == null ? "?" : npc.name();
 
         if (chapter == null) {
-            if (npc != null && npc.warp() != null) {
-                warp(player, npc.warp());
-                return;
-            }
             StoryChapter next = nextLocked(player.getUUID());
             say(player, who, next == null ? "지금은 들려줄 이야기가 없네. 다음 원정을 기다려 주게."
                     : "다음 이야기는 " + next.opens().getMonthValue() + "월 " + next.opens().getDayOfMonth() + "일에 열려.");
@@ -229,16 +255,7 @@ public final class StoryManager {
         Progress p = progressOf(player.getUUID(), chapter.number());
 
         if (p.step < 0) {
-            if (!chapter.startNpc().equals(npcId)) {
-                say(player, who, "원정대장에게 먼저 가 보게.");
-                return;
-            }
-            p.step = 0;
-            p.count = 0;
-            save(player.getUUID(), chapter.number(), p);
-            player.sendSystemMessage(Component.literal("━━ " + chapter.number() + "장 · " + chapter.title() + " ━━")
-                    .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
-            showStep(player, chapter, p);
+            say(player, who, "마을의 원정대장에게 먼저 가 보게.");
             return;
         }
 
@@ -260,20 +277,63 @@ public final class StoryManager {
             return;
         }
 
-        // 이야기가 다른 월드에서 이어지는데 돌아와 있으면(귀환 주문서 등) 다시 데려다준다
-        StoryChapter.Warp there = warpOf(chapter, p.step);
-        if (there != null && player.level().dimension() != there.world()) {
-            say(player, who, "다시 데려다주지.");
-            warp(player, there);
-            return;
-        }
-        if (there == null && npc != null && npc.warp() != null) {
-            warp(player, npc.warp());
-            return;
-        }
-
         // 다른 걸 할 차례 — 지금 목표를 다시 알려 준다
         objective(player, chapter, p);
+    }
+
+    /** 지금 목표가 이 주민(말 걸기 · 납품)인지 — 설산 원정대장이 "돌아가기" 대신 이야기를 할 때. */
+    boolean aimsAt(ServerPlayer player, String npcId) {
+        StoryChapter chapter = chapterFor(player);
+        if (chapter == null) {
+            return false;
+        }
+        Progress p = progressOf(player.getUUID(), chapter.number());
+        if (p.step < 0 || p.done) {
+            return false;
+        }
+        StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
+        return (goal.type().equals("talk") || goal.type().equals("deliver")) && npcId.equals(goal.npc());
+    }
+
+    // =========================
+    // 스토리 모드 — 판에 들어옴 · 쓰러짐 · 처음부터
+    // =========================
+
+    /** 판에 들어옴 — 지금 단계 자리(처음이면 장의 캠프)로 보내고, 처음이면 장을 시작한다. */
+    void arrive(ServerPlayer player, StoryChapter chapter, ServerLevel level) {
+
+        Progress p = progressOf(player.getUUID(), chapter.number());
+        StoryChapter.Warp at = p.step >= 0 && !p.done ? warpOf(chapter, p.step) : null;
+        teleport(player, level, at == null ? chapter.camp() : at);
+
+        if (p.step < 0) {
+            p.step = 0;
+            p.count = 0;
+            save(player.getUUID(), chapter.number(), p);
+            player.sendSystemMessage(Component.literal("━━ " + chapter.number() + "장 · " + chapter.title() + " ━━")
+                    .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            showStep(player, chapter, p);
+        } else {
+            player.sendSystemMessage(Component.literal("━━ " + chapter.number() + "장 · " + chapter.title() + " (이어서) ━━")
+                    .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            objective(player, chapter, p);
+        }
+    }
+
+    /** 쓰러짐(하드코어 아님) — 그 장의 캠프에서 다시. */
+    void toCamp(ServerPlayer player, StoryChapter chapter, ServerLevel level) {
+        teleport(player, level, chapter.camp());
+    }
+
+    /** 그 장 진행을 처음으로(아직 안 끝낸 장만) — 하드코어 쓰러짐 · 멀티 판 시작. */
+    void restart(UUID uuid, int chapter) {
+        Progress p = progressOf(uuid, chapter);
+        if (p.done) {
+            return;
+        }
+        p.step = -1;
+        p.count = 0;
+        save(uuid, chapter, p);
     }
 
     /** 이 단계까지 중 가장 마지막 단계 warp — 지금 이야기가 벌어지는 자리. 없으면 null. */
@@ -286,18 +346,42 @@ public final class StoryManager {
         return null;
     }
 
+    /** warp 의 월드 — "expedition" 이면 그 사람의 판 월드. */
+    private ServerLevel levelFor(ServerPlayer player, ResourceKey<Level> world) {
+        if (world == Expedition.KEY) {
+            StoryMode.Run run = mode.runOf(player);
+            return run == null ? null : run.level();
+        }
+        return server.getLevel(world);
+    }
+
     private void warp(ServerPlayer player, StoryChapter.Warp warp) {
-        ServerLevel level = server.getLevel(warp.world());
+        ServerLevel level = levelFor(player, warp.world());
         if (level == null) {
-            ServerMod.LOGGER.warn("원정 이야기: 없는 월드 {}", warp.world().identifier());
+            ServerMod.LOGGER.warn("원정 이야기: {} 님이 갈 월드 {} 가 없음", player.getName().getString(), warp.world().identifier());
             return;
         }
+        teleport(player, level, warp);
+    }
+
+    private static void teleport(ServerPlayer player, ServerLevel level, StoryChapter.Warp warp) {
         player.teleport(new TeleportTransition(level, new Vec3(warp.x(), warp.y(), warp.z()), Vec3.ZERO, warp.yaw(), 0F,
                 TeleportTransition.DO_NOTHING));
         level.playSound(null, warp.x(), warp.y(), warp.z(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.6f, 1.2f);
     }
 
+    /** 목표를 함 — 멀티 판이면 같은 단계에 있는 판 사람 모두 같이 다음 단계로. */
     private void complete(ServerPlayer player, StoryChapter chapter, Progress p) {
+        int step = p.step;
+        for (ServerPlayer member : mode.party(player)) {
+            Progress mine = member == player ? p : progressOf(member.getUUID(), chapter.number());
+            if (!mine.done && mine.step == step) {
+                advance(member, chapter, mine);
+            }
+        }
+    }
+
+    private void advance(ServerPlayer player, StoryChapter chapter, Progress p) {
 
         give(player, chapter.steps().get(p.step).reward());
         p.step++;
@@ -312,6 +396,9 @@ public final class StoryManager {
             give(player, chapter.endReward());
             player.sendSystemMessage(Component.literal("━━ " + chapter.number() + "장 끝 ━━").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7f, 1.0f);
+            if (StoryMode.active(player)) {
+                mode.finishLater(player);
+            }
             return;
         }
 
@@ -343,22 +430,29 @@ public final class StoryManager {
 
     public void tick() {
 
-        if (server == null || ++ticks % 10 != 0) {
+        if (server == null) {
             return;
+        }
+        mode.tick();
+        if (++ticks % 10 != 0) {
+            return;
+        }
+        if (ticks % 20 == 0) {
+            rooms.tick(server);
         }
 
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             checkGo(player);
         }
 
-        if (ticks % 100 == 0) {
+        if (ticks % 40 == 0) {
             keepNpcsAndProps();
         }
     }
 
     /** 가기 목표 — 그 장소 안에 들어왔는지(시험이 바로 부른다). */
     public void checkGo(ServerPlayer player) {
-        StoryChapter chapter = active(player.getUUID());
+        StoryChapter chapter = chapterFor(player);
         if (chapter == null) {
             return;
         }
@@ -385,7 +479,7 @@ public final class StoryManager {
         String type = BuiltInRegistries.ENTITY_TYPE.getKey(dead.getType()).toString();
 
         for (ServerPlayer player : credited) {
-            StoryChapter chapter = active(player.getUUID());
+            StoryChapter chapter = chapterFor(player);
             if (chapter == null) {
                 continue;
             }
@@ -413,7 +507,7 @@ public final class StoryManager {
 
     /** 조사하기 목표 — 그 자리의 블록을 우클릭. 맞으면 true(다른 일은 막는다). */
     public boolean inspect(ServerPlayer player, BlockPos pos) {
-        StoryChapter chapter = active(player.getUUID());
+        StoryChapter chapter = chapterFor(player);
         if (chapter == null) {
             return false;
         }
@@ -422,7 +516,7 @@ public final class StoryManager {
             return false;
         }
         StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
-        if (goal.type().equals("inspect") && pos.equals(goal.pos()) && player.level().dimension() == goal.world()) {
+        if (goal.type().equals("inspect") && pos.equals(goal.pos()) && Expedition.matches(goal.world(), player.level().dimension())) {
             complete(player, chapter, p);
             return true;
         }
@@ -444,7 +538,14 @@ public final class StoryManager {
                 return InteractionResult.PASS;
             }
             if (hand == InteractionHand.MAIN_HAND) {
-                talk(serverPlayer, id);
+                StoryChapter.Npc npc = findNpc(id);
+                if (npc != null && npc.gate()) {
+                    StoryWindow.open(serverPlayer, this);
+                } else if (npc != null && npc.exit() && StoryMode.active(serverPlayer) && !aimsAt(serverPlayer, id)) {
+                    StoryWindow.openExit(serverPlayer);
+                } else {
+                    talk(serverPlayer, id);
+                }
             }
             return InteractionResult.SUCCESS;
         });
@@ -457,6 +558,7 @@ public final class StoryManager {
         });
 
         ServerLivingEntityEvents.AFTER_DEATH.register(this::onKill);
+        mode.register();
     }
 
     private static String npcIdOf(Villager villager) {
@@ -468,7 +570,18 @@ public final class StoryManager {
         return null;
     }
 
-    /** 열린 장의 주민을 그 자리에 세우고(없으면) 소품 블록을 맞춘다. 닫힌 장 · 없는 주민은 치운다. 청크가 열린 곳만. */
+    /** 장 파일의 월드가 가리키는 진짜 월드들 — "expedition" 이면 열린 판 월드 모두. */
+    private List<ServerLevel> levelsOf(ResourceKey<Level> world) {
+        List<ServerLevel> out = new ArrayList<>();
+        for (ServerLevel level : server.getAllLevels()) {
+            if (Expedition.matches(world, level.dimension())) {
+                out.add(level);
+            }
+        }
+        return out;
+    }
+
+    /** 열린 장의 주민을 그 자리에 세우고(없으면) 소품 블록을 맞춘다. 닫힌 장 · 없는 주민은 치운다. 청크가 열린 곳만. 설산은 판 월드마다. */
     public void keepNpcsAndProps() {
 
         Map<String, StoryChapter.Npc> wanted = new LinkedHashMap<>();
@@ -478,10 +591,11 @@ public final class StoryManager {
             }
             wanted.putAll(chapter.npcs());
             for (StoryChapter.Prop prop : chapter.props()) {
-                ServerLevel level = server.getLevel(prop.world());
                 Block block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(full(prop.block())));
-                if (level != null && level.isLoaded(prop.pos()) && !level.getBlockState(prop.pos()).is(block)) {
-                    level.setBlockAndUpdate(prop.pos(), block.defaultBlockState());
+                for (ServerLevel level : levelsOf(prop.world())) {
+                    if (level.isLoaded(prop.pos()) && !level.getBlockState(prop.pos()).is(block)) {
+                        level.setBlockAndUpdate(prop.pos(), block.defaultBlockState());
+                    }
                 }
             }
         }
@@ -489,27 +603,28 @@ public final class StoryManager {
         for (ServerLevel level : server.getAllLevels()) {
             for (Villager villager : level.getEntities(EntityTypeTest.forClass(Villager.class), v -> npcIdOf(v) != null)) {
                 StoryChapter.Npc npc = wanted.get(npcIdOf(villager));
-                if (npc == null || npc.world() != level.dimension()) {
+                if (npc == null || !Expedition.matches(npc.world(), level.dimension())) {
                     villager.discard();
                 }
             }
         }
 
         for (StoryChapter.Npc npc : wanted.values()) {
-            ServerLevel level = server.getLevel(npc.world());
-            if (level == null || !level.isLoaded(npc.blockPos())) {
-                continue;
-            }
-            List<Villager> found = new ArrayList<>(level.getEntities(EntityTypeTest.forClass(Villager.class),
-                    v -> v.entityTags().contains(TAG_PREFIX + npc.id())));
-            for (int i = 1; i < found.size(); i++) {
-                found.get(i).discard();
-            }
-            if (found.isEmpty()) {
-                spawn(level, npc);
-            } else if (found.getFirst().distanceToSqr(npc.x(), npc.y(), npc.z()) > 1) {
-                found.getFirst().snapTo(npc.x(), npc.y(), npc.z(), npc.yaw(), 0F);
-                found.getFirst().setYHeadRot(npc.yaw());
+            for (ServerLevel level : levelsOf(npc.world())) {
+                if (!level.isLoaded(npc.blockPos())) {
+                    continue;
+                }
+                List<Villager> found = new ArrayList<>(level.getEntities(EntityTypeTest.forClass(Villager.class),
+                        v -> v.entityTags().contains(TAG_PREFIX + npc.id())));
+                for (int i = 1; i < found.size(); i++) {
+                    found.get(i).discard();
+                }
+                if (found.isEmpty()) {
+                    spawn(level, npc);
+                } else if (found.getFirst().distanceToSqr(npc.x(), npc.y(), npc.z()) > 1) {
+                    found.getFirst().snapTo(npc.x(), npc.y(), npc.z(), npc.yaw(), 0F);
+                    found.getFirst().setYHeadRot(npc.yaw());
+                }
             }
         }
     }
@@ -542,6 +657,19 @@ public final class StoryManager {
             }
         }
         return found;
+    }
+
+    /** 다음에 열릴 장(앞 장을 다 끝냈는데 아직 안 열린 것). 없으면 null. */
+    public StoryChapter nextLockedFor(UUID uuid) {
+        return nextLocked(uuid);
+    }
+
+    /** 나감 — 방에서 빼고 창을 잊는다(스토리 모드는 {@link StoryMode} 가 따로). */
+    public void leave(ServerPlayer player) {
+        rooms.leave(player.getUUID());
+        StoryWindow.forget(player);
+        forget(player.getUUID());
+        StoryWindow.refreshAll();
     }
 
     private StoryChapter nextLocked(UUID uuid) {
@@ -634,7 +762,7 @@ public final class StoryManager {
         dispatcher.register(Commands.literal("원정")
                 .executes(ctx -> {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();
-                    StoryChapter chapter = active(player.getUUID());
+                    StoryChapter chapter = chapterFor(player);
                     if (chapter == null) {
                         StoryChapter next = nextLocked(player.getUUID());
                         player.sendSystemMessage(Component.literal(next == null ? "지금 할 수 있는 원정 이야기가 없어요."
@@ -647,7 +775,7 @@ public final class StoryManager {
                             .withStyle(ChatFormatting.AQUA));
                     if (p.step < 0) {
                         StoryChapter.Npc start = chapter.npcs().get(chapter.startNpc());
-                        player.sendSystemMessage(Component.literal("▶ " + (start == null ? "?" : start.name()) + "에게 말을 걸어 시작하세요.")
+                        player.sendSystemMessage(Component.literal("▶ 마을의 " + (start == null ? "원정대장" : start.name()) + "에게 가서 시작하세요.")
                                 .withStyle(ChatFormatting.AQUA));
                     } else {
                         objective(player, chapter, p);

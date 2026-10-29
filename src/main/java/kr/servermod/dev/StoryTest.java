@@ -3,14 +3,17 @@ package kr.servermod.dev;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.dev.SelfTest.Bot;
 import kr.servermod.dev.SelfTest.Report;
+import kr.servermod.story.Difficulty;
 import kr.servermod.story.Expedition;
 import kr.servermod.story.StoryChapter;
 import kr.servermod.story.StoryManager;
+import kr.servermod.story.StoryMode;
+import kr.servermod.story.StoryWindow;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -18,21 +21,27 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
+import java.nio.file.Files;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * 원정 이야기(10-27) — 시험용 1장을 가짜 플레이어로 처음부터 끝까지: 원정대장 우클릭으로 시작 → 능선 가기 → 깃발 조사(블록 우클릭) →
- * 좀비 2마리(돼지는 안 셈) → 원정대장에게 말 걸면 설산 월드 캠프로(10-28) → 설산 기슭 가기 → 캠프지기에게 눈덩이 3개 납품(2개로는 안 됨) →
- * 끝 대사 · 잎 · 망원경, 다시 말 걸면 마을로 · 보상 또 없음.
- * (16칸 안 같이 싸운 사람 인정은 가짜 플레이어가 월드에 안 올라가 시험 못 함 — 진짜 접속에서 본다.)
+ * 원정 이야기 · 스토리 모드(10-29) — 가짜 플레이어로:
+ * <ol>
+ *   <li>싱글 보통: 원정대장 창 「시작」 → 자기 판의 설산(복사한 땅 · 경계 640) · 모험 모드 · 1장 시작 → 기슭 가기 → 깃발 조사 →
+ *       좀비 2(돼지 안 셈) → 썩은 살점 납품 → 끝 · 잎 · 망원경 → 본 월드 자리 · 원래 모드 · 판 닫힘(폴더도 지워짐)</li>
+ *   <li>중간에 돌아가기(설산 원정대장) → 진행 남음 → 다시 들어오면 새 판 · 이어서</li>
+ *   <li>하드코어: 받는 피해 ×3 · 주는 피해 ÷4, 쓰러짐 → 막고 본 월드로 · 그 장 처음으로</li>
+ *   <li>멀티 방: 만들기 · 참가 · 시작 · 둘 다 확인 → 한 판 · 같은 월드, 한 명이 목표 → 둘 다 다음 단계</li>
+ * </ol>
+ * 가짜 플레이어는 다른 월드로 정말 가지 않는다(보낸 곳만 남김) — 판 월드 쪽은 같은 UUID 의 가짜 플레이어를 그 월드에 만들어 이어 본다.
  */
 final class StoryTest {
 
@@ -42,197 +51,252 @@ final class StoryTest {
     static int run(CommandSourceStack source, StoryManager story, CoinManager coins) {
 
         Report report = new Report(source);
-        ServerLevel level = source.getServer().overworld();
+        MinecraftServer server = source.getServer();
+        ServerLevel level = server.overworld();
+        StoryMode mode = story.mode();
         StoryChapter chapter = story.chapter(1);
 
-        report.check("1장 읽음(단계 6 · 주민 원정대장 · 설산 캠프지기)", chapter != null && chapter.steps().size() == 6
-                && chapter.npcs().containsKey("captain") && chapter.npcs().containsKey("camp_keeper"));
-        if (chapter == null) {
+        report.check("1장 읽음(단계 4 · 마을 원정대장 gate · 설산 원정대장 exit · 캠프)", chapter != null && chapter.steps().size() == 4
+                && chapter.npcs().get("captain").gate() && chapter.npcs().get("snow_captain").exit()
+                && chapter.camp().world() == Expedition.KEY);
+        report.check("설산 원본 땅이 있음", Expedition.hasTemplate(server));
+        if (chapter == null || !Expedition.hasTemplate(server)) {
             return report.finish("원정 이야기");
         }
-
         story.forceOpen(1);
-        StoryChapter.Npc npc = chapter.npcs().get("captain");
-        BlockPos flag = chapter.props().getFirst().pos();
-        level.getChunkAt(npc.blockPos());
-        level.getChunkAt(flag);
-        story.keepNpcsAndProps();
+        mode.standIn(null);
 
-        List<Villager> captains = new java.util.ArrayList<>(level.getEntities(EntityTypeTest.forClass(Villager.class),
-                v -> v.entityTags().contains("log_servermod_story_captain")));
-        report.check("원정대장이 캠프 자리에 하나(안 움직임 · 안 다침)", captains.size() == 1 && captains.getFirst().isNoAi()
-                && captains.getFirst().isInvulnerable() && captains.getFirst().distanceToSqr(npc.x(), npc.y(), npc.z()) < 1);
-        report.check("깃발 소품이 놓임", net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(flag).getBlock()).getPath().equals("red_banner"));
-        if (captains.isEmpty()) {
-            return report.finish("원정 이야기");
-        }
-
+        // ---- 1. 싱글 보통 — 창 「시작」
         UUID id = UUID.randomUUID();
         Bot bot = new Bot(level, id, "StoryBot");
         coins.createPlayer(id, "StoryBot");
         long before = coins.getCoins(id);
         story.reset(id);
-        bot.snapTo(npc.x() - 2, npc.y(), npc.z(), -90, 0);
+        bot.setGameMode(GameType.SURVIVAL);
+        bot.snapTo(-60.5, 70, 150.5, 0, 0);
 
-        InteractionResult talked = UseEntityCallback.EVENT.invoker().interact(bot, level, InteractionHand.MAIN_HAND, captains.getFirst(), null);
-        report.check("원정대장 우클릭 → 1장 시작(1단계)", talked.consumesAction() && story.step(id, 1) == 0);
-
-        story.checkGo(bot);
-        report.check("능선 밖에서는 안 넘어감", story.step(id, 1) == 0);
-        StoryChapter.Place ridge = chapter.places().get("north_ridge");
-        bot.snapTo(ridge.x(), ridge.y(), ridge.z(), 0, 0);
-        story.checkGo(bot);
-        report.check("북쪽 능선에 가면 2단계 · 잎 +500", story.step(id, 1) == 1 && coins.getCoins(id) == before + 500);
-
-        report.check("다른 블록 우클릭은 상관없음", !story.inspect(bot, flag.east()) && story.step(id, 1) == 1);
-        InteractionResult inspected = UseBlockCallback.EVENT.invoker().interact(bot, level, InteractionHand.MAIN_HAND,
-                new BlockHitResult(Vec3.atCenterOf(flag), Direction.UP, flag, false));
-        report.check("깃발 우클릭(로비 보호 안에서도) → 3단계 · 잎 +500", inspected.consumesAction() && story.step(id, 1) == 2
-                && coins.getCoins(id) == before + 1000);
-
-        bot.snapTo(npc.x() - 2, npc.y(), npc.z() - 6, 0, 0);
-        kill(level, bot, EntityTypes.PIG);
-        report.check("돼지는 안 셈", story.step(id, 1) == 2);
-        kill(level, bot, EntityTypes.ZOMBIE);
-        report.check("좀비 1마리 — 아직 3단계", story.step(id, 1) == 2);
-        kill(level, bot, EntityTypes.ZOMBIE);
-        report.check("좀비 2마리 → 4단계 · 잎 +500", story.step(id, 1) == 3 && coins.getCoins(id) == before + 1500);
-
-        // 4단계 — 원정대장에게 다시 말 걸기 → 5단계 시작하며 설산 월드 캠프로(가짜 플레이어는 다른 월드로 정말 가지 않고 보낸 곳만 남긴다)
-        ServerLevel snow = source.getServer().getLevel(Expedition.KEY);
-        report.check("설산 월드가 있고 경계 640칸(중심 -1660, 1880)", snow != null && snow.getWorldBorder().getSize() == 640
-                && snow.getWorldBorder().getCenterX() == -1660 && snow.getWorldBorder().getCenterZ() == 1880);
-        if (snow == null) {
+        int session = StoryWindow.begin(bot, StoryWindow.GATE);
+        StoryWindow.handle(bot, new StoryWindow.Action(session + 1000, StoryWindow.Action.START, Difficulty.NORMAL.ordinal()));
+        report.check("옛 창 번호로 누르면 무시", !StoryMode.active(bot));
+        int runsBefore = mode.openRuns();
+        StoryWindow.handle(bot, new StoryWindow.Action(session, StoryWindow.Action.START, Difficulty.NORMAL.ordinal()));
+        StoryMode.Run run = mode.runOf(bot);
+        report.check("시작 → 스토리 모드 · 판 하나 · 모험 모드", StoryMode.active(bot) && run != null && mode.openRuns() == runsBefore + 1
+                && bot.gameMode() == GameType.ADVENTURE);
+        if (run == null || run.level() == null) {
             return report.finish("원정 이야기");
         }
-        StoryChapter.Warp camp = chapter.steps().get(4).warp();
-        story.talk(bot, "captain");
-        report.check("원정대장에게 말 걸기 → 5단계 · 설산 캠프로 보냄", story.step(id, 1) == 4 && !bot.teleports.isEmpty()
-                && bot.teleports.getLast().newLevel() == snow && bot.teleports.getLast().position().distanceToSqr(camp.x(), camp.y(), camp.z()) < 0.01);
+        ServerLevel snow = run.level();
+        report.check("판 월드 = 복사한 설산 땅((-1691, 92, 1979) 눈 블록) · 경계 640 · 중심 (-1660, 1880)",
+                snow.getBlockState(new BlockPos(-1691, 92, 1979)).is(Blocks.SNOW_BLOCK) && snow.getWorldBorder().getSize() == 640
+                        && snow.getWorldBorder().getCenterX() == -1660 && snow.getWorldBorder().getCenterZ() == 1880);
+        report.check("캠프로 보냄 · 1장 1단계", !bot.teleports.isEmpty() && bot.teleports.getLast().newLevel() == snow
+                && bot.teleports.getLast().position().distanceToSqr(-1690.5, 93, 1978.5) < 0.01 && story.step(id, 1) == 0);
+        int again = StoryWindow.begin(bot, StoryWindow.GATE);
+        StoryWindow.handle(bot, new StoryWindow.Action(again, StoryWindow.Action.START, Difficulty.HARD.ordinal()));
+        report.check("이미 원정 중이면 또 시작 안 됨(판 그대로)", mode.runOf(bot) == run && mode.openRuns() == runsBefore + 1);
 
-        int sent = bot.teleports.size();
-        story.talk(bot, "captain");
-        report.check("마을에 남아 있으면 원정대장이 다시 데려다줌", bot.teleports.size() == sent + 1 && bot.teleports.getLast().newLevel() == snow);
-
-        // 같은 사람이 설산 월드에 있는 것으로 — 진행은 UUID 로 따로 쌓이니 그 월드의 가짜 플레이어로 이어 본다
         Bot climber = new Bot(snow, id, "StoryBot");
-        StoryChapter.Npc keeperNpc = chapter.npcs().get("camp_keeper");
-        // 사람이 없는 월드라 청크를 붙잡아 두고, 붙잡힌 게 반영되는 다음 틱들에 주민을 세워 따로 본다(진짜로는 플레이어가 가까이 와야 선다)
-        net.minecraft.world.level.ChunkPos keeperChunk = net.minecraft.world.level.ChunkPos.containing(keeperNpc.blockPos());
-        snow.setChunkForced(keeperChunk.x(), keeperChunk.z(), true);
-        SelfTest.later(40, story::keepNpcsAndProps);
-        SelfTest.later(60, () -> {
-            Report later = new Report(source);
-            List<Villager> keepers = new java.util.ArrayList<>(snow.getEntities(EntityTypeTest.forClass(Villager.class),
-                    v -> v.entityTags().contains("log_servermod_story_camp_keeper")));
-            later.check("설산 캠프지기가 설산 월드 캠프에 하나(" + keepers.size() + ")", keepers.size() == 1
-                    && keepers.getFirst().distanceToSqr(keeperNpc.x(), keeperNpc.y(), keeperNpc.z()) < 1
-                    && keepers.getFirst().isNoAi() && keepers.getFirst().isInvulnerable());
-            snow.setChunkForced(keeperChunk.x(), keeperChunk.z(), false);
-            later.finish("원정 이야기 — 설산 캠프지기");
-        });
-
-        climber.snapTo(camp.x(), camp.y(), camp.z(), camp.yaw(), 0);
-        story.talk(climber, "camp_keeper");
-        report.check("설산에서 캠프지기에게 말 걸어도 마을로 안 보냄(이야기 중)", climber.teleports.isEmpty() && story.step(id, 1) == 4);
+        mode.standIn(climber);
         StoryChapter.Place foot = chapter.places().get("snow_foot");
-        bot.snapTo(foot.x(), foot.y(), foot.z(), 0, 0);
-        story.checkGo(bot);
-        report.check("같은 좌표라도 마을 월드면 설산 기슭으로 안 침", story.step(id, 1) == 4);
         climber.snapTo(foot.x(), foot.y(), foot.z(), 0, 0);
         story.checkGo(climber);
-        report.check("설산 기슭에 가면 6단계 · 잎 +500", story.step(id, 1) == 5 && coins.getCoins(id) == before + 2000);
+        report.check("설산 기슭 → 2단계 · 잎 +500", story.step(id, 1) == 1 && coins.getCoins(id) == before + 500);
 
-        climber.getInventory().add(new ItemStack(Items.SNOWBALL, 2));
-        story.talk(climber, "camp_keeper");
-        report.check("눈덩이 2개로는 안 됨(그대로 가짐)", story.step(id, 1) == 5 && climber.getInventory().countItem(Items.SNOWBALL) == 2);
-        climber.getInventory().add(new ItemStack(Items.SNOWBALL, 1));
-        story.talk(climber, "camp_keeper");
-        report.check("눈덩이 3개 납품 → 1장 끝 · 눈덩이 가져감 · 잎 +3,000 · 망원경", story.done(id, 1)
-                && climber.getInventory().countItem(Items.SNOWBALL) == 0 && coins.getCoins(id) == before + 5000
-                && climber.getInventory().countItem(Items.SPYGLASS) == 1);
+        BlockPos flag = new BlockPos(-1687, 94, 1977);
+        InteractionResult inspected = UseBlockCallback.EVENT.invoker().interact(climber, snow, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(flag), Direction.UP, flag, false));
+        report.check("캠프 옆 깃발 우클릭 → 3단계 · 잎 +500", inspected.consumesAction() && story.step(id, 1) == 2
+                && coins.getCoins(id) == before + 1000);
 
-        story.talk(climber, "camp_keeper");
-        report.check("끝난 뒤 캠프지기에게 말 걸면 마을 원정대장 앞으로 · 보상 또 없음", coins.getCoins(id) == before + 5000
-                && climber.getInventory().countItem(Items.SPYGLASS) == 1 && !climber.teleports.isEmpty()
-                && climber.teleports.getLast().newLevel() == level && climber.teleports.getLast().position().distanceToSqr(-66.5, 70, 154.5) < 0.01);
+        kill(snow, climber, EntityTypes.PIG);
+        kill(snow, climber, EntityTypes.ZOMBIE);
+        report.check("돼지는 안 셈 · 좀비 1 — 아직 3단계", story.step(id, 1) == 2);
+        kill(snow, climber, EntityTypes.ZOMBIE);
+        report.check("좀비 2 → 4단계 · 잎 +500", story.step(id, 1) == 3 && coins.getCoins(id) == before + 1500);
 
-        story.forget(id);
-        report.check("나갔다 와도(DB) 끝난 걸로 남음", story.done(id, 1));
+        // ---- 2. 중간에 나가기 · 이어서(4단계에서)
+        mode.exit(climber, StoryMode.Reason.LEFT);
+        report.check("돌아가기 → 스토리 모드 끝 · 판 닫힘 · 원래 모드(서바이벌) · 진행 남음", !StoryMode.active(climber)
+                && mode.openRuns() == runsBefore && climber.gameMode() == GameType.SURVIVAL && story.step(id, 1) == 3);
+        int closedRun = run.id;
+        SelfTest.later(60, () -> {
+            Report later = new Report(source);
+            later.check("닫은 판 폴더가 지워짐", !Files.exists(server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
+                    .resolve("dimensions/log_servermod/exp_" + closedRun)));
+            later.finish("원정 이야기 — 판 폴더");
+        });
 
-        story.reset(id);
+        bot.setGameMode(GameType.SURVIVAL); // 나올 때 돌려놓은 건 판 쪽 가짜 플레이어 — 같은 사람이니 맞춰 둔다
+        StoryMode.Run second = mode.enter(List.of(bot), 1, Difficulty.NORMAL, false);
+        report.check("다시 들어오면 새 판 · 4단계 그대로(캠프로)", second != null && second.id != run.id && story.step(id, 1) == 3
+                && bot.teleports.getLast().newLevel() == second.level());
+        if (second == null) {
+            return report.finish("원정 이야기");
+        }
+        Bot back = new Bot(second.level(), id, "StoryBot");
+        mode.standIn(back);
+        back.getInventory().add(new ItemStack(Items.ROTTEN_FLESH, 1));
+        story.talk(back, "snow_captain");
+        report.check("썩은 살점 납품 → 1장 끝 · 잎 +3,000 · 망원경", story.done(id, 1) && coins.getCoins(id) == before + 4500
+                && back.getInventory().countItem(Items.SPYGLASS) == 1 && back.getInventory().countItem(Items.ROTTEN_FLESH) == 0);
+        mode.exit(back, StoryMode.Reason.DONE);
+        report.check("끝 → 본 월드 시작 자리로 · 원래 모드", !StoryMode.active(back) && back.gameMode() == GameType.SURVIVAL
+                && !back.teleports.isEmpty() && back.teleports.getLast().newLevel() == level
+                && back.teleports.getLast().position().distanceToSqr(-60.5, 70, 150.5) < 0.01);
+        report.check("끝낸 장은 창에서 또 시작 안 됨", story.chapterFor(bot) == null);
+
+        // ---- 3. 하드코어
+        UUID hardId = UUID.randomUUID();
+        Bot hard = new Bot(level, hardId, "StoryHard");
+        story.reset(hardId);
+        hard.setGameMode(GameType.SURVIVAL);
+        StoryMode.Run hardRun = mode.enter(List.of(hard), 1, Difficulty.HARDCORE, false);
+        Bot hardIn = hardRun == null ? null : new Bot(hardRun.level(), hardId, "StoryHard");
+        if (hardIn != null) {
+            mode.standIn(hardIn);
+            Mob zombie = EntityTypes.ZOMBIE.create(hardRun.level(), EntitySpawnReason.COMMAND);
+            float taken = StoryMode.scale(hardIn, hardRun.level().damageSources().mobAttack(zombie), 2F);
+            float dealt = StoryMode.scale(zombie, hardRun.level().damageSources().playerAttack(hardIn), 8F);
+            report.check("하드코어: 받는 피해 ×3(2→6) · 주는 피해 ÷4(8→2)", Math.abs(taken - 6F) < 0.01 && Math.abs(dealt - 2F) < 0.01);
+            StoryChapter.Place place = chapter.places().get("snow_foot");
+            hardIn.snapTo(place.x(), place.y(), place.z(), 0, 0);
+            story.checkGo(hardIn);
+            boolean rescued = !net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.invoker()
+                    .allowDeath(hardIn, hardRun.level().damageSources().mobAttack(zombie), 100F);
+            report.check("하드코어 쓰러짐 → 죽음 막음 · 본 월드로 · 1장 처음으로 · 스토리 모드 끝", rescued && !StoryMode.active(hardIn)
+                    && story.step(hardId, 1) == -1 && hardIn.gameMode() == GameType.SURVIVAL);
+        } else {
+            report.check("하드코어 판 열림", false);
+        }
+
+        // ---- 4. 멀티 방
+        UUID aId = UUID.randomUUID();
+        UUID bId = UUID.randomUUID();
+        Bot a = new Bot(level, aId, "PartyA");
+        Bot b = new Bot(level, bId, "PartyB");
+        story.reset(aId);
+        story.reset(bId);
+        mode.standIn(a);
+        mode.standIn(b);
+        int aSession = StoryWindow.begin(a, StoryWindow.GATE);
+        StoryWindow.handle(a, new StoryWindow.Action(aSession, StoryWindow.Action.CREATE, Difficulty.HARD.ordinal()));
+        var room = story.rooms().roomOf(aId);
+        report.check("방 만들기 — 「PartyA의 1장 파티 - 어려움」", room != null && room.name().equals("PartyA의 1장 파티 - 어려움"));
+        aSession = StoryWindow.begin(a, StoryWindow.GATE);
+        StoryWindow.handle(a, new StoryWindow.Action(aSession, StoryWindow.Action.ROOM_START, 0));
+        report.check("혼자면 방 시작 안 됨", room != null && !room.starting());
+        int bSession = StoryWindow.begin(b, StoryWindow.GATE);
+        StoryWindow.handle(b, new StoryWindow.Action(bSession, StoryWindow.Action.JOIN, room == null ? -1 : roomId(story, aId)));
+        report.check("참가 → 2/4", room != null && room.size() == 2);
+        aSession = StoryWindow.begin(a, StoryWindow.GATE);
+        StoryWindow.handle(a, new StoryWindow.Action(aSession, StoryWindow.Action.ROOM_START, 0));
+        report.check("방장 시작 → 확인 기다림", room != null && room.starting());
+        StoryWindow.handle(a, new StoryWindow.Action(StoryWindow.begin(a, StoryWindow.CONFIRM), StoryWindow.Action.CONFIRM, 1));
+        report.check("한 명만 확인 — 아직 출발 안 함", !StoryMode.active(a));
+        StoryWindow.handle(b, new StoryWindow.Action(StoryWindow.begin(b, StoryWindow.CONFIRM), StoryWindow.Action.CONFIRM, 1));
+        StoryMode.Run party = mode.runOf(a);
+        report.check("둘 다 확인 → 한 판 · 같은 설산 · 멀티 · 어려움", party != null && party == mode.runOf(b) && party.multi
+                && party.difficulty == Difficulty.HARD && story.rooms().roomOf(aId) == null);
+        if (party != null) {
+            Bot aIn = new Bot(party.level(), aId, "PartyA");
+            Bot bIn = new Bot(party.level(), bId, "PartyB");
+            mode.standIn(aIn);
+            mode.standIn(bIn);
+            aIn.snapTo(foot.x(), foot.y(), foot.z(), 0, 0);
+            story.checkGo(aIn);
+            report.check("한 명이 기슭에 가면 둘 다 2단계", story.step(aId, 1) == 1 && story.step(bId, 1) == 1);
+            mode.exit(aIn, StoryMode.Reason.LEFT);
+            report.check("한 명이 나가도 판은 남음", mode.runOf(bIn) == party && party.level() != null);
+            mode.exit(bIn, StoryMode.Reason.LEFT);
+            report.check("마지막 사람이 나가면 판 닫힘", mode.run(party.id) == null);
+        }
+
+        for (UUID each : List.of(id, hardId, aId, bId)) {
+            story.reset(each);
+        }
         coins.setCoins(id, 0);
+        mode.standIn(null);
         return report.finish("원정 이야기");
     }
 
+    private static int roomId(StoryManager story, UUID owner) {
+        for (var room : story.rooms().all()) {
+            if (room.members().containsKey(owner)) {
+                return room.id();
+            }
+        }
+        return -1;
+    }
+
     /**
-     * 진짜 접속 시험(storylive)용 — 접속한 사람을 시험용 1장 처음부터 끝까지 차례로 진행시킨다(장면 사이 4초). 클라이언트는 채팅이 올 때마다 찍는다.
+     * 진짜 접속 시험(storylive)용 — 접속한 사람에게 원정대장 창을 열고(싱글 · 확인 장면 · 하드코어 확인 장면 · 멀티 장면을 찍고)
+     * 서버 쪽에서 「시작」을 눌러 자기 설산으로 → 목표 몇 개 → 설산 원정대장 돌아가기 창 → 돌아가기 → 본 월드 자리 · 서바이벌.
      */
     static int showForPlayers(CommandSourceStack source, StoryManager story) {
 
-        var server = source.getServer();
+        MinecraftServer server = source.getServer();
         story.forceOpen(1);
 
         for (net.minecraft.server.level.ServerPlayer player : server.getPlayerList().getPlayers()) {
             String name = player.getName().getString();
-            Runnable tpCaptain = () -> command(server, "tp " + name + " -66.5 70 154.5 -90 5");
             story.reset(player.getUUID());
+            if (StoryMode.active(player)) {
+                story.mode().exit(player, StoryMode.Reason.LEFT);
+            }
             command(server, "time set noon");
             command(server, "weather clear");
             command(server, "gamemode survival " + name);
-            tpCaptain.run();
-            SelfTest.later(40, story::keepNpcsAndProps);
-            SelfTest.later(80, () -> story.talk(player, "captain"));
-            SelfTest.later(160, () -> {
-                int y = player.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, -62, 108);
-                command(server, "tp " + name + " -61.5 " + y + " 108.5 180 15");
+            command(server, "tp " + name + " -66.5 70 154.5 -90 5");
+            SelfTest.later(60, story::keepNpcsAndProps);
+            SelfTest.later(100, () -> {
+                StoryWindow.open(player, story);
+                note(server, name, "원정대장 창 — 싱글");
             });
-            SelfTest.later(240, () -> {
-                command(server, "tp " + name + " -57.5 70 160.5 -90 20");
-                story.inspect(player, new BlockPos(-55, 70, 160));
+            SelfTest.later(160, () -> note(server, name, "확인 장면"));
+            SelfTest.later(220, () -> note(server, name, "하드코어 확인 장면"));
+            SelfTest.later(280, () -> {
+                player.closeContainer();
+                StoryWindow.open(player, story);
             });
-            SelfTest.later(320, () -> {
-                for (int i = 0; i < 2; i++) {
-                    Mob zombie = EntityTypes.ZOMBIE.create(player.level(), EntitySpawnReason.COMMAND);
-                    zombie.snapTo(player.getX() + 3, player.getY(), player.getZ() + i, 90, 0);
-                    player.level().addFreshEntity(zombie);
-                    zombie.hurtServer(player.level(), player.damageSources().playerAttack(player), 1000F);
+            SelfTest.later(300, () -> note(server, name, "멀티 장면"));
+            SelfTest.later(380, () -> {
+                player.closeContainer();
+                int session = StoryWindow.begin(player, StoryWindow.GATE);
+                StoryWindow.handle(player, new StoryWindow.Action(session, StoryWindow.Action.START, Difficulty.NORMAL.ordinal()));
+            });
+            SelfTest.later(500, () -> note(server, name, "자기만의 설산 캠프"));
+            SelfTest.later(560, () -> {
+                StoryMode.Run run = story.mode().runOf(player);
+                if (run != null) {
+                    command(server, "execute in " + run.level().dimension().identifier() + " run tp " + name + " -1683 119 1939 180 -5");
                 }
             });
-            SelfTest.later(400, () -> {
-                tpCaptain.run();
-                story.talk(player, "captain");
+            SelfTest.later(640, () -> {
+                StoryMode.Run run = story.mode().runOf(player);
+                if (run != null) {
+                    command(server, "execute in " + run.level().dimension().identifier() + " run tp " + name + " -1690.5 93 1978.5 180 10");
+                }
             });
-            // 10-28 설산 월드 — 위(400)에서 원정대장이 캠프로 보냄 → (땅이 그려지길 기다려) 캠프 → 기슭 → 캠프지기 납품 → 마을로
-            SelfTest.later(600, () -> note(server, name, "설산 캠프 도착"));
-            SelfTest.later(680, () -> command(server, "execute in log_servermod:expedition run tp " + name + " -1683 119 1939 180 -5"));
-            SelfTest.later(800, () -> note(server, name, "설산 기슭에서 본 산"));
-            SelfTest.later(880, () -> {
-                command(server, "execute in log_servermod:expedition run tp " + name + " -1690.5 93 1978.5 180 10");
-                player.getInventory().add(new ItemStack(Items.SNOWBALL, 3));
-                story.talk(player, "camp_keeper");
+            SelfTest.later(700, () -> StoryWindow.openExit(player));
+            SelfTest.later(720, () -> note(server, name, "설산 원정대장 — 돌아가기 창"));
+            SelfTest.later(800, () -> {
+                player.closeContainer();
+                int session = StoryWindow.begin(player, StoryWindow.EXIT);
+                StoryWindow.handle(player, new StoryWindow.Action(session, StoryWindow.Action.EXIT, 0));
             });
-            SelfTest.later(960, () -> story.talk(player, "camp_keeper"));
-            SelfTest.later(1040, () -> note(server, name, "캠프지기가 마을로 돌려보냄"));
-            SelfTest.later(1100, () -> server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "원정"));
-            // 사용자가 고른 자리(화면 자리, 공중)와 월드 경계
-            SelfTest.later(1180, () -> {
-                command(server, "gamemode spectator " + name);
-                command(server, "execute in log_servermod:expedition run tp " + name + " -1683 286 1939 180 30");
-            });
-            SelfTest.later(1600, () -> note(server, name, "사용자가 고른 자리 (-1683, 286, 1939)"));
-            SelfTest.later(1680, () -> command(server, "execute in log_servermod:expedition run tp " + name + " -1955 160 1880 90 20"));
-            SelfTest.later(1880, () -> note(server, name, "서쪽 월드 경계(x -1980)"));
+            SelfTest.later(880, () -> note(server, name, "본 월드 원래 자리 · 서바이벌"));
+            SelfTest.later(940, () -> server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "원정"));
         }
         return 1;
     }
 
     /** 미리보기 클라이언트는 채팅이 올 때마다 찍는다 — 장면을 찍을 때 보내는 한 줄. */
-    private static void note(net.minecraft.server.MinecraftServer server, String name, String text) {
+    private static void note(MinecraftServer server, String name, String text) {
         command(server, "tellraw " + name + " {\"text\":\"[시험] " + text + "\",\"color\":\"gray\"}");
     }
 
-    private static void command(net.minecraft.server.MinecraftServer server, String command) {
+    private static void command(MinecraftServer server, String command) {
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command);
     }
 

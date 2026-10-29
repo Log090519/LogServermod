@@ -1,22 +1,50 @@
 package kr.servermod.story;
 
 import kr.servermod.ServerMod;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.level.levelgen.FlatLevelSource;
+import net.minecraft.world.level.levelgen.flat.FlatLayerInfo;
+import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings;
+import net.minecraft.world.level.storage.LevelResource;
+import xyz.nucleoid.fantasy.Fantasy;
+import xyz.nucleoid.fantasy.RuntimeLevelConfig;
+import xyz.nucleoid.fantasy.RuntimeLevelHandle;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
- * 설산 원정 월드(10-28) — 차원 {@code log_servermod:expedition}(데이터팩 {@code dimension/expedition.json}).
- * 땅은 설산 후보 01 월드(시드 2531820822585202914)에서 옮겨 심었다({@code tools/world/expedition_transplant.py}) — 좌표는 후보 월드와 같아
- * 사용자가 고른 자리 (-1683, 286, 1939) 그대로다. 생성기는 빈 하늘이라 옮겨 심은 땅(청크 x -132..-77, z 84..153) 밖은 비어 있고,
- * 그보다 안쪽에 월드 경계를 둔다(서버를 켤 때마다 맞춘다). 이야기 장 파일에서는 월드 이름 {@code "expedition"}.
+ * 설산 원정 월드(10-28 땅 옮겨 심기, 10-29 판마다 따로 — 사용자 "할거면 이걸 하는게 맞음").
+ *
+ * <p>땅의 원본은 {@code world/dimensions/log_servermod/expedition}(설산 후보 01, 시드 2531820822585202914 의 다 만들어진 청크를
+ * {@code tools/world/expedition_transplant.py} 로 좌표 그대로 옮긴 것 — 사용자가 고른 자리 (-1683, 286, 1939)). 이 폴더는 읽기만 한다.
+ * 판(싱글 = 한 사람, 멀티 = 한 방)을 시작할 때 원본을 {@code exp_<번호>} 로 복사해 Fantasy 로 그 월드를 띄우고, 판이 끝나면 지운다.
+ * 스토리 모드는 모험 모드라 땅이 안 바뀌므로 판의 월드는 남길 필요가 없다(진행은 DB) — 다시 들어오면 새로 복사한다.
+ *
+ * <p>생성기는 빈 하늘이라 옮겨 심은 땅(청크 x -132..-77, z 84..153) 밖은 비어 있고, 그보다 안쪽에 월드 경계를 둔다.
+ * 장 파일의 월드 이름 {@code "expedition"}({@link #KEY}) = 그 사람의 판 월드.
  */
 public final class Expedition {
 
+    /** 장 파일에서 쓰는 이름 — 진짜 월드가 아니라 "그 사람의 판 월드". 원본 땅 폴더 이름이기도 하다. */
     public static final ResourceKey<Level> KEY = ResourceKey.create(Registries.DIMENSION,
             Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "expedition"));
 
@@ -28,23 +56,165 @@ public final class Expedition {
     static final double BORDER_Z = 1880;
     static final double BORDER_SIZE = 640;
 
+    private static final String PREFIX = "exp_";
+    private static final String[] FOLDERS = {"region", "entities", "poi"};
+
+    private static final Map<Integer, RuntimeLevelHandle> OPEN = new HashMap<>();
+
     private Expedition() {
     }
 
-    static void setUp(MinecraftServer server) {
+    public static ResourceKey<Level> key(int run) {
+        return ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, PREFIX + run));
+    }
 
-        ServerLevel level = server.getLevel(KEY);
-        if (level == null) {
-            ServerMod.LOGGER.warn("설산 원정 월드가 없습니다(dimension/expedition.json)");
+    /** 판 월드인지. */
+    public static boolean isRun(ResourceKey<Level> key) {
+        return runOf(key) >= 0;
+    }
+
+    /** 판 월드의 번호, 아니면 -1. */
+    public static int runOf(ResourceKey<Level> key) {
+        Identifier id = key.identifier();
+        if (!id.getNamespace().equals(ServerMod.MOD_ID) || !id.getPath().startsWith(PREFIX)) {
+            return -1;
+        }
+        try {
+            return Integer.parseInt(id.getPath().substring(PREFIX.length()));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    /** 장 파일의 월드(logical)가 이 월드(real)를 가리키는지 — "expedition" 은 모든 판 월드. */
+    public static boolean matches(ResourceKey<Level> logical, ResourceKey<Level> real) {
+        return logical == real || logical == KEY && isRun(real);
+    }
+
+    /** 26.2 는 모든 월드가 {@code world/dimensions/<이름공간>/<이름>} 아래. */
+    static Path dimensionPath(MinecraftServer server, ResourceKey<Level> key) {
+        return server.getWorldPath(LevelResource.ROOT).resolve("dimensions")
+                .resolve(key.identifier().getNamespace()).resolve(key.identifier().getPath());
+    }
+
+    static Path template(MinecraftServer server) {
+        return dimensionPath(server, KEY);
+    }
+
+    /** 원본 땅이 있는지(개발 월드 · 옛 서버에는 없을 수 있다). */
+    public static boolean hasTemplate(MinecraftServer server) {
+        return Files.isDirectory(template(server).resolve("region"));
+    }
+
+    /** 판 월드를 띄운다(이미 떠 있으면 그대로). 원본이 없거나 복사가 안 되면 null. */
+    public static ServerLevel open(MinecraftServer server, int run) {
+
+        RuntimeLevelHandle open = OPEN.get(run);
+        if (open != null) {
+            return open.asLevel();
+        }
+        if (!hasTemplate(server)) {
+            ServerMod.LOGGER.warn("설산 원본 땅이 없습니다: {}", template(server));
+            return null;
+        }
+
+        ResourceKey<Level> key = key(run);
+        try {
+            Path dir = dimensionPath(server, key);
+            deleteTree(dir);
+            for (String folder : FOLDERS) {
+                Path from = template(server).resolve(folder);
+                if (Files.isDirectory(from)) {
+                    copyTree(from, dir.resolve(folder));
+                }
+            }
+        } catch (IOException e) {
+            ServerMod.LOGGER.error("설산 판 {} 을 복사하지 못했습니다", run, e);
+            return null;
+        }
+
+        RuntimeLevelConfig config = new RuntimeLevelConfig()
+                .setDimensionType(BuiltinDimensionTypes.OVERWORLD)
+                .setGenerator(emptySky(server))
+                .mirrorOverworldGameState();
+        RuntimeLevelHandle handle = Fantasy.get(server).getOrOpenPersistentLevel(key.identifier(), config);
+        OPEN.put(run, handle);
+
+        ServerLevel level = handle.asLevel();
+        WorldBorder border = level.getWorldBorder();
+        border.setCenter(BORDER_X, BORDER_Z);
+        border.setSize(BORDER_SIZE);
+        ServerMod.LOGGER.info("설산 판 {} 열림", run);
+        return level;
+    }
+
+    public static ServerLevel level(int run) {
+        RuntimeLevelHandle handle = OPEN.get(run);
+        return handle == null ? null : handle.asLevel();
+    }
+
+    /** 판 월드를 닫고 폴더를 지운다(Fantasy 가 다음 틱들에 — 안에 남은 사람은 본 월드로 보낸다). */
+    public static void close(int run) {
+        RuntimeLevelHandle handle = OPEN.remove(run);
+        if (handle != null) {
+            handle.delete();
+            ServerMod.LOGGER.info("설산 판 {} 닫음", run);
+        }
+    }
+
+    /** 서버를 켤 때 — 지난번에 남은 판 폴더를 지운다(진행은 DB 에 있다). 남은 판 번호 중 가장 큰 것 + 1 을 돌려준다. */
+    static int cleanUp(MinecraftServer server) {
+        OPEN.clear();
+        Path parent = dimensionPath(server, key(0)).getParent();
+        int next = 1;
+        if (!Files.isDirectory(parent)) {
+            return next;
+        }
+        try (Stream<Path> dirs = Files.list(parent)) {
+            for (Path dir : dirs.toList()) {
+                String name = dir.getFileName().toString();
+                if (name.startsWith(PREFIX)) {
+                    try {
+                        next = Math.max(next, Integer.parseInt(name.substring(PREFIX.length())) + 1);
+                    } catch (NumberFormatException ignored) {
+                    }
+                    deleteTree(dir);
+                }
+            }
+        } catch (IOException e) {
+            ServerMod.LOGGER.error("남은 설산 판 폴더를 지우지 못했습니다", e);
+        }
+        return next;
+    }
+
+    private static FlatLevelSource emptySky(MinecraftServer server) {
+        Holder<Biome> snowy = server.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.SNOWY_SLOPES);
+        FlatLevelGeneratorSettings settings = new FlatLevelGeneratorSettings(Optional.empty(), snowy, List.of())
+                .withBiomeAndLayers(List.of(new FlatLayerInfo(1, Blocks.AIR)), Optional.empty(), snowy);
+        return new FlatLevelSource(settings);
+    }
+
+    private static void copyTree(Path from, Path to) throws IOException {
+        try (Stream<Path> files = Files.walk(from)) {
+            for (Path file : files.toList()) {
+                Path target = to.resolve(from.relativize(file).toString());
+                if (Files.isDirectory(file)) {
+                    Files.createDirectories(target);
+                } else {
+                    Files.copy(file, target);
+                }
+            }
+        }
+    }
+
+    private static void deleteTree(Path dir) throws IOException {
+        if (!Files.exists(dir)) {
             return;
         }
-
-        WorldBorder border = level.getWorldBorder();
-        if (border.getCenterX() != BORDER_X || border.getCenterZ() != BORDER_Z) {
-            border.setCenter(BORDER_X, BORDER_Z);
-        }
-        if (border.getSize() != BORDER_SIZE) {
-            border.setSize(BORDER_SIZE);
+        try (Stream<Path> files = Files.walk(dir)) {
+            for (Path file : files.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(file);
+            }
         }
     }
 }

@@ -78,7 +78,10 @@ public class ReturnScrollManager {
                 return InteractionResult.SUCCESS;
             }
 
-            if (casts.containsKey(serverPlayer.getUUID())) {
+            if (kr.servermod.story.StoryMode.active(serverPlayer)) {
+                // 스토리 모드(10-29) — 설산 원정대장에게 돌아가기로
+                kr.servermod.story.StoryMode.deny(serverPlayer);
+            } else if (casts.containsKey(serverPlayer.getUUID())) {
                 serverPlayer.sendSystemMessage(GuiItems.text("이미 귀환하는 중입니다.", ChatFormatting.YELLOW));
             } else if (!hasBed(serverPlayer)) {
                 // 고를 게 스폰 하나뿐이면 창 없이 바로(10-10 사용자)

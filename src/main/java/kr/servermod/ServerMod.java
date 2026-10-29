@@ -166,6 +166,8 @@ public class ServerMod implements ModInitializer {
         // 선장 창(10-24)
         PayloadTypeRegistry.clientboundPlay().register(VoyageWindow.Payload.TYPE, VoyageWindow.Payload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(VoyageWindow.Action.TYPE, VoyageWindow.Action.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(kr.servermod.story.StoryWindow.Payload.TYPE, kr.servermod.story.StoryWindow.Payload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(kr.servermod.story.StoryWindow.Action.TYPE, kr.servermod.story.StoryWindow.Action.CODEC);
         // 채팅의 움직이는 시간 줄(10-24)
         PayloadTypeRegistry.clientboundPlay().register(kr.servermod.gui.LiveCountdown.TYPE, kr.servermod.gui.LiveCountdown.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(TreeWindow.Action.TYPE, TreeWindow.Action.CODEC);
@@ -298,7 +300,9 @@ public class ServerMod implements ModInitializer {
         voyage.register();
         // 원정 이야기 — 주민 말 걸기 · 깃발 조사(블록 우클릭)는 로비 보호보다 먼저 받는다
         story.register();
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> story.forget(handler.getPlayer().getUUID()));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> story.leave(handler.getPlayer()));
+        ServerPlayNetworking.registerGlobalReceiver(kr.servermod.story.StoryWindow.Action.TYPE,
+                (payload, context) -> Sounds.duringAction(() -> kr.servermod.story.StoryWindow.handle(context.player(), payload)));
         // 로비(본 월드 마을) 보호 — 잔디 둑 끝까지(10-21). 다른 기능의 블록 우클릭(모루 · 마법부여대)보다 뒤에 건다
         LobbyProtection.init();
         LobbyProtection.register();

@@ -67,6 +67,10 @@ public final class PvpWindow {
     /** 대결장 관리인을 눌렀을 때. 못 열면 false. */
     public static boolean open(ServerPlayer player) {
 
+        if (kr.servermod.story.StoryMode.active(player)) {
+            kr.servermod.story.StoryMode.deny(player);
+            return false;
+        }
         if (manager == null || !ServerPlayNetworking.canSend(player, Payload.TYPE)) {
             return false;
         }
