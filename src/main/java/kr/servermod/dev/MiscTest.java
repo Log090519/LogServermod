@@ -263,9 +263,12 @@ final class MiscTest {
 
     /**
      * 진짜 접속 시험 {@code footprintlive} 용 — 접속한 사람에게 발자국 · 눈 장화 발도장을 주고, 하늘에 돌길(남쪽으로 25칸)을
-     * 깔아 그 위 남쪽을 보게 세운다. 클라이언트가 걸어 보고 발목에서 피어오른 발자국 그림을 센다. 정품 인증 서버(진짜 서버)에서는
+     * 깔아 그 위 남쪽을 보게 세운다. 돌길은 서 있던 자리에서 동쪽으로 {@link #FOOTPRINT_AWAY} 칸 떨어진 하늘에 — 스폰 위에 깔면
+     * 개발 월드의 리스폰 반경(10칸)이 그 돌을 땅으로 쳐서 {@code /home} · 첫 접속이 y 220 으로 갔다(10-29 /home 시험 실패 원인). 클라이언트가 걸어 보고 발목에서 피어오른 발자국 그림을 센다. 정품 인증 서버(진짜 서버)에서는
      * 하지 않는다 — 진짜 사람의 발자국을 바꾸고 하늘에 블록을 깐다.
      */
+    static final int FOOTPRINT_AWAY = 200;
+
     static int footprintForPlayers(CommandSourceStack source, SeasonPassManager pass) {
 
         Report report = new Report(source);
@@ -282,7 +285,7 @@ final class MiscTest {
             }
 
             ServerLevel level = player.level();
-            BlockPos start = BlockPos.containing(player.getX(), 220, player.getZ());
+            BlockPos start = BlockPos.containing(player.getX() + FOOTPRINT_AWAY, 220, player.getZ());
             for (int dz = -1; dz <= 25; dz++) {
                 for (int dx = -1; dx <= 1; dx++) {
                     level.setBlockAndUpdate(start.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
