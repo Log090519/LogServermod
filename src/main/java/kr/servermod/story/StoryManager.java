@@ -917,6 +917,34 @@ public final class StoryManager {
                             reset(target.getUUID());
                             ctx.getSource().sendSystemMessage(Component.literal("[원정] " + target.getName().getString() + " 님 진행을 처음으로"));
                             return 1;
+                        })))
+                // 원본 땅 손보기(10-29) — 고친 건 다음 판부터. 사람이 원정 중이 아닐 때 할 것
+                .then(PlaceCommands.admin("땅").then(Commands.argument("이름", StringArgumentType.word())
+                        .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    String name = StringArgumentType.getString(ctx, "이름");
+                                    ServerLevel land = Expedition.edit(ctx.getSource().getServer(), name);
+                                    if (land == null) {
+                                        ctx.getSource().sendSystemMessage(Component.literal("[원정] 원본 땅 " + name + " 이 없습니다"));
+                                        return 0;
+                                    }
+                                    int x = IntegerArgumentType.getInteger(ctx, "x");
+                                    int z = IntegerArgumentType.getInteger(ctx, "z");
+                                    int y = land.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) + 1;
+                                    player.teleport(new TeleportTransition(land, new Vec3(x + 0.5, y, z + 0.5), Vec3.ZERO, player.getYRot(),
+                                            player.getXRot(), TeleportTransition.DO_NOTHING));
+                                    ctx.getSource().sendSystemMessage(Component.literal("[원정] 원본 땅 " + name
+                                            + " — 여기서 바꾼 건 다음 판부터 나옵니다. 다 하면 /원정 땅닫기 " + name));
+                                    return 1;
+                                })))))
+                .then(PlaceCommands.admin("땅닫기").then(Commands.argument("이름", StringArgumentType.word())
+                        .executes(ctx -> {
+                            String name = StringArgumentType.getString(ctx, "이름");
+                            boolean closed = Expedition.closeEdit(name);
+                            ctx.getSource().sendSystemMessage(Component.literal(closed ? "[원정] " + name + " 저장하고 닫았습니다"
+                                    : "[원정] " + name + " 은 열려 있지 않습니다"));
+                            return closed ? 1 : 0;
                         }))));
     }
 

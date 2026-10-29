@@ -201,6 +201,8 @@ final class DevPreview {
             inventorySteps();
         } else if (MODE.equals("storybook")) {
             storyBookSteps();
+        } else if (MODE.equals("prologueland")) {
+            prologueLandSteps();
         } else if (MODE.equals("invmock")) {
             // 인벤토리 새 창 시안 A(가로) · B(위아래) — 10-23
             STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
@@ -956,6 +958,37 @@ final class DevPreview {
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storybook_7_items.png", minecraft -> minecraft.gui.setScreen(
                 new net.minecraft.client.gui.screens.inventory.InventoryScreen(minecraft.player))));
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> minecraft.gui.setScreen(null)));
+    }
+
+    /**
+     * 프롤로그 땅(10-29 — 바닷가 마을 후보 수변참고02 를 옮겨 심은 원본 prologue)을 하늘에서 찍는다. 원본을 그대로 띄운다({@code Expedition.edit}).
+     * <pre>
+     * JAVA_TOOL_OPTIONS=-Dservermod.preview=prologueland ./gradlew runClient --args="--quickPlaySingleplayer storytest"
+     * </pre>
+     */
+    private static void prologueLandSteps() {
+
+        double[][] views = {{-491, 140, -835, 180, 32}, {-360, 115, -943, 90, 28}, {-491, 235, -943, 180, 90}, {-600, 110, -1010, -45, 25}};
+        STEPS.add(new Step(60, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            command(player, "gamemode spectator " + player.getName().getString());
+            command(player, "time set noon");
+            command(player, "weather clear");
+        })));
+        for (int i = 0; i < views.length; i++) {
+            double[] v = views[i];
+            STEPS.add(new Step(i == 0 ? 260 : 160, CameraType.FIRST_PERSON, (float) v[4], "prologue_land_" + (i + 1) + ".png",
+                    minecraft -> {
+                        onServer(minecraft, player -> {
+                            ServerLevel land = kr.servermod.story.Expedition.edit(player.level().getServer(), "prologue");
+                            player.teleport(new net.minecraft.world.level.portal.TeleportTransition(land, new net.minecraft.world.phys.Vec3(v[0], v[1], v[2]),
+                                    net.minecraft.world.phys.Vec3.ZERO, (float) v[3], (float) v[4],
+                                    net.minecraft.world.level.portal.TeleportTransition.DO_NOTHING));
+                        });
+                        minecraft.player.setYRot((float) v[3]);
+                    }));
+        }
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null,
+                minecraft -> onServer(minecraft, player -> kr.servermod.story.Expedition.closeEdit("prologue"))));
     }
 
     private static void storySteps() {

@@ -91,9 +91,12 @@ public final class Expedition {
         }
     }
 
-    /** 장 파일의 월드(logical)가 이 월드(real)를 가리키는지 — "expedition" 은 모든 판 월드. */
+    /**
+     * 장 파일의 월드(logical)가 이 월드(real)를 가리키는지 — "expedition" 은 판 월드만(원본을 손보려고 연 설산 원본 월드는 아니다 —
+     * 거기에 이야기 주민 · 소품이 서면 원본에 저장돼 버린다).
+     */
     public static boolean matches(ResourceKey<Level> logical, ResourceKey<Level> real) {
-        return logical == real || logical == KEY && isRun(real);
+        return logical == KEY ? isRun(real) : logical == real;
     }
 
     /** 26.2 는 모든 월드가 {@code world/dimensions/<이름공간>/<이름>} 아래. */
@@ -157,6 +160,41 @@ public final class Expedition {
         return level;
     }
 
+    // =========================
+    // 원본 땅 손보기(관리자 /원정 땅) — 원본 폴더를 그대로 월드로 띄워 고친다(얼린 바다 · 난파선 · 집 짓기)
+    // =========================
+
+    private static final Map<String, RuntimeLevelHandle> EDITING = new HashMap<>();
+
+    /**
+     * 원본 땅을 그대로 띄운다 — 여기서 바꾼 건 원본에 저장돼 다음 판부터 나온다. 손보는 동안 새 판이 열리면 반쯤 저장된 원본이 복사될 수
+     * 있으니 사람이 없을 때 할 것. 원본 폴더가 없으면 null.
+     */
+    public static ServerLevel edit(MinecraftServer server, String template) {
+        Land land = template.equals(SNOW.template()) ? SNOW : new Land(template, 0, 0, 0, Biomes.PLAINS);
+        if (!hasTemplate(server, land)) {
+            return null;
+        }
+        RuntimeLevelHandle handle = EDITING.computeIfAbsent(template, name -> Fantasy.get(server).getOrOpenPersistentLevel(
+                Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, name), new RuntimeLevelConfig()
+                        .setDimensionType(BuiltinDimensionTypes.OVERWORLD)
+                        .setGenerator(emptySky(server, land.biome()))
+                        .mirrorOverworldGameState()));
+        ServerMod.LOGGER.info("원정 원본 땅 {} 를 손보려고 엶", template);
+        return handle.asLevel();
+    }
+
+    /** 손보던 원본 땅을 저장하고 닫는다(안에 있던 사람은 Fantasy 가 본 월드 스폰으로). 열려 있지 않았으면 false. */
+    public static boolean closeEdit(String template) {
+        RuntimeLevelHandle handle = EDITING.remove(template);
+        if (handle == null) {
+            return false;
+        }
+        handle.unload();
+        ServerMod.LOGGER.info("원정 원본 땅 {} 저장하고 닫음", template);
+        return true;
+    }
+
     public static ServerLevel level(int run) {
         RuntimeLevelHandle handle = OPEN.get(run);
         return handle == null ? null : handle.asLevel();
@@ -174,6 +212,7 @@ public final class Expedition {
     /** 서버를 켤 때 — 지난번에 남은 판 폴더를 지운다(진행은 DB 에 있다). 남은 판 번호 중 가장 큰 것 + 1 을 돌려준다. */
     static int cleanUp(MinecraftServer server) {
         OPEN.clear();
+        EDITING.clear();
         Path parent = dimensionPath(server, key(0)).getParent();
         int next = 1;
         if (!Files.isDirectory(parent)) {
