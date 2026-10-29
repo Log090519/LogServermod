@@ -110,6 +110,11 @@ public final class StoryMode {
     private final Map<UUID, State> states = new HashMap<>();
     /** 장을 끝낸 사람 — 이 틱이 되면 내보낸다. */
     private final Map<UUID, Integer> leaving = new HashMap<>();
+    /**
+     * 막 접속한 사람 — 다음 틱에 판으로 보낸다. 접속 사건(JOIN) 안에서 다른 월드로 보내면 바닐라가 그 뒤에 사람을 (이미 옮겨 간) 월드에
+     * 한 번 더 넣어서, 나중에 나와도 판 월드 사람 목록에 남고 판을 지울 때 Fantasy 가 스폰으로 또 보냈다(10-29 재시작 시험).
+     */
+    private final Set<UUID> joining = new LinkedHashSet<>();
     /** 시험용 가짜 플레이어 — 접속 목록에 없어서 판 사람을 찾을 때 대신 본다. */
     private final Map<UUID, ServerPlayer> standIns = new HashMap<>();
 
@@ -130,6 +135,7 @@ public final class StoryMode {
         runOf.clear();
         states.clear();
         leaving.clear();
+        joining.clear();
         nextRun = Expedition.cleanUp(server);
     }
 
@@ -147,7 +153,7 @@ public final class StoryMode {
             }
             return InteractionResult.PASS;
         });
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> onJoin(handler.getPlayer()));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> joining.add(handler.getPlayer().getUUID()));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> onLeave(handler.getPlayer()));
     }
 
@@ -270,6 +276,8 @@ public final class StoryMode {
         }
         delete(id);
         Run run = runOf.remove(id);
+        ServerMod.LOGGER.info("스토리 모드 끝 — {} ({}) → {} {}, {}, {}", player.getName().getString(), reason,
+                state.world().identifier(), (int) state.x(), (int) state.y(), (int) state.z());
 
         if (reason != Reason.STRAY) {
             ServerLevel back = server.getLevel(state.world());
@@ -310,7 +318,7 @@ public final class StoryMode {
         Expedition.close(run.id);
     }
 
-    /** 접속 — 스토리 모드였으면 판으로(판이 없어졌으면 새로 띄워 지금 단계 자리로). 아니면서 판 월드에 있으면 스폰으로. */
+    /** 접속 다음 틱 — 스토리 모드였으면 판으로(판이 없어졌으면 새로 띄워 지금 단계 자리로). 아니면서 판 월드에 있으면 스폰으로. */
     void onJoin(ServerPlayer player) {
 
         State state = load(player.getUUID());
@@ -359,6 +367,7 @@ public final class StoryMode {
     }
 
     void onLeave(ServerPlayer player) {
+        joining.remove(player.getUUID());
         Run run = runOf.remove(player.getUUID());
         states.remove(player.getUUID());
         leaving.remove(player.getUUID());
@@ -380,6 +389,14 @@ public final class StoryMode {
             return;
         }
         ticks++;
+
+        for (UUID id : List.copyOf(joining)) {
+            joining.remove(id);
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player != null) {
+                onJoin(player);
+            }
+        }
 
         for (Iterator<Map.Entry<UUID, Integer>> it = leaving.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<UUID, Integer> each = it.next();
@@ -485,6 +502,8 @@ public final class StoryMode {
     }
 
     private void save(UUID id, State state) {
+        ServerMod.LOGGER.info("스토리 모드 저장 — {} · {}장 {} · 돌아갈 곳 {} {}, {}, {}", id, state.chapter(), state.difficulty().label,
+                state.world().identifier(), (int) state.x(), (int) state.y(), (int) state.z());
         try (PreparedStatement statement = database.getConnection().prepareStatement(
                 "INSERT OR REPLACE INTO story_mode (uuid, chapter, difficulty, multi, world, x, y, z, yaw, game_mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
             statement.setString(1, id.toString());

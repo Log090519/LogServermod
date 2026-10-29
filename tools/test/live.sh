@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 MODE=${MODE:-shoplive}; OPEN=${OPEN:-selftest shopopen}; TAG=${TAG:-shoplive}
+# NAME=이름 이면 그 이름으로 접속(같은 사람으로 두 번 — 원정 재시작 시험). 없으면 개발 클라이언트가 PlayerNNN 을 아무거나 준다
 # 개발 서버 + 개발 클라이언트를 같이 띄워 전용 판매 창을 진짜로 눌러 본다(10-09).
 # 서버는 잠깐 오프라인 접속을 받게 바꾸고(개발 클라이언트는 정품 로그인이 없다), 끝나면 반드시 되돌린다.
 S=${S:-/c/Users/PC/IdeaProjects/ServerMod/run/testlogs}   # 로그 · 결과 파일(run/ 은 git 밖)
@@ -26,7 +27,7 @@ if ! grep -q "Done (" run.log; then
 fi
 echo "server up"
 
-(JAVA_TOOL_OPTIONS=-Dservermod.preview=${MODE} ./gradlew runClient --args="--quickPlayMultiplayer localhost:25565" > $S/client_live.log 2>&1 &)
+(JAVA_TOOL_OPTIONS=-Dservermod.preview=${MODE} ./gradlew runClient --args="--quickPlayMultiplayer localhost:25565${NAME:+ --username $NAME}" > $S/client_live.log 2>&1 &)
 
 for i in $(seq 1 90); do grep -q "joined the game" run.log && break; sleep 2; done
 grep -o "[A-Za-z0-9_]* joined the game" run.log | tail -1

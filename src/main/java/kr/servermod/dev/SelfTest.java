@@ -367,6 +367,15 @@ public final class SelfTest {
                                 () -> StoryTest.run(ctx.getSource(), m.story(), m.coins()))))
                 .then(Commands.literal("storyopen")
                         .executes(ctx -> StoryTest.showForPlayers(ctx.getSource(), m.story())))
+                .then(Commands.literal("storyhard")
+                        .executes(ctx -> guarded(ctx.getSource(), "원정 난이도 숫자",
+                                () -> StoryLiveTest.hard(ctx.getSource(), m.story()))))
+                .then(Commands.literal("storyduo")
+                        .executes(ctx -> StoryLiveTest.duo(ctx.getSource(), m.story())))
+                .then(Commands.literal("storyrestart1")
+                        .executes(ctx -> StoryLiveTest.restart1(ctx.getSource(), m.story())))
+                .then(Commands.literal("storyrestart2")
+                        .executes(ctx -> StoryLiveTest.restart2(ctx.getSource(), m.story())))
                 .then(Commands.literal("misc")
                         .executes(ctx -> guarded(ctx.getSource(), "주민·지팡이·부적·귀환 주문서",
                                 () -> MiscTest.run(ctx.getSource(), m)))));
