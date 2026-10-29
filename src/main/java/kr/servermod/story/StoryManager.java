@@ -10,6 +10,7 @@ import kr.servermod.database.Database;
 import kr.servermod.name.NameStyleManager;
 import kr.servermod.npc.PlaceCommands;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.loader.api.FabricLoader;
@@ -102,6 +103,13 @@ public final class StoryManager {
 
     private final StoryMode mode;
     private final StoryRooms rooms = new StoryRooms(this);
+    private final StoryItems items = new StoryItems(this);
+
+    /** 지도 단서 한 개 — {@code clues.json} 의 n번째 = 단서 n+1. */
+    public record ClueText(String shape, String meaning) {
+    }
+
+    private final List<ClueText> clues = new ArrayList<>();
 
     private MinecraftServer server;
     private int ticks;
@@ -119,6 +127,14 @@ public final class StoryManager {
 
     public StoryRooms rooms() {
         return rooms;
+    }
+
+    public StoryItems items() {
+        return items;
+    }
+
+    public List<ClueText> clues() {
+        return List.copyOf(clues);
     }
 
     MinecraftServer server() {
@@ -174,7 +190,23 @@ public final class StoryManager {
             }
         }
 
-        ServerMod.LOGGER.info("원정 이야기 {}장 읽음", chapters.size());
+        clues.clear();
+        try {
+            String text = Files.exists(dir.resolve("clues.json")) ? Files.readString(dir.resolve("clues.json")) : null;
+            if (text == null) {
+                try (InputStream in = StoryManager.class.getResourceAsStream("/log_servermod/story/clues.json")) {
+                    text = in == null ? "[]" : new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                }
+            }
+            for (var each : JsonParser.parseString(text).getAsJsonArray()) {
+                var o = each.getAsJsonObject();
+                clues.add(new ClueText(o.get("shape").getAsString(), o.get("meaning").getAsString()));
+            }
+        } catch (Exception e) {
+            ServerMod.LOGGER.error("지도 단서 clues.json 을 읽지 못했습니다", e);
+        }
+
+        ServerMod.LOGGER.info("원정 이야기 {}장 · 지도 단서 {}개 읽음", chapters.size(), clues.size());
         return chapters.size();
     }
 
@@ -228,6 +260,51 @@ public final class StoryManager {
 
     public boolean done(UUID uuid, int chapter) {
         return progressOf(uuid, chapter).done;
+    }
+
+    /** 풀린 지도 단서 번호 — 닿은 단계(지금 단계 포함)의 clue. 끝낸 장은 전부. */
+    public Set<Integer> unlockedClues(UUID uuid) {
+        Set<Integer> out = new HashSet<>();
+        for (StoryChapter chapter : chapters.values()) {
+            Progress p = progressOf(uuid, chapter.number());
+            int reached = p.done ? chapter.steps().size() - 1 : p.step;
+            for (int i = 0; i <= reached && i < chapter.steps().size(); i++) {
+                if (chapter.steps().get(i).clue() > 0) {
+                    out.add(chapter.steps().get(i).clue());
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * 지금 가방에 있어야 할 이야기 물건 — 지난 단계 보상 · 끝낸 장의 끝 보상 중 지도 · 일기장, 그리고 지금 스토리 모드로 하는 장에서
+     * 받은 채집 가위.
+     */
+    Set<Item> ownedStoryItems(ServerPlayer player) {
+        Set<Item> out = new HashSet<>();
+        StoryMode.Run run = mode.runOf(player);
+        for (StoryChapter chapter : chapters.values()) {
+            Progress p = progressOf(player.getUUID(), chapter.number());
+            boolean here = run != null && run.chapter == chapter.number() && !p.done;
+            List<StoryChapter.Reward> got = new ArrayList<>();
+            int passed = p.done ? chapter.steps().size() : Math.max(0, p.step);
+            for (int i = 0; i < passed; i++) {
+                got.add(chapter.steps().get(i).reward());
+            }
+            if (p.done) {
+                got.add(chapter.endReward());
+            }
+            for (StoryChapter.Reward reward : got) {
+                for (StoryChapter.ItemReward each : reward.items()) {
+                    Item it = item(each.item());
+                    if (StoryItems.KEEP.contains(it) || (here && StoryItems.RUN_ONLY.contains(it))) {
+                        out.add(it);
+                    }
+                }
+            }
+        }
+        return out;
     }
 
     /** 스토리 모드인 사람은 그 판의 장(끝냈으면 null), 아니면 지금 할 장. */
@@ -319,6 +396,7 @@ public final class StoryManager {
                     .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             objective(player, chapter, p);
         }
+        items.ensure(player);
     }
 
     /** 쓰러짐(하드코어 아님) — 그 장의 캠프에서 다시. */
@@ -395,6 +473,7 @@ public final class StoryManager {
                 line(player, line);
             }
             give(player, chapter.endReward());
+            items.ensure(player);
             player.sendSystemMessage(Component.literal("━━ " + chapter.label() + " 끝 ━━").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7f, 1.0f);
             if (StoryMode.active(player)) {
@@ -412,6 +491,10 @@ public final class StoryManager {
         StoryChapter.Step step = chapter.steps().get(p.step);
         for (StoryChapter.Line line : step.dialog()) {
             line(player, line);
+        }
+        if (step.clue() > 0) {
+            // 지도에 단서가 풀림 — 글로 따로 알리지 않고(대사가 알린다) 종이 넘기는 소리만
+            player.level().playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0f, 0.9f);
         }
         if (step.warp() != null) {
             warp(player, step.warp());
@@ -435,6 +518,7 @@ public final class StoryManager {
             return;
         }
         mode.tick();
+        items.tick(server);
         if (++ticks % 10 != 0) {
             return;
         }
@@ -559,7 +643,34 @@ public final class StoryManager {
         });
 
         ServerLivingEntityEvents.AFTER_DEATH.register(this::onKill);
+        PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) ->
+                !(player instanceof ServerPlayer serverPlayer) || !breakRule(serverPlayer, pos, state));
         mode.register();
+        items.register();
+    }
+
+    /** 스토리 모드에서 장의 breaks 에 있는 블록을 캠 — 바닐라 드롭 대신 정한 아이템. 맞으면 true(바닐라 부수기는 막는다). */
+    public boolean breakRule(ServerPlayer player, BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+        if (!StoryMode.active(player)) {
+            return false;
+        }
+        StoryChapter chapter = chapterFor(player);
+        if (chapter == null) {
+            return false;
+        }
+        String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+        for (StoryChapter.BreakRule rule : chapter.breaks()) {
+            if (full(rule.block()).equals(id)) {
+                player.level().destroyBlock(pos, false, player);
+                Item it = item(rule.item());
+                ItemStack stack = StoryItems.isStory(it) ? StoryItems.stack(it, rule.count(), player) : new ItemStack(it, rule.count());
+                if (!player.getInventory().add(stack)) {
+                    player.drop(stack, false);
+                }
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String npcIdOf(Villager villager) {
@@ -696,7 +807,8 @@ public final class StoryManager {
             player.sendSystemMessage(Component.literal("+ " + String.format("%,d", reward.leaves()) + " 잎").withStyle(ChatFormatting.GREEN));
         }
         for (StoryChapter.ItemReward each : reward.items()) {
-            ItemStack stack = new ItemStack(item(each.item()), each.count());
+            Item it = item(each.item());
+            ItemStack stack = StoryItems.isStory(it) ? StoryItems.stack(it, each.count(), player) : new ItemStack(it, each.count());
             player.sendSystemMessage(Component.literal("+ ").append(stack.getHoverName()).append(" ×" + each.count()).withStyle(ChatFormatting.GREEN));
             if (!player.getInventory().add(stack)) {
                 player.drop(stack, false);

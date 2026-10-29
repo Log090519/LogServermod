@@ -35,22 +35,25 @@ public final class StoryRooms {
         UUID owner;
         final int chapter;
         final Difficulty difficulty;
+        /** 방 이름에 난이도를 붙이는지 — 난이도 없는 장(프롤로그)이면 false. */
+        final boolean labeled;
         /** 들어온 순서대로 — 이름. */
         final Map<UUID, String> members = new LinkedHashMap<>();
         /** 시작을 누른 뒤 확인한 사람(시작 전이면 null). */
         Set<UUID> confirmed;
         long deadline;
 
-        Room(int id, ServerPlayer owner, int chapter, Difficulty difficulty) {
+        Room(int id, ServerPlayer owner, int chapter, Difficulty difficulty, boolean labeled) {
             this.id = id;
             this.owner = owner.getUUID();
             this.chapter = chapter;
             this.difficulty = difficulty;
+            this.labeled = labeled;
             members.put(owner.getUUID(), owner.getName().getString());
         }
 
         public String name() {
-            return members.get(owner) + "의 " + StoryChapter.label(chapter) + " 파티 - " + difficulty.label;
+            return members.get(owner) + "의 " + StoryChapter.label(chapter) + " 파티" + (labeled ? " - " + difficulty.label : "");
         }
 
         public int id() {
@@ -102,7 +105,8 @@ public final class StoryRooms {
         if (why != null) {
             return why;
         }
-        Room room = new Room(nextId++, owner, story.chapterFor(owner).number(), difficulty);
+        StoryChapter chapter = story.chapterFor(owner);
+        Room room = new Room(nextId++, owner, chapter.number(), chapter.difficulty() ? difficulty : Difficulty.NORMAL, chapter.difficulty());
         rooms.put(room.id, room);
         return null;
     }

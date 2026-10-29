@@ -16,7 +16,10 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.advancements.predicates.BlockPredicate;
+import net.minecraft.world.item.AdventureModePredicate;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.server.level.ServerPlayer;
@@ -266,6 +269,31 @@ public final class ModItems {
                 .build());
     }
 
+    // =========================
+    // 원정 이야기 물건(10-29 프롤로그) — 받은 사람에게 귀속, 버리거나 잃어버려도 돌아온다. 기능은 kr.servermod.story.StoryItems.
+    // 지도 · 일기장은 우클릭하면 창(지도 = 단서, 일기장 = 젖은 한 장). 채집 가위는 스토리 모드(모험 모드)에서도 켈프 · 항아리만은
+    // 캘 수 있다(바닐라 can_break — 10-29 사용자). 그림은 아직 바닐라 그림을 빌려 쓴다.
+    // =========================
+
+    public static final Item STORY_MAP = register(
+            "story_map", Component.literal("미상의 지도").withStyle(style -> style.withColor(0xE8C987)), 1,
+            List.of("우클릭 - 지도를 펼칩니다", "기호를 누르면 풀린 단서를 볼 수 있습니다."));
+
+    public static final Item STORY_DIARY = register(
+            "story_diary", Component.literal("젖은 일기장").withStyle(style -> style.withColor(0xC9A46A)), 1,
+            List.of("우클릭 - 일기장을 읽습니다", "물에 젖어 군데군데 번지고 찢겨 있습니다."));
+
+    public static final Item HARVEST_SHEARS = register(
+            "harvest_shears", Component.literal("채집 가위").withStyle(style -> style.withColor(0x9FD8B0)),
+            new Item.Properties().component(DataComponents.CAN_BREAK, new AdventureModePredicate(List.of(
+                    BlockPredicate.Builder.block().of(BuiltInRegistries.BLOCK, Blocks.KELP, Blocks.KELP_PLANT, Blocks.DECORATED_POT)
+                            .build()))),
+            1, List.of("원정 중에도 켈프와 항아리는 캘 수 있습니다.", "원정이 끝나면 돌려줍니다."));
+
+    public static final Item LAMP_OIL = register(
+            "lamp_oil", Component.literal("등불 기름").withStyle(style -> style.withColor(0xF2B84B)), 16,
+            List.of("오래된 항아리에 남아 있던 기름."));
+
     private ModItems() {
     }
 
@@ -275,7 +303,7 @@ public final class ModItems {
         registerCreativeTab();
 
         StartupLog.add("아이템", "강화석 3 · 바람개비 " + PINWHEELS.size() + " · 머리 코스메틱 " + (3 + ANIMAL_EARS.size())
-                + " · 지팡이 2 · 시즌패스(손 3 · 머리 4) · 발자국 부적 · 강화 망치 · 귀환 주문서 · 경험치 병");
+                + " · 지팡이 2 · 시즌패스(손 3 · 머리 4) · 발자국 부적 · 강화 망치 · 귀환 주문서 · 경험치 병 · 원정 물건 4");
     }
 
     /**

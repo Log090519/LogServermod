@@ -237,6 +237,9 @@ public final class StoryMode {
             return null;
         }
 
+        if (!chapter.difficulty()) {
+            difficulty = Difficulty.NORMAL;
+        }
         Run run = new Run(nextRun++, chapterNumber, difficulty, multi);
         ServerLevel level = Expedition.open(server, run.id);
         if (level == null) {
@@ -290,6 +293,8 @@ public final class StoryMode {
             player.level().playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.6f, 1.2f);
         }
         player.setGameMode(state.gameMode());
+        // 원정 안에서만 쓰는 물건(채집 가위)을 걷는다
+        story.items().ensure(player);
 
         String text = switch (reason) {
             case DONE -> "원정을 마치고 돌아왔어요.";

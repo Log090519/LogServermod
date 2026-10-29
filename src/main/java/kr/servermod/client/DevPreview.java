@@ -199,6 +199,8 @@ final class DevPreview {
             hotbarSteps();
         } else if (MODE.equals("inventory")) {
             inventorySteps();
+        } else if (MODE.equals("storybook")) {
+            storyBookSteps();
         } else if (MODE.equals("invmock")) {
             // 인벤토리 새 창 시안 A(가로) · B(위아래) — 10-23
             STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
@@ -890,6 +892,72 @@ final class DevPreview {
      * JAVA_TOOL_OPTIONS=-Dservermod.preview=story ./gradlew runClient --args="--quickPlaySingleplayer storytest"
      * </pre>
      */
+    /**
+     * 프롤로그 이야기 물건 창(10-29) — 지도(단서 1개 · 5개 풀림 + 마우스 올림) · 일기장 · 프롤로그 원정대장 창(난이도 없음) · 가방의 물건 4개.
+     * 서버 없이 창만 띄운다.
+     * <pre>
+     * JAVA_TOOL_OPTIONS=-Dservermod.preview=storybook ./gradlew runClient --args="--quickPlaySingleplayer storytest"
+     * </pre>
+     */
+    private static void storyBookSteps() {
+
+        String[][] text = {{"사각 별 모양", "북극성 — \"별이 가리키는 쪽으로\""}, {"봉우리 셋 위의 눈송이", "설산 — 지도에 없는 산"},
+                {"바늘이 부러진 나침반", "이 지점부터 나침반이 듣지 않는다"}, {"빨간 깃발", "전 원정대의 마지막 캠프"},
+                {"거꾸로 선 횃불", "불을 끄고 지나가야 하는 곳"}, {"「Ⅲ · Ⅶ · Ⅰ」", "숫자 암호(문 · 상자 비밀번호)"},
+                {"얼음 속의 눈(目)", "얼음 동굴 — 무언가 잠들어 있다"}, {"끊어진 다리", "다른 길로 돌아가야 한다"},
+                {"세 개의 고리", "열쇠 셋"}, {"검은 두건", "지도를 노리는 무리의 표식"}, {"지워진 글씨", "일기장 마지막 장과 이어진다"},
+                {"큰 원(지도의 종점)", "종점 — 마지막 장에서"}};
+        java.util.function.IntFunction<kr.servermod.story.StoryBook.Payload> map = open -> {
+            List<kr.servermod.story.StoryBook.Clue> clues = new ArrayList<>();
+            for (int i = 0; i < text.length; i++) {
+                clues.add(new kr.servermod.story.StoryBook.Clue(text[i][0], i < open ? text[i][1] : "", i < open));
+            }
+            return new kr.servermod.story.StoryBook.Payload(kr.servermod.story.StoryBook.MAP, clues);
+        };
+
+        STEPS.add(new Step(100, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            command(player, "time set noon");
+            command(player, "weather clear");
+            player.getInventory().clearContent();
+            player.getInventory().add(new ItemStack(kr.servermod.enchant.ModItems.STORY_MAP));
+            player.getInventory().add(new ItemStack(kr.servermod.enchant.ModItems.STORY_DIARY));
+            player.getInventory().add(new ItemStack(kr.servermod.enchant.ModItems.HARVEST_SHEARS));
+            player.getInventory().add(new ItemStack(kr.servermod.enchant.ModItems.LAMP_OIL, 3));
+        })));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storybook_1_map.png",
+                minecraft -> minecraft.gui.setScreen(new StoryBookScreen(map.apply(1)))));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storybook_2_map_hover.png", minecraft -> {
+            StoryBookScreen screen = new StoryBookScreen(map.apply(5));
+            minecraft.gui.setScreen(screen);
+            int[] at = screen.cluePoint(6);
+            LeafUi.previewMouseX = at[0];
+            LeafUi.previewMouseY = at[1];
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storybook_3_map_locked.png", minecraft -> {
+            StoryBookScreen screen = new StoryBookScreen(map.apply(5));
+            minecraft.gui.setScreen(screen);
+            int[] at = screen.cluePoint(9);
+            LeafUi.previewMouseX = at[0];
+            LeafUi.previewMouseY = at[1];
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storybook_4_diary.png", minecraft -> {
+            LeafUi.previewMouseX = -1;
+            LeafUi.previewMouseY = -1;
+            minecraft.gui.setScreen(new StoryBookScreen(new kr.servermod.story.StoryBook.Payload(kr.servermod.story.StoryBook.DIARY, List.of())));
+        }));
+        kr.servermod.story.StoryWindow.Payload gate = new kr.servermod.story.StoryWindow.Payload(1, kr.servermod.story.StoryWindow.GATE, true,
+                "프롤로그 · 미상의 지도, 새로운 모험", true, -1, List.of(), -1, false, 0, "", false);
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storybook_5_gate.png", minecraft -> minecraft.gui.setScreen(new StoryScreen(gate))));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storybook_6_gate_multi.png", minecraft -> {
+            StoryScreen screen = new StoryScreen(gate);
+            minecraft.gui.setScreen(screen);
+            screen.previewMulti();
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storybook_7_items.png", minecraft -> minecraft.gui.setScreen(
+                new net.minecraft.client.gui.screens.inventory.InventoryScreen(minecraft.player))));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> minecraft.gui.setScreen(null)));
+    }
+
     private static void storySteps() {
 
         STEPS.add(new Step(140, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {

@@ -60,6 +60,8 @@ public final class StoryScreen extends Screen {
 
     private boolean multi;
     private int difficulty;
+    /** 난이도 없는 장(프롤로그) — 난이도 칸 대신 한 줄, 보낼 땐 보통. */
+    private boolean noDifficulty;
     /** 싱글 「시작」을 누른 뒤의 확인 장면. */
     private boolean confirming;
     private boolean sent;
@@ -100,7 +102,10 @@ public final class StoryScreen extends Screen {
         receivedAt = System.currentTimeMillis();
         note = payload.note();
         good = payload.good();
-        if (myRoom >= 0) {
+        noDifficulty = payload.difficulty() < 0;
+        if (noDifficulty) {
+            difficulty = 1;
+        } else if (myRoom >= 0) {
             multi = true;
             difficulty = payload.difficulty();
         } else if (payload.open()) {
@@ -169,7 +174,7 @@ public final class StoryScreen extends Screen {
             return new String[]{"시작"};
         }
         if (myRoom < 0) {
-            return new String[]{"방 만들기 (" + DIFFICULTY[difficulty] + ")"};
+            return new String[]{noDifficulty ? "방 만들기" : "방 만들기 (" + DIFFICULTY[difficulty] + ")"};
         }
         return owner ? new String[]{"나가기", "시작"} : new String[]{"나가기"};
     }
@@ -250,13 +255,19 @@ public final class StoryScreen extends Screen {
             cell(g, c, modes[i], picked, !locked && inside(mouseX, mouseY, c[0], c[1], c[2], c[3]), false);
         }
 
-        g.text(font, "난이도" + (myRoom >= 0 ? " — 방의 난이도" : ""), left + PAD + 1, top + HEADER + 39, C_SUB, false);
-        for (int i = 0; i < 4; i++) {
-            int[] c = difficultyCell(i);
-            cell(g, c, DIFFICULTY[i], difficulty == i, myRoom < 0 && inside(mouseX, mouseY, c[0], c[1], c[2], c[3]), i == 3);
+        g.text(font, "난이도" + (myRoom >= 0 && !noDifficulty ? " — 방의 난이도" : ""), left + PAD + 1, top + HEADER + 39, C_SUB, false);
+        if (noDifficulty) {
+            int[] c = difficultyCell(0);
+            box(g, c[0], c[1], W - PAD * 2, c[3], 2, C_CARD, C_CARD_EDGE);
+            centered(g, font, "프롤로그는 난이도가 없어요", left + W / 2, c[1] + 4, C_SUB);
+        } else {
+            for (int i = 0; i < 4; i++) {
+                int[] c = difficultyCell(i);
+                cell(g, c, DIFFICULTY[i], difficulty == i, myRoom < 0 && inside(mouseX, mouseY, c[0], c[1], c[2], c[3]), i == 3);
+            }
+            g.text(font, fit(font, DESCRIPTION[difficulty], W - PAD * 2), left + PAD + 1, top + HEADER + 71,
+                    difficulty == 3 ? C_BAD : C_SUB, false);
         }
-        g.text(font, fit(font, DESCRIPTION[difficulty], W - PAD * 2), left + PAD + 1, top + HEADER + 71,
-                difficulty == 3 ? C_BAD : C_SUB, false);
 
         if (!multi) {
             g.text(font, "혼자 자기만의 설산으로 가요", left + PAD + 1, top + HEADER + 84, C_SUB, false);
@@ -365,7 +376,7 @@ public final class StoryScreen extends Screen {
             }
             for (int i = 0; i < 4; i++) {
                 int[] c = difficultyCell(i);
-                if (myRoom < 0 && inside(mx, my, c[0], c[1], c[2], c[3])) {
+                if (myRoom < 0 && !noDifficulty && inside(mx, my, c[0], c[1], c[2], c[3])) {
                     click();
                     difficulty = i;
                     return true;

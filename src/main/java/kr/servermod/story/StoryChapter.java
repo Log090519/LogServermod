@@ -19,10 +19,11 @@ import java.util.Map;
 /**
  * 원정 이야기 한 장(10-27) — {@code log_servermod/story/chapter_NN.json} 하나. 사용자가 양식(docs/story/장_양식.md)으로 쓴
  * 이야기를 이 모양으로 옮긴다. 장 = 주민 · 장소 · 소품(놓아 둘 블록) · 단계(대사 → 목표 → 보상) · 끝 대사 · 끝 보상.
+ * {@code "difficulty": false} 면 난이도가 없는 장(프롤로그, 10-29 사용자) — 창에 난이도 칸이 없고 늘 보통 세기.
  */
 public record StoryChapter(int number, String title, LocalDate opens, String startNpc, Map<String, Npc> npcs,
                            Map<String, Place> places, List<Prop> props, List<Step> steps, List<Line> endDialog,
-                           Reward endReward, Warp camp) {
+                           Reward endReward, Warp camp, boolean difficulty, List<BreakRule> breaks) {
 
     /** 보이는 이름 — 0장은 프롤로그(10-29 사용자: 오픈 뒤 첫 주 11-08 까지는 프롤로그만). */
     public static String label(int number) {
@@ -95,8 +96,15 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         }
     }
 
-    /** warp 가 있으면 대사 뒤에 그 자리로 보낸다 — 그 뒤 단계에서도 다른 월드에 가 있으면 이야기 주민이 다시 데려다준다. */
-    public record Step(List<Line> dialog, Objective objective, Reward reward, Warp warp) {
+    /**
+     * warp 가 있으면 대사 뒤에 그 자리로 보낸다 — 그 뒤 단계에서도 다른 월드에 가 있으면 이야기 주민이 다시 데려다준다.
+     * clue(1~12, 없으면 0) = 이 단계에 닿으면 지도의 그 단서가 풀린다({@code clues.json}).
+     */
+    public record Step(List<Line> dialog, Objective objective, Reward reward, Warp warp, int clue) {
+    }
+
+    /** 스토리 모드에서 이 블록을 캐면 바닐라 드롭 대신 이 아이템(예: 항아리 → 등불 기름, 10-29 사용자). */
+    public record BreakRule(String block, String item, int count) {
     }
 
     // =========================
@@ -132,13 +140,20 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         for (JsonElement each : array(json, "steps")) {
             JsonObject o = each.getAsJsonObject();
             steps.add(new Step(lines(o, "dialog"), objective(o.getAsJsonObject("objective")), reward(o.getAsJsonObject("reward")),
-                    warp(o.getAsJsonObject("warp"))));
+                    warp(o.getAsJsonObject("warp")), o.has("clue") ? o.get("clue").getAsInt() : 0));
+        }
+
+        List<BreakRule> breaks = new ArrayList<>();
+        for (JsonElement each : array(json, "breaks")) {
+            JsonObject o = each.getAsJsonObject();
+            breaks.add(new BreakRule(o.get("block").getAsString(), o.get("item").getAsString(), o.has("count") ? o.get("count").getAsInt() : 1));
         }
 
         return new StoryChapter(json.get("chapter").getAsInt(), json.get("title").getAsString(),
                 LocalDate.parse(json.get("opens").getAsString()), json.get("start_npc").getAsString(), npcs, places, props, steps,
                 lines(json, "end_dialog"), reward(json.getAsJsonObject("end_reward")),
-                json.has("camp") ? warp(json.getAsJsonObject("camp")) : DEFAULT_CAMP);
+                json.has("camp") ? warp(json.getAsJsonObject("camp")) : DEFAULT_CAMP,
+                !json.has("difficulty") || json.get("difficulty").getAsBoolean(), breaks);
     }
 
     private static Objective objective(JsonObject o) {

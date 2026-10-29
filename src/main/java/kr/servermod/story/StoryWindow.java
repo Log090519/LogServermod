@@ -116,7 +116,9 @@ public final class StoryWindow {
             rooms.add(new RoomEntry(room.id, room.name(), room.size(), StoryRooms.MAX, joinable, room == mine, room.starting()));
         }
         long msLeft = mine != null && mine.starting() ? Math.max(0, mine.deadline - System.currentTimeMillis()) : 0;
-        int difficulty = mine != null ? mine.difficulty.ordinal() : Difficulty.NORMAL.ordinal();
+        // -1 = 이 장은 난이도 없음(프롤로그) — 창이 난이도 칸을 숨긴다
+        int difficulty = chapter != null && !chapter.difficulty() ? -1
+                : mine != null ? mine.difficulty.ordinal() : Difficulty.NORMAL.ordinal();
         boolean canGo = chapter != null && !StoryMode.active(player);
         return new Payload(session, mode, open, line, canGo, difficulty, rooms, mine == null ? -1 : mine.id,
                 mine != null && mine.owner.equals(player.getUUID()), msLeft, note, good);
