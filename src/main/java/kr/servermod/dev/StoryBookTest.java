@@ -50,6 +50,7 @@ final class StoryBookTest {
                  "reward": {"items": [{"item": "log_servermod:story_map"}, {"item": "log_servermod:story_diary"},
                                       {"item": "log_servermod:harvest_shears"}]}},
                 {"dialog": [["별지기 박사 주민", "이미 풀 수 있는 단서는 몇 개 풀어뒀어."]], "clue": 1,
+                 "warp": {"world": "expedition", "pos": [-1690.5, 93, 1978.5], "yaw": 180, "border": [-1690, 1978, 100]},
                  "objective": {"type": "deliver", "item": "log_servermod:lamp_oil", "count": 1, "npc": "scientist", "text": "등불 기름"}}
               ]
             }
@@ -126,6 +127,9 @@ final class StoryBookTest {
             report.check("난파선 → 지도 · 일기장 · 채집 가위(내 것으로 적힘)", story.step(id, 0) == 1 && map != null
                     && id.equals(StoryItems.owner(map)) && find(in, ModItems.STORY_DIARY) != null && find(in, ModItems.HARVEST_SHEARS) != null);
             report.check("2단계에 닿음 → 단서 1 풀림", story.unlockedClues(id).equals(java.util.Set.of(1)));
+            report.check("2단계 데려가기 → 그 자리로 · 경계도 옮김(-1690, 1978 · 100칸)", in.teleports.getLast().position()
+                    .distanceToSqr(-1690.5, 93, 1978.5) < 0.01 && snow.getWorldBorder().getSize() == 100
+                    && snow.getWorldBorder().getCenterX() == -1690 && snow.getWorldBorder().getCenterZ() == 1978);
 
             StoryBook.Payload book = StoryBook.payload(in, StoryBook.MAP, story);
             report.check("지도 창: 12개 · 1번만 뜻이 감 · 2번은 모양만", book.clues().size() == 12 && book.clues().get(0).unlocked()

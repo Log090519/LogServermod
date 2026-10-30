@@ -36,14 +36,21 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     }
 
     /** 장 파일에 camp 가 없을 때 — 설산 캠프(사용자가 고른 자리 바로 아래 기슭 남쪽, 10-28). */
-    static final Warp DEFAULT_CAMP = new Warp(Expedition.KEY, -1690.5, 93, 1978.5, 180F);
+    static final Warp DEFAULT_CAMP = new Warp(Expedition.KEY, -1690.5, 93, 1978.5, 180F, null);
 
     /** 대사 한 줄. 화자가 비면 해설. */
     public record Line(String speaker, String text) {
     }
 
-    /** 데려다줄 자리 — 단계가 시작될 때(단계의 warp), 장에 들어올 때 · 쓰러졌을 때(장의 camp). "expedition" 이면 그 사람의 판 월드. */
-    public record Warp(ResourceKey<Level> world, double x, double y, double z, float yaw) {
+    /**
+     * 데려다줄 자리 — 단계가 시작될 때(단계의 warp), 장에 들어올 때 · 쓰러졌을 때(장의 camp). "expedition" 이면 그 사람의 판 월드.
+     * border(없으면 null) = 여기로 오면 판 월드 경계를 옮긴다 — 한 판 땅에 떨어진 두 곳(프롤로그: 얼음 바다 → 마을, 10-30 사용자)을 둘 때.
+     */
+    public record Warp(ResourceKey<Level> world, double x, double y, double z, float yaw, Border border) {
+    }
+
+    /** 월드 경계 — 가운데 · 크기(정사각형). */
+    public record Border(double x, double z, double size) {
     }
 
     /**
@@ -179,7 +186,9 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             return null;
         }
         double[] at = xyz(o.getAsJsonArray("pos"));
-        return new Warp(world(str(o, "world", "expedition")), at[0], at[1], at[2], o.has("yaw") ? o.get("yaw").getAsFloat() : 0F);
+        JsonArray b = o.getAsJsonArray("border");
+        return new Warp(world(str(o, "world", "expedition")), at[0], at[1], at[2], o.has("yaw") ? o.get("yaw").getAsFloat() : 0F,
+                b == null ? null : new Border(b.get(0).getAsDouble(), b.get(1).getAsDouble(), b.get(2).getAsDouble()));
     }
 
     private static Reward reward(JsonObject o) {

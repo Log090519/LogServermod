@@ -381,8 +381,7 @@ public final class StoryManager {
     void arrive(ServerPlayer player, StoryChapter chapter, ServerLevel level) {
 
         Progress p = progressOf(player.getUUID(), chapter.number());
-        StoryChapter.Warp at = p.step >= 0 && !p.done ? warpOf(chapter, p.step) : null;
-        teleport(player, level, at == null ? chapter.camp() : at);
+        place(player, level, chapter, p.done ? -1 : p.step);
 
         if (p.step < 0) {
             p.step = 0;
@@ -399,9 +398,33 @@ public final class StoryManager {
         items.ensure(player);
     }
 
-    /** 쓰러짐(하드코어 아님) — 그 장의 캠프에서 다시. */
+    /** 쓰러짐(하드코어 아님) — 지금 이야기가 벌어지는 자리(마지막 데려가기, 없으면 장의 캠프)에서 다시. */
     void toCamp(ServerPlayer player, StoryChapter chapter, ServerLevel level) {
-        teleport(player, level, chapter.camp());
+        Progress p = progressOf(player.getUUID(), chapter.number());
+        place(player, level, chapter, p.done ? -1 : p.step);
+    }
+
+    /** 이 단계의 자리(앞 단계들의 마지막 warp, 없으면 캠프)로 보내고 판 월드 경계도 그곳에 맞춘다. step -1 = 캠프. */
+    private void place(ServerPlayer player, ServerLevel level, StoryChapter chapter, int step) {
+        StoryChapter.Warp at = step >= 0 ? warpOf(chapter, step) : null;
+        StoryChapter.Border border = chapter.camp().border();
+        for (int i = Math.min(step, chapter.steps().size() - 1); i >= 0; i--) {
+            StoryChapter.Warp each = chapter.steps().get(i).warp();
+            if (each != null && each.border() != null) {
+                border = each.border();
+                break;
+            }
+        }
+        border(level, border == null ? new StoryChapter.Border(chapter.land().borderX(), chapter.land().borderZ(),
+                chapter.land().borderSize()) : border);
+        teleport(player, level, at == null ? chapter.camp() : at);
+    }
+
+    private static void border(ServerLevel level, StoryChapter.Border border) {
+        if (Expedition.isRun(level.dimension())) {
+            level.getWorldBorder().setCenter(border.x(), border.z());
+            level.getWorldBorder().setSize(border.size());
+        }
     }
 
     /** 그 장 진행을 처음으로(아직 안 끝낸 장만) — 하드코어 쓰러짐 · 멀티 판 시작. */
@@ -439,6 +462,9 @@ public final class StoryManager {
         if (level == null) {
             ServerMod.LOGGER.warn("원정 이야기: {} 님이 갈 월드 {} 가 없음", player.getName().getString(), warp.world().identifier());
             return;
+        }
+        if (warp.border() != null) {
+            border(level, warp.border());
         }
         teleport(player, level, warp);
     }
