@@ -244,9 +244,12 @@ public final class StoryManager {
     /** 시험용 — 이 사람의 진행을 처음으로. */
     public void reset(UUID uuid) {
         progress.remove(uuid);
-        try (PreparedStatement statement = database.getConnection().prepareStatement("DELETE FROM story_progress WHERE uuid = ?")) {
+        try (PreparedStatement statement = database.getConnection().prepareStatement("DELETE FROM story_progress WHERE uuid = ?");
+             PreparedStatement flags = database.getConnection().prepareStatement("DELETE FROM story_flags WHERE uuid = ?")) {
             statement.setString(1, uuid.toString());
             statement.executeUpdate();
+            flags.setString(1, uuid.toString());
+            flags.executeUpdate();
         } catch (SQLException e) {
             ServerMod.LOGGER.error("원정 진행을 지우지 못했습니다", e);
         }
@@ -301,6 +304,15 @@ public final class StoryManager {
                     if (StoryItems.KEEP.contains(it) || (here && StoryItems.RUN_ONLY.contains(it))) {
                         out.add(it);
                     }
+                }
+            }
+            // 앞 단계에서 받은 걸 지금 목표에 쓴다(녹슨 열쇠로 선장실 문) — 잃어버렸거나 판을 나갔다 오면 다시
+            if (here && p.step >= 0) {
+                StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
+                Item needed = goal.item() == null ? null : item(goal.item());
+                if (needed != null && StoryItems.CONSUMABLE.contains(needed) && got.stream()
+                        .anyMatch(reward -> reward.items().stream().anyMatch(each -> item(each.item()) == needed))) {
+                    out.add(needed);
                 }
             }
         }
@@ -627,8 +639,112 @@ public final class StoryManager {
             return false;
         }
         StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
-        if (goal.type().equals("inspect") && pos.equals(goal.pos()) && Expedition.matches(goal.world(), player.level().dimension())) {
+        if (!goal.type().equals("inspect") || !pos.equals(goal.pos()) || !Expedition.matches(goal.world(), player.level().dimension())) {
+            return false;
+        }
+        if (goal.item() != null) {
+            Item needed = item(goal.item());
+            if (count(player, needed) < goal.count()) {
+                player.sendOverlayMessage(Component.literal("잠겨 있다. " + new ItemStack(needed).getHoverName().getString() + "이(가) 필요할 것 같다.")
+                        .withStyle(ChatFormatting.GRAY));
+                return true;
+            }
+            take(player, needed, goal.count());
+        }
+        openDoor(player.level(), pos);
+        complete(player, chapter, p);
+        return true;
+    }
+
+    /** 조사한 블록이 문(철문 포함) · 다락문 · 울타리 문이면 연다. */
+    private static void openDoor(Level level, BlockPos pos) {
+        var state = level.getBlockState(pos);
+        if (state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock door) {
+            door.setOpen(null, level, state, pos, true); // 소리도 문이 낸다
+        } else if (state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN)) {
+            level.setBlockAndUpdate(pos, state.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN, true));
+            level.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.BLOCKS, 1.0f, 0.8f);
+        }
+    }
+
+    /** 지도 · 일기장 창을 엶 — read 목표. */
+    public void onRead(ServerPlayer player, Item book) {
+        StoryChapter chapter = chapterFor(player);
+        if (chapter == null) {
+            return;
+        }
+        Progress p = progressOf(player.getUUID(), chapter.number());
+        if (p.step < 0 || p.done) {
+            return;
+        }
+        StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
+        if (goal.type().equals("read") && goal.item() != null && item(goal.item()) == book) {
             complete(player, chapter, p);
+        }
+    }
+
+    // =========================
+    // 덤 — 레버 두 개 문 · 한 번 받는 상자(프롤로그 화물칸)
+    // =========================
+
+    private record Pull(UUID who, int tick) {
+    }
+
+    /** 판 번호:쌍:레버 → 마지막으로 당긴 사람 · 때. */
+    private final Map<String, Pull> pulls = new HashMap<>();
+
+    /** 레버를 당김(바닐라도 그대로 젖힌다). 맞는 레버면 true. */
+    public boolean pullLever(ServerPlayer player, BlockPos pos) {
+        StoryMode.Run run = mode.runOf(player);
+        StoryChapter chapter = run == null ? null : chapters.get(run.chapter);
+        if (chapter == null) {
+            return false;
+        }
+        for (int i = 0; i < chapter.leverPairs().size(); i++) {
+            StoryChapter.LeverPair pair = chapter.leverPairs().get(i);
+            int lever = pair.levers().indexOf(pos);
+            if (lever < 0) {
+                continue;
+            }
+            if (pair.multi() && !run.multi) {
+                player.sendSystemMessage(Component.literal(pair.text() != null ? pair.text() : "혼자서는 꿈쩍도 하지 않는다.")
+                        .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+                return true;
+            }
+            pulls.put(run.id + ":" + i + ":" + lever, new Pull(player.getUUID(), ticks));
+            Pull other = pulls.get(run.id + ":" + i + ":" + (1 - lever));
+            if (other != null && !other.who().equals(player.getUUID()) && ticks - other.tick() <= pair.window()) {
+                openDoor(player.level(), pair.door());
+                for (ServerPlayer member : mode.party(player)) {
+                    member.sendSystemMessage(Component.literal("철컥 — 화물칸 문이 열렸다.").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** 덤 상자 — 한 사람에 한 번. 맞는 자리면 true(상자는 안 열린다). */
+    public boolean bonus(ServerPlayer player, BlockPos pos) {
+        StoryMode.Run run = mode.runOf(player);
+        StoryChapter chapter = run == null ? null : chapters.get(run.chapter);
+        if (chapter == null) {
+            return false;
+        }
+        for (StoryChapter.Bonus bonus : chapter.bonuses()) {
+            if (!bonus.pos().equals(pos)) {
+                continue;
+            }
+            String flag = "bonus:" + chapter.number() + ":" + bonus.id();
+            if (hasFlag(player.getUUID(), flag)) {
+                player.sendOverlayMessage(Component.literal("이미 챙겼다.").withStyle(ChatFormatting.GRAY));
+            } else {
+                setFlag(player.getUUID(), flag);
+                if (bonus.text() != null) {
+                    player.sendSystemMessage(Component.literal(bonus.text()).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+                }
+                give(player, bonus.reward());
+            }
             return true;
         }
         return false;
@@ -641,6 +757,12 @@ public final class StoryManager {
     public void register() {
 
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            // 얼어붙은 선원 같은 갑옷 거치대도 조사 목표가 된다 — 자리는 거치대가 선 블록
+            if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer
+                    && entity instanceof net.minecraft.world.entity.decoration.ArmorStand stand) {
+                return hand == InteractionHand.MAIN_HAND && inspect(serverPlayer, stand.blockPosition()) ? InteractionResult.SUCCESS
+                        : StoryMode.active(serverPlayer) ? InteractionResult.FAIL : InteractionResult.PASS;
+            }
             if (level.isClientSide() || !(player instanceof ServerPlayer serverPlayer) || !(entity instanceof Villager villager)) {
                 return InteractionResult.PASS;
             }
@@ -665,7 +787,12 @@ public final class StoryManager {
             if (level.isClientSide() || hand != InteractionHand.MAIN_HAND || !(player instanceof ServerPlayer serverPlayer)) {
                 return InteractionResult.PASS;
             }
-            return inspect(serverPlayer, hit.getBlockPos()) ? InteractionResult.SUCCESS : InteractionResult.PASS;
+            BlockPos pos = hit.getBlockPos();
+            if (inspect(serverPlayer, pos) || bonus(serverPlayer, pos)) {
+                return InteractionResult.SUCCESS;
+            }
+            pullLever(serverPlayer, pos); // 레버는 바닐라도 그대로 젖힌다
+            return InteractionResult.PASS;
         });
 
         ServerLivingEntityEvents.AFTER_DEATH.register(this::onKill);
@@ -997,8 +1124,40 @@ public final class StoryManager {
                         done INTEGER NOT NULL,
                         PRIMARY KEY (uuid, chapter)
                     )""");
+            statement.executeUpdate("""
+                    CREATE TABLE IF NOT EXISTS story_flags (
+                        uuid TEXT NOT NULL,
+                        flag TEXT NOT NULL,
+                        PRIMARY KEY (uuid, flag)
+                    )""");
         } catch (SQLException e) {
             ServerMod.LOGGER.error("원정 진행 표를 만들지 못했습니다", e);
+        }
+    }
+
+    /** 한 번만 받는 것(덤 상자 등)을 받았나. */
+    boolean hasFlag(UUID uuid, String flag) {
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "SELECT 1 FROM story_flags WHERE uuid = ? AND flag = ?")) {
+            statement.setString(1, uuid.toString());
+            statement.setString(2, flag);
+            try (ResultSet rows = statement.executeQuery()) {
+                return rows.next();
+            }
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("원정 표시를 읽지 못했습니다", e);
+            return true; // 못 읽으면 두 번 주지 않는 쪽으로
+        }
+    }
+
+    void setFlag(UUID uuid, String flag) {
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "INSERT OR IGNORE INTO story_flags (uuid, flag) VALUES (?, ?)")) {
+            statement.setString(1, uuid.toString());
+            statement.setString(2, flag);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("원정 표시를 저장하지 못했습니다", e);
         }
     }
 

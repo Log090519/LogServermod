@@ -294,6 +294,10 @@ public final class ModItems {
             "lamp_oil", Component.literal("등불 기름").withStyle(style -> style.withColor(0xF2B84B)), 16,
             List.of("오래된 항아리에 남아 있던 기름."));
 
+    public static final Item RUSTY_KEY = register(
+            "rusty_key", Component.literal("녹슨 열쇠").withStyle(style -> style.withColor(0xB0703A)), 1,
+            List.of("얼어붙은 선원이 쥐고 있던 열쇠.", "어느 문에 맞는 걸까?"));
+
     private ModItems() {
     }
 

@@ -40,6 +40,8 @@ public final class StoryItems {
 
     static final Set<Item> KEEP = Set.of(ModItems.STORY_MAP, ModItems.STORY_DIARY);
     static final Set<Item> RUN_ONLY = Set.of(ModItems.HARVEST_SHEARS);
+    /** 판 안에서 모으고 쓰는 것(등불 기름 · 녹슨 열쇠) — 스토리 모드가 아니면 걷는다. 열쇠처럼 앞 단계 보상인데 지금 목표에 쓰면 다시 준다. */
+    static final Set<Item> CONSUMABLE = Set.of(ModItems.LAMP_OIL, ModItems.RUSTY_KEY);
 
     private final StoryManager story;
     private final List<ItemEntity> dropped = new ArrayList<>();
@@ -50,7 +52,7 @@ public final class StoryItems {
     }
 
     public static boolean isStory(Item item) {
-        return KEEP.contains(item) || RUN_ONLY.contains(item) || item == ModItems.LAMP_OIL;
+        return KEEP.contains(item) || RUN_ONLY.contains(item) || CONSUMABLE.contains(item);
     }
 
     /** 이 사람 것으로 적은 새 이야기 물건. */
@@ -83,8 +85,8 @@ public final class StoryItems {
             if (kind < 0) {
                 return InteractionResult.PASS;
             }
-            if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
-                StoryBook.open(serverPlayer, kind, story);
+            if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer && StoryBook.open(serverPlayer, kind, story)) {
+                story.onRead(serverPlayer, kind == StoryBook.MAP ? ModItems.STORY_MAP : ModItems.STORY_DIARY);
             }
             return InteractionResult.SUCCESS;
         });
@@ -155,6 +157,11 @@ public final class StoryItems {
         }
         for (Item item : RUN_ONLY) {
             if (!want.contains(item)) {
+                remove(player, item);
+            }
+        }
+        if (!StoryMode.active(player)) {
+            for (Item item : CONSUMABLE) {
                 remove(player, item);
             }
         }

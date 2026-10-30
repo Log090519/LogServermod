@@ -1,6 +1,7 @@
 package kr.servermod.dev;
 
 import kr.servermod.ServerMod;
+import kr.servermod.coin.CoinManager;
 import kr.servermod.dev.SelfTest.Bot;
 import kr.servermod.dev.SelfTest.Report;
 import kr.servermod.enchant.ModItems;
@@ -13,25 +14,37 @@ import kr.servermod.story.StoryMode;
 import kr.servermod.story.StoryRooms;
 import kr.servermod.story.StoryWindow;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.pattern.BlockInWorld;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.UUID;
 
 /**
  * 프롤로그 준비(10-29) — 난이도 없는 장 · 이야기 물건(지도 · 일기장 · 채집 가위 · 등불 기름) · 지도 단서 풀림 · 항아리 → 기름.
+ * 난파선 장치(10-30) — 얼어붙은 선원 → 녹슨 열쇠 → 선장실 철문 · 일기장 읽기 · 멀티 전용 레버 문 · 한 번 받는 덤 상자.
  * 진짜 프롤로그 장은 아직 없어서(마을 맵 기다림) 시험용 0장을 config 에 잠깐 써 넣고 읽었다가 지운다.
  */
 final class StoryBookTest {
@@ -51,15 +64,23 @@ final class StoryBookTest {
                                       {"item": "log_servermod:harvest_shears"}]}},
                 {"dialog": [["별지기 박사 주민", "이미 풀 수 있는 단서는 몇 개 풀어뒀어."]], "clue": 1,
                  "warp": {"world": "expedition", "pos": [-1690.5, 93, 1978.5], "yaw": 180, "border": [-1690, 1978, 100]},
-                 "objective": {"type": "deliver", "item": "log_servermod:lamp_oil", "count": 1, "npc": "scientist", "text": "등불 기름"}}
-              ]
+                 "objective": {"type": "inspect", "world": "expedition", "pos": [-1686, 94, 1981], "text": "얼어붙은 선원"},
+                 "reward": {"items": [{"item": "log_servermod:rusty_key"}]}},
+                {"objective": {"type": "inspect", "world": "expedition", "pos": [-1684, 94, 1981], "item": "log_servermod:rusty_key",
+                               "text": "선장실 문"}},
+                {"objective": {"type": "read", "item": "log_servermod:story_diary", "text": "일기장 읽기"}},
+                {"objective": {"type": "deliver", "item": "log_servermod:lamp_oil", "count": 1, "npc": "scientist", "text": "등불 기름"}}
+              ],
+              "lever_pairs": [{"levers": [[-1680, 94, 1981], [-1678, 94, 1981]], "door": [-1676, 94, 1981], "multi": true, "window": 40,
+                               "text": "혼자서는 꿈쩍도 하지 않는다."}],
+              "bonuses": [{"id": "cargo", "pos": [-1674, 94, 1981], "reward": {"leaves": 500}, "text": "누군가 숨겨 둔 잎 주머니."}]
             }
             """;
 
     private StoryBookTest() {
     }
 
-    static int run(CommandSourceStack source, StoryManager story) throws Exception {
+    static int run(CommandSourceStack source, StoryManager story, CoinManager coins) throws Exception {
 
         Report report = new Report(source);
         Path dir = FabricLoader.getInstance().getConfigDir().resolve(ServerMod.MOD_ID + "-story");
@@ -77,6 +98,10 @@ final class StoryBookTest {
         ServerLevel level = source.getServer().overworld();
         UUID id = UUID.randomUUID();
         UUID partner = UUID.randomUUID();
+        UUID third = UUID.randomUUID();
+        BlockPos leverA = new BlockPos(-1680, 94, 1981);
+        BlockPos leverB = new BlockPos(-1678, 94, 1981);
+        BlockPos cargo = new BlockPos(-1676, 94, 1981);
         try {
             StoryChapter prologue = story.chapter(0);
             report.check("0장 읽음 — 난이도 없음 · 항아리 규칙 · 2단계에 단서 1", prologue != null && !prologue.difficulty()
@@ -169,6 +194,54 @@ final class StoryBookTest {
             story.items().ensure(in);
             report.check("일기장을 잃어버려도 다시 받음(한 권만)", count(in, ModItems.STORY_DIARY) == 1 && count(in, ModItems.STORY_MAP) == 1);
 
+            // ---- 얼어붙은 선원 → 녹슨 열쇠 → 선장실 철문
+            ArmorStand stand = new ArmorStand(snow, -1686 + 0.5, 94, 1981 + 0.5);
+            snow.addFreshEntity(stand);
+            InteractionResult used = UseEntityCallback.EVENT.invoker().interact(in, snow, InteractionHand.MAIN_HAND, stand, null);
+            ItemStack key = find(in, ModItems.RUSTY_KEY);
+            report.check("얼어붙은 선원(갑옷 거치대) 조사 → 녹슨 열쇠 1(내 것)", used == InteractionResult.SUCCESS && story.step(id, 0) == 2
+                    && key != null && key.getCount() == 1 && id.equals(StoryItems.owner(key)));
+
+            BlockPos door = new BlockPos(-1684, 94, 1981);
+            placeDoor(snow, door);
+            if (key != null) {
+                in.getInventory().removeItemNoUpdate(in.getInventory().findSlotMatchingItem(key));
+            }
+            story.items().ensure(in);
+            report.check("문 단계에서 열쇠를 잃어버리면 다시 받음", count(in, ModItems.RUSTY_KEY) == 1);
+            ItemStack again = find(in, ModItems.RUSTY_KEY);
+            if (again != null) {
+                in.getInventory().removeItemNoUpdate(in.getInventory().findSlotMatchingItem(again));
+            }
+            InteractionResult locked = useBlock(in, snow, door);
+            report.check("열쇠 없이 철문 → 안 열림 · 단계 그대로", locked == InteractionResult.SUCCESS && story.step(id, 0) == 2
+                    && !opened(snow, door));
+            story.items().ensure(in);
+            useBlock(in, snow, door);
+            report.check("열쇠로 철문 → 열림 · 열쇠 씀", story.step(id, 0) == 3 && opened(snow, door) && count(in, ModItems.RUSTY_KEY) == 0);
+            story.items().ensure(in);
+            report.check("쓴 열쇠는 다시 안 줌", count(in, ModItems.RUSTY_KEY) == 0);
+
+            // ---- 일기장 읽기
+            story.onRead(in, ModItems.STORY_MAP);
+            report.check("지도를 펴도 일기장 단계는 그대로", story.step(id, 0) == 3);
+            story.onRead(in, ModItems.STORY_DIARY);
+            report.check("일기장 읽기 → 다음 단계", story.step(id, 0) == 4);
+
+            // ---- 화물칸 레버(혼자) · 덤 상자
+            placeDoor(snow, cargo);
+            report.check("혼자 판: 레버 둘 다 당겨도 화물칸 안 열림", story.pullLever(in, leverA) && story.pullLever(in, leverB)
+                    && !opened(snow, cargo));
+            BlockPos chest = new BlockPos(-1674, 94, 1981);
+            snow.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+            coins.createPlayer(id, "BookBot"); // 진짜 사람은 접속할 때 장부 줄이 생긴다
+            long before = coins.getCoins(id);
+            InteractionResult first = useBlock(in, snow, chest);
+            long after = coins.getCoins(id);
+            InteractionResult second = useBlock(in, snow, chest);
+            report.check("덤 상자 → +500잎 · 두 번째는 안 줌", first == InteractionResult.SUCCESS && second == InteractionResult.SUCCESS
+                    && after == before + 500 && coins.getCoins(id) == after);
+
             // ---- 기름 납품 → 끝 → 가위 걷음 · 지도 · 일기장은 남음
             story.talk(in, "scientist");
             report.check("기름 납품 → 프롤로그 끝 · 채집 가위 걷음 · 지도 · 일기장 남음", story.done(id, 0)
@@ -177,15 +250,58 @@ final class StoryBookTest {
             report.check("끝낸 장은 단서도 그대로", story.unlockedClues(id).contains(1));
             mode.exit(in, StoryMode.Reason.DONE);
             report.check("나온 뒤에도 가위는 다시 안 줌", !StoryMode.active(in) && count(in, ModItems.HARVEST_SHEARS) == 0);
+
+            // ---- 멀티 판: 서로 다른 두 사람이 레버를 같이 당겨야 열림
+            story.reset(third);
+            mode.standIn(null);
+            Bot pal = new Bot(level, partner, "BookPal");
+            Bot tri = new Bot(level, third, "BookTri");
+            mode.standIn(pal);
+            mode.standIn(tri);
+            StoryMode.Run multi = mode.enter(List.of(pal, tri), 0, Difficulty.NORMAL, true);
+            report.check("두 사람 멀티 판", multi != null && multi.multi);
+            if (multi != null) {
+                ServerLevel ice = multi.level();
+                Bot a = new Bot(ice, partner, "BookPal");
+                Bot b = new Bot(ice, third, "BookTri");
+                mode.standIn(a);
+                mode.standIn(b);
+                placeDoor(ice, cargo);
+                story.pullLever(a, leverA);
+                story.pullLever(a, leverB);
+                boolean alone = opened(ice, cargo);
+                story.pullLever(b, leverA);
+                report.check("멀티: 한 사람이 둘 다 당기면 안 열림 · 다른 사람이 같이 당기면 열림", !alone && opened(ice, cargo));
+                mode.exit(a, StoryMode.Reason.LEFT);
+                mode.exit(b, StoryMode.Reason.LEFT);
+            }
         } finally {
             mode.standIn(null);
             story.reset(id);
             story.reset(partner);
+            story.reset(third);
+            coins.setCoins(id, 0);
             Files.deleteIfExists(file);
             story.reload();
         }
         report.check("시험 0장 지움", story.chapter(0) == null);
         return report.finish("프롤로그 준비");
+    }
+
+    private static void placeDoor(ServerLevel level, BlockPos pos) {
+        level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(pos, Blocks.IRON_DOOR.defaultBlockState());
+        level.setBlockAndUpdate(pos.above(), Blocks.IRON_DOOR.defaultBlockState().setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+    }
+
+    private static boolean opened(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return state.is(Blocks.IRON_DOOR) && state.getValue(DoorBlock.OPEN);
+    }
+
+    private static InteractionResult useBlock(Bot bot, ServerLevel level, BlockPos pos) {
+        return UseBlockCallback.EVENT.invoker().interact(bot, level, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
     }
 
     private static ItemStack find(Bot bot, Item item) {

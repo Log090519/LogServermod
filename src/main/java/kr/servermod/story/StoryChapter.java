@@ -24,7 +24,8 @@ import java.util.Map;
  */
 public record StoryChapter(int number, String title, LocalDate opens, String startNpc, Map<String, Npc> npcs,
                            Map<String, Place> places, List<Prop> props, List<Step> steps, List<Line> endDialog,
-                           Reward endReward, Warp camp, boolean difficulty, List<BreakRule> breaks, Expedition.Land land) {
+                           Reward endReward, Warp camp, boolean difficulty, List<BreakRule> breaks, Expedition.Land land,
+                           List<LeverPair> leverPairs, List<Bonus> bonuses) {
 
     /** 보이는 이름 — 0장은 프롤로그(10-29 사용자: 오픈 뒤 첫 주 11-08 까지는 프롤로그만). */
     public static String label(int number) {
@@ -85,8 +86,9 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     }
 
     /**
-     * 목표 — type: talk(npc) · go(place) · deliver(item, count, npc) · kill(entity, count, place 선택) · inspect(pos 의 블록 우클릭).
-     * text 는 플레이어에게 보일 설명.
+     * 목표 — type: talk(npc) · go(place) · deliver(item, count, npc) · kill(entity, count, place 선택) · inspect(pos 의 블록 우클릭 —
+     * 그 자리에 선 갑옷 거치대도 된다. item 이 있으면 그걸 가지고 있어야 하고 쓴다 · 그 블록이 문이면 열린다) · read(item 의 창 열기 —
+     * 지도 · 일기장). text 는 플레이어에게 보일 설명.
      */
     public record Objective(String type, String text, String npc, String place, String item, String entity, int count,
                             ResourceKey<Level> world, BlockPos pos) {
@@ -113,6 +115,17 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
 
     /** 스토리 모드에서 이 블록을 캐면 바닐라 드롭 대신 이 아이템(예: 항아리 → 등불 기름, 10-29 사용자). */
     public record BreakRule(String block, String item, int count) {
+    }
+
+    /**
+     * 두 레버를 window 틱 안에 서로 다른 사람이 당기면 door 가 열린다(프롤로그 화물칸 — 사용자 "멀티 전용: 레버 두 개를 동시에").
+     * multi 면 멀티 판에서만. 자리는 판 월드("expedition").
+     */
+    public record LeverPair(List<BlockPos> levers, BlockPos door, boolean multi, int window, String text) {
+    }
+
+    /** 우클릭하면 한 사람에 한 번 받는 덤(프롤로그 화물칸 상자 — 사용자 "레버 문 뒤: 잎 500"). id 로 받았는지 기억한다. */
+    public record Bonus(String id, BlockPos pos, Reward reward, String text) {
     }
 
     // =========================
@@ -157,11 +170,30 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             breaks.add(new BreakRule(o.get("block").getAsString(), o.get("item").getAsString(), o.has("count") ? o.get("count").getAsInt() : 1));
         }
 
+        List<LeverPair> leverPairs = new ArrayList<>();
+        for (JsonElement each : array(json, "lever_pairs")) {
+            JsonObject o = each.getAsJsonObject();
+            List<BlockPos> levers = new ArrayList<>();
+            for (JsonElement lever : o.getAsJsonArray("levers")) {
+                levers.add(pos(lever.getAsJsonArray()));
+            }
+            leverPairs.add(new LeverPair(levers, pos(o.getAsJsonArray("door")), !o.has("multi") || o.get("multi").getAsBoolean(),
+                    o.has("window") ? o.get("window").getAsInt() : 20, str(o, "text", null)));
+        }
+
+        List<Bonus> bonuses = new ArrayList<>();
+        for (JsonElement each : array(json, "bonuses")) {
+            JsonObject o = each.getAsJsonObject();
+            bonuses.add(new Bonus(o.get("id").getAsString(), pos(o.getAsJsonArray("pos")), reward(o.getAsJsonObject("reward")),
+                    str(o, "text", null)));
+        }
+
         return new StoryChapter(json.get("chapter").getAsInt(), json.get("title").getAsString(),
                 LocalDate.parse(json.get("opens").getAsString()), json.get("start_npc").getAsString(), npcs, places, props, steps,
                 lines(json, "end_dialog"), reward(json.getAsJsonObject("end_reward")),
                 json.has("camp") ? warp(json.getAsJsonObject("camp")) : DEFAULT_CAMP,
-                !json.has("difficulty") || json.get("difficulty").getAsBoolean(), breaks, land(json.getAsJsonObject("land")));
+                !json.has("difficulty") || json.get("difficulty").getAsBoolean(), breaks, land(json.getAsJsonObject("land")),
+                leverPairs, bonuses);
     }
 
     /** {@code "land": {"template": "prologue", "border": [x, z, 크기], "biome": "plains"}} — 없으면 설산. */
