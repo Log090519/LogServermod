@@ -35,6 +35,7 @@
     "AbstractContainerScreenAccessor",
     "AbstractRecipeBookScreenMixin",
     "ChatComponentAccessor",
+    "ChatHideMixin",
     "CreativeInventoryCosmeticMixin",
     "HotbarSpriteMixin",
     "HumanoidCosmeticRenderMixin",

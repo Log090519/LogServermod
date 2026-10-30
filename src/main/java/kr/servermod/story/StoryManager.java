@@ -519,9 +519,7 @@ public final class StoryManager {
         if (p.step >= chapter.steps().size()) {
             p.done = true;
             save(player.getUUID(), chapter.number(), p);
-            for (StoryChapter.Line line : chapter.endDialog()) {
-                line(player, line);
-            }
+            StoryDialog.show(player, chapter.endDialog());
             give(player, chapter.endReward());
             items.ensure(player);
             player.sendSystemMessage(Component.literal("━━ " + chapter.label() + " 끝 ━━").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
@@ -539,9 +537,7 @@ public final class StoryManager {
 
     private void showStep(ServerPlayer player, StoryChapter chapter, Progress p) {
         StoryChapter.Step step = chapter.steps().get(p.step);
-        for (StoryChapter.Line line : step.dialog()) {
-            line(player, line);
-        }
+        StoryDialog.show(player, step.dialog());
         if (step.clue() > 0) {
             // 지도에 단서가 풀림 — 글로 따로 알리지 않고(대사가 알린다) 종이 넘기는 소리만
             player.level().playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0f, 0.9f);
@@ -1002,9 +998,7 @@ public final class StoryManager {
             return false;
         }
         setFlag(player.getUUID(), flag);
-        for (StoryChapter.Line line : npc.dialog()) {
-            line(player, line);
-        }
+        StoryDialog.show(player, npc.dialog());
         return true;
     }
 
@@ -1100,18 +1094,9 @@ public final class StoryManager {
     // 말
     // =========================
 
-    private static void line(ServerPlayer player, StoryChapter.Line line) {
-        if (line.speaker() == null || line.speaker().isEmpty()) {
-            player.sendSystemMessage(Component.literal(line.text()).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
-        } else {
-            say(player, line.speaker(), line.text());
-        }
-    }
-
+    /** 짧은 대답 — 상자로 띄우지 않고 채팅에(대사 묶음은 {@link StoryDialog}). */
     private static void say(ServerPlayer player, String speaker, String text) {
-        MutableComponent message = Component.literal("[" + speaker + "] ").withStyle(ChatFormatting.GOLD)
-                .append(Component.literal(text).withStyle(ChatFormatting.WHITE));
-        player.sendSystemMessage(message);
+        player.sendSystemMessage(StoryDialog.chat(new StoryChapter.Line(speaker, text)));
     }
 
     // =========================

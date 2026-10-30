@@ -169,6 +169,8 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(kr.servermod.story.StoryWindow.Payload.TYPE, kr.servermod.story.StoryWindow.Payload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(kr.servermod.story.StoryWindow.Action.TYPE, kr.servermod.story.StoryWindow.Action.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(kr.servermod.story.StoryBook.Payload.TYPE, kr.servermod.story.StoryBook.Payload.CODEC);
+        // 이야기 대사 상자(10-31)
+        PayloadTypeRegistry.clientboundPlay().register(kr.servermod.story.StoryDialog.Payload.TYPE, kr.servermod.story.StoryDialog.Payload.CODEC);
         // 채팅의 움직이는 시간 줄(10-24)
         PayloadTypeRegistry.clientboundPlay().register(kr.servermod.gui.LiveCountdown.TYPE, kr.servermod.gui.LiveCountdown.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(TreeWindow.Action.TYPE, TreeWindow.Action.CODEC);

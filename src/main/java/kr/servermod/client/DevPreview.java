@@ -201,6 +201,8 @@ final class DevPreview {
             inventorySteps();
         } else if (MODE.equals("storybook")) {
             storyBookSteps();
+        } else if (MODE.equals("storydialog")) {
+            storyDialogSteps();
         } else if (MODE.equals("prologueland")) {
             prologueLandSteps();
         } else if (MODE.equals("editland")) {
@@ -961,6 +963,50 @@ final class DevPreview {
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storybook_7_items.png", minecraft -> minecraft.gui.setScreen(
                 new net.minecraft.client.gui.screens.inventory.InventoryScreen(minecraft.player))));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> minecraft.gui.setScreen(null)));
+    }
+
+    /**
+     * 이야기 대사 상자(10-31 "DDLC 대화창처럼") — 대사 · 나오는 중 · 해설 · 긴 줄 · 받아서 뜬 상자(채팅 숨김) · 닫은 뒤 채팅 기록.
+     * <pre>
+     * JAVA_TOOL_OPTIONS=-Dservermod.preview=storydialog ./gradlew runClient --args="--quickPlaySingleplayer storytest"
+     * </pre>
+     */
+    private static void storyDialogSteps() {
+
+        List<kr.servermod.story.StoryChapter.Line> rumor = List.of(
+                new kr.servermod.story.StoryChapter.Line("소문 많은 어부", "어이, 거기. 북쪽 얼음 바다 얘기 들었나?"),
+                new kr.servermod.story.StoryChapter.Line("소문 많은 어부", "얼음 밑에 커다란 배 그림자가 보인다더군. 돛대 끝이 얼음 위로 삐죽 나와 있다나."),
+                new kr.servermod.story.StoryChapter.Line("소문 많은 어부", "가 보겠다면 다시 말 걸게. 썰매꾼을 불러 주지. …난 무서워서 안 가네."));
+        List<kr.servermod.story.StoryChapter.Line> narration = List.of(
+                new kr.servermod.story.StoryChapter.Line("", "얼음 사이로 부러진 돛대 끝이 삐죽 솟아 있다. 얼음 밑, 검은 배 그림자가 보인다."));
+        List<kr.servermod.story.StoryChapter.Line> longLine = List.of(new kr.servermod.story.StoryChapter.Line("별지기 박사 주민",
+                "북극성호… 이 배 이름을 다시 듣게 될 줄이야. 십 년 전에 떠나서 돌아오지 않은 배일세. 그 배에 타고 있던 사람들 중에는 내 오랜 친구도 있었지. "
+                        + "얼음 바다 끝에서 마지막으로 보낸 편지에는 별이 가리키는 쪽으로 간다는 말뿐이었네."));
+
+        STEPS.add(new Step(100, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            command(player, "time set noon");
+            command(player, "weather clear");
+        })));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storydialog_1_speaker.png",
+                minecraft -> minecraft.gui.setScreen(StoryDialogScreen.preview(rumor, 999))));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storydialog_2_typing.png",
+                minecraft -> minecraft.gui.setScreen(StoryDialogScreen.preview(rumor.subList(1, 3), 14))));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storydialog_3_narration.png",
+                minecraft -> minecraft.gui.setScreen(StoryDialogScreen.preview(narration, 999))));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storydialog_4_long.png",
+                minecraft -> minecraft.gui.setScreen(StoryDialogScreen.preview(longLine, 999))));
+        // 진짜 받는 길 — 화면이 비면 띄우고, 채팅 기록에는 바로 들어가지만 상자가 떠 있는 동안 채팅은 숨는다
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            minecraft.gui.setScreen(null);
+            minecraft.gui.hud.getChat().clearMessages(false);
+        }));
+        STEPS.add(new Step(60, CameraType.FIRST_PERSON, 0, "storydialog_5_received.png", minecraft -> StoryDialogScreen.receive(rumor)));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storydialog_6_after_close.png", minecraft -> {
+            if (minecraft.gui.screen() instanceof StoryDialogScreen open) {
+                open.keyPressed(new net.minecraft.client.input.KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE, 0, 0));
+            }
+        }));
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> minecraft.gui.setScreen(null)));
     }
 
