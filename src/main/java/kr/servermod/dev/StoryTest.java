@@ -50,6 +50,7 @@ final class StoryTest {
 
     static int run(CommandSourceStack source, StoryManager story, CoinManager coins) {
 
+        StoryFixture.chapterOne(story);
         Report report = new Report(source);
         MinecraftServer server = source.getServer();
         ServerLevel level = server.overworld();
@@ -71,7 +72,7 @@ final class StoryTest {
         Bot bot = new Bot(level, id, "StoryBot");
         coins.createPlayer(id, "StoryBot");
         long before = coins.getCoins(id);
-        story.reset(id);
+        StoryFixture.fresh(story, id);
         bot.setGameMode(GameType.SURVIVAL);
         bot.snapTo(-60.5, 70, 150.5, 0, 0);
 
@@ -175,8 +176,8 @@ final class StoryTest {
         UUID bId = UUID.randomUUID();
         Bot a = new Bot(level, aId, "PartyA");
         Bot b = new Bot(level, bId, "PartyB");
-        story.reset(aId);
-        story.reset(bId);
+        StoryFixture.fresh(story, aId);
+        StoryFixture.fresh(story, bId);
         mode.standIn(a);
         mode.standIn(b);
         int aSession = StoryWindow.begin(a, StoryWindow.GATE);
@@ -235,12 +236,13 @@ final class StoryTest {
      */
     static int showForPlayers(CommandSourceStack source, StoryManager story) {
 
+        StoryFixture.chapterOne(story);
         MinecraftServer server = source.getServer();
         story.forceOpen(1);
 
         for (net.minecraft.server.level.ServerPlayer player : server.getPlayerList().getPlayers()) {
             String name = player.getName().getString();
-            story.reset(player.getUUID());
+            StoryFixture.fresh(story, player.getUUID());
             if (StoryMode.active(player)) {
                 story.mode().exit(player, StoryMode.Reason.LEFT);
             }

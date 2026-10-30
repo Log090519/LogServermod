@@ -50,6 +50,7 @@ final class StoryLiveTest {
 
     static int hard(CommandSourceStack source, StoryManager story) {
 
+        StoryFixture.chapterOne(story);
         Report report = new Report(source);
         MinecraftServer server = source.getServer();
         StoryMode mode = story.mode();
@@ -121,6 +122,7 @@ final class StoryLiveTest {
 
     static int duo(CommandSourceStack source, StoryManager story) {
 
+        StoryFixture.chapterOne(story);
         MinecraftServer server = source.getServer();
         List<ServerPlayer> players = new ArrayList<>(server.getPlayerList().getPlayers());
         if (players.size() < 2) {
@@ -134,7 +136,7 @@ final class StoryLiveTest {
             if (StoryMode.active(player)) {
                 story.mode().exit(player, StoryMode.Reason.LEFT);
             }
-            story.reset(player.getUUID());
+            StoryFixture.fresh(story, player.getUUID());
             command(server, "gamemode survival " + player.getName().getString());
         }
         command(server, "time set noon");
@@ -234,13 +236,14 @@ final class StoryLiveTest {
     /** 1부 — 스토리 모드로 들어가 2단계까지(기슭 가기). 이대로 서버를 끈다. */
     static int restart1(CommandSourceStack source, StoryManager story) {
 
+        StoryFixture.chapterOne(story);
         MinecraftServer server = source.getServer();
         story.forceOpen(1);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (StoryMode.active(player)) {
                 story.mode().exit(player, StoryMode.Reason.LEFT);
             }
-            story.reset(player.getUUID());
+            StoryFixture.fresh(story, player.getUUID());
             command(server, "gamemode survival " + player.getName().getString());
             command(server, "tp " + player.getName().getString() + " -66.5 70 154.5 -90 5");
             SelfTest.later(40, () -> {
@@ -271,6 +274,7 @@ final class StoryLiveTest {
     /** 2부 — 다시 켠 서버에 접속한 사람: 새 판 · 지금 단계 자리 · 모험 모드인지, 돌아가기 → 들어가기 전 자리 · 서바이벌. */
     static int restart2(CommandSourceStack source, StoryManager story) {
 
+        StoryFixture.chapterOne(story);
         MinecraftServer server = source.getServer();
         story.forceOpen(1);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {

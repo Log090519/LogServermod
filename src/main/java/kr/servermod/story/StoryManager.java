@@ -270,6 +270,13 @@ public final class StoryManager {
         return progressOf(uuid, chapter).done;
     }
 
+    /** 시험용 — 그 장을 끝낸 것으로(1장 시험 봇은 프롤로그를 끝낸 채로 시작해야 창 「시작」이 1장을 연다). */
+    public void finishForTest(UUID uuid, int chapter) {
+        Progress p = progressOf(uuid, chapter);
+        p.done = true;
+        save(uuid, chapter, p);
+    }
+
     /** 풀린 지도 단서 번호 — 닿은 단계(지금 단계 포함)의 clue. 끝낸 장은 전부. */
     public Set<Integer> unlockedClues(UUID uuid) {
         Set<Integer> out = new HashSet<>();

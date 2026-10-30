@@ -40,9 +40,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * 프롤로그 한 바퀴(10-30) — 진짜 원본 땅 prologue(난파선 · 마을)와 장 파일 초안 docs/story/chapter_00.json 으로 봇이 처음부터 끝까지 간다.
+ * 프롤로그 한 바퀴(10-30) — 진짜 원본 땅 prologue(난파선 · 마을)와 모드 안 장 파일 chapter_00.json 으로 봇이 처음부터 끝까지 간다.
  * 장 파일의 자리마다 정말 그 블록 · 갑옷 거치대가 있는지도 본다(땅을 고치다 어긋나면 여기서 걸린다).
- * 초안은 오픈 뒤 모드 안으로 옮기기 전까지 config 에 잠깐 써 넣고 읽었다가 지운다.
  * 갑옷 거치대 같은 엔티티는 땅보다 늦게 올라와서, 배 둘레를 붙잡아 두고 2초 뒤에 나머지를 한다.
  * 끝나면 두 사람 판을 하나 더 열어 물속 레버(레버 모양 표시 + 누르는 상자)를 같이 당겨 본다.
  */
@@ -54,14 +53,12 @@ final class PrologueTest {
     static int run(CommandSourceStack source, StoryManager story) throws Exception {
 
         Report report = new Report(source);
-        Path draft = Path.of("..", "docs", "story", "chapter_00.json");
+        // 모드 안 프롤로그(log_servermod/story/chapter_00.json)를 그대로 — config 에 0장이 있으면 그게 먼저 읽혀서 건너뛴다
         Path file = FabricLoader.getInstance().getConfigDir().resolve(ServerMod.MOD_ID + "-story").resolve("chapter_00.json");
-        if (!Files.exists(draft) || Files.exists(file)) {
-            report.check("초안이 있고 config 에 0장이 없음", false);
+        if (Files.exists(file)) {
+            report.check("config 에 0장이 없음", false);
             return report.finish("프롤로그 한 바퀴");
         }
-        Files.createDirectories(file.getParent());
-        Files.copy(draft, file);
         story.reload();
 
         StoryMode mode = story.mode();

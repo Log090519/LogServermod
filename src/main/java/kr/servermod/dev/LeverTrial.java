@@ -1,6 +1,5 @@
 package kr.servermod.dev;
 
-import kr.servermod.ServerMod;
 import kr.servermod.dev.SelfTest.Bot;
 import kr.servermod.mixin.BlockDisplayAccessor;
 import kr.servermod.story.Difficulty;
@@ -8,7 +7,6 @@ import kr.servermod.story.StoryChapter;
 import kr.servermod.story.StoryManager;
 import kr.servermod.story.StoryMode;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -22,9 +20,6 @@ import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 
@@ -33,7 +28,7 @@ import java.util.UUID;
  * 동료는 첫 번째는 일부러 안 당겨서(혼자 젖힌 레버가 3초 뒤 제자리로) 보여 주고, 그다음부터는 사람이 당기면 1초 뒤 다른 레버를 당긴다.
  * 바탕화면 「레버 작동 시험」 → tools/story/lever_test.bat → lever_test.sh(개발 서버 + 접속하는 개발 게임) → {@code selftest levertrial}.
  * 혼자 하는 월드의 내장 서버에서는 서버 기능(스토리 판)이 꺼져 있어서 안 된다 — 개발 서버에 접속해야 한다.
- * 장 파일 초안은 읽고 바로 지운다(시험 서버 config 에 안 남게).
+ * 장은 모드 안 프롤로그(chapter_00.json) 그대로 쓴다(10-31 모드에 넣음).
  */
 public final class LeverTrial {
 
@@ -55,22 +50,6 @@ public final class LeverTrial {
 
         StoryManager story = StoryManager.current();
         MinecraftServer server = who.level().getServer();
-        Path draft = Path.of("..", "docs", "story", "chapter_00.json");
-        Path file = FabricLoader.getInstance().getConfigDir().resolve(ServerMod.MOD_ID + "-story").resolve("chapter_00.json");
-        try {
-            Files.createDirectories(file.getParent());
-            Files.copy(draft, file);
-            story.reload();
-        } catch (IOException e) {
-            say(who, "장 파일 초안을 못 읽었어요 — " + e.getMessage());
-            return;
-        } finally {
-            try {
-                Files.deleteIfExists(file);
-            } catch (IOException e) {
-                ServerMod.LOGGER.error("[레버 시험] 시험 0장을 못 지웠습니다", e);
-            }
-        }
         StoryChapter prologue = story.chapter(0);
         if (prologue == null || prologue.leverPairs().isEmpty()) {
             say(who, "프롤로그 장 파일에 레버가 없어요.");

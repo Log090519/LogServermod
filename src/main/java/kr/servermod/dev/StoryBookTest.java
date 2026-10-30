@@ -284,7 +284,7 @@ final class StoryBookTest {
             Files.deleteIfExists(file);
             story.reload();
         }
-        report.check("시험 0장 지움", story.chapter(0) == null);
+        report.check("시험 0장 지움 — 모드 안 프롤로그로 돌아감", story.chapter(0) == null || story.chapter(0).title().equals("미상의 지도, 새로운 모험"));
         return report.finish("프롤로그 준비");
     }
 
