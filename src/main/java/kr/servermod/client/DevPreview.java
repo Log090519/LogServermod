@@ -207,6 +207,10 @@ final class DevPreview {
             // 원본 땅을 직접 손보러 들어간다(10-30 사용자 "그 위치로 이동좀 시켜줄래") — 한 번 보내 주고 그 뒤로는 손대지 않는다(게임도 안 끈다)
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::editLand);
             return;
+        } else if (MODE.equals("levertest")) {
+            // 레버 작동 시험(10-30) — 프롤로그 두 사람 판에 가짜 동료와 들어간다({@code kr.servermod.dev.LeverTrial}). 게임은 안 끈다
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::leverTest);
+            return;
         } else if (MODE.equals("invmock")) {
             // 인벤토리 새 창 시안 A(가로) · B(위아래) — 10-23
             STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
@@ -1036,6 +1040,23 @@ final class DevPreview {
                     Double.parseDouble(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3])), net.minecraft.world.phys.Vec3.ZERO,
                     Float.parseFloat(p[4]), 0, net.minecraft.world.level.portal.TeleportTransition.DO_NOTHING));
         });
+    }
+
+    private static int leverWait;
+
+    /**
+     * 레버 작동 시험 — 세상에 들어오고 3초 뒤 한 번.
+     * <pre>
+     * JAVA_TOOL_OPTIONS=-Dservermod.preview=levertest ./gradlew runClient --args="--quickPlaySingleplayer storytest"
+     * </pre>
+     */
+    private static void leverTest(Minecraft minecraft) {
+
+        if (leverWait < 0 || minecraft.player == null || minecraft.level == null || ++leverWait < 60) {
+            return;
+        }
+        leverWait = -1;
+        onServer(minecraft, kr.servermod.dev.LeverTrial::start);
     }
 
     private static void landShot(String template, double[] v, String shot, int ticks) {
