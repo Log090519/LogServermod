@@ -63,7 +63,8 @@ setblock((6, 3, 18), 'minecraft:dark_oak_planks')
 # ---- 물속 레버 둘(앞 선창 양 끝 천장) — 레버 모양 표시 + 누르는 상자(10-30)
 def water_lever(local, facing):
     x, y, z = w(*local)
-    run(f'summon minecraft:block_display {x} {y} {z} '
+    # 정수 좌표는 summon 이 x · z 를 칸 가운데(+0.5)로 옮긴다 — 표시는 칸 모서리에 서야 칸에 딱 맞으니 소수로 적는다
+    run(f'summon minecraft:block_display {x:.1f} {y} {z:.1f} '
         f'{{block_state:{{Name:"minecraft:lever",Properties:{{face:"ceiling",facing:"{facing}",powered:"false"}}}},'
         'Tags:["log_servermod_prop"]}')
     run(f'summon minecraft:interaction {x + 0.5} {y} {z + 0.5} {{width:1.0f,height:1.0f,response:1b,Tags:["log_servermod_prop"]}}')

@@ -177,8 +177,8 @@ final class PrologueTest {
 
         // 물속 레버 — 진짜 레버 블록은 물에 쓸려 나가서 레버 모양 표시 + 상호작용 상자
         List<Interaction> boxes = boxes(land, pair);
-        report.check("물속 레버 둘 — 레버 모양 표시 · 누르는 상자가 자리마다", boxes.size() == 2
-                && pair.levers().stream().allMatch(p -> StoryManager.leverLook(land, p, false)));
+        report.check("물속 레버 둘 — 레버 모양 표시(칸에 딱 맞게) · 누르는 상자가 자리마다", boxes.size() == 2
+                && pair.levers().stream().allMatch(p -> StoryManager.leverLook(land, p, false) && cornered(land, p)));
         InteractionResult pulled = boxes.isEmpty() ? InteractionResult.PASS : press(bot, land, boxes.getFirst());
         report.check("혼자 판: 화물칸 레버(상자 누름)는 안내만 · 안 젖혀짐", pulled == InteractionResult.SUCCESS
                 && !land.getBlockState(pair.door()).getValue(DoorBlock.OPEN) && !lit(land, pair.levers().getFirst()));
@@ -299,6 +299,15 @@ final class PrologueTest {
 
     private static InteractionResult press(Bot bot, ServerLevel land, Interaction box) {
         return UseEntityCallback.EVENT.invoker().interact(bot, land, InteractionHand.MAIN_HAND, box, null);
+    }
+
+    /**
+     * 그 칸의 레버 모양 표시가 칸 모서리에 정확히 섰나 — 정수 좌표로 summon 하면 x · z 가 반 칸 밀려 레버가 벽에 박혀 보였다(10-30).
+     */
+    private static boolean cornered(ServerLevel land, BlockPos pos) {
+        return land.getEntitiesOfClass(Display.BlockDisplay.class, new AABB(pos).inflate(0.5)).stream()
+                .filter(look -> look.blockPosition().equals(pos))
+                .allMatch(look -> look.getX() == pos.getX() && look.getY() == pos.getY() && look.getZ() == pos.getZ());
     }
 
     /** 그 칸의 레버 모양 표시가 젖혀져 있나. */
