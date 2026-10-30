@@ -197,7 +197,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                 leverPairs, bonuses);
     }
 
-    /** {@code "land": {"template": "prologue", "border": [x, z, 크기], "biome": "plains"}} — 없으면 설산. */
+    /** {@code "land": {"template": "prologue", "border": [x, z, 크기], "biome": "plains", "monsters": false}} — 없으면 설산. monsters 기본 true. */
     private static Expedition.Land land(JsonObject o) {
         if (o == null) {
             return Expedition.SNOW;
@@ -205,7 +205,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         JsonArray border = o.getAsJsonArray("border");
         String biome = str(o, "biome", "plains");
         return new Expedition.Land(o.get("template").getAsString(), border.get(0).getAsDouble(), border.get(1).getAsDouble(),
-                border.get(2).getAsDouble(), ResourceKey.create(Registries.BIOME, Identifier.parse(biome.contains(":") ? biome : "minecraft:" + biome)));
+                border.get(2).getAsDouble(), ResourceKey.create(Registries.BIOME, Identifier.parse(biome.contains(":") ? biome : "minecraft:" + biome)),
+                !o.has("monsters") || o.get("monsters").getAsBoolean());
     }
 
     private static Objective objective(JsonObject o) {

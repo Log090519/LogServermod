@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
@@ -51,15 +52,16 @@ public final class Expedition {
     /**
      * 판의 땅 — 원본 폴더 {@code world/dimensions/log_servermod/<template>} · 월드 경계 · 옮겨 심은 땅 밖(빈 하늘)의 생물 군계.
      * 장마다 다를 수 있다(10-29: 프롤로그는 설산이 아니라 바닷가 마을 — 장 파일 {@code "land"}).
+     * monsters = 몬스터가 있나(10-31 프롤로그는 싸움 없음 → false — 그 판 월드만 난이도 평화로움, 게임 규칙은 본 월드 그대로).
      */
-    public record Land(String template, double borderX, double borderZ, double borderSize, ResourceKey<Biome> biome) {
+    public record Land(String template, double borderX, double borderZ, double borderSize, ResourceKey<Biome> biome, boolean monsters) {
     }
 
     /**
      * 설산 — 경계 640칸 정사각형 x -1980..-1340, z 1560..2200. 큰 설산(고른 자리 바로 북쪽)과 서쪽 설산이 다 들어가고, 바깥으로도
      * 땅이 보인다(북서쪽 모서리만 땅이 끝남). 큰 설산의 북쪽 끝 40칸 정도는 밖이다.
      */
-    public static final Land SNOW = new Land("expedition", -1660, 1880, 640, Biomes.SNOWY_SLOPES);
+    public static final Land SNOW = new Land("expedition", -1660, 1880, 640, Biomes.SNOWY_SLOPES, true);
 
     private static final String PREFIX = "exp_";
     private static final String[] FOLDERS = {"region", "entities", "poi"};
@@ -149,6 +151,10 @@ public final class Expedition {
                 .setDimensionType(BuiltinDimensionTypes.OVERWORLD)
                 .setGenerator(emptySky(server, land.biome()))
                 .mirrorOverworldGameState();
+        if (!land.monsters()) {
+            // 평화로움 — 새로 안 생기고, 원본 땅에 저장돼 있던 몬스터(손볼 때 생긴 좀비 · 드라운드 · 엘더 가디언 등)도 사라진다
+            config.setMirrorOverworldDifficulty(false).setDifficulty(Difficulty.PEACEFUL);
+        }
         RuntimeLevelHandle handle = Fantasy.get(server).getOrOpenPersistentLevel(key.identifier(), config);
         OPEN.put(run, handle);
 
@@ -171,7 +177,7 @@ public final class Expedition {
      * 있으니 사람이 없을 때 할 것. 원본 폴더가 없으면 null.
      */
     public static ServerLevel edit(MinecraftServer server, String template) {
-        Land land = template.equals(SNOW.template()) ? SNOW : new Land(template, 0, 0, 0, Biomes.PLAINS);
+        Land land = template.equals(SNOW.template()) ? SNOW : new Land(template, 0, 0, 0, Biomes.PLAINS, false);
         if (!hasTemplate(server, land)) {
             return null;
         }

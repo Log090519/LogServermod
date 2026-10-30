@@ -5,7 +5,7 @@
   "opens": "2026-11-01",
   "start_npc": "rumor",
   "difficulty": false,
-  "land": {"template": "prologue", "border": [-40, -80, 300], "biome": "frozen_ocean"},
+  "land": {"template": "prologue", "border": [-40, -80, 300], "biome": "frozen_ocean", "monsters": false},
   "camp": {"world": "expedition", "pos": [-61.5, 63, -85.5], "yaw": -90},
   "npcs": [
     {"id": "rumor", "name": "소문 많은 어부", "profession": "fisherman", "world": "overworld", "pos": [-52.5, 71.0, 132.5], "yaw": -15.5, "role": "gate",
@@ -26,7 +26,7 @@
   ],
   "lever_pairs": [
     {"levers": [[-45, 49, -85], [-43, 49, -91]], "door": [-45, 48, -84], "multi": true, "window": 60,
-     "text": "혼자서는 꿈쩍도 하지 않는다. 레버 두 개를 동시에 당겨야 할 것 같다."}
+     "text": "혼자서는 꿈쩍도 하지 않는다. 동료와 함께 와야 열릴 것 같다."}
   ],
   "bonuses": [
     {"id": "cargo", "pos": [-43, 48, -82], "reward": {"leaves": 500}, "text": "화물칸 구석, 누군가 숨겨 둔 잎 주머니가 있다."}

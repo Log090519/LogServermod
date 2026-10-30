@@ -376,6 +376,17 @@ public final class SelfTest {
                             LeverTrial.start(online.getFirst());
                             return 1;
                         }))
+                // 사람이 직접 해 보는 프롤로그 — 접속해 있는 첫 사람을 어부 앞에(tools/story/prologue_test.bat)
+                .then(Commands.literal("prologuetrial")
+                        .executes(ctx -> {
+                            List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();
+                            if (online.isEmpty()) {
+                                ctx.getSource().sendFailure(Component.literal("접속한 사람이 없어요"));
+                                return 0;
+                            }
+                            PrologueTrial.start(online.getFirst(), m.story());
+                            return 1;
+                        }))
                 .then(Commands.literal("prologue")
                         .executes(ctx -> guarded(ctx.getSource(), "프롤로그 한 바퀴", () -> {
                             try {

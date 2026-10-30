@@ -92,6 +92,9 @@ final class PrologueTest {
             mode.standIn(bot);
             report.check("얼음 위 캠프 — 발밑이 얼음 · 경계 300", land.getBlockState(BlockPos.containing(-61.5, 62, -85.5)).is(Blocks.ICE)
                     && land.getWorldBorder().getSize() == 300);
+            // 싸움 없는 장 — 판 월드만 평화로움(원본 땅에 저장된 몬스터도 사라짐), 본 월드는 그대로
+            report.check("몬스터 없음 — 판 월드만 평화로움", land.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL
+                    && source.getServer().overworld().getDifficulty() != net.minecraft.world.Difficulty.PEACEFUL);
 
             // ---- 장 파일 자리마다 블록이 맞나
             StoryChapter.LeverPair pair = prologue.leverPairs().getFirst();

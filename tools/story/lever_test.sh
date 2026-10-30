@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 레버 작동 시험(10-31) — 개발 서버를 띄우고 개발 게임이 거기에 접속하면, 서버가 그 사람을 가짜 동료와 프롤로그 두 사람 판에 넣는다
 # (selftest levertrial → kr.servermod.dev.LeverTrial). 혼자 하는 월드에서는 스토리 판 기능이 꺼져 있어서 서버가 필요하다.
-# 사람이 게임 창을 닫으면 서버도 끈다. 바탕화면 「레버 작동 시험」 → lever_test.bat → 이 파일.
+# CMD 를 주면 그 명령으로(prologue_test.bat = selftest prologuetrial). 사람이 게임 창을 닫으면 서버도 끈다. 바탕화면 「레버 작동 시험」 → lever_test.bat → 이 파일.
 # 서버는 잠깐 오프라인 접속을 받게 바꾼다(개발 게임은 정품 로그인이 없다) — 서버가 켜지자마자 파일은 되돌린다(켜진 서버는 이미 읽었다).
 S=/c/Users/PC/IdeaProjects/ServerMod/run/testlogs
 mkdir -p "$S"
@@ -34,7 +34,7 @@ echo "서버 켜짐 — 게임을 켜는 중"
 (./gradlew runClient --args="--quickPlayMultiplayer localhost:25565" > "$S/levertest.log" 2>&1 &)
 for i in $(seq 1 120); do grep -q "joined the game" run.log && break; sleep 2; done
 sleep 4
-echo "selftest levertrial" >> cmds.txt
+echo "${CMD:-selftest levertrial}" >> cmds.txt
 echo "시험 판에 들어감 — 다 보셨으면 게임 창을 닫으세요"
 
 # 게임 창을 닫을 때까지(최대 2시간)
