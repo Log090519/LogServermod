@@ -217,8 +217,8 @@ final class StoryBookTest {
             report.check("열쇠 없이 철문 → 안 열림 · 단계 그대로", locked == InteractionResult.SUCCESS && story.step(id, 0) == 2
                     && !opened(snow, door));
             story.items().ensure(in);
-            useBlock(in, snow, door);
-            report.check("열쇠로 철문 → 열림 · 열쇠 씀", story.step(id, 0) == 3 && opened(snow, door) && count(in, ModItems.RUSTY_KEY) == 0);
+            useBlock(in, snow, door.above());
+            report.check("열쇠로 철문(위쪽 칸을 눌러도) → 열림 · 열쇠 씀",story.step(id, 0) == 3 && opened(snow, door) && count(in, ModItems.RUSTY_KEY) == 0);
             story.items().ensure(in);
             report.check("쓴 열쇠는 다시 안 줌", count(in, ModItems.RUSTY_KEY) == 0);
 

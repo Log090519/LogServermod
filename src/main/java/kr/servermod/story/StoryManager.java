@@ -639,6 +639,12 @@ public final class StoryManager {
             return false;
         }
         StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
+        var clicked = player.level().getBlockState(pos);
+        if (clicked.getBlock() instanceof net.minecraft.world.level.block.DoorBlock
+                && clicked.getValue(net.minecraft.world.level.block.DoorBlock.HALF)
+                == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER) {
+            pos = pos.below(); // 문은 아래쪽 칸으로 적는다 — 위쪽을 눌러도 같다
+        }
         if (!goal.type().equals("inspect") || !pos.equals(goal.pos()) || !Expedition.matches(goal.world(), player.level().dimension())) {
             return false;
         }

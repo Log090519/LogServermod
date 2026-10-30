@@ -8,10 +8,9 @@ FILE="$1"
 for i in $(seq 1 100); do grep -q "Done (" run.log && break; grep -q "BUILD FAILED" run.log && break; sleep 3; done
 while IFS= read -r line || [ -n "$line" ]; do
   line="${line%$'\r'}"
-'}"
   case "$line" in
     "#sleep "*) sleep "${line#\#sleep }" ;;
-    "") ;;
+    "#"*|"") ;;
     *) echo "$line" >> cmds.txt; sleep 0.3 ;;
   esac
 done < "$FILE"

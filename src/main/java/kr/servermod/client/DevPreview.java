@@ -974,6 +974,20 @@ final class DevPreview {
             command(player, "weather clear");
         })));
 
+        // -Dservermod.views=이름:x:y:z:yaw:pitch;… — 정한 자리에서 한 장씩(밤눈 켬 — 물속 배 안을 보려고, 10-30)
+        String picked = System.getProperty("servermod.views");
+        if (picked != null) {
+            STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player ->
+                    command(player, "effect give " + player.getName().getString() + " night_vision infinite 0 true"))));
+            String[] list = picked.split(";");
+            for (int i = 0; i < list.length; i++) {
+                String[] p = list[i].split(":");
+                landShot(p[0], new double[]{Double.parseDouble(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3]),
+                        Double.parseDouble(p[4]), Double.parseDouble(p[5])}, "view_" + (i + 1) + ".png", i == 0 ? 260 : 120);
+            }
+            return;
+        }
+
         // -Dservermod.lands=이름:x:y:z,… (마을 가운데 · 바닥 높이) — 후보 여러 곳을 남쪽 · 북동쪽에서 비스듬히. 없으면 프롤로그 땅 네 방향
         String lands = System.getProperty("servermod.lands");
         if (lands == null) {
