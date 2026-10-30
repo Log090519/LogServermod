@@ -8,6 +8,7 @@
         python tools/world/land_transplant.py ".../saves/평원_수변참고02_..." run/world prologue -752 -1184 -241 -673
 
 후보 월드는 읽기만 한다. 서버 world 쪽은 그 이름 폴더만 새로 쓴다(이미 있으면 멈춘다).
+끝에 --merge 를 붙이면 이미 있는 원본에 다른 땅을 보탠다(좌표가 떨어져 있어 지역 파일이 안 겹칠 때만 — 프롤로그 얼음 바다).
 """
 import pathlib
 import sys
@@ -16,11 +17,18 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from expedition_transplant import copy_region, full_chunks  # noqa: E402
 
 
-def main(candidate, world, name, x0, z0, x1, z1):
+def main(candidate, world, name, x0, z0, x1, z1, merge=False):
     src = pathlib.Path(candidate) / 'dimensions/minecraft/overworld'
     dst = pathlib.Path(world) / 'dimensions/log_servermod' / name
-    if dst.exists():
-        sys.exit(f'이미 있음: {dst} — 지우고 다시 하거나 그대로 쓸 것')
+    if dst.exists() and not merge:
+        sys.exit(f'이미 있음: {dst} — 지우고 다시 하거나 그대로 쓸 것(다른 땅을 같은 원본에 보태려면 --merge)')
+    if merge:
+        # 한 원본에 떨어진 두 땅(프롤로그: 마을 + 얼음 바다, 10-30) — 지역 파일이 겹치면 섞이니 멈춘다
+        cx0, cz0, cx1, cz1 = x0 >> 4, z0 >> 4, x1 >> 4, z1 >> 4
+        for rx in range(cx0 >> 5, (cx1 >> 5) + 1):
+            for rz in range(cz0 >> 5, (cz1 >> 5) + 1):
+                if (dst / 'region' / f'r.{rx}.{rz}.mca').exists():
+                    sys.exit(f'이미 있는 지역 파일과 겹침: r.{rx}.{rz}.mca — 다른 자리의 땅을 고를 것')
 
     cx0, cz0, cx1, cz1 = x0 >> 4, z0 >> 4, x1 >> 4, z1 >> 4
     total = {'region': 0, 'entities': 0, 'poi': 0}
@@ -41,5 +49,5 @@ def main(candidate, world, name, x0, z0, x1, z1):
 
 
 if __name__ == '__main__':
-    a = sys.argv
-    main(a[1], a[2], a[3], int(a[4]), int(a[5]), int(a[6]), int(a[7]))
+    a = [x for x in sys.argv if x != '--merge']
+    main(a[1], a[2], a[3], int(a[4]), int(a[5]), int(a[6]), int(a[7]), merge='--merge' in sys.argv)
