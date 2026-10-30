@@ -968,27 +968,42 @@ final class DevPreview {
      */
     private static void prologueLandSteps() {
 
-        double[][] views = {{-491, 140, -835, 180, 32}, {-360, 115, -943, 90, 28}, {-491, 235, -943, 180, 90}, {-600, 110, -1010, -45, 25}};
         STEPS.add(new Step(60, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
             command(player, "gamemode spectator " + player.getName().getString());
             command(player, "time set noon");
             command(player, "weather clear");
         })));
-        for (int i = 0; i < views.length; i++) {
-            double[] v = views[i];
-            STEPS.add(new Step(i == 0 ? 260 : 160, CameraType.FIRST_PERSON, (float) v[4], "prologue_land_" + (i + 1) + ".png",
-                    minecraft -> {
-                        onServer(minecraft, player -> {
-                            ServerLevel land = kr.servermod.story.Expedition.edit(player.level().getServer(), "prologue");
-                            player.teleport(new net.minecraft.world.level.portal.TeleportTransition(land, new net.minecraft.world.phys.Vec3(v[0], v[1], v[2]),
-                                    net.minecraft.world.phys.Vec3.ZERO, (float) v[3], (float) v[4],
-                                    net.minecraft.world.level.portal.TeleportTransition.DO_NOTHING));
-                        });
-                        minecraft.player.setYRot((float) v[3]);
-                    }));
+
+        // -Dservermod.lands=이름:x:y:z,… (마을 가운데 · 바닥 높이) — 후보 여러 곳을 남쪽 · 북동쪽에서 비스듬히. 없으면 프롤로그 땅 네 방향
+        String lands = System.getProperty("servermod.lands");
+        if (lands == null) {
+            // 마을 부두에서 동쪽 언 바다 · 돛대 가까이(얼음 구멍) · 물속 난파선 · 남쪽 하늘에서 마을과 바다
+            double[][] views = {{-425, 72, -928, -90, 12}, {-344, 70, -914, 138, 32}, {-338, 54, -921, 90, 5}, {-430, 140, -820, 180, 35}};
+            for (int i = 0; i < views.length; i++) {
+                landShot("prologue", views[i], "prologue_land_" + (i + 1) + ".png", i == 0 ? 260 : 160);
+            }
+            return;
         }
-        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null,
-                minecraft -> onServer(minecraft, player -> kr.servermod.story.Expedition.closeEdit("prologue"))));
+        for (String each : lands.split(",")) {
+            String[] p = each.split(":");
+            double x = Double.parseDouble(p[1]);
+            double y = Double.parseDouble(p[2]);
+            double z = Double.parseDouble(p[3]);
+            landShot(p[0], new double[]{x, y + 75, z + 95, 180, 36}, "land_" + p[0] + "_south.png", 260);
+            landShot(p[0], new double[]{x + 80, y + 80, z - 80, 135, 36}, "land_" + p[0] + "_northeast.png", 160);
+        }
+    }
+
+    private static void landShot(String template, double[] v, String shot, int ticks) {
+        STEPS.add(new Step(ticks, CameraType.FIRST_PERSON, (float) v[4], shot, minecraft -> {
+            onServer(minecraft, player -> {
+                ServerLevel land = kr.servermod.story.Expedition.edit(player.level().getServer(), template);
+                player.teleport(new net.minecraft.world.level.portal.TeleportTransition(land, new net.minecraft.world.phys.Vec3(v[0], v[1], v[2]),
+                        net.minecraft.world.phys.Vec3.ZERO, (float) v[3], (float) v[4],
+                        net.minecraft.world.level.portal.TeleportTransition.DO_NOTHING));
+            });
+            minecraft.player.setYRot((float) v[3]);
+        }));
     }
 
     private static void storySteps() {

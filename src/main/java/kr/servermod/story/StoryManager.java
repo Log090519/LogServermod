@@ -920,6 +920,14 @@ public final class StoryManager {
                         })))
                 // 원본 땅 손보기(10-29) — 고친 건 다음 판부터. 사람이 원정 중이 아닐 때 할 것
                 .then(PlaceCommands.admin("땅").then(Commands.argument("이름", StringArgumentType.word())
+                        // 좌표 없이 = 띄우기만(콘솔에서 execute in log_servermod:<이름> 으로 고칠 때)
+                        .executes(ctx -> {
+                            String name = StringArgumentType.getString(ctx, "이름");
+                            boolean opened = Expedition.edit(ctx.getSource().getServer(), name) != null;
+                            ctx.getSource().sendSystemMessage(Component.literal(opened ? "[원정] 원본 땅 " + name + " 을 띄웠습니다 — log_servermod:" + name
+                                    : "[원정] 원본 땅 " + name + " 이 없습니다"));
+                            return opened ? 1 : 0;
+                        })
                         .then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("z", IntegerArgumentType.integer())
                                 .executes(ctx -> {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
