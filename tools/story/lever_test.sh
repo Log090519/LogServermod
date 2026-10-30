@@ -23,6 +23,8 @@ if ! grep -q "Done (" run.log; then
   echo "서버가 안 켜졌습니다 — Claude 에게 알려 주세요."
   cp run.log "$S/levertest_server.log"
   ps aux | grep "tail -f cmds.txt" | grep -v grep | awk '{print $1}' | xargs -r kill 2>/dev/null
+  # Git Bash 의 ps 는 tail 의 인자를 안 보여 줘서 위 줄이 못 찾는다(10-31 남음) — live.sh 처럼 tail 을 다 끈다
+  ps aux | grep tail | grep -v grep | awk '{print $1}' | xargs -r kill 2>/dev/null
   rm -f cmds.txt run.log
   sleep 10
   exit 1
@@ -44,4 +46,6 @@ echo stop >> cmds.txt
 for i in $(seq 1 40); do grep -q "BUILD SUCCESSFUL\|BUILD FAILED" run.log && break; sleep 2; done
 cp run.log "$S/levertest_server.log"
 ps aux | grep "tail -f cmds.txt" | grep -v grep | awk '{print $1}' | xargs -r kill 2>/dev/null
+# Git Bash 의 ps 는 tail 의 인자를 안 보여 줘서 위 줄이 못 찾는다(10-31 남음) — live.sh 처럼 tail 을 다 끈다
+ps aux | grep tail | grep -v grep | awk '{print $1}' | xargs -r kill 2>/dev/null
 rm -f cmds.txt run.log
