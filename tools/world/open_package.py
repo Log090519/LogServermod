@@ -11,10 +11,11 @@
   versions/26.3/                       안 쓰는 옛 서버 jar(서버는 minecraft-server.jar = 26.2)
   world/dimensions/*/*/paper-world.yml · data/paper/   Paper 시절에 남은 파일(Fabric 은 안 읽는다)
 
-python tools/world/open_package.py <베타 백업.tar.gz> <오픈용.tar.gz> [우리 모드 jar] [--expedition <폴더>]
+python tools/world/open_package.py <베타 백업.tar.gz> <오픈용.tar.gz> [우리 모드 jar] [--expedition <폴더>] [--prologue <폴더>]
   우리 모드 jar 를 주면 mods/ 의 옛 Log_ServerMod-*.jar 를 그것으로 바꿔 담는다(시작 명령의 packwiz 가 빠져도 새 판으로 뜨게).
   --expedition 은 설산 원정 월드 땅(expedition_transplant.py 로 만든 dimensions/log_servermod/expedition 폴더)을
   world/dimensions/log_servermod/expedition 으로 같이 담는다(10-28). 백업에 이미 있으면 백업 쪽은 뺀다.
+  --prologue 는 프롤로그 원본 땅(개발 run/world/dimensions/log_servermod/prologue)을 같은 식으로(10-31).
 """
 import fnmatch, sys, tarfile
 
@@ -35,19 +36,25 @@ def dropped(name):
     return any(fnmatch.fnmatch(name, pattern) or name == pattern.rstrip('/*') for pattern in DROP)
 
 
-EXPEDITION = 'world/dimensions/log_servermod/expedition'
+LANDS = {'--expedition': ('world/dimensions/log_servermod/expedition', '설산 땅'),
+         '--prologue': ('world/dimensions/log_servermod/prologue', '프롤로그 땅')}
 
 
-def main(src, dst, mod=None, expedition=None):
+def main(src, dst, mod=None, lands=None):
+    """lands = {옵션: 폴더} — LANDS 의 자리에 그 폴더를 담고, 백업에 이미 있던 같은 자리는 뺀다."""
+    lands = lands or {}
     kept = removed = 0
     gone = []
     with tarfile.open(src, 'r:gz') as tin, tarfile.open(dst, 'w:gz') as tout:
         for member in tin:
-            if expedition and member.name.lstrip('./').startswith(EXPEDITION):
+            name = member.name.lstrip('./')
+            land = next((LANDS[key] for key in lands
+                         if name == LANDS[key][0] or name.startswith(LANDS[key][0] + '/')), None)
+            if land:
                 removed += 1
-                gone.append(member.name + ' (설산 땅으로 바꿈)')
+                gone.append(member.name + f' ({land[1]}으로 바꿈)')
                 continue
-            if mod and fnmatch.fnmatch(member.name.lstrip('./'), 'mods/Log_ServerMod-*.jar'):
+            if mod and fnmatch.fnmatch(name, 'mods/Log_ServerMod-*.jar'):
                 removed += 1
                 gone.append(member.name + ' (새 판으로 바꿈)')
                 continue
@@ -61,8 +68,8 @@ def main(src, dst, mod=None, expedition=None):
             import os
             tout.add(mod, arcname='mods/' + os.path.basename(mod))
             kept += 1
-        if expedition:
-            tout.add(expedition, arcname=EXPEDITION)
+        for key, folder in lands.items():
+            tout.add(folder, arcname=LANDS[key][0])
             kept += 1
     print(f'담음 {kept} · 뺌 {removed}')
     for name in gone:
@@ -71,9 +78,10 @@ def main(src, dst, mod=None, expedition=None):
 
 if __name__ == '__main__':
     args = sys.argv[1:]
-    exp = None
-    if '--expedition' in args:
-        i = args.index('--expedition')
-        exp = args[i + 1]
-        del args[i:i + 2]
-    main(args[0], args[1], args[2] if len(args) > 2 else None, exp)
+    lands = {}
+    for key in LANDS:
+        if key in args:
+            i = args.index(key)
+            lands[key] = args[i + 1]
+            del args[i:i + 2]
+    main(args[0], args[1], args[2] if len(args) > 2 else None, lands)
