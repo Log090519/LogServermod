@@ -7,6 +7,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.database.Database;
+import kr.servermod.mixin.BlockDisplayAccessor;
 import kr.servermod.name.NameStyleManager;
 import kr.servermod.npc.PlaceCommands;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -31,17 +32,21 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Interaction;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.io.InputStream;
@@ -563,6 +568,7 @@ public final class StoryManager {
         if (ticks % 20 == 0) {
             rooms.tick(server);
         }
+        releaseLevers();
 
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             checkGo(player);
@@ -699,7 +705,16 @@ public final class StoryManager {
     /** 판 번호:쌍:레버 → 마지막으로 당긴 사람 · 때. */
     private final Map<String, Pull> pulls = new HashMap<>();
 
-    /** 레버를 당김(바닐라도 그대로 젖힌다). 맞는 레버면 true. */
+    private record Spring(ResourceKey<Level> world, BlockPos pos) {
+    }
+
+    /** 혼자 당겨 놓은 물속 레버 → 되돌아갈 때(틱). 짝이 안 맞으면 window 뒤에 제자리로 — "같이 당겨야 한다"가 보이게. */
+    private final Map<Spring, Integer> springs = new HashMap<>();
+
+    /**
+     * 레버를 당김. 맞는 레버면 true. 진짜 레버 블록은 바닐라가 그대로 젖히고, 물속 레버(레버 모양 블록 표시 + 상호작용 상자 —
+     * 진짜 레버는 물에 쓸려 나간다, 10-30)는 여기서 표시를 젖힌다.
+     */
     public boolean pullLever(ServerPlayer player, BlockPos pos) {
         StoryMode.Run run = mode.runOf(player);
         StoryChapter chapter = run == null ? null : chapters.get(run.chapter);
@@ -717,10 +732,23 @@ public final class StoryManager {
                         .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
                 return true;
             }
+            Level level = player.level();
+            var door = level.getBlockState(pair.door());
+            boolean open = door.hasProperty(BlockStateProperties.OPEN) && door.getValue(BlockStateProperties.OPEN);
+            if (leverLook(level, pos, true)) {
+                level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.3f, 0.6f);
+                if (!open) {
+                    springs.put(new Spring(level.dimension(), pos), ticks + pair.window());
+                }
+            }
             pulls.put(run.id + ":" + i + ":" + lever, new Pull(player.getUUID(), ticks));
             Pull other = pulls.get(run.id + ":" + i + ":" + (1 - lever));
             if (other != null && !other.who().equals(player.getUUID()) && ticks - other.tick() <= pair.window()) {
-                openDoor(player.level(), pair.door());
+                openDoor(level, pair.door());
+                for (BlockPos each : pair.levers()) {
+                    springs.remove(new Spring(level.dimension(), each)); // 열린 뒤엔 둘 다 젖힌 채로
+                    leverLook(level, each, true);
+                }
                 for (ServerPlayer member : mode.party(player)) {
                     member.sendSystemMessage(Component.literal("철컥 — 화물칸 문이 열렸다.").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
                 }
@@ -728,6 +756,36 @@ public final class StoryManager {
             return true;
         }
         return false;
+    }
+
+    /** 짝 없이 젖혀 둔 물속 레버를 제자리로(10틱마다). 판이 닫혀 월드가 없으면 그냥 지운다. */
+    private void releaseLevers() {
+        springs.entrySet().removeIf(entry -> {
+            if (entry.getValue() > ticks) {
+                return false;
+            }
+            ServerLevel level = server.getLevel(entry.getKey().world());
+            if (level != null && leverLook(level, entry.getKey().pos(), false)) {
+                level.playSound(null, entry.getKey().pos(), SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.3f, 0.5f);
+            }
+            return true;
+        });
+    }
+
+    /**
+     * 그 칸의 물속 레버(레버 모양 블록 표시)를 젖히거나 되돌림. 표시가 있었으면 true.
+     * 표시 엔티티는 크기가 0 이라 칸 상자와 안 겹친다 — 반 칸 넓혀 찾고 선 칸으로 거른다.
+     */
+    public static boolean leverLook(Level level, BlockPos pos, boolean powered) {
+        boolean found = false;
+        for (Display.BlockDisplay look : level.getEntitiesOfClass(Display.BlockDisplay.class, new AABB(pos).inflate(0.5))) {
+            var state = ((BlockDisplayAccessor) look).servermod$getBlockState();
+            if (look.blockPosition().equals(pos) && state.hasProperty(BlockStateProperties.POWERED)) {
+                ((BlockDisplayAccessor) look).servermod$setBlockState(state.setValue(BlockStateProperties.POWERED, powered));
+                found = true;
+            }
+        }
+        return found;
     }
 
     /** 덤 상자 — 한 사람에 한 번. 맞는 자리면 true(상자는 안 열린다). */
@@ -768,6 +826,11 @@ public final class StoryManager {
                     && entity instanceof net.minecraft.world.entity.decoration.ArmorStand stand) {
                 return hand == InteractionHand.MAIN_HAND && inspect(serverPlayer, stand.blockPosition()) ? InteractionResult.SUCCESS
                         : StoryMode.active(serverPlayer) ? InteractionResult.FAIL : InteractionResult.PASS;
+            }
+            // 물속 레버 — 레버 모양 표시 위에 보이지 않는 상호작용 상자. 자리는 상자가 선 블록
+            if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer && entity instanceof Interaction box
+                    && hand == InteractionHand.MAIN_HAND && pullLever(serverPlayer, box.blockPosition())) {
+                return InteractionResult.SUCCESS;
             }
             if (level.isClientSide() || !(player instanceof ServerPlayer serverPlayer) || !(entity instanceof Villager villager)) {
                 return InteractionResult.PASS;

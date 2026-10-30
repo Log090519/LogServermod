@@ -3,7 +3,8 @@
 prologue_ice.py 로 놓은 shipwreck/with_mast(모서리 SHIP, 9 × 21 × 28, 뱃머리가 z 작은 쪽) 위에 덧댄다.
 좌표는 구조물 안 좌표(x 0..8 · y 0..20 · z 0..27)로 적고 월드 좌표로 바꿔 콘솔 명령을 만든다.
 
-- 레버는 물에 쓸려 나가므로 천장에 매단다: 레버 칸의 옆 넷 · 위를 판자로 막고 아래만 물(물은 위로 안 흐른다)
+- 레버는 진짜 레버 블록이 아니다 — 물에 쓸려 나가서(판자로 막아 둬도 손보다 터지면 끝) 레버 모양 블록 표시 + 그 칸을 덮는
+  상호작용 상자로 둔다. 당기면 StoryManager 가 표시를 젖힌다. 화물칸 문 앞뒤에 압력판을 두면 혼자서도 열리니 두지 말 것
 - 선장실 · 화물칸은 문 말고 다른 구멍이 없게 막는다(선체 구멍 · 창) — 칸 채우기로 확인함
 - 장 파일에 쓸 좌표는 맨 아래 주석으로 찍는다
 
@@ -59,15 +60,17 @@ setblock((3, 3, 16), 'minecraft:iron_door[facing=south,half=upper,hinge=right]')
 setblock((2, 3, 18), 'minecraft:dark_oak_planks')
 setblock((6, 3, 18), 'minecraft:dark_oak_planks')
 
-# ---- 천장 레버 둘(앞 선창 양 끝) — 옆 · 위를 판자로
-for cell in [(2, 3, 15), (4, 3, 15), (3, 3, 14)]:
-    setblock(cell, 'minecraft:dark_oak_planks')
-setblock((3, 4, 15), 'minecraft:spruce_planks')
-setblock(LEVER_A, 'minecraft:lever[face=ceiling,facing=north]')
-for cell in [(4, 3, 9), (5, 3, 8), (5, 3, 10)]:
-    setblock(cell, 'minecraft:dark_oak_planks')
-setblock((5, 4, 9), 'minecraft:spruce_planks')
-setblock(LEVER_B, 'minecraft:lever[face=ceiling,facing=south]')
+# ---- 물속 레버 둘(앞 선창 양 끝 천장) — 레버 모양 표시 + 누르는 상자(10-30)
+def water_lever(local, facing):
+    x, y, z = w(*local)
+    run(f'summon minecraft:block_display {x} {y} {z} '
+        f'{{block_state:{{Name:"minecraft:lever",Properties:{{face:"ceiling",facing:"{facing}",powered:"false"}}}},'
+        'Tags:["log_servermod_prop"]}')
+    run(f'summon minecraft:interaction {x + 0.5} {y} {z + 0.5} {{width:1.0f,height:1.0f,response:1b,Tags:["log_servermod_prop"]}}')
+
+
+water_lever(LEVER_A, 'north')
+water_lever(LEVER_B, 'south')
 
 # ---- 공기 방울(영혼 모래 → 위로 방울 기둥, 안에 있으면 숨이 안 준다)
 setblock((4, 1, 14), 'minecraft:soul_sand')   # 앞 선창 → 갑판 구멍으로 얼음 밑까지

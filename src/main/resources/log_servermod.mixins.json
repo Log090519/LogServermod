@@ -6,6 +6,7 @@
   "mixins": [
     "AnvilKeepLevelMixin",
     "BiomeFreezeMixin",
+    "BlockDisplayAccessor",
     "BlockPlaceQuestMixin",
     "DisplayAccessor",
     

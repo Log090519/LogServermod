@@ -4,6 +4,7 @@ import kr.servermod.ServerMod;
 import kr.servermod.dev.SelfTest.Bot;
 import kr.servermod.dev.SelfTest.Report;
 import kr.servermod.enchant.ModItems;
+import kr.servermod.mixin.BlockDisplayAccessor;
 import kr.servermod.story.Difficulty;
 import kr.servermod.story.StoryChapter;
 import kr.servermod.story.StoryManager;
@@ -18,6 +19,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Interaction;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -26,6 +29,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -40,6 +44,7 @@ import java.util.UUID;
  * 장 파일의 자리마다 정말 그 블록 · 갑옷 거치대가 있는지도 본다(땅을 고치다 어긋나면 여기서 걸린다).
  * 초안은 오픈 뒤 모드 안으로 옮기기 전까지 config 에 잠깐 써 넣고 읽었다가 지운다.
  * 갑옷 거치대 같은 엔티티는 땅보다 늦게 올라와서, 배 둘레를 붙잡아 두고 2초 뒤에 나머지를 한다.
+ * 끝나면 두 사람 판을 하나 더 열어 물속 레버(레버 모양 표시 + 누르는 상자)를 같이 당겨 본다.
  */
 final class PrologueTest {
 
@@ -87,8 +92,10 @@ final class PrologueTest {
 
             // ---- 장 파일 자리마다 블록이 맞나
             StoryChapter.LeverPair pair = prologue.leverPairs().getFirst();
-            report.check("레버 둘 · 화물칸 철문 · 덤 상자 · 선장실 철문 · 상자 · 이름판", pair.levers().stream().allMatch(p -> is(land, p, Blocks.LEVER))
-                    && is(land, pair.door(), Blocks.IRON_DOOR) && is(land, prologue.bonuses().getFirst().pos(), Blocks.CHEST)
+            // 화물칸 문 앞뒤에 압력판이 있으면 혼자서도 열린다(물에 쓸려 나가기 전까지) — 물이어야 한다
+            report.check("화물칸 철문(앞뒤는 물) · 덤 상자 · 선장실 철문 · 상자 · 이름판", is(land, pair.door(), Blocks.IRON_DOOR)
+                    && is(land, pair.door().north(), Blocks.WATER) && is(land, pair.door().south(), Blocks.WATER)
+                    && is(land, prologue.bonuses().getFirst().pos(), Blocks.CHEST)
                     && is(land, goal(prologue, 3), Blocks.IRON_DOOR) && is(land, goal(prologue, 4), Blocks.CHEST)
                     && land.getBlockState(goal(prologue, 1)).is(Blocks.DARK_OAK_WALL_SIGN));
             report.check("마을: 지도 탁자 · 창고 항아리 · 모닥불 옆 켈프", is(land, goal(prologue, 7), Blocks.CARTOGRAPHY_TABLE)
@@ -103,35 +110,44 @@ final class PrologueTest {
             useBlock(bot, land, goal(prologue, 1));
             report.check("이름판 → 선원 단계", story.step(id, 0) == 2);
 
-            for (int cz = -7; cz <= -5; cz++) {
-                land.setChunkForced(-3, cz, true);
-            }
+            forceShip(land, true);
             SelfTest.later(40, () -> {
+                boolean next = false;
                 try {
                     rest(report, story, prologue, land, bot, id);
+                    next = multi(report, story, prologue, source, file, id);
                 } catch (RuntimeException e) {
                     ServerMod.LOGGER.error("[selftest] 프롤로그 한 바퀴 뒷부분이 멈췄습니다", e);
                     report.check("뒷부분이 도중에 멈춤 — " + e, false);
                 } finally {
-                    for (int cz = -7; cz <= -5; cz++) {
-                        land.setChunkForced(-3, cz, false);
+                    forceShip(land, false);
+                    if (!next) {
+                        cleanUp(story, file, id);
+                        report.finish("프롤로그 한 바퀴");
                     }
-                    cleanUp(story, id, file);
-                    report.finish("프롤로그 한 바퀴");
                 }
             });
             later = true;
             return 1;
         } finally {
             if (!later) {
-                cleanUp(story, id, file);
+                cleanUp(story, file, id);
             }
         }
     }
 
-    private static void cleanUp(StoryManager story, UUID id, Path file) {
+    /** 배 둘레 청크를 붙잡거나 놓음 — 갑옷 거치대 · 물속 레버 같은 엔티티는 붙잡힌 청크라야 찾아진다. */
+    private static void forceShip(ServerLevel land, boolean forced) {
+        for (int cz = -7; cz <= -5; cz++) {
+            land.setChunkForced(-3, cz, forced);
+        }
+    }
+
+    private static void cleanUp(StoryManager story, Path file, UUID... ids) {
         story.mode().standIn(null);
-        story.reset(id);
+        for (UUID id : ids) {
+            story.reset(id);
+        }
         try {
             Files.deleteIfExists(file);
         } catch (java.io.IOException e) {
@@ -159,8 +175,13 @@ final class PrologueTest {
         report.check("선장실 상자 → 지도 · 일기장", story.step(id, 0) == 5 && count(bot, ModItems.STORY_MAP) == 1
                 && count(bot, ModItems.STORY_DIARY) == 1);
 
-        report.check("혼자 판: 화물칸 레버는 안내만", story.pullLever(bot, pair.levers().getFirst())
-                && !land.getBlockState(pair.door()).getValue(DoorBlock.OPEN));
+        // 물속 레버 — 진짜 레버 블록은 물에 쓸려 나가서 레버 모양 표시 + 상호작용 상자
+        List<Interaction> boxes = boxes(land, pair);
+        report.check("물속 레버 둘 — 레버 모양 표시 · 누르는 상자가 자리마다", boxes.size() == 2
+                && pair.levers().stream().allMatch(p -> StoryManager.leverLook(land, p, false)));
+        InteractionResult pulled = boxes.isEmpty() ? InteractionResult.PASS : press(bot, land, boxes.getFirst());
+        report.check("혼자 판: 화물칸 레버(상자 누름)는 안내만 · 안 젖혀짐", pulled == InteractionResult.SUCCESS
+                && !land.getBlockState(pair.door()).getValue(DoorBlock.OPEN) && !lit(land, pair.levers().getFirst()));
 
         // ---- 지도 펼침 → 마을로
         story.onRead(bot, ModItems.STORY_MAP);
@@ -194,6 +215,98 @@ final class PrologueTest {
         if (StoryMode.active(bot)) {
             mode.exit(bot, StoryMode.Reason.DONE);
         }
+    }
+
+    /**
+     * 두 사람 판 — 물속 레버 상자를 한 사람이 둘 다 누르면 안 열리고 젖힌 레버는 window 뒤에 제자리로, 서로 다른 두 사람이 같이
+     * 누르면 화물칸이 열리고 둘 다 젖힌 채로 남는다. 뒤(청크 붙잡고 기다리기)를 맡았으면 true — 그때는 끝나고 직접 정리한다.
+     */
+    private static boolean multi(Report report, StoryManager story, StoryChapter prologue, CommandSourceStack source, Path file, UUID solo) {
+
+        StoryMode mode = story.mode();
+        StoryChapter.LeverPair pair = prologue.leverPairs().getFirst();
+        UUID a = UUID.randomUUID();
+        UUID b = UUID.randomUUID();
+        mode.standIn(null);
+        Bot outA = new Bot(source.getServer().overworld(), a, "WreckPal");
+        Bot outB = new Bot(source.getServer().overworld(), b, "WreckTri");
+        mode.standIn(outA);
+        mode.standIn(outB);
+        StoryMode.Run run = mode.enter(List.of(outA, outB), 0, Difficulty.NORMAL, true);
+        report.check("두 사람 멀티 판", run != null && run.multi);
+        if (run == null) {
+            cleanUp(story, file, solo, a, b);
+            report.finish("프롤로그 한 바퀴");
+            return true;
+        }
+        ServerLevel land = run.level();
+        Bot pa = new Bot(land, a, "WreckPal");
+        Bot pb = new Bot(land, b, "WreckTri");
+        mode.standIn(pa);
+        mode.standIn(pb);
+        forceShip(land, true);
+        Runnable done = () -> {
+            for (Bot each : List.of(pa, pb)) {
+                if (StoryMode.active(each)) {
+                    mode.exit(each, StoryMode.Reason.LEFT);
+                }
+            }
+            forceShip(land, false);
+            cleanUp(story, file, solo, a, b);
+            report.finish("프롤로그 한 바퀴");
+        };
+        SelfTest.later(40, () -> {
+            boolean next = false;
+            try {
+                List<Interaction> boxes = boxes(land, pair);
+                BlockPos leverA = pair.levers().getFirst();
+                BlockPos leverB = pair.levers().get(1);
+                report.check("멀티 판에도 물속 레버 상자 둘", boxes.size() == 2);
+                if (boxes.size() == 2) {
+                    press(pa, land, boxes.get(1));
+                    boolean flipped = lit(land, leverB);
+                    press(pa, land, boxes.getFirst());
+                    report.check("멀티: 상자 누르면 레버가 젖혀짐 · 한 사람이 둘 다 당기면 안 열림", flipped && lit(land, leverA)
+                            && !land.getBlockState(pair.door()).getValue(DoorBlock.OPEN));
+                    SelfTest.later(pair.window() + 20, () -> {
+                        try {
+                            report.check("혼자 젖힌 레버는 잠시 뒤 제자리로", !lit(land, leverA) && !lit(land, leverB));
+                            press(pa, land, boxes.getFirst());
+                            press(pb, land, boxes.get(1));
+                            report.check("서로 다른 두 사람이 같이 당기면 화물칸 열림 · 둘 다 젖힌 채로",
+                                    land.getBlockState(pair.door()).getValue(DoorBlock.OPEN) && lit(land, leverA) && lit(land, leverB));
+                        } finally {
+                            done.run();
+                        }
+                    });
+                    next = true;
+                }
+            } finally {
+                if (!next) {
+                    done.run();
+                }
+            }
+        });
+        return true;
+    }
+
+    /** 장 파일의 레버 자리마다 선 상호작용 상자(레버 차례대로). */
+    private static List<Interaction> boxes(ServerLevel land, StoryChapter.LeverPair pair) {
+        return pair.levers().stream()
+                .flatMap(p -> land.getEntitiesOfClass(Interaction.class, new AABB(p)).stream().filter(e -> e.blockPosition().equals(p)))
+                .toList();
+    }
+
+    private static InteractionResult press(Bot bot, ServerLevel land, Interaction box) {
+        return UseEntityCallback.EVENT.invoker().interact(bot, land, InteractionHand.MAIN_HAND, box, null);
+    }
+
+    /** 그 칸의 레버 모양 표시가 젖혀져 있나. */
+    private static boolean lit(ServerLevel land, BlockPos pos) {
+        return land.getEntitiesOfClass(Display.BlockDisplay.class, new AABB(pos).inflate(0.5)).stream()
+                .filter(look -> look.blockPosition().equals(pos))
+                .map(look -> ((BlockDisplayAccessor) look).servermod$getBlockState())
+                .anyMatch(state -> state.hasProperty(BlockStateProperties.POWERED) && state.getValue(BlockStateProperties.POWERED));
     }
 
     private static BlockPos goal(StoryChapter chapter, int step) {
