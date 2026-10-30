@@ -1,0 +1,221 @@
+package kr.servermod.dev;
+
+import kr.servermod.ServerMod;
+import kr.servermod.dev.SelfTest.Bot;
+import kr.servermod.dev.SelfTest.Report;
+import kr.servermod.enchant.ModItems;
+import kr.servermod.story.Difficulty;
+import kr.servermod.story.StoryChapter;
+import kr.servermod.story.StoryManager;
+import kr.servermod.story.StoryMode;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * 프롤로그 한 바퀴(10-30) — 진짜 원본 땅 prologue(난파선 · 마을)와 장 파일 초안 docs/story/chapter_00.json 으로 봇이 처음부터 끝까지 간다.
+ * 장 파일의 자리마다 정말 그 블록 · 갑옷 거치대가 있는지도 본다(땅을 고치다 어긋나면 여기서 걸린다).
+ * 초안은 오픈 뒤 모드 안으로 옮기기 전까지 config 에 잠깐 써 넣고 읽었다가 지운다.
+ * 갑옷 거치대 같은 엔티티는 땅보다 늦게 올라와서, 배 둘레를 붙잡아 두고 2초 뒤에 나머지를 한다.
+ */
+final class PrologueTest {
+
+    private PrologueTest() {
+    }
+
+    static int run(CommandSourceStack source, StoryManager story) throws Exception {
+
+        Report report = new Report(source);
+        Path draft = Path.of("..", "docs", "story", "chapter_00.json");
+        Path file = FabricLoader.getInstance().getConfigDir().resolve(ServerMod.MOD_ID + "-story").resolve("chapter_00.json");
+        if (!Files.exists(draft) || Files.exists(file)) {
+            report.check("초안이 있고 config 에 0장이 없음", false);
+            return report.finish("프롤로그 한 바퀴");
+        }
+        Files.createDirectories(file.getParent());
+        Files.copy(draft, file);
+        story.reload();
+
+        StoryMode mode = story.mode();
+        UUID id = UUID.randomUUID();
+        boolean later = false;
+        try {
+            StoryChapter prologue = story.chapter(0);
+            report.check("초안 읽음 — 단계 11 · 레버 문 · 덤 상자", prologue != null && prologue.steps().size() == 11
+                    && prologue.leverPairs().size() == 1 && prologue.bonuses().size() == 1);
+            if (prologue == null) {
+                return report.finish("프롤로그 한 바퀴");
+            }
+            mode.standIn(null);
+            Bot outside = new Bot(source.getServer().overworld(), id, "WreckBot");
+            story.reset(id);
+            outside.setGameMode(GameType.SURVIVAL);
+            mode.standIn(outside);
+            StoryMode.Run run = mode.enter(List.of(outside), 0, Difficulty.NORMAL, false);
+            report.check("판 들어감", run != null);
+            if (run == null) {
+                return report.finish("프롤로그 한 바퀴");
+            }
+            ServerLevel land = run.level();
+            Bot bot = new Bot(land, id, "WreckBot");
+            mode.standIn(bot);
+            report.check("얼음 위 캠프 — 발밑이 얼음 · 경계 300", land.getBlockState(BlockPos.containing(-61.5, 62, -85.5)).is(Blocks.ICE)
+                    && land.getWorldBorder().getSize() == 300);
+
+            // ---- 장 파일 자리마다 블록이 맞나
+            StoryChapter.LeverPair pair = prologue.leverPairs().getFirst();
+            report.check("레버 둘 · 화물칸 철문 · 덤 상자 · 선장실 철문 · 상자 · 이름판", pair.levers().stream().allMatch(p -> is(land, p, Blocks.LEVER))
+                    && is(land, pair.door(), Blocks.IRON_DOOR) && is(land, prologue.bonuses().getFirst().pos(), Blocks.CHEST)
+                    && is(land, goal(prologue, 3), Blocks.IRON_DOOR) && is(land, goal(prologue, 4), Blocks.CHEST)
+                    && land.getBlockState(goal(prologue, 1)).is(Blocks.DARK_OAK_WALL_SIGN));
+            report.check("마을: 지도 탁자 · 창고 항아리 · 모닥불 옆 켈프", is(land, goal(prologue, 7), Blocks.CARTOGRAPHY_TABLE)
+                    && is(land, new BlockPos(-450, 64, -954), Blocks.DECORATED_POT) && is(land, new BlockPos(-443, 63, -962), Blocks.CAMPFIRE)
+                    && land.getBlockState(new BlockPos(-442, 62, -962)).is(Blocks.KELP));
+
+            // ---- 얼음 밑 난파선
+            StoryChapter.Place wreck = prologue.places().get("wreck");
+            bot.snapTo(wreck.x(), wreck.y(), wreck.z(), 0, 0);
+            story.checkGo(bot);
+            report.check("난파선까지 내려감 → 이름판 단계", story.step(id, 0) == 1);
+            useBlock(bot, land, goal(prologue, 1));
+            report.check("이름판 → 선원 단계", story.step(id, 0) == 2);
+
+            for (int cz = -7; cz <= -5; cz++) {
+                land.setChunkForced(-3, cz, true);
+            }
+            SelfTest.later(40, () -> {
+                try {
+                    rest(report, story, prologue, land, bot, id);
+                } catch (RuntimeException e) {
+                    ServerMod.LOGGER.error("[selftest] 프롤로그 한 바퀴 뒷부분이 멈췄습니다", e);
+                    report.check("뒷부분이 도중에 멈춤 — " + e, false);
+                } finally {
+                    for (int cz = -7; cz <= -5; cz++) {
+                        land.setChunkForced(-3, cz, false);
+                    }
+                    cleanUp(story, id, file);
+                    report.finish("프롤로그 한 바퀴");
+                }
+            });
+            later = true;
+            return 1;
+        } finally {
+            if (!later) {
+                cleanUp(story, id, file);
+            }
+        }
+    }
+
+    private static void cleanUp(StoryManager story, UUID id, Path file) {
+        story.mode().standIn(null);
+        story.reset(id);
+        try {
+            Files.deleteIfExists(file);
+        } catch (java.io.IOException e) {
+            ServerMod.LOGGER.error("[selftest] 시험 0장을 못 지웠습니다", e);
+        }
+        story.reload();
+    }
+
+    private static void rest(Report report, StoryManager story, StoryChapter prologue, ServerLevel land, Bot bot, UUID id) {
+
+        StoryMode mode = story.mode();
+        StoryChapter.LeverPair pair = prologue.leverPairs().getFirst();
+        BlockPos sailor = goal(prologue, 2);
+        List<ArmorStand> stands = land.getEntitiesOfClass(ArmorStand.class, new AABB(sailor).inflate(1));
+        InteractionResult used = stands.isEmpty() ? InteractionResult.PASS
+                : UseEntityCallback.EVENT.invoker().interact(bot, land, InteractionHand.MAIN_HAND, stands.getFirst(), null);
+        report.check("얼어붙은 선원(갑옷 거치대가 그 자리에 있음) → 녹슨 열쇠", !stands.isEmpty() && used == InteractionResult.SUCCESS
+                && story.step(id, 0) == 3 && count(bot, ModItems.RUSTY_KEY) == 1);
+
+        BlockPos cabin = goal(prologue, 3);
+        useBlock(bot, land, cabin.above());
+        report.check("열쇠로 선장실 철문 → 열림", story.step(id, 0) == 4 && land.getBlockState(cabin).getValue(DoorBlock.OPEN)
+                && count(bot, ModItems.RUSTY_KEY) == 0);
+        useBlock(bot, land, goal(prologue, 4));
+        report.check("선장실 상자 → 지도 · 일기장", story.step(id, 0) == 5 && count(bot, ModItems.STORY_MAP) == 1
+                && count(bot, ModItems.STORY_DIARY) == 1);
+
+        report.check("혼자 판: 화물칸 레버는 안내만", story.pullLever(bot, pair.levers().getFirst())
+                && !land.getBlockState(pair.door()).getValue(DoorBlock.OPEN));
+
+        // ---- 지도 펼침 → 마을로
+        story.onRead(bot, ModItems.STORY_MAP);
+        Vec3 arrived = bot.teleports.getLast().position();
+        report.check("지도 펼침 → 마을로 · 경계 옮김(-480, -930 · 400)", story.step(id, 0) == 6
+                && arrived.distanceToSqr(-482.5, 63, -935.5) < 0.01 && land.getWorldBorder().getSize() == 400
+                && land.getWorldBorder().getCenterX() == -480);
+        report.check("마을 도착 자리 발밑이 땅", !land.getBlockState(BlockPos.containing(arrived).below()).isAir()
+                && land.getBlockState(BlockPos.containing(arrived)).getCollisionShape(land, BlockPos.containing(arrived)).isEmpty());
+
+        story.talk(bot, "scientist");
+        report.check("박사에게 말 걸기 → 지도 탁자 단계", story.step(id, 0) == 7);
+        useBlock(bot, land, goal(prologue, 7));
+        report.check("지도 탁자 → 채집 가위", story.step(id, 0) == 8 && count(bot, ModItems.HARVEST_SHEARS) == 1);
+
+        bot.getInventory().add(new ItemStack(Items.DRIED_KELP, 4));
+        story.talk(bot, "scientist");
+        report.check("말린 해초 4 → 등불 기름 단계", story.step(id, 0) == 9 && count(bot, Items.DRIED_KELP) == 0);
+
+        BlockPos pot = new BlockPos(-450, 64, -954);
+        BlockState potState = land.getBlockState(pot);
+        PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(land, bot, pot, potState, land.getBlockEntity(pot));
+        report.check("창고 항아리 깨기 → 등불 기름", count(bot, ModItems.LAMP_OIL) == 1);
+        story.talk(bot, "scientist");
+        report.check("기름 → 마지막 단계 · 단서 1 풀림", story.step(id, 0) == 10 && story.unlockedClues(id).contains(1));
+
+        story.onRead(bot, ModItems.STORY_MAP);
+        report.check("지도에서 단서 확인 → 프롤로그 끝 · 망원경 · 가위 걷음 · 지도 · 일기장 남음", story.done(id, 0)
+                && count(bot, Items.SPYGLASS) == 1 && count(bot, ModItems.HARVEST_SHEARS) == 0
+                && count(bot, ModItems.STORY_MAP) == 1 && count(bot, ModItems.STORY_DIARY) == 1);
+        if (StoryMode.active(bot)) {
+            mode.exit(bot, StoryMode.Reason.DONE);
+        }
+    }
+
+    private static BlockPos goal(StoryChapter chapter, int step) {
+        return chapter.steps().get(step).objective().pos();
+    }
+
+    private static boolean is(ServerLevel level, BlockPos pos, net.minecraft.world.level.block.Block block) {
+        return level.getBlockState(pos).is(block);
+    }
+
+    private static void useBlock(Bot bot, ServerLevel level, BlockPos pos) {
+        UseBlockCallback.EVENT.invoker().interact(bot, level, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+    }
+
+    private static int count(Bot bot, Item item) {
+        int total = 0;
+        for (int i = 0; i < bot.getInventory().getContainerSize(); i++) {
+            if (bot.getInventory().getItem(i).is(item)) {
+                total += bot.getInventory().getItem(i).getCount();
+            }
+        }
+        return total;
+    }
+}

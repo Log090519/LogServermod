@@ -365,6 +365,14 @@ public final class SelfTest {
                 .then(Commands.literal("story")
                         .executes(ctx -> guarded(ctx.getSource(), "원정 이야기",
                                 () -> StoryTest.run(ctx.getSource(), m.story(), m.coins()))))
+                .then(Commands.literal("prologue")
+                        .executes(ctx -> guarded(ctx.getSource(), "프롤로그 한 바퀴", () -> {
+                            try {
+                                return PrologueTest.run(ctx.getSource(), m.story());
+                            } catch (Exception e) {
+                                throw new RuntimeException(e);
+                            }
+                        })))
                 .then(Commands.literal("storybook")
                         .executes(ctx -> guarded(ctx.getSource(), "프롤로그 준비", () -> {
                             try {
