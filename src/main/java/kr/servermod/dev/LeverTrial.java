@@ -31,7 +31,9 @@ import java.util.UUID;
 /**
  * 레버 작동 시험(10-30 사용자 "작동을 어케 확인해야하나") — 개발용 게임에서 프롤로그 두 사람 판을 열고 가짜 동료와 같이 들어간다.
  * 동료는 첫 번째는 일부러 안 당겨서(혼자 젖힌 레버가 3초 뒤 제자리로) 보여 주고, 그다음부터는 사람이 당기면 1초 뒤 다른 레버를 당긴다.
- * 바탕화면 「레버 작동 시험」 → tools/story/lever_test.bat → DevPreview levertest. 장 파일 초안은 읽고 바로 지운다(시험 서버 config 에 안 남게).
+ * 바탕화면 「레버 작동 시험」 → tools/story/lever_test.bat → lever_test.sh(개발 서버 + 접속하는 개발 게임) → {@code selftest levertrial}.
+ * 혼자 하는 월드의 내장 서버에서는 서버 기능(스토리 판)이 꺼져 있어서 안 된다 — 개발 서버에 접속해야 한다.
+ * 장 파일 초안은 읽고 바로 지운다(시험 서버 config 에 안 남게).
  */
 public final class LeverTrial {
 

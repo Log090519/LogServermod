@@ -365,6 +365,17 @@ public final class SelfTest {
                 .then(Commands.literal("story")
                         .executes(ctx -> guarded(ctx.getSource(), "원정 이야기",
                                 () -> StoryTest.run(ctx.getSource(), m.story(), m.coins()))))
+                // 사람이 직접 해 보는 레버 작동 시험 — 접속해 있는 첫 사람을 가짜 동료와 두 사람 판에(tools/story/lever_test.sh)
+                .then(Commands.literal("levertrial")
+                        .executes(ctx -> {
+                            List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();
+                            if (online.isEmpty()) {
+                                ctx.getSource().sendFailure(Component.literal("접속한 사람이 없어요"));
+                                return 0;
+                            }
+                            LeverTrial.start(online.getFirst());
+                            return 1;
+                        }))
                 .then(Commands.literal("prologue")
                         .executes(ctx -> guarded(ctx.getSource(), "프롤로그 한 바퀴", () -> {
                             try {
