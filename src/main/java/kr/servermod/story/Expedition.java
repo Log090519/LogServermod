@@ -195,6 +195,15 @@ public final class Expedition {
         return true;
     }
 
+    /**
+     * 이야기 땅(판 월드 · 손보려고 연 원본)이면 물이 저절로 얼지 않는다(10-30 사용자 "근처 물이 자꾸 얼음으로 변한다") — 언 바다 생물 군계라
+     * 하늘이 뚫린 수면이 얼어서, 프롤로그 얼음 구멍이 다시 막혔다. 막는 곳은 {@code BiomeFreezeMixin}.
+     */
+    public static boolean noFreeze(ResourceKey<Level> key) {
+        Identifier id = key.identifier();
+        return id.getNamespace().equals(ServerMod.MOD_ID) && (isRun(key) || EDITING.containsKey(id.getPath()));
+    }
+
     public static ServerLevel level(int run) {
         RuntimeLevelHandle handle = OPEN.get(run);
         return handle == null ? null : handle.asLevel();

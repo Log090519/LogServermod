@@ -203,6 +203,10 @@ final class DevPreview {
             storyBookSteps();
         } else if (MODE.equals("prologueland")) {
             prologueLandSteps();
+        } else if (MODE.equals("editland")) {
+            // 원본 땅을 직접 손보러 들어간다(10-30 사용자 "그 위치로 이동좀 시켜줄래") — 한 번 보내 주고 그 뒤로는 손대지 않는다(게임도 안 끈다)
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::editLand);
+            return;
         } else if (MODE.equals("invmock")) {
             // 인벤토리 새 창 시안 A(가로) · B(위아래) — 10-23
             STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
@@ -1006,6 +1010,32 @@ final class DevPreview {
             landShot(p[0], new double[]{x, y + 75, z + 95, 180, 36}, "land_" + p[0] + "_south.png", 260);
             landShot(p[0], new double[]{x + 80, y + 80, z - 80, 135, 36}, "land_" + p[0] + "_northeast.png", 160);
         }
+    }
+
+    private static int editWait;
+
+    /**
+     * -Dservermod.edit=이름:x:y:z:yaw (없으면 프롤로그 난파선 옆) — 크리에이티브 · 밤눈 켜고 원본 땅으로. 나가면(저장하고 나가기) 원본 폴더에 저장된다.
+     * <pre>
+     * JAVA_TOOL_OPTIONS=-Dservermod.preview=editland ./gradlew runClient --args="--quickPlaySingleplayer storytest"
+     * </pre>
+     */
+    private static void editLand(Minecraft minecraft) {
+
+        if (editWait < 0 || minecraft.player == null || minecraft.level == null || ++editWait < 60) {
+            return;
+        }
+        editWait = -1;
+        String[] p = System.getProperty("servermod.edit", "prologue:-36.5:52:-88.5:90").split(":");
+        onServer(minecraft, player -> {
+            String name = player.getName().getString();
+            command(player, "gamemode creative " + name);
+            command(player, "effect give " + name + " night_vision infinite 0 true");
+            ServerLevel land = kr.servermod.story.Expedition.edit(player.level().getServer(), p[0]);
+            player.teleport(new net.minecraft.world.level.portal.TeleportTransition(land, new net.minecraft.world.phys.Vec3(
+                    Double.parseDouble(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3])), net.minecraft.world.phys.Vec3.ZERO,
+                    Float.parseFloat(p[4]), 0, net.minecraft.world.level.portal.TeleportTransition.DO_NOTHING));
+        });
     }
 
     private static void landShot(String template, double[] v, String shot, int ticks) {

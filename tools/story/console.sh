@@ -11,7 +11,7 @@ while IFS= read -r line || [ -n "$line" ]; do
   case "$line" in
     "#sleep "*) sleep "${line#\#sleep }" ;;
     "#"*|"") ;;
-    *) echo "$line" >> cmds.txt; sleep 0.3 ;;
+    *) echo "$line" >> cmds.txt; sleep "${SLEEP:-0.3}" ;;
   esac
 done < "$FILE"
 sleep 5
