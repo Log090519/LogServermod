@@ -8,7 +8,12 @@
   "land": {"template": "prologue", "border": [-40, -80, 300], "biome": "frozen_ocean"},
   "camp": {"world": "expedition", "pos": [-61.5, 63, -85.5], "yaw": -90},
   "npcs": [
-    {"id": "rumor", "name": "소문 많은 어부", "profession": "fisherman", "world": "overworld", "pos": [-52.5, 71.0, 132.5], "yaw": -15.5, "role": "gate"},
+    {"id": "rumor", "name": "소문 많은 어부", "profession": "fisherman", "world": "overworld", "pos": [-52.5, 71.0, 132.5], "yaw": -15.5, "role": "gate",
+     "dialog": [
+       ["소문 많은 어부", "어이, 거기. 북쪽 얼음 바다 얘기 들었나?"],
+       ["소문 많은 어부", "얼음 밑에 커다란 배 그림자가 보인다더군. 돛대 끝이 얼음 위로 삐죽 나와 있다나."],
+       ["소문 많은 어부", "가 보겠다면 다시 말 걸게. 썰매꾼을 불러 주지. …난 무서워서 안 가네."]
+     ]},
     {"id": "sled_ice", "name": "썰매꾼", "profession": "leatherworker", "world": "expedition", "pos": [-63.5, 63, -88.5], "yaw": -90, "role": "exit"},
     {"id": "scientist", "name": "별지기 박사 주민", "profession": "librarian", "world": "expedition", "pos": [-447.5, 64, -961.5], "yaw": 90},
     {"id": "sled_village", "name": "썰매꾼", "profession": "leatherworker", "world": "expedition", "pos": [-480.5, 63, -937.5], "yaw": 90, "role": "exit"}
@@ -29,6 +34,7 @@
   "steps": [
     {
       "dialog": [
+        ["썰매꾼", "썰매는 여기 세워 둘게. 얼음 얇은 데는 조심하고, 돌아갈 땐 나한테 말해."],
         ["", "얼음 사이로 부러진 돛대 끝이 삐죽 솟아 있다. 얼음 밑, 검은 배 그림자가 보인다."],
         ["", "가서 난파선을 탐색해 보자."]
       ],

@@ -77,6 +77,12 @@ final class PrologueTest {
             mode.standIn(null);
             Bot outside = new Bot(source.getServer().overworld(), id, "WreckBot");
             story.reset(id);
+            // 본 월드 원정 기지 앞 어부 — 처음엔 소문만(창이 채팅을 가려서), 다시 말 걸면 창
+            StoryChapter.Npc rumor = prologue.npcs().get("rumor");
+            boolean heard = rumor != null && story.gateDialog(outside, rumor);
+            report.check("소문 많은 어부 — 처음엔 소문 3줄 · 다음부터 창 · 도착하면 썰매꾼 한마디", heard && rumor.gate()
+                    && rumor.dialog().size() == 3 && !story.gateDialog(outside, rumor)
+                    && prologue.steps().getFirst().dialog().getFirst().speaker().equals("썰매꾼"));
             outside.setGameMode(GameType.SURVIVAL);
             mode.standIn(outside);
             StoryMode.Run run = mode.enter(List.of(outside), 0, Difficulty.NORMAL, false);

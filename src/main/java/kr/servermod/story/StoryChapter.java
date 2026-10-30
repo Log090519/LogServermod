@@ -57,9 +57,10 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     /**
      * role — "gate": 마을 원정대장(우클릭 = 원정대장 창 — 싱글/멀티 · 난이도 · 시작), "exit": 설산 원정대장(이야기 목표가 아니면
      * 우클릭 = 본 월드로 돌아가기 확인). 없으면 이야기 주민.
+     * dialog — gate 가 처음 말 걸었을 때 한 번 하는 말(10-31 소문 많은 어부). 그다음부터 우클릭 = 창. 없으면 바로 창.
      */
     public record Npc(String id, String name, String profession, ResourceKey<Level> world, double x, double y, double z, float yaw,
-                      String role) {
+                      String role, List<Line> dialog) {
 
         public boolean gate() {
             return "gate".equals(role);
@@ -140,7 +141,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             double[] at = xyz(o.getAsJsonArray("pos"));
             npcs.put(o.get("id").getAsString(), new Npc(o.get("id").getAsString(), o.get("name").getAsString(),
                     str(o, "profession", "minecraft:cartographer"), world(str(o, "world", "overworld")), at[0], at[1], at[2],
-                    o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, str(o, "role", null)));
+                    o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, str(o, "role", null), lines(o, "dialog")));
         }
 
         Map<String, Place> places = new LinkedHashMap<>();
