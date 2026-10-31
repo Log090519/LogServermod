@@ -257,6 +257,8 @@ public class ServerMod implements ModInitializer {
             pvp.setAnchor(() -> npcManager.position(NpcType.PVP));
             pvp.onServerStarted(server);
             welcomeTutorial.onServerStarted();
+            // 다 켜진 뒤 디스코드에 알림(주소는 config 에만)
+            kr.servermod.discord.StartNotice.onServerStarted();
             StartupLog.flush("서버 준비 완료", false);
         });
 

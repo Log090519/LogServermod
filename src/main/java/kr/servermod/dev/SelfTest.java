@@ -417,6 +417,9 @@ public final class SelfTest {
                         .executes(ctx -> StoryLiveTest.restart1(ctx.getSource(), m.story())))
                 .then(Commands.literal("storyrestart2")
                         .executes(ctx -> StoryLiveTest.restart2(ctx.getSource(), m.story())))
+                .then(Commands.literal("discord")
+                        .executes(ctx -> guarded(ctx.getSource(), "디스코드 켜짐 알림",
+                                () -> DiscordTest.run(ctx.getSource()))))
                 .then(Commands.literal("misc")
                         .executes(ctx -> guarded(ctx.getSource(), "주민·지팡이·부적·귀환 주문서",
                                 () -> MiscTest.run(ctx.getSource(), m)))));
