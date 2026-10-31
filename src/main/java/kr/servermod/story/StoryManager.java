@@ -10,6 +10,7 @@ import kr.servermod.database.Database;
 import kr.servermod.mixin.BlockDisplayAccessor;
 import kr.servermod.name.NameStyleManager;
 import kr.servermod.npc.PlaceCommands;
+import kr.servermod.quest.QuestManager;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -653,6 +654,7 @@ public final class StoryManager {
             // 사용자 "대화가 다 종료된 이후에"), 읽는 중에 옮기면 불러오기 화면이 상자를 밀어내 돌아간 뒤에 대사가 다시 떴다
             give(player, chapter.endReward());
             items.ensure(player);
+            bar(player, chapter, p);
             Runnable finish = () -> {
                 player.sendSystemMessage(Component.literal("━━ " + chapter.label() + " 끝 ━━").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
                 player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7f, 1.0f);
@@ -704,6 +706,43 @@ public final class StoryManager {
         StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
         String counted = goal.type().equals("kill") ? " (" + p.count + "/" + goal.count() + ")" : "";
         player.sendSystemMessage(Component.literal("▶ 목표: " + goal.text() + counted).withStyle(ChatFormatting.AQUA));
+        bar(player, chapter, p);
+    }
+
+    /** 다시 접속해 그 판에 그대로 돌아옴 — 대사 · 목표 줄 없이 위쪽 막대만 다시(끊길 때 막대가 버려진다). */
+    void showBar(ServerPlayer player) {
+        StoryMode.Run run = mode.runOf(player);
+        StoryChapter chapter = run == null ? null : chapters.get(run.chapter);
+        if (chapter != null) {
+            bar(player, chapter, progressOf(player.getUUID(), chapter.number()));
+        }
+    }
+
+    /**
+     * 위쪽 막대(퀘스트 막대를 같이 씀, {@link QuestManager#showStoryGoal}) — "프롤로그 · 썰매꾼과 대화하기", 잡기면 센 수.
+     * 막대는 장을 얼마나 왔는지(단계). 스토리 모드인 사람만 — 판 밖에서 주민에게 말 걸어 목표를 다시 들어도 퀘스트 막대를 덮지 않는다.
+     */
+    private void bar(ServerPlayer player, StoryChapter chapter, Progress p) {
+        QuestManager quests = QuestManager.instance();
+        if (quests == null || !StoryMode.active(player)) {
+            return;
+        }
+        int steps = chapter.steps().size();
+        MutableComponent name = Component.literal(chapter.label() + " · ").withStyle(ChatFormatting.AQUA);
+        if (p.done) {
+            quests.showStoryGoal(player, name.append(Component.literal("✔ 끝").withStyle(ChatFormatting.GREEN)), 1.0F);
+            return;
+        }
+        if (p.step < 0 || p.step >= steps) {
+            quests.showStoryGoal(player, null, 0F);
+            return;
+        }
+        StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
+        name.append(Component.literal(goal.text()).withStyle(ChatFormatting.WHITE));
+        if (goal.type().equals("kill")) {
+            name.append(Component.literal(" " + p.count + " / " + goal.count()).withStyle(ChatFormatting.YELLOW));
+        }
+        quests.showStoryGoal(player, name, (float) p.step / steps);
     }
 
     // =========================
@@ -788,6 +827,7 @@ public final class StoryManager {
             } else {
                 save(player.getUUID(), chapter.number(), p);
                 player.sendOverlayMessage(Component.literal(goal.text() + " " + p.count + "/" + goal.count()).withStyle(ChatFormatting.AQUA));
+                bar(player, chapter, p);
             }
         }
     }

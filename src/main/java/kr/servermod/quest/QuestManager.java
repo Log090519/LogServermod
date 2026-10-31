@@ -884,11 +884,7 @@ public class QuestManager {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             UUID uuid = handler.getPlayer().getUUID();
 
-            ServerBossEvent bar = bossBars.remove(uuid);
-
-            if (bar != null) {
-                bar.removeAllPlayers();
-            }
+            dropHud(uuid);
 
             cache.remove(uuid);
         });
@@ -1150,6 +1146,11 @@ public class QuestManager {
 
     public void updateHud(ServerPlayer player) {
 
+        // 스토리 모드 동안은 원정 목표가 막대를 쓴다({@link #showStoryGoal}) — 자정 · 접속 때 불려도 덮지 않는다
+        if (kr.servermod.story.StoryMode.active(player)) {
+            return;
+        }
+
         QuestData data = getData(player.getUUID());
 
         Difficulty difficulty = data.activeDifficulty();
@@ -1166,18 +1167,7 @@ public class QuestManager {
         // 그 상태를 진행 중과 구분해서 보여준다.
         boolean done = data.state(difficulty) == QuestState.COMPLETABLE;
 
-        ServerBossEvent bar = bossBars.computeIfAbsent(player.getUUID(), uuid -> {
-
-            ServerBossEvent created = new ServerBossEvent(
-                    UUID.randomUUID(),
-                    Component.empty(),
-                    difficulty.barColor(),
-                    BossEvent.BossBarOverlay.PROGRESS);
-
-            created.addPlayer(player);
-
-            return created;
-        });
+        ServerBossEvent bar = bar(player);
 
         bar.setColor(done ? BossEvent.BossBarColor.GREEN : difficulty.barColor());
 
@@ -1198,6 +1188,58 @@ public class QuestManager {
 
         bar.setProgress(done ? 1.0F : Math.min(1.0F, (float) progress / quest.amount()));
         bar.setVisible(true);
+    }
+
+    /**
+     * 원정 목표를 퀘스트 막대에 띄운다 — 퀘스트와 원정은 같이 못 해서(스토리 모드에 들어가면 퀘스트가 취소된다) 막대 하나를 같이 쓴다
+     * (11-01 사용자 "어차피 동시에 진행 못 하니 하나를 우려먹자"). name null = 숨김. 스토리 모드가 끝나면 {@link #updateHud}로 되돌린다.
+     */
+    public void showStoryGoal(ServerPlayer player, Component name, float progress) {
+
+        if (name == null) {
+            hideHud(player);
+            return;
+        }
+
+        ServerBossEvent bar = bar(player);
+
+        bar.setColor(BossEvent.BossBarColor.BLUE);
+        bar.setName(name);
+        bar.setProgress(Math.max(0.0F, Math.min(1.0F, progress)));
+        bar.setVisible(true);
+    }
+
+    /** 접속이 끊김 — 막대를 버린다(다시 오면 새로 만든다). 시험이 끊김을 흉내 낼 때도. */
+    public void dropHud(UUID uuid) {
+
+        ServerBossEvent bar = bossBars.remove(uuid);
+
+        if (bar != null) {
+            bar.removeAllPlayers();
+        }
+    }
+
+    /** 시험용 — 이 사람에게 보이는 막대 글(안 보이면 null). */
+    public String hudForTest(UUID uuid) {
+        ServerBossEvent bar = bossBars.get(uuid);
+        return bar == null || !bar.isVisible() ? null : bar.getName().getString();
+    }
+
+    /** 이 사람의 막대(없으면 만든다). 색 · 글 · 진행은 부르는 쪽이 정한다. */
+    private ServerBossEvent bar(ServerPlayer player) {
+
+        return bossBars.computeIfAbsent(player.getUUID(), uuid -> {
+
+            ServerBossEvent created = new ServerBossEvent(
+                    UUID.randomUUID(),
+                    Component.empty(),
+                    BossEvent.BossBarColor.WHITE,
+                    BossEvent.BossBarOverlay.PROGRESS);
+
+            created.addPlayer(player);
+
+            return created;
+        });
     }
 
     private void hideHud(ServerPlayer player) {

@@ -56,11 +56,15 @@ final class StoryLeaveTest {
 
             // ---- 끊김 → 바로 돌아옴
             mode.leaveForTest(bot);
+            quests.dropHud(id); // 진짜로 끊기면 퀘스트 쪽이 막대를 버린다
             report.check("끊김 — 판은 닫지 않고 붙잡아 둠", !StoryMode.active(bot) && mode.openRuns() == open && mode.run(run.id) != null);
             mode.joinForTest(bot);
             // 가짜 플레이어는 새로 만든 것이라 게임 모드는 보지 않는다(진짜 사람은 접속해도 모험 모드가 남는다)
             report.check("10분 안에 돌아옴 — 같은 판 그대로 · 스토리 모드 (" + StoryMode.active(bot) + ", " + (mode.runOf(bot) == run) + ")",
                     StoryMode.active(bot) && mode.runOf(bot) == run);
+            String back = quests.hudForTest(id);
+            report.check("돌아오면 위쪽 막대에 원정 목표가 다시 뜸 (" + back + ")", back != null
+                    && back.startsWith(story.chapter(1).label() + " · "));
 
             // ---- 끊김 → 11분 뒤에 돌아옴
             mode.leaveForTest(bot);

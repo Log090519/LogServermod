@@ -129,6 +129,7 @@ final class PrologueTest {
             int teleportsBefore = outside.teleports.size();
             report.check("시작 — 판 월드로 안 가고 본 월드에서 「어부와 대화하기」 · 모험 모드 (" + story.step(id, 0) + ")", idle && refused != null
                     && StoryMode.active(outside) && story.step(id, 0) == 0 && outside.gameMode() == GameType.ADVENTURE);
+            String startBar = hud(id);
             story.talk(outside, "sled_base");
             boolean early = story.step(id, 0) == 0;
             story.answer(outside, 0); // 묻지도 않았는데 온 대답은 버린다
@@ -137,6 +138,9 @@ final class PrologueTest {
             story.answer(outside, 1);
             report.check("어부 묻기 → 거절: 스토리 모드 끝 · 그 자리 그대로 · 서바이벌 · 진행 처음으로", early && stray && !StoryMode.active(outside)
                     && outside.gameMode() == GameType.SURVIVAL && outside.teleports.size() == teleportsBefore && story.step(id, 0) == -1);
+            // 위쪽 막대 하나를 퀘스트와 같이 씀(11-01 사용자) — 스토리 모드 동안 원정 목표, 끝나면 퀘스트로(없으면 숨김)
+            report.check("위쪽 막대: 시작하면 「프롤로그 · 어부와 대화하기」 → 끝나면 숨김 (" + startBar + " → " + hud(id) + ")",
+                    startBar != null && startBar.startsWith(prologue.label() + " · ") && startBar.contains("어부") && hud(id) == null);
 
             // ---- 수락: 어부 → 기지 썰매꾼 → 얼음 바다 캠프
             StoryMode.Run run = mode.enter(List.of(outside), 0, Difficulty.NORMAL, false);
@@ -161,6 +165,9 @@ final class PrologueTest {
             Vec3 camp = outside.teleports.isEmpty() ? Vec3.ZERO : outside.teleports.getLast().position();
             report.check("수락 → 「썰매꾼과 대화하기」 → 썰매꾼 수락하면 얼음 바다 캠프로", accepted && run != null && story.step(id, 0) == 2
                     && camp.distanceToSqr(-61.5, 63, -85.5) < 0.01 && outside.teleports.getLast().newLevel() == run.level());
+            String campBar = hud(id);
+            report.check("위쪽 막대: 단계가 바뀌면 그 목표로 (" + campBar + ")", campBar != null
+                    && campBar.endsWith(prologue.steps().get(2).objective().text()));
             ServerLevel land = run.level();
             Bot bot = new Bot(land, id, "WreckBot");
             mode.standIn(bot);
@@ -301,9 +308,17 @@ final class PrologueTest {
         report.check("지도에서 단서 확인 → 프롤로그 끝 · 망원경 · 가위 걷음 · 지도 · 일기장 남음", story.done(id, 0)
                 && count(bot, Items.SPYGLASS) == 1 && count(bot, ModItems.HARVEST_SHEARS) == 0
                 && count(bot, ModItems.STORY_MAP) == 1 && count(bot, ModItems.STORY_DIARY) == 1);
+        String doneBar = hud(id);
         if (StoryMode.active(bot)) {
             mode.exit(bot, StoryMode.Reason.DONE);
         }
+        report.check("위쪽 막대: 장을 끝내면 「✔ 끝」 → 본 월드로 나오면 숨김 (" + doneBar + ")", doneBar != null && doneBar.endsWith("✔ 끝")
+                && hud(id) == null);
+    }
+
+    private static String hud(UUID id) {
+        kr.servermod.quest.QuestManager quests = kr.servermod.quest.QuestManager.instance();
+        return quests == null ? "퀘스트 없음" : quests.hudForTest(id);
     }
 
     /**

@@ -320,6 +320,11 @@ public final class StoryMode {
         player.setGameMode(state.gameMode());
         // 원정 안에서만 쓰는 물건(채집 가위)을 걷는다
         story.items().ensure(player);
+        // 위쪽 막대를 원정 목표에서 퀘스트로 되돌린다(들어갈 때 취소돼서 보통은 숨김)
+        kr.servermod.quest.QuestManager quests = kr.servermod.quest.QuestManager.instance();
+        if (quests != null) {
+            quests.updateHud(player);
+        }
 
         String text = switch (reason) {
             case DONE -> "원정을 마치고 돌아왔어요.";
@@ -385,6 +390,7 @@ public final class StoryMode {
             alive.members.add(player.getUUID());
             alive.emptySince = 0;
             runOf.put(player.getUUID(), alive);
+            story.showBar(player);
             return;
         }
         resume(player, state);
