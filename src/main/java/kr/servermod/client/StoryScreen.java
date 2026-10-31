@@ -33,8 +33,10 @@ import static kr.servermod.client.LeafUi.*;
  *   [ │         │   몹이 약해요 · ▶ 줄거리 펼치기(멀티 · 방 안: 내 방 한 줄)]
  *   [ └─────────┘   [ 시작 ] / 멀티 [ 방 생성 ][ 방 참여 ]       ]
  * </pre>
- * 줄거리(10-31 사용자 "나무위키처럼 접고 펴는"): 장 파일 summary — 펼치면 그림 자리가 줄거리 글(길면 휠로 내림), [닉네임] 은 내 이름.
- * 하드코어를 고르면 창이 3초에 걸쳐 옅게 붉어지고 천천히 숨 쉬듯 — 설명 글씨도 조금 크게(사용자 문장 그대로, N = 3).
+ * 줄거리(10-31 사용자 "나무위키처럼 접고 펴는"): 장 파일 summary — 펼치면 「줄거리 접기」 바로 아래(글 적는 자리)에 펼쳐진다
+ * (사용자 "사진 자리 말고 원래 적는 곳에" — 그림은 그대로 두고 조금 줄여 자리를 낸다, 길면 휠로 내림). [닉네임] 은 내 이름.
+ * 하드코어를 고르면 창이 6초에 걸쳐 붉어지고(아래로 갈수록 진하게) 천천히 숨 쉬듯, 시작 단추도 붉게 물든다
+ * — 설명 글씨도 조금 크게(사용자 문장 그대로, N = 3).
  * 멀티(10-31 사용자 "멀티 누르면 방 생성 / 방 참여로 나뉘어서"): 「방 생성」= 고른 난이도로 바로 방, 「방 참여」= 오른쪽 칸이 열린 방
  * 목록으로 바뀌고 줄마다 「참가」 · 아래 「뒤로」. 방에 들어가면 미리보기 아래에 내 방 한 줄 + 「나가기」(방장은 「시작」도).
  * 장은 골라서 미리보기만 볼 수 있고, 시작 · 방 만들기는 지금 할 장(서버가 NOW 로 보낸 것)을 골랐을 때만 — 시작하는 장은 서버가 정한다.
@@ -63,8 +65,11 @@ public final class StoryScreen extends Screen {
     /** 하드코어 설명 글씨 크기(사용자 "아주 살짝 키워서"). */
     private static final float HARD_SCALE = 1.12F;
     /** 하드코어 붉은 기 — 다 붉어지는 데 걸리는 시간(ms) · 가장 짙을 때 투명도. */
-    private static final long RED_MS = 3000;
+    private static final long RED_MS = 6000;
     private static final int RED_ALPHA = 0x40;
+    private static final int C_RED = 0xC23A2E;
+    /** 펼친 줄거리가 적어도 차지할 높이 — 모자라면 그림을 줄인다. */
+    private static final int SUMMARY_MIN = 76;
 
     private int session;
     private int mode;
@@ -269,7 +274,12 @@ public final class StoryScreen extends Screen {
 
     /** 그림 아래: 제목 · 난이도 설명 · 상태 · 줄거리 접기/펴기 · (방 안) 내 방. */
     private int belowPicture() {
-        return 5 + LINE + difficultyTextH() + (showsStatus() ? LINE : 0) + (hasSummary() ? LINE : 0) + (inRoom() ? ROOM_ROW + 2 : 0) + 2;
+        return 5 + LINE + difficultyTextH() + (showsStatus() ? LINE : 0) + (hasSummary() ? LINE : 0) + (inRoom() ? ROOM_ROW + 2 : 0) + 2
+                + (summaryShown() ? SUMMARY_MIN : 0);
+    }
+
+    private boolean summaryShown() {
+        return summaryOpen && hasSummary();
     }
 
     /** 「▶ 줄거리 펼치기」 줄 — 누르는 자리. */
@@ -283,10 +293,11 @@ public final class StoryScreen extends Screen {
         return summaryOpen ? "▼ 줄거리 접기" : "▶ 줄거리 펼치기";
     }
 
-    /** 펼친 줄거리 — 그림 자리를 오른쪽 칸 폭 그대로. */
+    /** 펼친 줄거리 — 「줄거리 접기」 아래(방 안이면 내 방 줄 아래)부터 알림 줄 위까지. */
     private int[] summaryBox() {
-        int[] p = picture();
-        return new int[]{rightX(), p[1], rightW(), p[3]};
+        int[] t = toggleRect();
+        int y = t[1] + LINE + 3 + (inRoom() ? ROOM_ROW + 2 : 0);
+        return new int[]{rightX(), y, rightW(), Math.max(20, noteY() - 2 - y)};
     }
 
     /** 줄거리 글 줄들 — 문단 사이는 빈 줄, [닉네임] 은 내 이름. */
@@ -335,7 +346,7 @@ public final class StoryScreen extends Screen {
     /** 방 안 — 그림 아래 줄들 밑의 내 방 한 줄. */
     private int[] myRoomRow() {
         int[] p = picture();
-        int y = p[1] + p[3] + 5 + LINE + difficultyTextH() + (showsStatus() ? LINE : 0) + (hasSummary() ? LINE : 0) + 2;
+        int y = p[1] + p[3] + 5 + LINE + difficultyTextH() + (showsStatus() ? LINE : 0) + (hasSummary() ? LINE : 0) + 1;
         return new int[]{rightX(), y, rightW(), ROOM_ROW - 2};
     }
 
@@ -468,11 +479,16 @@ public final class StoryScreen extends Screen {
         }
 
         String[] labels = buttons();
+        float red = redness();
         for (int i = 0; i < labels.length; i++) {
             int[] b = bottom(i, labels.length);
             boolean on = buttonOn(i);
-            drawButton(g, font, b[0], b[1], b[2], b[3], labels[i], on ? BUTTON_ON : BUTTON_OFF,
-                    on && inside(mouseX, mouseY, b[0], b[1], b[2], b[3]));
+            boolean hover = on && inside(mouseX, mouseY, b[0], b[1], b[2], b[3]);
+            if (on && red > 0F && (labels[i].equals("시작") || labels[i].startsWith("방 생성"))) {
+                drawRedButton(g, b, labels[i], hover, red);
+            } else {
+                drawButton(g, font, b[0], b[1], b[2], b[3], labels[i], on ? BUTTON_ON : BUTTON_OFF, hover);
+            }
         }
 
         if (note != null && !note.isEmpty()) {
@@ -481,23 +497,54 @@ public final class StoryScreen extends Screen {
         }
     }
 
-    /** 하드코어를 고르면 창 바탕이 3초에 걸쳐 옅게 붉어지고, 그 뒤엔 천천히 숨 쉬듯 조금 짙어졌다 옅어졌다. */
-    private void drawHardcoreRed(GuiGraphicsExtractor g) {
+    /** 하드코어 붉은 기 세기(0~1) — 고른 때부터 6초에 걸쳐 차오르고(처음엔 느리게), 그 뒤엔 천천히 숨 쉬듯. 하드코어가 아니면 0. */
+    private float redness() {
         if (mode != StoryWindow.GATE || noDifficulty || difficulty != 3) {
             hardcoreSince = 0;
-            return;
+            return 0F;
         }
         long now = System.currentTimeMillis();
         if (hardcoreSince == 0) {
             hardcoreSince = now;
         }
         long since = now - hardcoreSince;
-        float strength = Math.min(1F, since / (float) RED_MS);
-        if (since > RED_MS) {
-            strength = 0.85F + 0.15F * (float) Math.cos((since - RED_MS) / 1400.0);
+        if (since <= RED_MS) {
+            float t = since / (float) RED_MS;
+            return t * t * (3F - 2F * t); // 부드럽게 시작해 부드럽게 멈춤
         }
-        int alpha = Math.round(RED_ALPHA * strength);
-        round(g, left + 1, top + 1, w - 2, h - 2, 3, (alpha << 24) | 0xC23A2E);
+        return 0.85F + 0.15F * (float) Math.cos((since - RED_MS) / 1400.0);
+    }
+
+    /** 창 바탕 붉은 기 — 위는 옅게, 아래로 갈수록 진하게(10-31 사용자). */
+    private void drawHardcoreRed(GuiGraphicsExtractor g) {
+        float strength = redness();
+        if (strength <= 0F) {
+            return;
+        }
+        int topAlpha = Math.round(RED_ALPHA * 0.35F * strength);
+        int bottomAlpha = Math.round(RED_ALPHA * 1.4F * strength);
+        // 둥근 모서리 두 줄은 비켜서
+        g.fillGradient(left + 1, top + 3, left + w - 1, top + h - 3, (topAlpha << 24) | C_RED, (bottomAlpha << 24) | C_RED);
+        g.fill(left + 3, top + 1, left + w - 3, top + 3, (topAlpha << 24) | C_RED);
+        g.fill(left + 3, top + h - 3, left + w - 3, top + h - 1, (bottomAlpha << 24) | C_RED);
+    }
+
+    /** 하드코어일 때 시작 · 방 생성 단추 — 초록에서 붉은색 쪽으로 물든다(붉은 기만큼). */
+    private void drawRedButton(GuiGraphicsExtractor g, int[] b, String label, boolean hover, float strength) {
+        float t = 0.85F * strength; // 다 오르면 따뜻한 붉은색(0.65 는 갈색으로 보였다)
+        int fill = blend(hover ? C_BUTTON_HOVER : C_BUTTON, C_BAD, t);
+        int edge = blend(C_BUTTON_EDGE, 0xFF7A1E1A, t);
+        box(g, b[0], b[1], b[2], b[3], 2, fill, edge);
+        g.fill(b[0] + 2, b[1] + b[3] - 2, b[0] + b[2] - 2, b[1] + b[3] - 1, blend(hover ? C_BUTTON : C_BUTTON_SHADE, 0xFF8E2A22, t));
+        g.text(font, label, b[0] + (b[2] - font.width(label)) / 2, b[1] + (b[3] - 8) / 2, C_WHITE, false);
+    }
+
+    private static int blend(int from, int to, float t) {
+        int a = Math.round(((from >>> 24) & 0xFF) * (1 - t) + ((to >>> 24) & 0xFF) * t);
+        int r = Math.round(((from >> 16) & 0xFF) * (1 - t) + ((to >> 16) & 0xFF) * t);
+        int gr = Math.round(((from >> 8) & 0xFF) * (1 - t) + ((to >> 8) & 0xFF) * t);
+        int bl = Math.round((from & 0xFF) * (1 - t) + (to & 0xFF) * t);
+        return (a << 24) | (r << 16) | (gr << 8) | bl;
     }
 
     private void drawGate(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -568,16 +615,12 @@ public final class StoryScreen extends Screen {
         // ---- 장 미리보기(펼치면 그 자리가 줄거리)
         StoryWindow.ChapterEntry entry = picked();
         int[] p = picture();
-        if (summaryOpen && hasSummary()) {
-            drawSummary(g);
+        box(g, p[0] - 1, p[1] - 1, p[2] + 2, p[3] + 2, 2, C_PANEL_SHADE, C_CARD_EDGE);
+        if (entry != null && entry.state() != StoryWindow.ChapterEntry.LOCKED && hasPicture(entry)) {
+            g.blit(RenderPipelines.GUI_TEXTURED, pictureOf(entry), p[0], p[1], 0, 0, p[2], p[3], 512, 288, 512, 288);
         } else {
-            box(g, p[0] - 1, p[1] - 1, p[2] + 2, p[3] + 2, 2, C_PANEL_SHADE, C_CARD_EDGE);
-            if (entry != null && entry.state() != StoryWindow.ChapterEntry.LOCKED && hasPicture(entry)) {
-                g.blit(RenderPipelines.GUI_TEXTURED, pictureOf(entry), p[0], p[1], 0, 0, p[2], p[3], 512, 288, 512, 288);
-            } else {
-                String empty = entry == null ? "" : entry.state() == StoryWindow.ChapterEntry.LOCKED ? "🔒 " + status(entry) : "미리보기 준비 중";
-                centered(g, font, empty, p[0] + p[2] / 2, p[1] + p[3] / 2 - 4, C_SUB);
-            }
+            String empty = entry == null ? "" : entry.state() == StoryWindow.ChapterEntry.LOCKED ? "🔒 " + status(entry) : "미리보기 준비 중";
+            centered(g, font, empty, p[0] + p[2] / 2, p[1] + p[3] / 2 - 4, C_SUB);
         }
 
         int y = p[1] + p[3] + 5;
@@ -621,9 +664,14 @@ public final class StoryScreen extends Screen {
             int[] b = {r[0] + r[2] - 38, r[1] + 1, 36, r[3] - 2};
             drawButton(g, font, b[0], b[1], b[2], b[3], mine.starting() ? "출발 중" : "내 방", BUTTON_USED, false);
         }
+
+        // ---- 펼친 줄거리 — 글 적는 자리(접기 줄 아래)
+        if (summaryShown()) {
+            drawSummary(g);
+        }
     }
 
-    /** 펼친 줄거리 — 그림 자리에 글. 넘치면 휠로 내리고 오른쪽에 얇은 막대. */
+    /** 펼친 줄거리 — 접기 줄 아래에 글. 넘치면 휠로 내리고 오른쪽에 얇은 막대. */
     private void drawSummary(GuiGraphicsExtractor g) {
         int[] b = summaryBox();
         box(g, b[0], b[1], b[2], b[3], 2, C_CARD, C_CARD_EDGE);
@@ -823,7 +871,7 @@ public final class StoryScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (mode == StoryWindow.GATE && !confirming && summaryOpen && hasSummary()) {
+        if (mode == StoryWindow.GATE && !confirming && summaryShown()) {
             int[] b = summaryBox();
             if (inside(mouseX, mouseY, b[0], b[1], b[2], b[3])) {
                 summaryScroll = Math.max(0, Math.min(summaryMaxScroll(), summaryScroll - (int) Math.round(scrollY * (font.lineHeight + 2) * 2)));
@@ -876,12 +924,6 @@ public final class StoryScreen extends Screen {
     /** 줄거리를 펼친 것처럼. */
     void previewSummary() {
         summaryOpen = true;
-    }
-
-    /** 하드코어를 고르고 붉은 기가 다 오른 것처럼. */
-    void previewHardcore() {
-        difficulty = 3;
-        hardcoreSince = System.currentTimeMillis() - RED_MS;
     }
 
     /** 멀티 「방 참여」를 누른 것처럼. */

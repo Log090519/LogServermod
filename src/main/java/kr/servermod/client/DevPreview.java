@@ -1036,11 +1036,12 @@ final class DevPreview {
                             3, true, 0, "", false, prologueNow)))));
             STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "3_chapter1.png",
                     minecraft -> minecraft.gui.setScreen(new StoryScreen(gate.apply(chapterOneNow, 3)))));
-            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "3b_hardcore.png", minecraft -> {
-                StoryScreen screen = new StoryScreen(gate.apply(chapterOneNow, 1));
-                minecraft.gui.setScreen(screen);
-                screen.previewHardcore();
-            }));
+            // 하드코어 붉어지기 — 진짜로 고른 순간부터 흐르는 대로(0.5초 · 2초 · 4초 · 7초)
+            STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, tag + "3b_hardcore_0.5s.png",
+                    minecraft -> minecraft.gui.setScreen(new StoryScreen(gate.apply(chapterOneNow, 3)))));
+            STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, tag + "3c_hardcore_2s.png", minecraft -> { }));
+            STEPS.add(new Step(40, CameraType.FIRST_PERSON, 0, tag + "3d_hardcore_4s.png", minecraft -> { }));
+            STEPS.add(new Step(60, CameraType.FIRST_PERSON, 0, tag + "3e_hardcore_7s.png", minecraft -> { }));
             STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "1b_summary.png", minecraft -> {
                 StoryScreen screen = new StoryScreen(gate.apply(prologueNow, -1));
                 minecraft.gui.setScreen(screen);
