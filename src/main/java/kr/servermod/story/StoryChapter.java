@@ -41,7 +41,15 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     static final Warp DEFAULT_CAMP = new Warp(Expedition.KEY, -1690.5, 93, 1978.5, 180F, null, false);
 
     /** 대사 한 줄. 화자가 비면 해설. */
-    public record Line(String speaker, String text) {
+    /**
+     * 대사 한 줄. when = 이럴 때만 나오는 줄(없으면 늘) — "door_open": 말하는 주민 둘레 8칸에 열린 문이 있을 때
+     * (10-31 밤 사용자 — 박사 "문 닫게, 문!" 은 문을 안 닫고 왔을 때만).
+     */
+    public record Line(String speaker, String text, String when) {
+
+        public Line(String speaker, String text) {
+            this(speaker, text, null);
+        }
     }
 
     /**
@@ -60,8 +68,9 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * 우클릭 = 본 월드로 돌아가기 확인). 없으면 이야기 주민.
      * dialog — gate 가 처음 말 걸었을 때 한 번 하는 말(10-31 소문 많은 어부). 그다음부터 우클릭 = 창. 없으면 바로 창.
      */
+    /** pitch = 고개 위아래(아래가 +). lookAtPlayer = 말 걸면 그 사람을 본다(10-31 밤 사용자 — 별지기 박사). */
     public record Npc(String id, String name, String profession, ResourceKey<Level> world, double x, double y, double z, float yaw,
-                      String role, List<Line> dialog) {
+                      String role, List<Line> dialog, float pitch, boolean lookAtPlayer) {
 
         public boolean gate() {
             return "gate".equals(role);
@@ -127,7 +136,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     }
 
     /** 스토리 모드에서 이 블록을 캐면 바닐라 드롭 대신 이 아이템(예: 항아리 → 등불 기름, 10-29 사용자). */
-    public record BreakRule(String block, String item, int count) {
+    /** pos 가 있으면 그 자리 블록만 아이템이 나오고, 같은 블록 다른 자리는 빈 채로 깨진다(10-31 밤 사용자 "등불 기름은 항아리 하나에만"). */
+    public record BreakRule(String block, String item, int count, BlockPos pos) {
     }
 
     /**
@@ -153,7 +163,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             double[] at = xyz(o.getAsJsonArray("pos"));
             npcs.put(o.get("id").getAsString(), new Npc(o.get("id").getAsString(), o.get("name").getAsString(),
                     str(o, "profession", "minecraft:cartographer"), world(str(o, "world", "overworld")), at[0], at[1], at[2],
-                    o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, str(o, "role", null), lines(o, "dialog")));
+                    o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, str(o, "role", null), lines(o, "dialog"),
+                    o.has("pitch") ? o.get("pitch").getAsFloat() : 0F, o.has("look_at_player") && o.get("look_at_player").getAsBoolean()));
         }
 
         Map<String, Place> places = new LinkedHashMap<>();
@@ -181,7 +192,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         List<BreakRule> breaks = new ArrayList<>();
         for (JsonElement each : array(json, "breaks")) {
             JsonObject o = each.getAsJsonObject();
-            breaks.add(new BreakRule(o.get("block").getAsString(), o.get("item").getAsString(), o.has("count") ? o.get("count").getAsInt() : 1));
+            breaks.add(new BreakRule(o.get("block").getAsString(), o.get("item").getAsString(), o.has("count") ? o.get("count").getAsInt() : 1,
+                    o.has("pos") ? pos(o.getAsJsonArray("pos")) : null));
         }
 
         List<LeverPair> leverPairs = new ArrayList<>();
@@ -265,7 +277,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         List<Line> out = new ArrayList<>();
         for (JsonElement each : array(o, key)) {
             JsonArray pair = each.getAsJsonArray();
-            out.add(new Line(pair.get(0).getAsString(), pair.get(1).getAsString()));
+            out.add(new Line(pair.get(0).getAsString(), pair.get(1).getAsString(), pair.size() > 2 ? pair.get(2).getAsString() : null));
         }
         return out;
     }

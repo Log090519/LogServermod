@@ -649,22 +649,20 @@ public final class StoryManager {
         if (p.step >= chapter.steps().size()) {
             p.done = true;
             save(player.getUUID(), chapter.number(), p);
+            // 보상은 바로(끝 대사 중에 끊겨도 받게), 끝 줄 · 끝 소리 · 본 월드로는 끝 대사를 다 읽은 뒤에 — 지도를 펴자마자 끝 소리가 났고(10-31 밤
+            // 사용자 "대화가 다 종료된 이후에"), 읽는 중에 옮기면 불러오기 화면이 상자를 밀어내 돌아간 뒤에 대사가 다시 떴다
             give(player, chapter.endReward());
             items.ensure(player);
-            player.sendSystemMessage(Component.literal("━━ " + chapter.label() + " 끝 ━━").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
-            player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7f, 1.0f);
-            if (StoryMode.active(player)) {
-                // 끝 대사를 다 읽은 뒤에 본 월드로 — 읽는 중에 옮기면 불러오기 화면이 상자를 밀어내 돌아간 뒤에 대사가 다시 떴다(10-31 밤 사용자)
-                boolean later = StoryDialog.showThen(player, chapter.endDialog(), looks(chapter.endDialog()), () -> {
-                    if (StoryMode.active(player)) {
-                        mode.exit(player, StoryMode.Reason.DONE);
-                    }
-                });
-                if (!later) {
+            Runnable finish = () -> {
+                player.sendSystemMessage(Component.literal("━━ " + chapter.label() + " 끝 ━━").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+                player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7f, 1.0f);
+                if (StoryMode.active(player)) {
                     mode.finishLater(player);
                 }
-            } else {
-                StoryDialog.show(player, chapter.endDialog(), looks(chapter.endDialog()));
+            };
+            List<StoryChapter.Line> end = said(player, chapter, chapter.endDialog());
+            if (!StoryDialog.showThen(player, end, looks(end), finish)) {
+                finish.run();
             }
             return;
         }
@@ -675,7 +673,9 @@ public final class StoryManager {
     }
 
     private void showStep(ServerPlayer player, StoryChapter chapter, Progress p) {
-        StoryChapter.Step step = chapter.steps().get(p.step);
+        StoryChapter.Step original = chapter.steps().get(p.step);
+        StoryChapter.Step step = new StoryChapter.Step(said(player, chapter, original.dialog()), original.objective(), original.reward(),
+                original.warp(), original.clue(), original.home());
         StoryChapter.Warp to = step.warp();
         if (to != null && to.first()) {
             // 먼저 옮기고 그곳 대사(썰매꾼이 얼음 바다에 내려 줌) — 대사는 불러오기 화면이 끝나면 뜬다
@@ -1047,6 +1047,9 @@ public final class StoryManager {
             if (hand == InteractionHand.MAIN_HAND) {
                 lastTalk.put(serverPlayer.getUUID(), ticks);
                 StoryChapter.Npc npc = findNpc(id);
+                if (npc != null && npc.lookAtPlayer()) {
+                    lookAt(villager, serverPlayer);
+                }
                 if (npc != null && npc.gate()) {
                     // 스토리 모드인데 이 주민이 목표면 이야기(프롤로그 첫 단계 "어부와 대화하기"), 아니면 돌아가기 창 — 본 월드 단계엔 다른 나가는 길이 없다
                     if (StoryMode.active(serverPlayer)) {
@@ -1096,7 +1099,12 @@ public final class StoryManager {
             return false;
         }
         String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+        boolean empty = false;
         for (StoryChapter.BreakRule rule : chapter.breaks()) {
+            if (full(rule.block()).equals(id) && rule.pos() != null && !rule.pos().equals(pos)) {
+                empty = true; // 같은 블록이지만 아이템이 든 자리가 아님
+                continue;
+            }
             if (full(rule.block()).equals(id)) {
                 player.level().destroyBlock(pos, false, player);
                 Item it = item(rule.item());
@@ -1106,6 +1114,10 @@ public final class StoryManager {
                 }
                 return true;
             }
+        }
+        if (empty) {
+            player.level().destroyBlock(pos, false, player); // 빈 항아리 — 아무것도 안 나온다
+            return true;
         }
         return false;
     }
@@ -1170,9 +1182,19 @@ public final class StoryManager {
                 }
                 if (found.isEmpty()) {
                     spawn(level, npc);
-                } else if (found.getFirst().distanceToSqr(npc.x(), npc.y(), npc.z()) > 1) {
-                    found.getFirst().snapTo(npc.x(), npc.y(), npc.z(), npc.yaw(), 0F);
-                    found.getFirst().setYHeadRot(npc.yaw());
+                    continue;
+                }
+                Villager standing = found.getFirst();
+                Integer until = facing.get(standing.getUUID());
+                boolean looking = until != null && ticks < until;
+                if (!looking) {
+                    facing.remove(standing.getUUID());
+                }
+                if (standing.distanceToSqr(npc.x(), npc.y(), npc.z()) > 1
+                        || (!looking && (standing.getYHeadRot() != npc.yaw() || standing.getXRot() != npc.pitch()))) {
+                    standing.snapTo(npc.x(), npc.y(), npc.z(), npc.yaw(), npc.pitch());
+                    standing.setYBodyRot(npc.yaw());
+                    standing.setYHeadRot(npc.yaw());
                 }
             }
         }
@@ -1183,8 +1205,9 @@ public final class StoryManager {
         if (villager == null) {
             return;
         }
-        villager.snapTo(npc.x(), npc.y(), npc.z(), npc.yaw(), 0F);
+        villager.snapTo(npc.x(), npc.y(), npc.z(), npc.yaw(), npc.pitch());
         villager.setYHeadRot(npc.yaw());
+        villager.setYBodyRot(npc.yaw());
         ResourceKey<VillagerProfession> profession = ResourceKey.create(Registries.VILLAGER_PROFESSION, Identifier.parse(full(npc.profession())));
         villager.setVillagerData(villager.getVillagerData().withProfession(level.registryAccess(), profession));
         villager.setVillagerDataFinalized(true);
@@ -1210,6 +1233,56 @@ public final class StoryManager {
         setFlag(player.getUUID(), flag);
         StoryDialog.show(player, npc.dialog(), looks(npc.dialog()));
         return true;
+    }
+
+    /** 조건이 붙은 줄(when)을 지금 맞는 것만 남긴다. */
+    private List<StoryChapter.Line> said(ServerPlayer player, StoryChapter chapter, List<StoryChapter.Line> lines) {
+        List<StoryChapter.Line> out = new ArrayList<>(lines.size());
+        for (StoryChapter.Line line : lines) {
+            if (line.when() == null || ("door_open".equals(line.when()) && doorOpenNear(player, chapter, line.speaker()))) {
+                out.add(line);
+            }
+        }
+        return out;
+    }
+
+    /** 말하는 주민(이름으로 찾음, 없으면 플레이어) 둘레 8칸 · 위아래 3칸에 열린 문이 있나. */
+    private boolean doorOpenNear(ServerPlayer player, StoryChapter chapter, String speaker) {
+        BlockPos center = player.blockPosition();
+        ServerLevel level = (ServerLevel) player.level();
+        for (StoryChapter.Npc npc : chapter.npcs().values()) {
+            if (npc.name().equals(speaker)) {
+                ServerLevel at = levelFor(player, npc.world());
+                if (at == level) {
+                    center = npc.blockPos();
+                }
+            }
+        }
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-8, -3, -8), center.offset(8, 3, 8))) {
+            var state = level.getBlockState(pos);
+            if (state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock
+                    && state.getValue(net.minecraft.world.level.block.DoorBlock.OPEN)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 주민이 이 사람을 보게(말 걸 때 — look_at_player). 잠시 뒤 keepNpcsAndProps 가 원래 방향으로 돌린다. */
+    private final Map<UUID, Integer> facing = new HashMap<>();
+    private static final int FACE_TICKS = 200;
+
+    private void lookAt(Villager villager, ServerPlayer player) {
+        double dx = player.getX() - villager.getX();
+        double dz = player.getZ() - villager.getZ();
+        double dy = player.getEyeY() - villager.getEyeY();
+        float yaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90F;
+        float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+        villager.setYRot(yaw);
+        villager.setYBodyRot(yaw);
+        villager.setYHeadRot(yaw);
+        villager.setXRot(pitch);
+        facing.put(villager.getUUID(), ticks + FACE_TICKS);
     }
 
     /** 줄마다 말하는 주민의 직업 id — 이름이 같은 장 주민을 찾는다(대사 상자 얼굴). 해설 · 모르는 이름은 "". */

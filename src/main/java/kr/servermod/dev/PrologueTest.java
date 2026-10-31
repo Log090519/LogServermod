@@ -285,6 +285,11 @@ final class PrologueTest {
         story.talk(bot, "scientist");
         report.check("말린 해초 4 → 등불 기름 단계", story.step(id, 0) == 11 && count(bot, Items.DRIED_KELP) == 0);
 
+        // 등불 기름은 그 항아리 하나에만(10-31 밤 사용자) — 다른 자리 항아리는 빈 채로 깨진다
+        BlockPos other = new BlockPos(-450, 67, -954);
+        land.setBlockAndUpdate(other, Blocks.DECORATED_POT.defaultBlockState());
+        PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(land, bot, other, land.getBlockState(other), land.getBlockEntity(other));
+        report.check("다른 항아리 깨기 → 빈 항아리(기름 없음 · 깨짐)", count(bot, ModItems.LAMP_OIL) == 0 && land.getBlockState(other).isAir());
         BlockPos pot = new BlockPos(-450, 64, -954);
         BlockState potState = land.getBlockState(pot);
         PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(land, bot, pot, potState, land.getBlockEntity(pot));
