@@ -67,6 +67,8 @@ public final class StoryScreen extends Screen {
     /** 하드코어 붉은 기 — 다 붉어지는 데 걸리는 시간(ms) · 가장 짙을 때 투명도. */
     private static final long RED_MS = 4000; // 10-31 사용자 "최대 4초"(처음 3초 → 6초 → 4초)
     private static final int RED_ALPHA = 0x40;
+    /** 확인 장면 "스토리 모드로 바뀝니다" 글씨 크기(10-31 사용자 "조금 더 키워"). */
+    private static final float CONFIRM_SCALE = 1.3F;
     private static final int C_RED = 0xC23A2E;
     /** 펼친 줄거리가 적어도 차지할 높이 — 모자라면 그림을 줄인다. */
     private static final int SUMMARY_MIN = 76;
@@ -174,8 +176,9 @@ public final class StoryScreen extends Screen {
         return chapters.size() - 1;
     }
 
+    /** 큰 창 — 원정 창 · 확인 장면 · 방장 출발 확인(문구가 길어서, 10-31). 돌아가기만 작은 창. */
     private boolean big() {
-        return mode == StoryWindow.GATE;
+        return mode != StoryWindow.EXIT;
     }
 
     @Override
@@ -357,7 +360,7 @@ public final class StoryScreen extends Screen {
 
     /** 아래 단추들 — 원정 창은 오른쪽 칸 안, 확인 · 작은 창은 꽉 차게. 한 개면 꽉, 두 개면 반씩. */
     private int[] bottom(int i, int count) {
-        boolean right = big() && !confirming;
+        boolean right = mode == StoryWindow.GATE && !confirming;
         int x0 = right ? rightX() : left + PAD;
         int span = right ? rightW() : w - PAD * 2;
         int bw = (span - (count - 1) * 6) / count;
@@ -715,33 +718,47 @@ public final class StoryScreen extends Screen {
 
         int x = left + PAD + 2;
         int y = top + HEADER + 7;
+        int width = w - PAD * 2 - 4;
         List<String> lines = new ArrayList<>();
-        String title;
 
         if (mode == StoryWindow.EXIT) {
-            title = "본 월드로 돌아갈까요?";
+            g.text(font, "본 월드로 돌아갈까요?", x, y, C_TEXT, false);
+            y += 15;
             lines.add("진행은 그대로 남아 있어요.");
             lines.add("다음에 마을 원정대장에게 가면 이어서 해요.");
         } else {
-            title = mode == StoryWindow.CONFIRM ? "방장이 원정을 시작했어요" : "스토리 모드로 바뀝니다";
-            lines.add("시작하면 모험 모드로 바뀌어요.");
-            lines.add("블록을 부수거나 놓을 수 없고,");
-            lines.add("퀘스트 · 상점 · 결투장 · 귀환 주문서도 막혀요.");
-            lines.add("끝나면 지금 이 자리로 돌아와요.");
+            if (mode == StoryWindow.CONFIRM) {
+                g.text(font, "방장이 원정을 시작했어요", x, y, C_TEXT, false);
+                y += 13;
+            }
+            // 10-31 사용자: 빨간색 · 조금 크게
+            g.pose().pushMatrix();
+            g.pose().translate(x, y);
+            g.pose().scale(CONFIRM_SCALE, CONFIRM_SCALE);
+            g.text(font, "스토리 모드로 바뀝니다", 0, 0, C_BAD, false);
+            g.pose().popMatrix();
+            y += Math.round(font.lineHeight * CONFIRM_SCALE) + 8;
+            // 문구는 10-31 사용자가 준 그대로
+            lines.add("시작하면 모험 모드로 변경됩니다.");
+            lines.add("스토리 모드에서는 지정된 행동 외에는 상호작용이 제한되며,");
+            lines.add("현재 진행 중인 퀘스트가 취소되고, 기타 서버 내의 상호작용 아이템도 제한됩니다.");
             if (difficulty == 3 && !noDifficulty) {
                 lines.add("하드코어 — 쓰러지면 이 장을 처음부터 해요.");
             }
+            lines.add("스토리 모드로 전환하시겠습니까?");
             if (mode == StoryWindow.CONFIRM) {
                 long seconds = Math.max(0, msLeft - (System.currentTimeMillis() - receivedAt)) / 1000;
                 lines.add(seconds + "초 안에 정해 주세요");
             }
         }
 
-        g.text(font, title, x, y, C_TEXT, false);
-        for (int i = 0; i < lines.size(); i++) {
-            String text = lines.get(i);
-            int color = text.startsWith("하드코어") ? C_BAD : C_SUB;
-            g.text(font, fit(font, text, w - PAD * 2 - 4), x, y + 15 + i * 11, color, false);
+        for (String text : lines) {
+            int color = text.startsWith("하드코어") ? C_BAD : text.endsWith("?") ? C_TEXT : C_SUB;
+            for (FormattedCharSequence part : font.split(Component.literal(text), width)) {
+                g.text(font, part, x, y, color, false);
+                y += 11;
+            }
+            y += 2;
         }
     }
 

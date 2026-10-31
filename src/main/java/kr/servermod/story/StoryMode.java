@@ -45,6 +45,9 @@ import java.util.UUID;
  *
  * <ul>
  *   <li>들어가기 전 상태는 DB {@code story_mode} — 서버가 꺼졌다 켜져도 · 나갔다 들어와도 스토리 모드 그대로(판 월드가 없어졌으면 새로 띄워 지금 단계 자리로)</li>
+ *   <li>접속이 끊기면(10-31 사용자) 10분 안에 다시 오면 그 판 그대로 — 판은 사람이 다 나가도 10분 동안 닫지 않는다. 10분이 넘으면
+ *       스토리 모드를 끝내고 들어가기 전 자리로(진행은 남는다). 끊긴 때는 DB {@code story_left}(서버가 꺼졌다 켜져도 센다)</li>
+ *   <li>들어갈 때 진행 중이던 퀘스트는 취소된다(10-31 사용자 — 같은 퀘스트를 다시 받을 수 있고 오늘 받은 횟수도 돌려준다)</li>
  *   <li>죽음은 막는다(물건을 안 떨어뜨림 — 장비 규칙은 사용자가 이야기를 쓴 뒤 정한다). 하드코어 = 그 장 처음으로 · 본 월드로, 아니면 그 장 캠프에서 다시</li>
  *   <li>난이도 = 받는 피해 × · 주는 피해 ÷ ({@link Difficulty}, 믹스인 {@code LivingEntityDamageMixin})</li>
  *   <li>판 월드에 그 판 사람이 아닌 사람(관리자 빼고)은 스폰으로, 스토리 모드인데 판 밖에 있으면(관리자 tp 등) 게임 모드만 되돌려 끝낸다</li>
@@ -65,6 +68,8 @@ public final class StoryMode {
         public final Difficulty difficulty;
         public final boolean multi;
         final Set<UUID> members = new LinkedHashSet<>();
+        /** 사람이 다 끊겨 나간 틱(0 = 사람이 있음) — {@link #GRACE_TICKS} 가 지나면 닫는다. */
+        int emptySince;
 
         Run(int id, int chapter, Difficulty difficulty, boolean multi) {
             this.id = id;
@@ -90,8 +95,14 @@ public final class StoryMode {
         /** 하드코어에서 쓰러짐. */
         HARDCORE,
         /** 판 밖에 와 있음(관리자 tp 등) — 자리는 그대로, 게임 모드만. */
-        STRAY
+        STRAY,
+        /** 접속이 10분 넘게 끊겼다 돌아옴. */
+        TIMEOUT
     }
+
+    /** 접속이 끊겨도 판을 붙잡아 두는 시간 — 10분(10-31 사용자). */
+    static final long GRACE_MS = 10 * 60 * 1000L;
+    static final int GRACE_TICKS = 10 * 60 * 20;
 
     /** 장을 끝낸 뒤 끝 대사를 읽을 시간(틱). */
     static final int DONE_DELAY = 100;
@@ -262,6 +273,7 @@ public final class StoryMode {
             }
         }
         for (ServerPlayer player : going) {
+            cancelQuest(player);
             player.setGameMode(GameType.ADVENTURE);
             story.arrive(player, chapter, level);
         }
@@ -278,6 +290,7 @@ public final class StoryMode {
             return;
         }
         delete(id);
+        deleteLeft(id);
         Run run = runOf.remove(id);
         ServerMod.LOGGER.info("스토리 모드 끝 — {} ({}) → {} {}, {}, {}", player.getName().getString(), reason,
                 state.world().identifier(), (int) state.x(), (int) state.y(), (int) state.z());
@@ -301,6 +314,7 @@ public final class StoryMode {
             case LEFT -> "본 월드로 돌아왔어요. 진행은 그대로 남아 있어요.";
             case HARDCORE -> "쓰러졌어요… 하드코어라 이 장을 처음부터 다시 해야 해요.";
             case STRAY -> "설산 밖이라 스토리 모드를 끝냈어요.";
+            case TIMEOUT -> "접속이 10분 넘게 끊겨서 스토리 모드를 끝냈어요. 진행은 그대로 남아 있어요.";
         };
         player.sendSystemMessage(Component.literal(text).withStyle(reason == Reason.HARDCORE ? ChatFormatting.RED : ChatFormatting.AQUA));
 
@@ -335,11 +349,25 @@ public final class StoryMode {
         }
         states.put(player.getUUID(), state);
 
-        // 같은 서버 실행 중 잠깐 끊겼다 온 경우 — 그 판이 아직 있으면 그대로
+        // 10분 넘게 끊겼다 옴 — 스토리 모드를 끝내고 들어가기 전 자리로(10-31 사용자)
+        long leftAt = loadLeft(player.getUUID());
+        deleteLeft(player.getUUID());
+        if (leftAt > 0 && System.currentTimeMillis() - leftAt > GRACE_MS) {
+            exit(player, Reason.TIMEOUT);
+            return;
+        }
+        // 끝 대사를 읽다 끊김 — 이미 끝낸 장이면 그냥 돌려보낸다
+        if (story.done(player.getUUID(), state.chapter())) {
+            exit(player, Reason.DONE);
+            return;
+        }
+
+        // 10분 안에 돌아옴 — 그 판이 아직 있으면 그대로
         int was = Expedition.runOf(player.level().dimension());
         Run alive = runs.get(was);
         if (alive != null && alive.level() == player.level()) {
             alive.members.add(player.getUUID());
+            alive.emptySince = 0;
             runOf.put(player.getUUID(), alive);
             return;
         }
@@ -371,16 +399,45 @@ public final class StoryMode {
         story.arrive(player, chapter, level);
     }
 
+    /** 접속이 끊김 — 끊긴 때를 적고, 판은 사람이 다 나가도 10분 동안 붙잡아 둔다(그 안에 돌아오면 그대로). */
     void onLeave(ServerPlayer player) {
         joining.remove(player.getUUID());
         Run run = runOf.remove(player.getUUID());
-        states.remove(player.getUUID());
+        boolean wasActive = states.remove(player.getUUID()) != null;
         leaving.remove(player.getUUID());
+        if (wasActive) {
+            saveLeft(player.getUUID(), System.currentTimeMillis());
+        }
         if (run != null) {
             run.members.remove(player.getUUID());
             if (run.members.isEmpty()) {
-                closeRun(run);
+                run.emptySince = Math.max(1, ticks);
             }
+        }
+    }
+
+    /** 시험용 — 접속이 끊긴 것처럼 · 다시 들어온 것처럼(다음 틱이 아니라 바로) · 끊긴 때를 이만큼 앞당김. */
+    public void leaveForTest(ServerPlayer player) {
+        onLeave(player);
+    }
+
+    public void joinForTest(ServerPlayer player) {
+        onJoin(player);
+    }
+
+    public void ageLeftForTest(UUID id, long ms) {
+        long leftAt = loadLeft(id);
+        if (leftAt > 0) {
+            saveLeft(id, leftAt - ms);
+        }
+    }
+
+    /** 들어갈 때 진행 중이던 퀘스트를 취소한다(10-31 사용자). */
+    private static void cancelQuest(ServerPlayer player) {
+        kr.servermod.quest.QuestManager quests = kr.servermod.quest.QuestManager.instance();
+        if (quests != null && quests.cancelActive(player)) {
+            player.sendSystemMessage(Component.literal("진행 중이던 퀘스트를 취소했어요. 같은 퀘스트를 다시 받을 수 있어요.")
+                    .withStyle(ChatFormatting.GRAY));
         }
     }
 
@@ -416,6 +473,12 @@ public final class StoryMode {
 
         if (ticks % 20 != 0) {
             return;
+        }
+        // 사람이 다 끊겨 나간 판 — 10분이 지나도 아무도 안 돌아오면 닫는다
+        for (Run run : List.copyOf(runs.values())) {
+            if (run.members.isEmpty() && run.emptySince > 0 && ticks - run.emptySince >= GRACE_TICKS) {
+                closeRun(run);
+            }
         }
         for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
             boolean inRun = Expedition.isRun(player.level().dimension());
@@ -503,6 +566,45 @@ public final class StoryMode {
                     )""");
         } catch (SQLException e) {
             ServerMod.LOGGER.error("스토리 모드 표를 만들지 못했습니다", e);
+        }
+        // 접속이 끊긴 때(10-31) — 새 표라 옛 DB 도 그대로 둔다
+        try (var statement = database.getConnection().createStatement()) {
+            statement.executeUpdate("CREATE TABLE IF NOT EXISTS story_left (uuid TEXT PRIMARY KEY, left_at INTEGER NOT NULL)");
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("스토리 모드 끊김 표를 만들지 못했습니다", e);
+        }
+    }
+
+    private void saveLeft(UUID id, long at) {
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "INSERT OR REPLACE INTO story_left (uuid, left_at) VALUES (?, ?)")) {
+            statement.setString(1, id.toString());
+            statement.setLong(2, at);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("스토리 모드 끊긴 때를 저장하지 못했습니다", e);
+        }
+    }
+
+    /** 끊긴 때(밀리초) — 없으면 0. */
+    private long loadLeft(UUID id) {
+        try (PreparedStatement statement = database.getConnection().prepareStatement("SELECT left_at FROM story_left WHERE uuid = ?")) {
+            statement.setString(1, id.toString());
+            try (ResultSet row = statement.executeQuery()) {
+                return row.next() ? row.getLong(1) : 0;
+            }
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("스토리 모드 끊긴 때를 읽지 못했습니다", e);
+            return 0;
+        }
+    }
+
+    private void deleteLeft(UUID id) {
+        try (PreparedStatement statement = database.getConnection().prepareStatement("DELETE FROM story_left WHERE uuid = ?")) {
+            statement.setString(1, id.toString());
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("스토리 모드 끊긴 때를 지우지 못했습니다", e);
         }
     }
 

@@ -1075,6 +1075,29 @@ public class QuestManager {
         updateHud(player);
     }
 
+    /**
+     * 진행 중인 퀘스트를 취소한다 — 스토리 모드에 들어갈 때(10-31 사용자). 같은 퀘스트를 다시 받을 수 있게 그대로 두고,
+     * 오늘 받은 횟수도 하나 돌려준다(원정 때문에 하루 세 번 중 하나를 잃지 않게). 취소했으면 true.
+     */
+    public boolean cancelActive(ServerPlayer player) {
+
+        QuestData data = getData(player.getUUID());
+        Difficulty difficulty = data.activeDifficulty();
+        if (difficulty == null || data.state(difficulty) != QuestState.ACTIVE) {
+            return false;
+        }
+        data.setState(difficulty, QuestState.NONE);
+        data.setProgress(difficulty, 0);
+        data.setActiveDifficulty(null);
+        data.setGraceUntil(0);
+        data.setAcceptedCount(Math.max(0, data.acceptedCount() - 1));
+        gracePrompt.remove(player.getUUID());
+
+        saveData(player.getUUID(), data);
+        updateHud(player);
+        return true;
+    }
+
     public enum GraceResult {
         CONTINUED,
         ABANDONED,

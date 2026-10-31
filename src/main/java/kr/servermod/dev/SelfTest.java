@@ -365,6 +365,9 @@ public final class SelfTest {
                 .then(Commands.literal("story")
                         .executes(ctx -> guarded(ctx.getSource(), "원정 이야기",
                                 () -> StoryTest.run(ctx.getSource(), m.story(), m.coins()))))
+                .then(Commands.literal("storyleave")
+                        .executes(ctx -> guarded(ctx.getSource(), "원정 접속 끊김",
+                                () -> StoryLeaveTest.run(ctx.getSource(), m.story()))))
                 // 사람이 직접 해 보는 레버 작동 시험 — 접속해 있는 첫 사람을 가짜 동료와 두 사람 판에(tools/story/lever_test.sh)
                 .then(Commands.literal("levertrial")
                         .executes(ctx -> {
