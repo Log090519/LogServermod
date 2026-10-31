@@ -9,17 +9,27 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static kr.servermod.client.LeafUi.*;
 
@@ -45,6 +55,13 @@ public final class StoryDialogScreen extends Screen {
     private static final int PAD = 10;
     private static final int TEXT_LINES = 3;
     private static final int NAME_H = 15;
+    /** 얼굴 칸(상자 위 왼쪽) — 말하는 주민의 상반신, 오른쪽을 비스듬히 본다(10-31 사용자 "옆통수 살짝 보이게"). */
+    private static final int FACE = 120;
+    /** 얼굴 크기(블록 하나 = 이만큼 픽셀) · 얼굴 칸 가운데에 오는 몸 높이(발에서 블록) — 머리 꼭대기부터 허리까지 보이게. */
+    private static final int FACE_SCALE = 105;
+    private static final float FACE_CENTER = 1.52F;
+    /** 고개 돌림 — 가짜 마우스를 얼굴 가운데에서 이만큼 오른쪽에(바닐라 인벤토리 식: 고개 = atan(x/40) x 40도, 몸은 그 절반). 25 = 약 22도. */
+    private static final int FACE_TURN = 25;
     /** 숨이 이만큼(틱) 밑으로 떨어지면 닫는다 — 5초. */
     private static final int LOW_AIR = 100;
 
@@ -55,9 +72,15 @@ public final class StoryDialogScreen extends Screen {
     private static final int C_LINE = 0xFFF4F8EC;
     private static final int C_NARRATION = 0xFFB9C7AA;
 
-    private static final Deque<StoryChapter.Line> PENDING = new ArrayDeque<>();
+    /** 대사 한 줄 + 말하는 주민의 직업 id(얼굴, 없으면 ""). */
+    private record Said(StoryChapter.Line line, String look) {
+    }
 
-    private final List<StoryChapter.Line> lines = new ArrayList<>();
+    private static final Deque<Said> PENDING = new ArrayDeque<>();
+
+    private final List<Said> lines = new ArrayList<>();
+    /** 직업마다 얼굴로 그릴 주민 하나(월드에 넣지 않는 가짜). */
+    private final Map<String, Villager> faces = new HashMap<>();
     private int index;
     private long lineStart;
     /** 사람이 끝까지 넘겼거나 안전하게 닫았음 — 아니면(다른 화면에 밀림) 남은 줄을 다시 줄 세운다. */
@@ -65,7 +88,7 @@ public final class StoryDialogScreen extends Screen {
     /** 미리보기 — 글자가 이만큼 나온 채로 멈춤(-1 = 그대로 흐름). */
     int frozenChars = -1;
 
-    StoryDialogScreen(List<StoryChapter.Line> lines) {
+    private StoryDialogScreen(List<Said> lines) {
         super(Component.literal("이야기"));
         this.lines.addAll(lines);
         lineStart = System.currentTimeMillis();
@@ -77,15 +100,17 @@ public final class StoryDialogScreen extends Screen {
     }
 
     static void register() {
-        ClientPlayNetworking.registerGlobalReceiver(StoryDialog.Payload.TYPE, (payload, context) -> receive(payload.lines()));
+        ClientPlayNetworking.registerGlobalReceiver(StoryDialog.Payload.TYPE, (payload, context) -> receive(payload.lines(), payload.looks()));
         ClientTickEvents.END_CLIENT_TICK.register(StoryDialogScreen::tickPending);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> PENDING.clear());
     }
 
-    static void receive(List<StoryChapter.Line> incoming) {
+    static void receive(List<StoryChapter.Line> said, List<String> looks) {
         Minecraft minecraft = Minecraft.getInstance();
-        for (StoryChapter.Line line : incoming) {
-            minecraft.gui.hud.getChat().addClientSystemMessage(StoryDialog.chat(line));
+        List<Said> incoming = new ArrayList<>();
+        for (int i = 0; i < said.size(); i++) {
+            minecraft.gui.hud.getChat().addClientSystemMessage(StoryDialog.chat(said.get(i)));
+            incoming.add(new Said(said.get(i), i < looks.size() ? looks.get(i) : ""));
         }
         if (minecraft.gui.screen() instanceof StoryDialogScreen open) {
             open.lines.addAll(incoming);
@@ -98,14 +123,14 @@ public final class StoryDialogScreen extends Screen {
         if (PENDING.isEmpty() || minecraft.gui.screen() != null || minecraft.player == null || minecraft.level == null) {
             return;
         }
-        List<StoryChapter.Line> next = new ArrayList<>(PENDING);
+        List<Said> next = new ArrayList<>(PENDING);
         PENDING.clear();
         minecraft.gui.setScreen(new StoryDialogScreen(next));
     }
 
     /** 미리보기({@link DevPreview})가 상자를 바로 띄울 때 — 채팅에는 안 넣는다. */
-    static StoryDialogScreen preview(List<StoryChapter.Line> lines, int chars) {
-        StoryDialogScreen screen = new StoryDialogScreen(lines);
+    static StoryDialogScreen preview(List<StoryChapter.Line> lines, String look, int chars) {
+        StoryDialogScreen screen = new StoryDialogScreen(lines.stream().map(line -> new Said(line, look)).toList());
         screen.frozenChars = chars;
         screen.finished = true; // 다음 미리보기 화면에 밀려 닫혀도 다시 줄 세우지 않게
         return screen;
@@ -115,7 +140,7 @@ public final class StoryDialogScreen extends Screen {
     // 넘기기 · 닫기
     // =========================
 
-    private StoryChapter.Line current() {
+    private Said current() {
         return lines.get(Math.min(index, lines.size() - 1));
     }
 
@@ -127,7 +152,7 @@ public final class StoryDialogScreen extends Screen {
     }
 
     private boolean typing() {
-        return shown() < current().text().length();
+        return shown() < current().line().text().length();
     }
 
     private void advance() {
@@ -164,7 +189,7 @@ public final class StoryDialogScreen extends Screen {
     public void removed() {
         // 다른 화면(불러오기 · 창)에 밀려 닫힘 — 지금 줄부터 다시 줄 세워 화면이 비면 이어서
         if (!finished && index < lines.size()) {
-            List<StoryChapter.Line> rest = new ArrayList<>(lines.subList(index, lines.size()));
+            List<Said> rest = new ArrayList<>(lines.subList(index, lines.size()));
             for (int i = rest.size() - 1; i >= 0; i--) {
                 PENDING.addFirst(rest.get(i));
             }
@@ -219,6 +244,34 @@ public final class StoryDialogScreen extends Screen {
         return height - boxH() - BOTTOM;
     }
 
+    /** 이 직업의 주민 얼굴 — 처음 한 번 만들어 둔다. 직업 id 가 이상하면 얼굴 없이. */
+    private Villager face(String look) {
+        if (look == null || look.isEmpty() || minecraft.level == null) {
+            return null;
+        }
+        if (!faces.containsKey(look)) {
+            faces.put(look, makeFace(look));
+        }
+        return faces.get(look);
+    }
+
+    private Villager makeFace(String look) {
+        Identifier key = Identifier.tryParse(look);
+        if (key == null) {
+            return null;
+        }
+        ResourceKey<VillagerProfession> profession = ResourceKey.create(Registries.VILLAGER_PROFESSION, key);
+        if (minecraft.level.registryAccess().lookupOrThrow(Registries.VILLAGER_PROFESSION).get(profession).isEmpty()) {
+            return null;
+        }
+        Villager villager = EntityTypes.VILLAGER.create(minecraft.level, EntitySpawnReason.LOAD);
+        if (villager != null) {
+            villager.setId(-7000 - faces.size()); // 월드에 넣지 않아 번호가 없다 — 그리기가 번호를 찾아서 음수로(진짜 엔티티와 안 겹침)
+            villager.setVillagerData(villager.getVillagerData().withProfession(minecraft.level.registryAccess(), profession));
+        }
+        return villager;
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 
@@ -226,7 +279,7 @@ public final class StoryDialogScreen extends Screen {
         if (lines.isEmpty()) {
             return;
         }
-        StoryChapter.Line line = current();
+        StoryChapter.Line line = current().line();
         boolean narration = line.speaker() == null || line.speaker().isEmpty();
         int w = boxW();
         int left = (width - w) / 2;
@@ -239,6 +292,17 @@ public final class StoryDialogScreen extends Screen {
         int rows = Math.max(TEXT_LINES, wrapped.size());
         int h = PAD * 2 + font.lineHeight * rows + (rows - 1) * 2;
         int top = height - h - BOTTOM;
+
+        // 얼굴 먼저 — 이름표 · 상자가 그 위를 덮어 허리 아래는 가려진다
+        Villager face = narration ? null : face(current().look());
+        if (face != null) {
+            int x0 = left + 6;
+            int y1 = top + 1; // 상자 윗변까지 — 이름표 옆에서 몸이 끊겨 떠 보이지 않게(상자가 덮는다)
+            float middle = face.getBbHeight() / 2F;
+            // 마우스가 얼굴 조금 오른쪽에 있는 것처럼 — 고개 약 20도 · 몸 약 10도만 돌아 옆통수가 살짝 보인다(10-31 사용자 "너무 틀어져 있다" — 처음엔 55도)
+            InventoryScreen.extractEntityInInventoryFollowsMouse(g, x0, y1 - FACE, x0 + FACE, y1, FACE_SCALE, FACE_CENTER - middle,
+                    x0 + FACE / 2F + FACE_TURN, y1 - FACE / 2F, face);
+        }
 
         box(g, left, top, w, h, 3, C_BOX, C_BOX_EDGE);
 

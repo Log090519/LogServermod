@@ -26,12 +26,13 @@ public final class StoryDialog {
     private StoryDialog() {
     }
 
-    public static void show(ServerPlayer player, List<StoryChapter.Line> lines) {
+    /** looks = 줄마다 말하는 주민의 직업 id(상자 위 얼굴 — 10-31 사용자 "옆통수 살짝 보이게"), 해설 · 모르는 사람은 "". */
+    public static void show(ServerPlayer player, List<StoryChapter.Line> lines, List<String> looks) {
         if (lines.isEmpty()) {
             return;
         }
         if (ServerPlayNetworking.canSend(player, Payload.TYPE)) {
-            ServerPlayNetworking.send(player, new Payload(lines));
+            ServerPlayNetworking.send(player, new Payload(lines, looks));
             return;
         }
         for (StoryChapter.Line line : lines) {
@@ -49,7 +50,7 @@ public final class StoryDialog {
     }
 
     /** 서버 → 클라이언트: 이 대사들을 상자로. */
-    public record Payload(List<StoryChapter.Line> lines) implements CustomPacketPayload {
+    public record Payload(List<StoryChapter.Line> lines, List<String> looks) implements CustomPacketPayload {
 
         public static final Type<Payload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "story_dialog"));
 
@@ -61,6 +62,9 @@ public final class StoryDialog {
                 ByteBufCodecs.STRING_UTF8.encode(buf, line.speaker() == null ? "" : line.speaker());
                 ByteBufCodecs.STRING_UTF8.encode(buf, line.text());
             }
+            for (int i = 0; i < lines.size(); i++) {
+                ByteBufCodecs.STRING_UTF8.encode(buf, i < looks.size() ? looks.get(i) : "");
+            }
         }
 
         private static Payload read(ByteBuf buf) {
@@ -69,7 +73,11 @@ public final class StoryDialog {
             for (int i = 0; i < count; i++) {
                 lines.add(new StoryChapter.Line(ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf)));
             }
-            return new Payload(lines);
+            List<String> looks = new ArrayList<>(lines.size());
+            for (int i = 0; i < lines.size(); i++) {
+                looks.add(ByteBufCodecs.STRING_UTF8.decode(buf));
+            }
+            return new Payload(lines, looks);
         }
 
         @Override

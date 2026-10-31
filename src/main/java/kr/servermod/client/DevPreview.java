@@ -989,19 +989,19 @@ final class DevPreview {
             command(player, "weather clear");
         })));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storydialog_1_speaker.png",
-                minecraft -> minecraft.gui.setScreen(StoryDialogScreen.preview(rumor, 999))));
+                minecraft -> minecraft.gui.setScreen(StoryDialogScreen.preview(rumor, "minecraft:fisherman", 999))));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storydialog_2_typing.png",
-                minecraft -> minecraft.gui.setScreen(StoryDialogScreen.preview(rumor.subList(1, 3), 14))));
+                minecraft -> minecraft.gui.setScreen(StoryDialogScreen.preview(rumor.subList(1, 3), "minecraft:fisherman", 14))));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storydialog_3_narration.png",
-                minecraft -> minecraft.gui.setScreen(StoryDialogScreen.preview(narration, 999))));
+                minecraft -> minecraft.gui.setScreen(StoryDialogScreen.preview(narration, "", 999))));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storydialog_4_long.png",
-                minecraft -> minecraft.gui.setScreen(StoryDialogScreen.preview(longLine, 999))));
+                minecraft -> minecraft.gui.setScreen(StoryDialogScreen.preview(longLine, "minecraft:librarian", 999))));
         // 진짜 받는 길 — 화면이 비면 띄우고, 채팅 기록에는 바로 들어가지만 상자가 떠 있는 동안 채팅은 숨는다
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
             minecraft.gui.setScreen(null);
             minecraft.gui.hud.getChat().clearMessages(false);
         }));
-        STEPS.add(new Step(60, CameraType.FIRST_PERSON, 0, "storydialog_5_received.png", minecraft -> StoryDialogScreen.receive(rumor)));
+        STEPS.add(new Step(60, CameraType.FIRST_PERSON, 0, "storydialog_5_received.png", minecraft -> StoryDialogScreen.receive(rumor, List.of("minecraft:fisherman", "minecraft:fisherman", "minecraft:fisherman"))));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storydialog_6_after_close.png", minecraft -> {
             if (minecraft.gui.screen() instanceof StoryDialogScreen open) {
                 open.keyPressed(new net.minecraft.client.input.KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE, 0, 0));

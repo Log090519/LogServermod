@@ -519,7 +519,7 @@ public final class StoryManager {
         if (p.step >= chapter.steps().size()) {
             p.done = true;
             save(player.getUUID(), chapter.number(), p);
-            StoryDialog.show(player, chapter.endDialog());
+            StoryDialog.show(player, chapter.endDialog(), looks(chapter.endDialog()));
             give(player, chapter.endReward());
             items.ensure(player);
             player.sendSystemMessage(Component.literal("━━ " + chapter.label() + " 끝 ━━").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
@@ -537,7 +537,7 @@ public final class StoryManager {
 
     private void showStep(ServerPlayer player, StoryChapter chapter, Progress p) {
         StoryChapter.Step step = chapter.steps().get(p.step);
-        StoryDialog.show(player, step.dialog());
+        StoryDialog.show(player, step.dialog(), looks(step.dialog()));
         if (step.clue() > 0) {
             // 지도에 단서가 풀림 — 글로 따로 알리지 않고(대사가 알린다) 종이 넘기는 소리만
             player.level().playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0f, 0.9f);
@@ -998,8 +998,25 @@ public final class StoryManager {
             return false;
         }
         setFlag(player.getUUID(), flag);
-        StoryDialog.show(player, npc.dialog());
+        StoryDialog.show(player, npc.dialog(), looks(npc.dialog()));
         return true;
+    }
+
+    /** 줄마다 말하는 주민의 직업 id — 이름이 같은 장 주민을 찾는다(대사 상자 얼굴). 해설 · 모르는 이름은 "". */
+    private List<String> looks(List<StoryChapter.Line> lines) {
+        List<String> out = new ArrayList<>(lines.size());
+        for (StoryChapter.Line line : lines) {
+            String look = "";
+            for (StoryChapter chapter : chapters.values()) {
+                for (StoryChapter.Npc npc : chapter.npcs().values()) {
+                    if (npc.name().equals(line.speaker())) {
+                        look = full(npc.profession());
+                    }
+                }
+            }
+            out.add(look);
+        }
+        return out;
     }
 
     private StoryChapter.Npc findNpc(String id) {
