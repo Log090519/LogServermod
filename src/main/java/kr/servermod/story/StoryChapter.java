@@ -93,7 +93,14 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * 지도 · 일기장). text 는 플레이어에게 보일 설명.
      */
     public record Objective(String type, String text, String npc, String place, String item, String entity, int count,
-                            ResourceKey<Level> world, BlockPos pos) {
+                            ResourceKey<Level> world, BlockPos pos, Ask ask) {
+    }
+
+    /**
+     * talk 목표의 묻기(10-31 사용자 — 소문 많은 어부 "한 번 시도해보는 것 어떤가?" [수락 / 거절]). 말 걸면 dialog 끝에 고르는 단추 둘.
+     * 수락 = 목표를 함(다음 단계 대사), 거절 = refuse 대사 뒤 스토리 모드를 끝내고 그 장을 처음으로.
+     */
+    public record Ask(List<Line> dialog, String yes, String no, List<Line> refuse) {
     }
 
     public record ItemReward(String item, int count) {
@@ -111,8 +118,10 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     /**
      * warp 가 있으면 대사 뒤에 그 자리로 보낸다 — 그 뒤 단계에서도 다른 월드에 가 있으면 이야기 주민이 다시 데려다준다.
      * clue(1~12, 없으면 0) = 이 단계에 닿으면 지도의 그 단서가 풀린다({@code clues.json}).
+     * home = 본 월드(원정 기지)에서 하는 단계 — 스토리 모드로 바뀌어도 판 월드로 보내지 않는다. 판으로 가는 건 다음 단계의 warp(10-31 사용자 —
+     * 시작하면 "어부와 대화하기" → 썰매꾼 → 얼음 바다).
      */
-    public record Step(List<Line> dialog, Objective objective, Reward reward, Warp warp, int clue) {
+    public record Step(List<Line> dialog, Objective objective, Reward reward, Warp warp, int clue, boolean home) {
     }
 
     /** 스토리 모드에서 이 블록을 캐면 바닐라 드롭 대신 이 아이템(예: 항아리 → 등불 기름, 10-29 사용자). */
@@ -163,7 +172,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         for (JsonElement each : array(json, "steps")) {
             JsonObject o = each.getAsJsonObject();
             steps.add(new Step(lines(o, "dialog"), objective(o.getAsJsonObject("objective")), reward(o.getAsJsonObject("reward")),
-                    warp(o.getAsJsonObject("warp")), o.has("clue") ? o.get("clue").getAsInt() : 0));
+                    warp(o.getAsJsonObject("warp")), o.has("clue") ? o.get("clue").getAsInt() : 0,
+                    o.has("home") && o.get("home").getAsBoolean()));
         }
 
         List<BreakRule> breaks = new ArrayList<>();
@@ -213,7 +223,14 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     private static Objective objective(JsonObject o) {
         return new Objective(o.get("type").getAsString(), str(o, "text", ""), str(o, "npc", null), str(o, "place", null),
                 str(o, "item", null), str(o, "entity", null), o.has("count") ? o.get("count").getAsInt() : 1,
-                world(str(o, "world", "overworld")), o.has("pos") ? pos(o.getAsJsonArray("pos")) : null);
+                world(str(o, "world", "overworld")), o.has("pos") ? pos(o.getAsJsonArray("pos")) : null, ask(o.getAsJsonObject("ask")));
+    }
+
+    private static Ask ask(JsonObject o) {
+        if (o == null) {
+            return null;
+        }
+        return new Ask(lines(o, "dialog"), str(o, "yes", "수락"), str(o, "no", "거절"), lines(o, "refuse"));
     }
 
     private static Warp warp(JsonObject o) {

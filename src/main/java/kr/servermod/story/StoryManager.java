@@ -125,6 +125,12 @@ public final class StoryManager {
     private MinecraftServer server;
     private int ticks;
     private final Map<UUID, Integer> lastTalk = new HashMap<>();
+
+    /** 묻는 중(talk 목표의 ask) — 대답이 이 장 · 단계일 때만 받는다. */
+    private record Asking(int chapter, int step) {
+    }
+
+    private final Map<UUID, Asking> asking = new HashMap<>();
     private final Set<UUID> unlockedForTest = new HashSet<>();
 
     public StoryManager(Database database, CoinManager coins, NameStyleManager styles) {
@@ -378,14 +384,21 @@ public final class StoryManager {
 
         Progress p = progressOf(player.getUUID(), chapter.number());
 
-        if (p.step < 0) {
-            say(player, who, "마을의 원정대장에게 먼저 가 보게.");
+        if (p.step < 0 || (chapter.steps().get(p.step).home() && !StoryMode.active(player))) {
+            // 본 월드 단계(어부 · 썰매꾼)는 원정 창에서 시작한 사람만 — 판 밖에서 썰매꾼에게 말 걸어 넘어가면 갈 판이 없다
+            say(player, who, gateName(chapter) + "에게 먼저 가 보게.");
             return;
         }
 
         StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
 
         if (goal.type().equals("talk") && npcId.equals(goal.npc())) {
+            if (goal.ask() != null) {
+                StoryChapter.Ask ask = goal.ask();
+                asking.put(player.getUUID(), new Asking(chapter.number(), p.step));
+                StoryDialog.ask(player, ask.dialog(), looks(ask.dialog()), List.of(ask.yes(), ask.no()));
+                return;
+            }
             complete(player, chapter, p);
             return;
         }
@@ -403,6 +416,61 @@ public final class StoryManager {
 
         // 다른 걸 할 차례 — 지금 목표를 다시 알려 준다
         objective(player, chapter, p);
+    }
+
+    /** 장을 시작하는 주민(창을 여는 gate)의 이름 — 없으면 "마을의 원정대장". */
+    private static String gateName(StoryChapter chapter) {
+        StoryChapter.Npc start = chapter.startNpc() == null ? null : chapter.npcs().get(chapter.startNpc());
+        return start == null ? "마을의 원정대장" : start.name();
+    }
+
+    /**
+     * 대사 상자에서 고름(클라이언트 {@link StoryDialog.Answer}) — 지금 묻고 있는 장 · 단계일 때만. 0 = 수락(목표를 함 — 멀티면 같은 단계 판 사람 모두),
+     * 1 = 거절(거절 대사 → 스토리 모드를 끝내고 그 장을 처음으로, 10-31 사용자 "그래, 아쉽게 됐네. 그럼 가보게나.").
+     */
+    public void answer(ServerPlayer player, int option) {
+        Asking asked = asking.remove(player.getUUID());
+        StoryChapter chapter = chapterFor(player);
+        if (asked == null || chapter == null || chapter.number() != asked.chapter() || !StoryMode.active(player)) {
+            return;
+        }
+        Progress p = progressOf(player.getUUID(), chapter.number());
+        StoryChapter.Ask ask = p.step == asked.step() ? chapter.steps().get(p.step).objective().ask() : null;
+        if (ask == null) {
+            return;
+        }
+        if (option == 0) {
+            complete(player, chapter, p);
+            return;
+        }
+        StoryDialog.show(player, ask.refuse(), looks(ask.refuse()));
+        restart(player.getUUID(), chapter.number());
+        mode.exit(player, StoryMode.Reason.DECLINED);
+    }
+
+    /** 본 월드(원정 기지)에서 하는 단계인지 — 시작 전이면 첫 단계로 본다. 스토리 모드가 판 밖이라고 끝내지 않는다. */
+    boolean atHome(UUID uuid, int chapterNumber) {
+        StoryChapter chapter = chapters.get(chapterNumber);
+        if (chapter == null) {
+            return false;
+        }
+        Progress p = progressOf(uuid, chapterNumber);
+        int step = Math.max(0, p.step);
+        return !p.done && step < chapter.steps().size() && chapter.steps().get(step).home();
+    }
+
+    /** 시험용 — 본 월드 단계를 건너뛰고 판에서 하는 첫 단계로(레버 시험처럼 판 안에서 바로 시작할 때). */
+    public void skipHomeForTest(UUID uuid, int chapterNumber) {
+        StoryChapter chapter = chapters.get(chapterNumber);
+        Progress p = progressOf(uuid, chapterNumber);
+        int step = 0;
+        while (chapter != null && step < chapter.steps().size() - 1 && chapter.steps().get(step).home()) {
+            step++;
+        }
+        p.step = step;
+        p.count = 0;
+        p.done = false;
+        save(uuid, chapterNumber, p);
     }
 
     /** 지금 목표가 이 주민(말 걸기 · 납품)인지 — 설산 원정대장이 "돌아가기" 대신 이야기를 할 때. */
@@ -427,7 +495,7 @@ public final class StoryManager {
     void arrive(ServerPlayer player, StoryChapter chapter, ServerLevel level) {
 
         Progress p = progressOf(player.getUUID(), chapter.number());
-        place(player, level, chapter, p.done ? -1 : p.step);
+        place(player, level, chapter, p.done ? -1 : Math.max(0, p.step));
 
         if (p.step < 0) {
             p.step = 0;
@@ -452,6 +520,9 @@ public final class StoryManager {
 
     /** 이 단계의 자리(앞 단계들의 마지막 warp, 없으면 캠프)로 보내고 판 월드 경계도 그곳에 맞춘다. step -1 = 캠프. */
     private void place(ServerPlayer player, ServerLevel level, StoryChapter chapter, int step) {
+        if (step >= 0 && step < chapter.steps().size() && chapter.steps().get(step).home()) {
+            return; // 본 월드(원정 기지) 단계 — 그 자리 그대로. 판으로는 다음 단계 warp 가 데려간다
+        }
         StoryChapter.Warp at = step >= 0 ? warpOf(chapter, step) : null;
         StoryChapter.Border border = chapter.camp().border();
         for (int i = Math.min(step, chapter.steps().size() - 1); i >= 0; i--) {
@@ -916,7 +987,14 @@ public final class StoryManager {
                 lastTalk.put(serverPlayer.getUUID(), ticks);
                 StoryChapter.Npc npc = findNpc(id);
                 if (npc != null && npc.gate()) {
-                    if (!gateDialog(serverPlayer, npc)) {
+                    // 스토리 모드인데 이 주민이 목표면 이야기(프롤로그 첫 단계 "어부와 대화하기"), 아니면 돌아가기 창 — 본 월드 단계엔 다른 나가는 길이 없다
+                    if (StoryMode.active(serverPlayer)) {
+                        if (aimsAt(serverPlayer, id)) {
+                            talk(serverPlayer, id);
+                        } else {
+                            StoryWindow.openExit(serverPlayer);
+                        }
+                    } else if (!gateDialog(serverPlayer, npc)) {
                         StoryWindow.open(serverPlayer, this);
                     }
                 } else if (npc != null && npc.exit() && StoryMode.active(serverPlayer) && !aimsAt(serverPlayer, id)) {
@@ -1108,6 +1186,7 @@ public final class StoryManager {
     /** 나감 — 방에서 빼고 창을 잊는다(스토리 모드는 {@link StoryMode} 가 따로). */
     public void leave(ServerPlayer player) {
         lastTalk.remove(player.getUUID());
+        asking.remove(player.getUUID());
         rooms.leave(player.getUUID());
         StoryWindow.forget(player);
         forget(player.getUUID());
@@ -1298,6 +1377,11 @@ public final class StoryManager {
                         flag TEXT NOT NULL,
                         PRIMARY KEY (uuid, flag)
                     )""");
+            // 10-31 밤 프롤로그 앞에 본 월드 두 단계(어부 · 썰매꾼)를 넣음 — 그 전에 시작한 사람의 단계 번호를 두 칸 민다(한 번만)
+            if (statement.executeUpdate("INSERT OR IGNORE INTO story_flags (uuid, flag) VALUES ('_meta', 'prologue_home_steps')") > 0) {
+                int moved = statement.executeUpdate("UPDATE story_progress SET step = step + 2 WHERE chapter = 0 AND done = 0 AND step >= 0");
+                ServerMod.LOGGER.info("원정 프롤로그: 앞에 두 단계가 생겨 진행 {}개의 단계 번호를 옮김", moved);
+            }
         } catch (SQLException e) {
             ServerMod.LOGGER.error("원정 진행 표를 만들지 못했습니다", e);
         }

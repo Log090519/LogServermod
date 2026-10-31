@@ -65,6 +65,9 @@ public final class LeverTrial {
             say(who, "두 사람 판에 못 들어갔어요.");
             return;
         }
+        // 판 안에서 바로 시작하는 시험 — 본 월드 단계(어부 · 썰매꾼)를 건너뛴다(안 그러면 판에 있다고 스토리 모드가 끝난다)
+        story.skipHomeForTest(who.getUUID(), 0);
+        story.skipHomeForTest(id, 0);
         land = run.level();
         partner = new Bot(land, id, "LeverPal");
         mode.standIn(partner);

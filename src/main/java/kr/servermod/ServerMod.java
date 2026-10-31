@@ -171,6 +171,7 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(kr.servermod.story.StoryBook.Payload.TYPE, kr.servermod.story.StoryBook.Payload.CODEC);
         // 이야기 대사 상자(10-31)
         PayloadTypeRegistry.clientboundPlay().register(kr.servermod.story.StoryDialog.Payload.TYPE, kr.servermod.story.StoryDialog.Payload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(kr.servermod.story.StoryDialog.Answer.TYPE, kr.servermod.story.StoryDialog.Answer.CODEC);
         // 채팅의 움직이는 시간 줄(10-24)
         PayloadTypeRegistry.clientboundPlay().register(kr.servermod.gui.LiveCountdown.TYPE, kr.servermod.gui.LiveCountdown.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(TreeWindow.Action.TYPE, TreeWindow.Action.CODEC);
@@ -306,6 +307,8 @@ public class ServerMod implements ModInitializer {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> story.leave(handler.getPlayer()));
         ServerPlayNetworking.registerGlobalReceiver(kr.servermod.story.StoryWindow.Action.TYPE,
                 (payload, context) -> Sounds.duringAction(() -> kr.servermod.story.StoryWindow.handle(context.player(), payload)));
+        ServerPlayNetworking.registerGlobalReceiver(kr.servermod.story.StoryDialog.Answer.TYPE,
+                (payload, context) -> story.answer(context.player(), payload.option()));
         // 로비(본 월드 마을) 보호 — 잔디 둑 끝까지(10-21). 다른 기능의 블록 우클릭(모루 · 마법부여대)보다 뒤에 건다
         LobbyProtection.init();
         LobbyProtection.register();

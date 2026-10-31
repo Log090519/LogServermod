@@ -66,7 +66,7 @@ final class PrologueTest {
         boolean later = false;
         try {
             StoryChapter prologue = story.chapter(0);
-            report.check("초안 읽음 — 단계 11 · 레버 문 · 덤 상자", prologue != null && prologue.steps().size() == 11
+            report.check("초안 읽음 — 단계 13(본 월드 2 + 얼음 바다 · 마을 11) · 레버 문 · 덤 상자", prologue != null && prologue.steps().size() == 13
                     && prologue.leverPairs().size() == 1 && prologue.bonuses().size() == 1);
             if (prologue == null) {
                 return report.finish("프롤로그 한 바퀴");
@@ -74,20 +74,33 @@ final class PrologueTest {
             mode.standIn(null);
             Bot outside = new Bot(source.getServer().overworld(), id, "WreckBot");
             story.reset(id);
-            // 본 월드 원정 기지 앞 어부 — 처음엔 소문만(창이 채팅을 가려서), 다시 말 걸면 창
+            // 본 월드 원정 기지(10-31 밤 사용자): 어부 우클릭 = 바로 창(첫 말 없음). 시작하면 본 월드에서 어부(묻기 수락/거절) → 기지 썰매꾼 → 얼음 바다
             StoryChapter.Npc rumor = prologue.npcs().get("rumor");
-            boolean heard = rumor != null && story.gateDialog(outside, rumor);
-            report.check("소문 많은 어부 — 처음엔 소문 3줄 · 다음부터 창 · 도착하면 썰매꾼 한마디", heard && rumor.gate()
-                    && rumor.dialog().size() == 3 && !story.gateDialog(outside, rumor)
-                    && prologue.steps().getFirst().dialog().getFirst().speaker().equals("썰매꾼"));
+            StoryChapter.Npc sled = prologue.npcs().get("sled_base");
+            StoryChapter.Ask ask = prologue.steps().getFirst().objective().ask();
+            report.check("어부 = 바로 창(첫 말 없음) · 첫 단계 「어부와 대화하기」 묻기 4줄 [수락 / 거절] · 둘째 「썰매꾼과 대화하기」 · 셋째에 얼음 바다로",
+                    rumor != null && rumor.gate() && rumor.dialog().isEmpty() && !story.gateDialog(outside, rumor) && ask != null
+                    && ask.dialog().size() == 4 && ask.yes().equals("수락") && ask.no().equals("거절") && ask.refuse().size() == 1
+                    && prologue.steps().get(0).home() && prologue.steps().get(1).home() && !prologue.steps().get(2).home()
+                    && prologue.steps().get(0).objective().text().equals("어부와 대화하기")
+                    && prologue.steps().get(1).objective().npc().equals("sled_base")
+                    && prologue.steps().get(1).objective().text().equals("썰매꾼과 대화하기")
+                    && prologue.steps().get(2).warp() != null && prologue.steps().get(2).dialog().getFirst().speaker().equals("썰매꾼"));
+            report.check("기지 썰매꾼 — 사용자가 준 자리 (-52.0, 71.0, 132.0) yaw -7.5", sled != null && sled.x() == -52.0 && sled.y() == 71.0
+                    && sled.z() == 132.0 && sled.yaw() == -7.5F);
             // 대사 상자 — 봇은 채팅으로 받아서 상자 쪽 보내기는 여기서 따로: 보낸 그대로 읽혀야 한다(어긋나면 접속이 끊긴다)
-            kr.servermod.story.StoryDialog.Payload sent = new kr.servermod.story.StoryDialog.Payload(rumor.dialog(),
-                    List.of("minecraft:fisherman", "", "minecraft:fisherman"));
+            kr.servermod.story.StoryDialog.Payload sent = new kr.servermod.story.StoryDialog.Payload(ask.dialog(),
+                    List.of("minecraft:fisherman", "", "minecraft:fisherman", "minecraft:fisherman"), List.of("수락", "거절"));
             io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.buffer();
             kr.servermod.story.StoryDialog.Payload.CODEC.encode(buf, sent);
             kr.servermod.story.StoryDialog.Payload back = kr.servermod.story.StoryDialog.Payload.CODEC.decode(buf);
-            report.check("대사 상자 보내기 — 대사 · 얼굴 그대로 읽힘", back.equals(sent) && buf.readableBytes() == 0);
+            kr.servermod.story.StoryDialog.Answer answer = new kr.servermod.story.StoryDialog.Answer(1);
+            io.netty.buffer.ByteBuf answerBuf = io.netty.buffer.Unpooled.buffer();
+            kr.servermod.story.StoryDialog.Answer.CODEC.encode(answerBuf, answer);
+            report.check("대사 상자 보내기 — 대사 · 얼굴 · 고르는 단추 그대로 읽힘 · 고른 것도", back.equals(sent) && buf.readableBytes() == 0
+                    && kr.servermod.story.StoryDialog.Answer.CODEC.decode(answerBuf).equals(answer));
             buf.release();
+            answerBuf.release();
             // 원정 창 — 장 선택 목록이 붙은 뒤에도 보낸 그대로 읽혀야 한다(진짜 이 사람 창 내용으로)
             kr.servermod.story.StoryWindow.Payload window = kr.servermod.story.StoryWindow.payload(outside, 1,
                     kr.servermod.story.StoryWindow.GATE, true, "", false);
@@ -103,11 +116,38 @@ final class PrologueTest {
             windowBuf.release();
             outside.setGameMode(GameType.SURVIVAL);
             mode.standIn(outside);
+            story.unlockForTest(id);
+            // 시작 전엔 기지 썰매꾼이 말만 — 판 없이 넘어가면 갈 곳이 없다
+            story.talk(outside, "sled_base");
+            boolean idle = story.step(id, 0) == -1;
+
+            // ---- 거절: 거절 대사 · 스토리 모드 끝(본 월드 그 자리 · 원래 게임 모드) · 처음부터
+            StoryMode.Run refused = mode.enter(List.of(outside), 0, Difficulty.NORMAL, false);
+            int teleportsBefore = outside.teleports.size();
+            report.check("시작 — 판 월드로 안 가고 본 월드에서 「어부와 대화하기」 · 모험 모드 (" + story.step(id, 0) + ")", idle && refused != null
+                    && StoryMode.active(outside) && story.step(id, 0) == 0 && outside.gameMode() == GameType.ADVENTURE);
+            story.talk(outside, "sled_base");
+            boolean early = story.step(id, 0) == 0;
+            story.answer(outside, 0); // 묻지도 않았는데 온 대답은 버린다
+            boolean stray = story.step(id, 0) == 0;
+            story.talk(outside, "rumor");
+            story.answer(outside, 1);
+            report.check("어부 묻기 → 거절: 스토리 모드 끝 · 그 자리 그대로 · 서바이벌 · 진행 처음으로", early && stray && !StoryMode.active(outside)
+                    && outside.gameMode() == GameType.SURVIVAL && outside.teleports.size() == teleportsBefore && story.step(id, 0) == -1);
+
+            // ---- 수락: 어부 → 기지 썰매꾼 → 얼음 바다 캠프
             StoryMode.Run run = mode.enter(List.of(outside), 0, Difficulty.NORMAL, false);
             report.check("판 들어감", run != null);
             if (run == null) {
                 return report.finish("프롤로그 한 바퀴");
             }
+            story.talk(outside, "rumor");
+            story.answer(outside, 0);
+            boolean accepted = story.step(id, 0) == 1 && StoryMode.active(outside);
+            story.talk(outside, "sled_base");
+            Vec3 camp = outside.teleports.isEmpty() ? Vec3.ZERO : outside.teleports.getLast().position();
+            report.check("수락 → 「썰매꾼과 대화하기」 → 썰매꾼에게 말 걸면 얼음 바다 캠프로", accepted && story.step(id, 0) == 2
+                    && camp.distanceToSqr(-61.5, 63, -85.5) < 0.01 && outside.teleports.getLast().newLevel() == run.level());
             ServerLevel land = run.level();
             Bot bot = new Bot(land, id, "WreckBot");
             mode.standIn(bot);
@@ -123,9 +163,9 @@ final class PrologueTest {
             report.check("화물칸 철문(앞뒤는 물) · 덤 상자 · 선장실 철문 · 상자 · 이름판", is(land, pair.door(), Blocks.IRON_DOOR)
                     && is(land, pair.door().north(), Blocks.WATER) && is(land, pair.door().south(), Blocks.WATER)
                     && is(land, prologue.bonuses().getFirst().pos(), Blocks.CHEST)
-                    && is(land, goal(prologue, 3), Blocks.IRON_DOOR) && is(land, goal(prologue, 4), Blocks.CHEST)
-                    && land.getBlockState(goal(prologue, 1)).is(Blocks.DARK_OAK_WALL_SIGN));
-            report.check("마을: 지도 탁자 · 창고 항아리 · 모닥불 옆 켈프", is(land, goal(prologue, 7), Blocks.CARTOGRAPHY_TABLE)
+                    && is(land, goal(prologue, 5), Blocks.IRON_DOOR) && is(land, goal(prologue, 6), Blocks.CHEST)
+                    && land.getBlockState(goal(prologue, 3)).is(Blocks.DARK_OAK_WALL_SIGN));
+            report.check("마을: 지도 탁자 · 창고 항아리 · 모닥불 옆 켈프", is(land, goal(prologue, 9), Blocks.CARTOGRAPHY_TABLE)
                     && is(land, new BlockPos(-450, 64, -954), Blocks.DECORATED_POT) && is(land, new BlockPos(-443, 63, -962), Blocks.CAMPFIRE)
                     && land.getBlockState(new BlockPos(-442, 62, -962)).is(Blocks.KELP));
 
@@ -133,9 +173,9 @@ final class PrologueTest {
             StoryChapter.Place wreck = prologue.places().get("wreck");
             bot.snapTo(wreck.x(), wreck.y(), wreck.z(), 0, 0);
             story.checkGo(bot);
-            report.check("난파선까지 내려감 → 이름판 단계", story.step(id, 0) == 1);
-            useBlock(bot, land, goal(prologue, 1));
-            report.check("이름판 → 선원 단계", story.step(id, 0) == 2);
+            report.check("난파선까지 내려감 → 이름판 단계", story.step(id, 0) == 3);
+            useBlock(bot, land, goal(prologue, 3));
+            report.check("이름판 → 선원 단계", story.step(id, 0) == 4);
 
             forceShip(land, true);
             SelfTest.later(40, () -> {
@@ -187,19 +227,19 @@ final class PrologueTest {
 
         StoryMode mode = story.mode();
         StoryChapter.LeverPair pair = prologue.leverPairs().getFirst();
-        BlockPos sailor = goal(prologue, 2);
+        BlockPos sailor = goal(prologue, 4);
         List<ArmorStand> stands = land.getEntitiesOfClass(ArmorStand.class, new AABB(sailor).inflate(1));
         InteractionResult used = stands.isEmpty() ? InteractionResult.PASS
                 : UseEntityCallback.EVENT.invoker().interact(bot, land, InteractionHand.MAIN_HAND, stands.getFirst(), null);
         report.check("얼어붙은 선원(갑옷 거치대가 그 자리에 있음) → 녹슨 열쇠", !stands.isEmpty() && used == InteractionResult.SUCCESS
-                && story.step(id, 0) == 3 && count(bot, ModItems.RUSTY_KEY) == 1);
+                && story.step(id, 0) == 5 && count(bot, ModItems.RUSTY_KEY) == 1);
 
-        BlockPos cabin = goal(prologue, 3);
+        BlockPos cabin = goal(prologue, 5);
         useBlock(bot, land, cabin.above());
-        report.check("열쇠로 선장실 철문 → 열림", story.step(id, 0) == 4 && land.getBlockState(cabin).getValue(DoorBlock.OPEN)
+        report.check("열쇠로 선장실 철문 → 열림", story.step(id, 0) == 6 && land.getBlockState(cabin).getValue(DoorBlock.OPEN)
                 && count(bot, ModItems.RUSTY_KEY) == 0);
-        useBlock(bot, land, goal(prologue, 4));
-        report.check("선장실 상자 → 지도 · 일기장", story.step(id, 0) == 5 && count(bot, ModItems.STORY_MAP) == 1
+        useBlock(bot, land, goal(prologue, 6));
+        report.check("선장실 상자 → 지도 · 일기장", story.step(id, 0) == 7 && count(bot, ModItems.STORY_MAP) == 1
                 && count(bot, ModItems.STORY_DIARY) == 1);
 
         // 물속 레버 — 진짜 레버 블록은 물에 쓸려 나가서 레버 모양 표시 + 상호작용 상자. 혼자 판은 하나만(10-31 사용자) — 둘째는 치운다
@@ -217,27 +257,27 @@ final class PrologueTest {
         // ---- 지도 펼침 → 마을로
         story.onRead(bot, ModItems.STORY_MAP);
         Vec3 arrived = bot.teleports.getLast().position();
-        report.check("지도 펼침 → 마을로 · 경계 옮김(-480, -930 · 400)", story.step(id, 0) == 6
+        report.check("지도 펼침 → 마을로 · 경계 옮김(-480, -930 · 400)", story.step(id, 0) == 8
                 && arrived.distanceToSqr(-482.5, 63, -935.5) < 0.01 && land.getWorldBorder().getSize() == 400
                 && land.getWorldBorder().getCenterX() == -480);
         report.check("마을 도착 자리 발밑이 땅", !land.getBlockState(BlockPos.containing(arrived).below()).isAir()
                 && land.getBlockState(BlockPos.containing(arrived)).getCollisionShape(land, BlockPos.containing(arrived)).isEmpty());
 
         story.talk(bot, "scientist");
-        report.check("박사에게 말 걸기 → 지도 탁자 단계", story.step(id, 0) == 7);
-        useBlock(bot, land, goal(prologue, 7));
-        report.check("지도 탁자 → 채집 가위", story.step(id, 0) == 8 && count(bot, ModItems.HARVEST_SHEARS) == 1);
+        report.check("박사에게 말 걸기 → 지도 탁자 단계", story.step(id, 0) == 9);
+        useBlock(bot, land, goal(prologue, 9));
+        report.check("지도 탁자 → 채집 가위", story.step(id, 0) == 10 && count(bot, ModItems.HARVEST_SHEARS) == 1);
 
         bot.getInventory().add(new ItemStack(Items.DRIED_KELP, 4));
         story.talk(bot, "scientist");
-        report.check("말린 해초 4 → 등불 기름 단계", story.step(id, 0) == 9 && count(bot, Items.DRIED_KELP) == 0);
+        report.check("말린 해초 4 → 등불 기름 단계", story.step(id, 0) == 11 && count(bot, Items.DRIED_KELP) == 0);
 
         BlockPos pot = new BlockPos(-450, 64, -954);
         BlockState potState = land.getBlockState(pot);
         PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(land, bot, pot, potState, land.getBlockEntity(pot));
         report.check("창고 항아리 깨기 → 등불 기름", count(bot, ModItems.LAMP_OIL) == 1);
         story.talk(bot, "scientist");
-        report.check("기름 → 마지막 단계 · 단서 1 풀림", story.step(id, 0) == 10 && story.unlockedClues(id).contains(1));
+        report.check("기름 → 마지막 단계 · 단서 1 풀림", story.step(id, 0) == 12 && story.unlockedClues(id).contains(1));
 
         story.onRead(bot, ModItems.STORY_MAP);
         report.check("지도에서 단서 확인 → 프롤로그 끝 · 망원경 · 가위 걷음 · 지도 · 일기장 남음", story.done(id, 0)
@@ -270,6 +310,11 @@ final class PrologueTest {
             report.finish("프롤로그 한 바퀴");
             return true;
         }
+        story.talk(outA, "rumor");
+        story.answer(outA, 0);
+        boolean both = story.step(a, 0) == 1 && story.step(b, 0) == 1;
+        story.talk(outB, "sled_base");
+        report.check("멀티: 한 사람이 어부 수락 · 다른 사람이 썰매꾼 → 둘 다 얼음 바다 단계", both && story.step(a, 0) == 2 && story.step(b, 0) == 2);
         ServerLevel land = run.level();
         Bot pa = new Bot(land, a, "WreckPal");
         Bot pb = new Bot(land, b, "WreckTri");

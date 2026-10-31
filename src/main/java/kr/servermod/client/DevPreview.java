@@ -1095,12 +1095,16 @@ final class DevPreview {
                 minecraft -> minecraft.gui.setScreen(StoryDialogScreen.preview(narration, "", 999))));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storydialog_4_long.png",
                 minecraft -> minecraft.gui.setScreen(StoryDialogScreen.preview(longLine, "minecraft:librarian", 999))));
+        // 묻는 줄(10-31 밤 사용자 — 어부 [수락 / 거절]) — 다 나오면 상자 위 가운데 단추
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storydialog_7_choice.png",
+                minecraft -> minecraft.gui.setScreen(StoryDialogScreen.preview(List.of(new kr.servermod.story.StoryChapter.Line("소문 많은 어부",
+                        "내가 보수를 두둑하게 줄 테니, 한 번 시도해보는 것 어떤가?")), "minecraft:fisherman", 999, List.of("수락", "거절")))));
         // 진짜 받는 길 — 화면이 비면 띄우고, 채팅 기록에는 바로 들어가지만 상자가 떠 있는 동안 채팅은 숨는다
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
             minecraft.gui.setScreen(null);
             minecraft.gui.hud.getChat().clearMessages(false);
         }));
-        STEPS.add(new Step(60, CameraType.FIRST_PERSON, 0, "storydialog_5_received.png", minecraft -> StoryDialogScreen.receive(rumor, List.of("minecraft:fisherman", "minecraft:fisherman", "minecraft:fisherman"))));
+        STEPS.add(new Step(60, CameraType.FIRST_PERSON, 0, "storydialog_5_received.png", minecraft -> StoryDialogScreen.receive(rumor, List.of("minecraft:fisherman", "minecraft:fisherman", "minecraft:fisherman"), List.of())));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storydialog_6_after_close.png", minecraft -> {
             if (minecraft.gui.screen() instanceof StoryDialogScreen open) {
                 open.keyPressed(new net.minecraft.client.input.KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE, 0, 0));

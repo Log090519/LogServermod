@@ -28,11 +28,16 @@ public final class StoryDialog {
 
     /** looks = 줄마다 말하는 주민의 직업 id(상자 위 얼굴 — 10-31 사용자 "옆통수 살짝 보이게"), 해설 · 모르는 사람은 "". */
     public static void show(ServerPlayer player, List<StoryChapter.Line> lines, List<String> looks) {
+        ask(player, lines, looks, List.of());
+    }
+
+    /** 마지막 줄 뒤에 고르는 단추(options, 비면 그냥 대사) — 고르면 클라이언트가 {@link Answer} 를 보낸다. */
+    public static void ask(ServerPlayer player, List<StoryChapter.Line> lines, List<String> looks, List<String> options) {
         if (lines.isEmpty()) {
             return;
         }
         if (ServerPlayNetworking.canSend(player, Payload.TYPE)) {
-            ServerPlayNetworking.send(player, new Payload(lines, looks));
+            ServerPlayNetworking.send(player, new Payload(lines, looks, options));
             return;
         }
         for (StoryChapter.Line line : lines) {
@@ -49,8 +54,12 @@ public final class StoryDialog {
                 .append(Component.literal(line.text()).withStyle(ChatFormatting.WHITE));
     }
 
-    /** 서버 → 클라이언트: 이 대사들을 상자로. */
-    public record Payload(List<StoryChapter.Line> lines, List<String> looks) implements CustomPacketPayload {
+    /** 서버 → 클라이언트: 이 대사들을 상자로. options = 마지막 줄 뒤 고르는 단추(없으면 빈 목록). */
+    public record Payload(List<StoryChapter.Line> lines, List<String> looks, List<String> options) implements CustomPacketPayload {
+
+        public Payload(List<StoryChapter.Line> lines, List<String> looks) {
+            this(lines, looks, List.of());
+        }
 
         public static final Type<Payload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "story_dialog"));
 
@@ -65,6 +74,10 @@ public final class StoryDialog {
             for (int i = 0; i < lines.size(); i++) {
                 ByteBufCodecs.STRING_UTF8.encode(buf, i < looks.size() ? looks.get(i) : "");
             }
+            ByteBufCodecs.VAR_INT.encode(buf, options.size());
+            for (String option : options) {
+                ByteBufCodecs.STRING_UTF8.encode(buf, option);
+            }
         }
 
         private static Payload read(ByteBuf buf) {
@@ -77,8 +90,26 @@ public final class StoryDialog {
             for (int i = 0; i < lines.size(); i++) {
                 looks.add(ByteBufCodecs.STRING_UTF8.decode(buf));
             }
-            return new Payload(lines, looks);
+            int choices = ByteBufCodecs.VAR_INT.decode(buf);
+            List<String> options = new ArrayList<>(Math.min(choices, 8));
+            for (int i = 0; i < choices; i++) {
+                options.add(ByteBufCodecs.STRING_UTF8.decode(buf));
+            }
+            return new Payload(lines, looks, options);
         }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** 클라이언트 → 서버: 대사 상자에서 고른 단추(0 = 첫째). 서버는 지금 묻고 있는 것과 맞는지 본다({@link StoryManager#answer}). */
+    public record Answer(int option) implements CustomPacketPayload {
+
+        public static final Type<Answer> TYPE = new Type<>(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "story_answer"));
+
+        public static final StreamCodec<ByteBuf, Answer> CODEC = ByteBufCodecs.VAR_INT.map(Answer::new, Answer::option);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

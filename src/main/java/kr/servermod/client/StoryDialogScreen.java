@@ -36,6 +36,8 @@ import static kr.servermod.client.LeafUi.*;
 /**
  * 이야기 대사 상자(10-31 사용자 "DDLC 대화창처럼") — 화면 아래 상자 + 왼쪽 위 이름표, 글자가 한 자씩 나온다.
  * 누르기(아무 마우스 단추) · 스페이스 · 엔터 = 다 나왔으면 다음 줄, 나오는 중이면 한 줄 다 보이기. Esc = 남은 줄 건너뛰기.
+ * 묻는 줄(서버가 options 를 보냄 — 프롤로그 어부 [수락 / 거절])은 다 나오면 상자 위 가운데에 단추가 뜨고, 단추(또는 숫자 1 · 2)로만 넘어간다.
+ * 고르면 서버의 다음 대사를 상자를 연 채로 잠깐 기다린다(닫혔다 다시 뜨며 깜빡이지 않게).
  *
  * <ul>
  *   <li>받으면 바로 채팅 기록에 넣는다(서버가 뒤이어 보내는 "▶ 목표" 와 순서가 맞게). 상자가 떠 있는 동안 채팅 HUD 는 숨긴다
@@ -66,6 +68,11 @@ public final class StoryDialogScreen extends Screen {
     private static final int LOW_AIR = 100;
     /** 상자가 뜬 직후 · 한 줄을 다 보이게 한 직후 · 다음 줄로 넘긴 직후 이만큼(ms)은 누름을 안 받는다 — 두 번 누름이 한 줄을 건너뛰지 않게. */
     private static final int GUARD_MS = 150;
+    /** 고른 뒤 서버의 다음 대사를 기다리는 시간(ms) — 안 오면(거절 · 끝) 닫는다. */
+    private static final int WAIT_MS = 1500;
+    private static final int CHOICE_W = 150;
+    private static final int CHOICE_H = 20;
+    private static final int CHOICE_GAP = 6;
 
     private static final int C_BOX = 0xE8202A1C;
     private static final int C_BOX_EDGE = 0xFF9DBF7E;
@@ -74,8 +81,12 @@ public final class StoryDialogScreen extends Screen {
     private static final int C_LINE = 0xFFF4F8EC;
     private static final int C_NARRATION = 0xFFB9C7AA;
 
-    /** 대사 한 줄 + 말하는 주민의 직업 id(얼굴, 없으면 ""). */
-    private record Said(StoryChapter.Line line, String look) {
+    /** 대사 한 줄 + 말하는 주민의 직업 id(얼굴, 없으면 "") + 이 줄 뒤에 고르는 단추(묻는 줄만). */
+    private record Said(StoryChapter.Line line, String look, List<String> options) {
+
+        Said(StoryChapter.Line line, String look) {
+            this(line, look, List.of());
+        }
     }
 
     private static final Deque<Said> PENDING = new ArrayDeque<>();
@@ -86,6 +97,10 @@ public final class StoryDialogScreen extends Screen {
     private int index;
     private long lineStart;
     private long guardUntil;
+    /** 골라서 서버의 다음 대사를 기다리는 중 — 이때까지(ms). 0 = 아님. */
+    private long waitUntil;
+    /** 마지막으로 그린 상자 윗변 — 긴 줄이면 상자가 위로 늘어나서 단추 자리를 여기에 맞춘다. */
+    private int drawnTop;
     /** 사람이 끝까지 넘겼거나 안전하게 닫았음 — 아니면(다른 화면에 밀림) 남은 줄을 다시 줄 세운다. */
     private boolean finished;
     /** 미리보기 — 글자가 이만큼 나온 채로 멈춤(-1 = 그대로 흐름). */
@@ -104,20 +119,27 @@ public final class StoryDialogScreen extends Screen {
     }
 
     static void register() {
-        ClientPlayNetworking.registerGlobalReceiver(StoryDialog.Payload.TYPE, (payload, context) -> receive(payload.lines(), payload.looks()));
+        ClientPlayNetworking.registerGlobalReceiver(StoryDialog.Payload.TYPE,
+                (payload, context) -> receive(payload.lines(), payload.looks(), payload.options()));
         ClientTickEvents.END_CLIENT_TICK.register(StoryDialogScreen::tickPending);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> PENDING.clear());
     }
 
-    static void receive(List<StoryChapter.Line> said, List<String> looks) {
+    static void receive(List<StoryChapter.Line> said, List<String> looks, List<String> options) {
         Minecraft minecraft = Minecraft.getInstance();
         List<Said> incoming = new ArrayList<>();
         for (int i = 0; i < said.size(); i++) {
             minecraft.gui.hud.getChat().addClientSystemMessage(StoryDialog.chat(said.get(i)));
-            incoming.add(new Said(said.get(i), i < looks.size() ? looks.get(i) : ""));
+            incoming.add(new Said(said.get(i), i < looks.size() ? looks.get(i) : "", i == said.size() - 1 ? options : List.of()));
         }
         if (minecraft.gui.screen() instanceof StoryDialogScreen open) {
             open.lines.addAll(incoming);
+            if (open.waitUntil > 0 && open.index < open.lines.size()) {
+                // 고른 뒤 기다리던 다음 대사가 왔다 — 이어서
+                open.waitUntil = 0;
+                open.lineStart = System.currentTimeMillis();
+                open.guardUntil = open.lineStart + GUARD_MS;
+            }
         } else {
             PENDING.addAll(incoming);
         }
@@ -132,12 +154,20 @@ public final class StoryDialogScreen extends Screen {
         minecraft.gui.setScreen(new StoryDialogScreen(next));
     }
 
-    /** 미리보기({@link DevPreview})가 상자를 바로 띄울 때 — 채팅에는 안 넣는다. */
-    static StoryDialogScreen preview(List<StoryChapter.Line> lines, String look, int chars) {
-        StoryDialogScreen screen = new StoryDialogScreen(lines.stream().map(line -> new Said(line, look)).toList());
+    /** 미리보기({@link DevPreview})가 상자를 바로 띄울 때 — 채팅에는 안 넣는다. options 가 있으면 마지막 줄이 묻는 줄. */
+    static StoryDialogScreen preview(List<StoryChapter.Line> lines, String look, int chars, List<String> options) {
+        List<Said> said = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            said.add(new Said(lines.get(i), look, i == lines.size() - 1 ? options : List.of()));
+        }
+        StoryDialogScreen screen = new StoryDialogScreen(said);
         screen.frozenChars = chars;
         screen.finished = true; // 다음 미리보기 화면에 밀려 닫혀도 다시 줄 세우지 않게
         return screen;
+    }
+
+    static StoryDialogScreen preview(List<StoryChapter.Line> lines, String look, int chars) {
+        return preview(lines, look, chars, List.of());
     }
 
     // =========================
@@ -161,9 +191,40 @@ public final class StoryDialogScreen extends Screen {
         return shown() < current().line().text().length();
     }
 
-    private void advance() {
+    /** 지금 단추를 골라야 하나 — 묻는 줄이 다 나왔고 아직 안 골랐음. */
+    private boolean choosing() {
+        return waitUntil == 0 && index < lines.size() && !current().options().isEmpty() && !typing();
+    }
+
+    /** 단추 i 의 자리 {x, y, 너비, 높이} — 상자 위 가운데, 위에서부터 차례로. */
+    private int[] choiceRect(int i, int boxTop) {
+        int count = current().options().size();
+        int x = (width - CHOICE_W) / 2;
+        int y = boxTop - NAME_H - 16 - (count - i) * (CHOICE_H + CHOICE_GAP);
+        return new int[]{x, y, CHOICE_W, CHOICE_H};
+    }
+
+    private void choose(int i) {
         long now = System.currentTimeMillis();
         if (now < guardUntil) {
+            return;
+        }
+        click();
+        send(new StoryDialog.Answer(i));
+        Said asked = current();
+        lines.set(index, new Said(asked.line(), asked.look())); // 단추는 한 번만
+        index++;
+        guardUntil = now + GUARD_MS;
+        if (index < lines.size()) {
+            lineStart = now;
+        } else {
+            waitUntil = now + WAIT_MS; // 마지막 줄을 그대로 보이며 서버의 다음 대사를 기다린다
+        }
+    }
+
+    private void advance() {
+        long now = System.currentTimeMillis();
+        if (now < guardUntil || choosing() || waitUntil > 0) {
             return;
         }
         guardUntil = now + GUARD_MS;
@@ -191,7 +252,8 @@ public final class StoryDialogScreen extends Screen {
     public void tick() {
         LocalPlayer player = minecraft.player;
         if (player == null || player.isDeadOrDying() || player.hurtTime > 0
-                || (player.isUnderWater() && player.getAirSupply() < LOW_AIR)) {
+                || (player.isUnderWater() && player.getAirSupply() < LOW_AIR)
+                || (waitUntil > 0 && System.currentTimeMillis() > waitUntil)) {
             closeSafely();
         }
     }
@@ -209,6 +271,16 @@ public final class StoryDialogScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (choosing()) {
+            for (int i = 0; i < current().options().size(); i++) {
+                int[] r = choiceRect(i, drawnTop);
+                if (event.x() >= r[0] && event.x() < r[0] + r[2] && event.y() >= r[1] && event.y() < r[1] + r[3]) {
+                    choose(i);
+                    return true;
+                }
+            }
+            return true;
+        }
         advance();
         return true;
     }
@@ -216,6 +288,10 @@ public final class StoryDialogScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
+        if (choosing() && key >= GLFW.GLFW_KEY_1 && key < GLFW.GLFW_KEY_1 + current().options().size()) {
+            choose(key - GLFW.GLFW_KEY_1);
+            return true;
+        }
         if (key == GLFW.GLFW_KEY_SPACE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
             advance();
             return true;
@@ -335,8 +411,21 @@ public final class StoryDialogScreen extends Screen {
             y += font.lineHeight + 2;
         }
 
-        // 다 나왔으면 오른쪽 아래에 깜빡이는 ▼ (마지막 줄이면 ■)
-        if (!typing() && (System.currentTimeMillis() / 500) % 2 == 0) {
+        // 묻는 줄이 다 나왔으면 상자 위 가운데에 고르는 단추
+        drawnTop = top;
+        if (choosing()) {
+            List<String> options = current().options();
+            for (int i = 0; i < options.size(); i++) {
+                int[] r = choiceRect(i, drawnTop);
+                boolean hover = mouseX >= r[0] && mouseX < r[0] + r[2] && mouseY >= r[1] && mouseY < r[1] + r[3];
+                box(g, r[0], r[1], r[2], r[3], 3, hover ? C_NAME : C_BOX, C_BOX_EDGE);
+                centered(g, font, options.get(i), r[0] + r[2] / 2, r[1] + (r[3] - font.lineHeight) / 2 + 1, hover ? C_NAME_TEXT : C_LINE);
+            }
+            return;
+        }
+
+        // 다 나왔으면 오른쪽 아래에 깜빡이는 ▼ (마지막 줄이면 ■). 골라서 기다리는 중엔 없음
+        if (!typing() && waitUntil == 0 && (System.currentTimeMillis() / 500) % 2 == 0) {
             String mark = index >= lines.size() - 1 ? "■" : "▼";
             g.text(font, mark, left + w - PAD - font.width(mark), top + h - PAD - font.lineHeight + 2, C_BOX_EDGE, false);
         }

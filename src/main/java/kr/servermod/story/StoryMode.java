@@ -97,7 +97,9 @@ public final class StoryMode {
         /** 판 밖에 와 있음(관리자 tp 등) — 자리는 그대로, 게임 모드만. */
         STRAY,
         /** 접속이 10분 넘게 끊겼다 돌아옴. */
-        TIMEOUT
+        TIMEOUT,
+        /** 원정 제안을 거절함(프롤로그 어부) — 본 월드 그 자리 그대로, 게임 모드만. */
+        DECLINED
     }
 
     /** 접속이 끊겨도 판을 붙잡아 두는 시간 — 10분(10-31 사용자). */
@@ -118,6 +120,8 @@ public final class StoryMode {
 
     private final Map<Integer, Run> runs = new HashMap<>();
     private final Map<UUID, Run> runOf = new HashMap<>();
+    /** 끊겨 나간 사람의 판 — 본 월드 단계에서 끊겼다 10분 안에 오면 그 판으로(판 월드에 있지 않아 월드로는 못 찾는다). */
+    private final Map<UUID, Integer> lastRun = new HashMap<>();
     private final Map<UUID, State> states = new HashMap<>();
     /** 장을 끝낸 사람 — 이 틱이 되면 내보낸다. */
     private final Map<UUID, Integer> leaving = new HashMap<>();
@@ -144,6 +148,7 @@ public final class StoryMode {
         createTable();
         runs.clear();
         runOf.clear();
+        lastRun.clear();
         states.clear();
         leaving.clear();
         joining.clear();
@@ -300,7 +305,7 @@ public final class StoryMode {
         ServerMod.LOGGER.info("스토리 모드 끝 — {} ({}) → {} {}, {}, {}", player.getName().getString(), reason,
                 state.world().identifier(), (int) state.x(), (int) state.y(), (int) state.z());
 
-        if (reason != Reason.STRAY) {
+        if (reason != Reason.STRAY && reason != Reason.DECLINED) {
             ServerLevel back = server.getLevel(state.world());
             if (back == null || Expedition.isRun(state.world())) {
                 player.teleport(TeleportTransition.createDefault(player, TeleportTransition.DO_NOTHING));
@@ -320,6 +325,7 @@ public final class StoryMode {
             case HARDCORE -> "쓰러졌어요… 하드코어라 이 장을 처음부터 다시 해야 해요.";
             case STRAY -> "설산 밖이라 스토리 모드를 끝냈어요.";
             case TIMEOUT -> "접속이 10분 넘게 끊겨서 스토리 모드를 끝냈어요. 진행은 그대로 남아 있어요.";
+            case DECLINED -> "원정을 떠나지 않기로 했어요. 스토리 모드를 끝냈어요.";
         };
         player.sendSystemMessage(Component.literal(text).withStyle(reason == Reason.HARDCORE ? ChatFormatting.RED : ChatFormatting.AQUA));
 
@@ -367,10 +373,12 @@ public final class StoryMode {
             return;
         }
 
-        // 10분 안에 돌아옴 — 그 판이 아직 있으면 그대로
+        // 10분 안에 돌아옴 — 그 판이 아직 있으면 그대로(본 월드 단계면 판 월드가 아니라 끊길 때 적어 둔 판)
         int was = Expedition.runOf(player.level().dimension());
-        Run alive = runs.get(was);
-        if (alive != null && alive.level() == player.level()) {
+        Integer last = lastRun.remove(player.getUUID());
+        boolean home = story.atHome(player.getUUID(), state.chapter()) && player.level().dimension() == Level.OVERWORLD;
+        Run alive = runs.get(home && last != null ? last : was);
+        if (alive != null && (home || alive.level() == player.level())) {
             alive.members.add(player.getUUID());
             alive.emptySince = 0;
             runOf.put(player.getUUID(), alive);
@@ -414,6 +422,7 @@ public final class StoryMode {
             saveLeft(player.getUUID(), System.currentTimeMillis());
         }
         if (run != null) {
+            lastRun.put(player.getUUID(), run.id);
             run.members.remove(player.getUUID());
             if (run.members.isEmpty()) {
                 run.emptySince = Math.max(1, ticks);
@@ -488,8 +497,11 @@ public final class StoryMode {
         for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
             boolean inRun = Expedition.isRun(player.level().dimension());
             Run run = runOf.get(player.getUUID());
-            if (states.containsKey(player.getUUID())) {
-                if (!inRun || run == null || run.level() != player.level()) {
+            State state = states.get(player.getUUID());
+            if (state != null) {
+                // 본 월드 단계(원정 기지의 어부 · 썰매꾼)는 본 월드에 있어야, 그 뒤는 자기 판 월드에 있어야 한다
+                boolean home = story.atHome(player.getUUID(), state.chapter());
+                if (home ? player.level().dimension() != Level.OVERWORLD : !inRun || run == null || run.level() != player.level()) {
                     exit(player, Reason.STRAY);
                 }
             } else if (inRun && !isAdmin(player)) {
