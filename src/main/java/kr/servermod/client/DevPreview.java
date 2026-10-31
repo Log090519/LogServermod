@@ -1104,7 +1104,7 @@ final class DevPreview {
             minecraft.gui.setScreen(null);
             minecraft.gui.hud.getChat().clearMessages(false);
         }));
-        STEPS.add(new Step(60, CameraType.FIRST_PERSON, 0, "storydialog_5_received.png", minecraft -> StoryDialogScreen.receive(rumor, List.of("minecraft:fisherman", "minecraft:fisherman", "minecraft:fisherman"), List.of())));
+        STEPS.add(new Step(60, CameraType.FIRST_PERSON, 0, "storydialog_5_received.png", minecraft -> StoryDialogScreen.receive(rumor, List.of("minecraft:fisherman", "minecraft:fisherman", "minecraft:fisherman"), List.of(), 0)));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storydialog_6_after_close.png", minecraft -> {
             if (minecraft.gui.screen() instanceof StoryDialogScreen open) {
                 open.keyPressed(new net.minecraft.client.input.KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE, 0, 0));

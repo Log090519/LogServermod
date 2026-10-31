@@ -38,7 +38,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     }
 
     /** 장 파일에 camp 가 없을 때 — 설산 캠프(사용자가 고른 자리 바로 아래 기슭 남쪽, 10-28). */
-    static final Warp DEFAULT_CAMP = new Warp(Expedition.KEY, -1690.5, 93, 1978.5, 180F, null);
+    static final Warp DEFAULT_CAMP = new Warp(Expedition.KEY, -1690.5, 93, 1978.5, 180F, null, false);
 
     /** 대사 한 줄. 화자가 비면 해설. */
     public record Line(String speaker, String text) {
@@ -48,7 +48,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * 데려다줄 자리 — 단계가 시작될 때(단계의 warp), 장에 들어올 때 · 쓰러졌을 때(장의 camp). "expedition" 이면 그 사람의 판 월드.
      * border(없으면 null) = 여기로 오면 판 월드 경계를 옮긴다 — 한 판 땅에 떨어진 두 곳(프롤로그: 얼음 바다 → 마을, 10-30 사용자)을 둘 때.
      */
-    public record Warp(ResourceKey<Level> world, double x, double y, double z, float yaw, Border border) {
+    public record Warp(ResourceKey<Level> world, double x, double y, double z, float yaw, Border border, boolean first) {
     }
 
     /** 월드 경계 — 가운데 · 크기(정사각형). */
@@ -99,8 +99,10 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     /**
      * talk 목표의 묻기(10-31 사용자 — 소문 많은 어부 "한 번 시도해보는 것 어떤가?" [수락 / 거절]). 말 걸면 dialog 끝에 고르는 단추 둘.
      * 수락 = 목표를 함(다음 단계 대사), 거절 = refuse 대사 뒤 스토리 모드를 끝내고 그 장을 처음으로.
+     * waitSeconds(초, 장 파일 "wait")가 있으면 거절해도 끝내지 않고 그만큼 기다린다 — 그 안에 다시 말 걸어 수락하지 않으면 스토리 모드를 끝낸다(진행은 그대로,
+     * 10-31 밤 사용자 썰매꾼 "알겠어, 기다릴게. 3분 안에는 와야 해.").
      */
-    public record Ask(List<Line> dialog, String yes, String no, List<Line> refuse) {
+    public record Ask(List<Line> dialog, String yes, String no, List<Line> refuse, int waitSeconds) {
     }
 
     public record ItemReward(String item, int count) {
@@ -230,7 +232,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         if (o == null) {
             return null;
         }
-        return new Ask(lines(o, "dialog"), str(o, "yes", "수락"), str(o, "no", "거절"), lines(o, "refuse"));
+        return new Ask(lines(o, "dialog"), str(o, "yes", "수락"), str(o, "no", "거절"), lines(o, "refuse"),
+                o.has("wait") ? o.get("wait").getAsInt() : 0);
     }
 
     private static Warp warp(JsonObject o) {
@@ -240,7 +243,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         double[] at = xyz(o.getAsJsonArray("pos"));
         JsonArray b = o.getAsJsonArray("border");
         return new Warp(world(str(o, "world", "expedition")), at[0], at[1], at[2], o.has("yaw") ? o.get("yaw").getAsFloat() : 0F,
-                b == null ? null : new Border(b.get(0).getAsDouble(), b.get(1).getAsDouble(), b.get(2).getAsDouble()));
+                b == null ? null : new Border(b.get(0).getAsDouble(), b.get(1).getAsDouble(), b.get(2).getAsDouble()),
+                o.has("first") && o.get("first").getAsBoolean());
     }
 
     private static Reward reward(JsonObject o) {

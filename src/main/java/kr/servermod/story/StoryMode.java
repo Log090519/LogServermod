@@ -99,7 +99,9 @@ public final class StoryMode {
         /** 접속이 10분 넘게 끊겼다 돌아옴. */
         TIMEOUT,
         /** 원정 제안을 거절함(프롤로그 어부) — 본 월드 그 자리 그대로, 게임 모드만. */
-        DECLINED
+        DECLINED,
+        /** 거절하고 기다리게 한 시간이 지남(프롤로그 썰매꾼 3분) — 본 월드 그 자리 그대로, 진행은 남음. */
+        EXPIRED
     }
 
     /** 접속이 끊겨도 판을 붙잡아 두는 시간 — 10분(10-31 사용자). */
@@ -213,7 +215,7 @@ public final class StoryMode {
     }
 
     /** 접속한 사람(시험이면 가짜 플레이어). */
-    ServerPlayer find(UUID id) {
+    public ServerPlayer find(UUID id) {
         ServerPlayer player = server.getPlayerList().getPlayer(id);
         return player != null ? player : standIns.get(id);
     }
@@ -305,7 +307,7 @@ public final class StoryMode {
         ServerMod.LOGGER.info("스토리 모드 끝 — {} ({}) → {} {}, {}, {}", player.getName().getString(), reason,
                 state.world().identifier(), (int) state.x(), (int) state.y(), (int) state.z());
 
-        if (reason != Reason.STRAY && reason != Reason.DECLINED) {
+        if (reason != Reason.STRAY && reason != Reason.DECLINED && reason != Reason.EXPIRED) {
             ServerLevel back = server.getLevel(state.world());
             if (back == null || Expedition.isRun(state.world())) {
                 player.teleport(TeleportTransition.createDefault(player, TeleportTransition.DO_NOTHING));
@@ -326,6 +328,7 @@ public final class StoryMode {
             case STRAY -> "설산 밖이라 스토리 모드를 끝냈어요.";
             case TIMEOUT -> "접속이 10분 넘게 끊겨서 스토리 모드를 끝냈어요. 진행은 그대로 남아 있어요.";
             case DECLINED -> "원정을 떠나지 않기로 했어요. 스토리 모드를 끝냈어요.";
+            case EXPIRED -> "썰매꾼이 더 기다리지 않았어요. 스토리 모드를 끝냈어요. 진행은 그대로 남아 있어요.";
         };
         player.sendSystemMessage(Component.literal(text).withStyle(reason == Reason.HARDCORE ? ChatFormatting.RED : ChatFormatting.AQUA));
 
@@ -498,7 +501,7 @@ public final class StoryMode {
             boolean inRun = Expedition.isRun(player.level().dimension());
             Run run = runOf.get(player.getUUID());
             State state = states.get(player.getUUID());
-            if (state != null) {
+            if (state != null && !StoryDialog.waiting(player)) {
                 // 본 월드 단계(원정 기지의 어부 · 썰매꾼)는 본 월드에 있어야, 그 뒤는 자기 판 월드에 있어야 한다
                 boolean home = story.atHome(player.getUUID(), state.chapter());
                 if (home ? player.level().dimension() != Level.OVERWORLD : !inRun || run == null || run.level() != player.level()) {

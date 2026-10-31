@@ -40,8 +40,8 @@ import static kr.servermod.client.LeafUi.*;
  * 고르면 서버의 다음 대사를 상자를 연 채로 잠깐 기다린다(닫혔다 다시 뜨며 깜빡이지 않게).
  *
  * <ul>
- *   <li>받으면 바로 채팅 기록에 넣는다(서버가 뒤이어 보내는 "▶ 목표" 와 순서가 맞게). 상자가 떠 있는 동안 채팅 HUD 는 숨긴다
- *       ({@code ChatHideMixin}) — 같은 말이 두 번 보이지 않게.</li>
+ *   <li>채팅 기록에는 안 넣는다(10-31 밤 사용자 "이거 이제 없애고"). 상자가 떠 있는 동안 채팅 HUD 는 숨긴다({@code ChatHideMixin}).</li>
+ *   <li>서버가 번호(token)를 붙인 묶음은 다 넘기면(Esc · 안전 닫기 포함) 그 번호를 돌려준다 — 서버는 그 뒤에 다음 자리로 옮긴다.</li>
  *   <li>다른 화면이 떠 있으면(판으로 들어갈 때의 불러오기 화면 · 창) 기다렸다가 화면이 비면 띄운다. 상자가 다른 화면에 밀려 닫히면
  *       남은 줄을 다시 줄 세운다(장 끝 대사 뒤 본 월드로 돌아갈 때).</li>
  *   <li>물속에서 숨이 모자라거나 · 맞거나 · 쓰러지면 바로 닫는다(남은 말은 채팅에 있다) — 난파선 이름판은 물속에서 나온다.</li>
@@ -82,10 +82,10 @@ public final class StoryDialogScreen extends Screen {
     private static final int C_NARRATION = 0xFFB9C7AA;
 
     /** 대사 한 줄 + 말하는 주민의 직업 id(얼굴, 없으면 "") + 이 줄 뒤에 고르는 단추(묻는 줄만). */
-    private record Said(StoryChapter.Line line, String look, List<String> options) {
+    private record Said(StoryChapter.Line line, String look, List<String> options, int token) {
 
         Said(StoryChapter.Line line, String look) {
-            this(line, look, List.of());
+            this(line, look, List.of(), 0);
         }
     }
 
@@ -120,17 +120,17 @@ public final class StoryDialogScreen extends Screen {
 
     static void register() {
         ClientPlayNetworking.registerGlobalReceiver(StoryDialog.Payload.TYPE,
-                (payload, context) -> receive(payload.lines(), payload.looks(), payload.options()));
+                (payload, context) -> receive(payload.lines(), payload.looks(), payload.options(), payload.token()));
         ClientTickEvents.END_CLIENT_TICK.register(StoryDialogScreen::tickPending);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> PENDING.clear());
     }
 
-    static void receive(List<StoryChapter.Line> said, List<String> looks, List<String> options) {
+    static void receive(List<StoryChapter.Line> said, List<String> looks, List<String> options, int token) {
         Minecraft minecraft = Minecraft.getInstance();
         List<Said> incoming = new ArrayList<>();
         for (int i = 0; i < said.size(); i++) {
-            minecraft.gui.hud.getChat().addClientSystemMessage(StoryDialog.chat(said.get(i)));
-            incoming.add(new Said(said.get(i), i < looks.size() ? looks.get(i) : "", i == said.size() - 1 ? options : List.of()));
+            boolean last = i == said.size() - 1;
+            incoming.add(new Said(said.get(i), i < looks.size() ? looks.get(i) : "", last ? options : List.of(), last ? token : 0));
         }
         if (minecraft.gui.screen() instanceof StoryDialogScreen open) {
             open.lines.addAll(incoming);
@@ -158,7 +158,7 @@ public final class StoryDialogScreen extends Screen {
     static StoryDialogScreen preview(List<StoryChapter.Line> lines, String look, int chars, List<String> options) {
         List<Said> said = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
-            said.add(new Said(lines.get(i), look, i == lines.size() - 1 ? options : List.of()));
+            said.add(new Said(lines.get(i), look, i == lines.size() - 1 ? options : List.of(), 0));
         }
         StoryDialogScreen screen = new StoryDialogScreen(said);
         screen.frozenChars = chars;
@@ -213,6 +213,7 @@ public final class StoryDialogScreen extends Screen {
         send(new StoryDialog.Answer(i));
         Said asked = current();
         lines.set(index, new Said(asked.line(), asked.look())); // 단추는 한 번만
+        doneWith(asked);
         index++;
         guardUntil = now + GUARD_MS;
         if (index < lines.size()) {
@@ -234,6 +235,7 @@ public final class StoryDialogScreen extends Screen {
             return;
         }
         click();
+        doneWith(current());
         index++;
         if (index >= lines.size()) {
             finished = true;
@@ -244,8 +246,19 @@ public final class StoryDialogScreen extends Screen {
     }
 
     private void closeSafely() {
+        // 안 읽고 닫아도 다 읽은 것으로 — 서버가 다음 자리로 옮기는 걸 기다리지 않게
+        for (int i = index; i < lines.size(); i++) {
+            doneWith(lines.get(i));
+        }
         finished = true;
         onClose();
+    }
+
+    /** 이 줄이 서버가 번호를 붙인 묶음의 끝이면 다 읽었다고 알린다(미리보기는 번호 없음). */
+    private static void doneWith(Said said) {
+        if (said.token() != 0) {
+            send(new StoryDialog.Done(said.token()));
+        }
     }
 
     @Override

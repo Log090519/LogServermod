@@ -131,6 +131,12 @@ public final class StoryManager {
     }
 
     private final Map<UUID, Asking> asking = new HashMap<>();
+
+    /** 거절하고 기다리게 함(ask 의 wait) — 이 틱까지 그 단계에서 안 넘어가면 스토리 모드를 끝낸다. */
+    private record Waiting(int chapter, int step, int until) {
+    }
+
+    private final Map<UUID, Waiting> waiting = new HashMap<>();
     private final Set<UUID> unlockedForTest = new HashSet<>();
 
     public StoryManager(Database database, CoinManager coins, NameStyleManager styles) {
@@ -440,12 +446,43 @@ public final class StoryManager {
             return;
         }
         if (option == 0) {
+            waiting.remove(player.getUUID());
             complete(player, chapter, p);
             return;
         }
         StoryDialog.show(player, ask.refuse(), looks(ask.refuse()));
+        if (ask.waitSeconds() > 0) {
+            // 기다려 줌(썰매꾼 "3분 안에는 와야 해") — 그 안에 다시 말 걸어 수락하면 그대로, 아니면 끝(진행은 남음)
+            waiting.put(player.getUUID(), new Waiting(chapter.number(), p.step, ticks + ask.waitSeconds() * 20));
+            return;
+        }
         restart(player.getUUID(), chapter.number());
         mode.exit(player, StoryMode.Reason.DECLINED);
+    }
+
+    /** 기다리게 한 시간이 지남 — 아직 그 단계면 스토리 모드를 끝낸다. */
+    private void checkWaiting() {
+        for (Map.Entry<UUID, Waiting> entry : List.copyOf(waiting.entrySet())) {
+            Waiting wait = entry.getValue();
+            if (ticks < wait.until()) {
+                continue;
+            }
+            waiting.remove(entry.getKey());
+            ServerPlayer player = mode.find(entry.getKey());
+            if (player != null && StoryMode.active(player) && !done(entry.getKey(), wait.chapter())
+                    && progressOf(entry.getKey(), wait.chapter()).step == wait.step()) {
+                mode.exit(player, StoryMode.Reason.EXPIRED);
+            }
+        }
+    }
+
+    /** 시험용 — 기다리게 한 시간이 다 된 것으로. */
+    public void expireWaitForTest(UUID uuid) {
+        Waiting wait = waiting.get(uuid);
+        if (wait != null) {
+            waiting.put(uuid, new Waiting(wait.chapter(), wait.step(), ticks));
+            checkWaiting();
+        }
     }
 
     /** 본 월드(원정 기지)에서 하는 단계인지 — 시작 전이면 첫 단계로 본다. 스토리 모드가 판 밖이라고 끝내지 않는다. */
@@ -612,13 +649,22 @@ public final class StoryManager {
         if (p.step >= chapter.steps().size()) {
             p.done = true;
             save(player.getUUID(), chapter.number(), p);
-            StoryDialog.show(player, chapter.endDialog(), looks(chapter.endDialog()));
             give(player, chapter.endReward());
             items.ensure(player);
             player.sendSystemMessage(Component.literal("━━ " + chapter.label() + " 끝 ━━").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7f, 1.0f);
             if (StoryMode.active(player)) {
-                mode.finishLater(player);
+                // 끝 대사를 다 읽은 뒤에 본 월드로 — 읽는 중에 옮기면 불러오기 화면이 상자를 밀어내 돌아간 뒤에 대사가 다시 떴다(10-31 밤 사용자)
+                boolean later = StoryDialog.showThen(player, chapter.endDialog(), looks(chapter.endDialog()), () -> {
+                    if (StoryMode.active(player)) {
+                        mode.exit(player, StoryMode.Reason.DONE);
+                    }
+                });
+                if (!later) {
+                    mode.finishLater(player);
+                }
+            } else {
+                StoryDialog.show(player, chapter.endDialog(), looks(chapter.endDialog()));
             }
             return;
         }
@@ -630,13 +676,26 @@ public final class StoryManager {
 
     private void showStep(ServerPlayer player, StoryChapter chapter, Progress p) {
         StoryChapter.Step step = chapter.steps().get(p.step);
-        StoryDialog.show(player, step.dialog(), looks(step.dialog()));
+        StoryChapter.Warp to = step.warp();
+        if (to != null && to.first()) {
+            // 먼저 옮기고 그곳 대사(썰매꾼이 얼음 바다에 내려 줌) — 대사는 불러오기 화면이 끝나면 뜬다
+            warp(player, to);
+            StoryDialog.show(player, step.dialog(), looks(step.dialog()));
+        } else if (to != null) {
+            // 대사를 다 읽은 뒤에 옮긴다(10-31 밤 사용자 "지도를 펼치면 바로 순간이동 — 대화가 끝난 뒤에")
+            if (!StoryDialog.showThen(player, step.dialog(), looks(step.dialog()), () -> {
+                if (!player.hasDisconnected()) {
+                    warp(player, to);
+                }
+            })) {
+                warp(player, to);
+            }
+        } else {
+            StoryDialog.show(player, step.dialog(), looks(step.dialog()));
+        }
         if (step.clue() > 0) {
             // 지도에 단서가 풀림 — 글로 따로 알리지 않고(대사가 알린다) 종이 넘기는 소리만
             player.level().playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0f, 0.9f);
-        }
-        if (step.warp() != null) {
-            warp(player, step.warp());
         }
         objective(player, chapter, p);
     }
@@ -658,6 +717,7 @@ public final class StoryManager {
         }
         mode.tick();
         items.tick(server);
+        StoryDialog.tick();
         if (++ticks % 10 != 0) {
             return;
         }
@@ -665,6 +725,7 @@ public final class StoryManager {
             rooms.tick(server);
         }
         releaseLevers();
+        checkWaiting();
 
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             checkGo(player);
@@ -1187,6 +1248,8 @@ public final class StoryManager {
     public void leave(ServerPlayer player) {
         lastTalk.remove(player.getUUID());
         asking.remove(player.getUUID());
+        waiting.remove(player.getUUID());
+        StoryDialog.forget(player);
         rooms.leave(player.getUUID());
         StoryWindow.forget(player);
         forget(player.getUUID());

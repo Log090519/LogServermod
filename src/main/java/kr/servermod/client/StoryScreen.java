@@ -46,7 +46,8 @@ import static kr.servermod.client.LeafUi.*;
  */
 public final class StoryScreen extends Screen {
 
-    private static final int W_GATE = 372;
+    /** 10-31 밤 사용자 "가로로 조금만 넓히자" — 372 → 412. */
+    private static final int W_GATE = 412;
     private static final int H_GATE = 306;
     private static final int W_SMALL = 248;
     private static final int H_SMALL = 132;

@@ -86,11 +86,14 @@ final class PrologueTest {
                     && prologue.steps().get(1).objective().npc().equals("sled_base")
                     && prologue.steps().get(1).objective().text().equals("썰매꾼과 대화하기")
                     && prologue.steps().get(2).warp() != null && prologue.steps().get(2).dialog().getFirst().speaker().equals("썰매꾼"));
-            report.check("기지 썰매꾼 — 사용자가 준 자리 (-52.0, 71.0, 132.0) yaw -7.5", sled != null && sled.x() == -52.0 && sled.y() == 71.0
-                    && sled.z() == 132.0 && sled.yaw() == -7.5F);
+            StoryChapter.Ask go = prologue.steps().get(1).objective().ask();
+            report.check("기지 썰매꾼 — 사용자가 준 자리 (-52.5, 71.0, 132.5) yaw -7.5 · \"지금 바로 얼음바다로 이동할까?\" · 거절하면 3분 기다림",
+                    sled != null && sled.x() == -52.5 && sled.y() == 71.0 && sled.z() == 132.5 && sled.yaw() == -7.5F && go != null
+                    && go.waitSeconds() == 180 && go.refuse().getFirst().text().equals("알겠어, 기다릴게. 3분 안에는 와야 해.")
+                    && prologue.steps().get(2).warp().first() && !prologue.steps().get(8).warp().first());
             // 대사 상자 — 봇은 채팅으로 받아서 상자 쪽 보내기는 여기서 따로: 보낸 그대로 읽혀야 한다(어긋나면 접속이 끊긴다)
             kr.servermod.story.StoryDialog.Payload sent = new kr.servermod.story.StoryDialog.Payload(ask.dialog(),
-                    List.of("minecraft:fisherman", "", "minecraft:fisherman", "minecraft:fisherman"), List.of("수락", "거절"));
+                    List.of("minecraft:fisherman", "", "minecraft:fisherman", "minecraft:fisherman"), List.of("수락", "거절"), 7);
             io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.buffer();
             kr.servermod.story.StoryDialog.Payload.CODEC.encode(buf, sent);
             kr.servermod.story.StoryDialog.Payload back = kr.servermod.story.StoryDialog.Payload.CODEC.decode(buf);
@@ -144,9 +147,19 @@ final class PrologueTest {
             story.talk(outside, "rumor");
             story.answer(outside, 0);
             boolean accepted = story.step(id, 0) == 1 && StoryMode.active(outside);
+            // 썰매꾼 거절 → 3분 기다림(스토리 모드 그대로) → 지나면 끝(진행은 남음) → 다시 시작하면 썰매꾼부터
+            int beforeSled = outside.teleports.size();
             story.talk(outside, "sled_base");
+            story.answer(outside, 1);
+            boolean waits = StoryMode.active(outside) && story.step(id, 0) == 1 && outside.teleports.size() == beforeSled;
+            story.expireWaitForTest(id);
+            report.check("썰매꾼 거절 → 기다림(그대로) → 3분 지나면 스토리 모드 끝 · 진행 남음", waits && !StoryMode.active(outside)
+                    && story.step(id, 0) == 1 && outside.gameMode() == GameType.SURVIVAL);
+            run = mode.enter(List.of(outside), 0, Difficulty.NORMAL, false);
+            story.talk(outside, "sled_base");
+            story.answer(outside, 0);
             Vec3 camp = outside.teleports.isEmpty() ? Vec3.ZERO : outside.teleports.getLast().position();
-            report.check("수락 → 「썰매꾼과 대화하기」 → 썰매꾼에게 말 걸면 얼음 바다 캠프로", accepted && story.step(id, 0) == 2
+            report.check("수락 → 「썰매꾼과 대화하기」 → 썰매꾼 수락하면 얼음 바다 캠프로", accepted && run != null && story.step(id, 0) == 2
                     && camp.distanceToSqr(-61.5, 63, -85.5) < 0.01 && outside.teleports.getLast().newLevel() == run.level());
             ServerLevel land = run.level();
             Bot bot = new Bot(land, id, "WreckBot");
@@ -314,6 +327,7 @@ final class PrologueTest {
         story.answer(outA, 0);
         boolean both = story.step(a, 0) == 1 && story.step(b, 0) == 1;
         story.talk(outB, "sled_base");
+        story.answer(outB, 0);
         report.check("멀티: 한 사람이 어부 수락 · 다른 사람이 썰매꾼 → 둘 다 얼음 바다 단계", both && story.step(a, 0) == 2 && story.step(b, 0) == 2);
         ServerLevel land = run.level();
         Bot pa = new Bot(land, a, "WreckPal");

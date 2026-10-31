@@ -17,13 +17,78 @@ import java.util.List;
 
 /**
  * 이야기 대사 상자(10-31 사용자 "DDLC 대화창처럼") — 서버 쪽. 모양은 클라이언트 {@code StoryDialogScreen}.
- * 장 파일의 대사 묶음(단계 · 끝 · 창 여는 주민의 첫 말)을 한 번에 보낸다. 클라이언트는 받자마자 채팅 기록에도 넣는다(순서 그대로).
+ * 장 파일의 대사 묶음(단계 · 끝 · 창 여는 주민의 첫 말)을 한 번에 보낸다. 채팅 기록에는 안 넣는다(10-31 밤 사용자 "이거 이제 없애고").
+ * 대사를 다 읽은 뒤에 할 일(다음 자리로 데려가기 · 장 끝나고 본 월드로)은 {@link #showThen} — 클라이언트가 그 묶음을 다 넘기면(또는 Esc ·
+ * 안전 닫기) {@link Done} 을 보내고, 안 오면 {@link #AFTER_MS} 뒤에 한다.
  * 우리 모드가 없는 클라이언트(시험 봇 포함)는 예전처럼 채팅 줄로.
  * 짧은 대답(say — "아직 모자라네" 등)은 상자로 띄우지 않고 채팅에 남긴다.
  */
 public final class StoryDialog {
 
     private StoryDialog() {
+    }
+
+    /** 다 읽었다는 신호가 안 와도 이만큼(ms) 뒤엔 한다 — 상자를 띄워 둔 채 자리를 비워도 갇히지 않게. */
+    static final long AFTER_MS = 90_000L;
+
+    private record After(int token, Runnable action, long deadline) {
+    }
+
+    private static final java.util.Map<java.util.UUID, List<After>> AFTER = new java.util.HashMap<>();
+    private static int nextToken = 1;
+
+    /**
+     * 대사를 띄우고 다 읽은 뒤에 action. 상자로 못 띄우면(대사 없음 · 모드 없는 클라이언트 · 시험 봇) 아무것도 안 하고 false —
+     * 그때 action 은 부른 쪽이 알아서(바로 하거나 예전처럼 잠시 뒤).
+     */
+    public static boolean showThen(ServerPlayer player, List<StoryChapter.Line> lines, List<String> looks, Runnable action) {
+        if (lines.isEmpty() || !ServerPlayNetworking.canSend(player, Payload.TYPE)) {
+            show(player, lines, looks);
+            return false;
+        }
+        int token = nextToken++;
+        AFTER.computeIfAbsent(player.getUUID(), id -> new ArrayList<>()).add(new After(token, action, System.currentTimeMillis() + AFTER_MS));
+        ServerPlayNetworking.send(player, new Payload(lines, looks, List.of(), token));
+        return true;
+    }
+
+    /** 다 읽은 뒤 할 일이 남았나 — 그동안은 판 밖이라고 스토리 모드를 끝내지 않는다. */
+    public static boolean waiting(ServerPlayer player) {
+        List<After> list = AFTER.get(player.getUUID());
+        return list != null && !list.isEmpty();
+    }
+
+    /** 클라이언트: 그 묶음을 다 읽음. 서버 스레드. */
+    public static void done(ServerPlayer player, int token) {
+        List<After> list = AFTER.get(player.getUUID());
+        if (list == null) {
+            return;
+        }
+        for (After each : List.copyOf(list)) {
+            if (each.token() == token) {
+                list.remove(each);
+                each.action().run();
+            }
+        }
+    }
+
+    /** 신호가 너무 늦은 것은 그냥 한다. */
+    public static void tick() {
+        long now = System.currentTimeMillis();
+        for (List<After> list : List.copyOf(AFTER.values())) {
+            for (After each : List.copyOf(list)) {
+                if (now > each.deadline()) {
+                    list.remove(each);
+                    each.action().run();
+                }
+            }
+        }
+        AFTER.values().removeIf(List::isEmpty);
+    }
+
+    /** 나감 — 할 일은 버린다(다시 들어오면 지금 단계 자리로 보내 준다). */
+    public static void forget(ServerPlayer player) {
+        AFTER.remove(player.getUUID());
     }
 
     /** looks = 줄마다 말하는 주민의 직업 id(상자 위 얼굴 — 10-31 사용자 "옆통수 살짝 보이게"), 해설 · 모르는 사람은 "". */
@@ -37,7 +102,7 @@ public final class StoryDialog {
             return;
         }
         if (ServerPlayNetworking.canSend(player, Payload.TYPE)) {
-            ServerPlayNetworking.send(player, new Payload(lines, looks, options));
+            ServerPlayNetworking.send(player, new Payload(lines, looks, options, 0));
             return;
         }
         for (StoryChapter.Line line : lines) {
@@ -54,11 +119,14 @@ public final class StoryDialog {
                 .append(Component.literal(line.text()).withStyle(ChatFormatting.WHITE));
     }
 
-    /** 서버 → 클라이언트: 이 대사들을 상자로. options = 마지막 줄 뒤 고르는 단추(없으면 빈 목록). */
-    public record Payload(List<StoryChapter.Line> lines, List<String> looks, List<String> options) implements CustomPacketPayload {
+    /**
+     * 서버 → 클라이언트: 이 대사들을 상자로. options = 마지막 줄 뒤 고르는 단추(없으면 빈 목록), token = 다 읽으면 {@link Done} 으로 돌려줄
+     * 번호(0 = 없음).
+     */
+    public record Payload(List<StoryChapter.Line> lines, List<String> looks, List<String> options, int token) implements CustomPacketPayload {
 
         public Payload(List<StoryChapter.Line> lines, List<String> looks) {
-            this(lines, looks, List.of());
+            this(lines, looks, List.of(), 0);
         }
 
         public static final Type<Payload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "story_dialog"));
@@ -78,6 +146,7 @@ public final class StoryDialog {
             for (String option : options) {
                 ByteBufCodecs.STRING_UTF8.encode(buf, option);
             }
+            ByteBufCodecs.VAR_INT.encode(buf, token);
         }
 
         private static Payload read(ByteBuf buf) {
@@ -95,8 +164,21 @@ public final class StoryDialog {
             for (int i = 0; i < choices; i++) {
                 options.add(ByteBufCodecs.STRING_UTF8.decode(buf));
             }
-            return new Payload(lines, looks, options);
+            return new Payload(lines, looks, options, ByteBufCodecs.VAR_INT.decode(buf));
         }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** 클라이언트 → 서버: 그 묶음(token)을 다 읽음 — 넘겼거나 Esc · 안전 닫기. */
+    public record Done(int token) implements CustomPacketPayload {
+
+        public static final Type<Done> TYPE = new Type<>(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "story_done"));
+
+        public static final StreamCodec<ByteBuf, Done> CODEC = ByteBufCodecs.VAR_INT.map(Done::new, Done::token);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
