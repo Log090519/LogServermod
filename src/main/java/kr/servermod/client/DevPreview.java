@@ -954,7 +954,7 @@ final class DevPreview {
             minecraft.gui.setScreen(new StoryBookScreen(new kr.servermod.story.StoryBook.Payload(kr.servermod.story.StoryBook.DIARY, List.of())));
         }));
         kr.servermod.story.StoryWindow.Payload gate = new kr.servermod.story.StoryWindow.Payload(1, kr.servermod.story.StoryWindow.GATE, true,
-                "프롤로그 · 미상의 지도, 새로운 모험", true, -1, List.of(), -1, false, 0, "", false);
+                "프롤로그 · 미상의 지도, 새로운 모험", true, -1, List.of(), -1, false, 0, "", false, List.of());
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storybook_5_gate.png", minecraft -> minecraft.gui.setScreen(new StoryScreen(gate))));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storybook_6_gate_multi.png", minecraft -> {
             StoryScreen screen = new StoryScreen(gate);

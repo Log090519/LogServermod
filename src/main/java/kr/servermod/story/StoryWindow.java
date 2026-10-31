@@ -120,8 +120,18 @@ public final class StoryWindow {
         int difficulty = chapter != null && !chapter.difficulty() ? -1
                 : mine != null ? mine.difficulty.ordinal() : Difficulty.NORMAL.ordinal();
         boolean canGo = chapter != null && !StoryMode.active(player);
+
+        // 장 선택 목록(10-31 사용자 그림) — 고르는 건 창에서만, 시작은 늘 지금 장(chapter)
+        List<ChapterEntry> chapters = new ArrayList<>();
+        for (StoryChapter each : story.chapters()) {
+            int state = story.done(player.getUUID(), each.number()) ? ChapterEntry.DONE
+                    : chapter != null && each.number() == chapter.number() ? ChapterEntry.NOW
+                    : !story.isOpen(each) ? ChapterEntry.LOCKED : ChapterEntry.LATER;
+            chapters.add(new ChapterEntry(each.number(), each.label(), each.title(), state, each.opens().getMonthValue(),
+                    each.opens().getDayOfMonth()));
+        }
         return new Payload(session, mode, open, line, canGo, difficulty, rooms, mine == null ? -1 : mine.id,
-                mine != null && mine.owner.equals(player.getUUID()), msLeft, note, good);
+                mine != null && mine.owner.equals(player.getUUID()), msLeft, note, good, chapters);
     }
 
     /** 클라이언트가 누른 것. 서버 스레드에서 돈다. */
@@ -224,12 +234,22 @@ public final class StoryWindow {
     public record RoomEntry(int id, String name, int size, int capacity, boolean joinable, boolean mine, boolean starting) {
     }
 
+    /** 장 선택 목록 한 줄 — state: 끝냄 · 지금(시작할 수 있는 장) · 앞 장을 먼저 · 아직 안 열림(month/day 에 열림). */
+    public record ChapterEntry(int number, String label, String title, int state, int month, int day) {
+
+        public static final int DONE = 0;
+        public static final int NOW = 1;
+        public static final int LATER = 2;
+        public static final int LOCKED = 3;
+    }
+
     /**
      * 서버 → 클라이언트: 원정대장 창. {@code open} 이면 새로 열고 아니면 열린 창의 값만 바꾼다. {@code line} = 지금 장(없으면 다음 장 날),
      * {@code canGo} = 시작 · 방 만들기가 되는지, {@code difficulty} = 내 방의 난이도(없으면 보통), {@code msLeft} = 내 방 확인 남은 시간.
      */
     public record Payload(int session, int mode, boolean open, String line, boolean canGo, int difficulty, List<RoomEntry> rooms,
-                          int myRoom, boolean owner, long msLeft, String note, boolean good) implements CustomPacketPayload {
+                          int myRoom, boolean owner, long msLeft, String note, boolean good, List<ChapterEntry> chapters)
+            implements CustomPacketPayload {
 
         public static final Type<Payload> TYPE =
                 new Type<>(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "story_window"));
@@ -258,6 +278,15 @@ public final class StoryWindow {
             ByteBufCodecs.VAR_LONG.encode(buf, msLeft);
             ByteBufCodecs.STRING_UTF8.encode(buf, note);
             ByteBufCodecs.BOOL.encode(buf, good);
+            ByteBufCodecs.VAR_INT.encode(buf, chapters.size());
+            for (ChapterEntry chapter : chapters) {
+                ByteBufCodecs.VAR_INT.encode(buf, chapter.number());
+                ByteBufCodecs.STRING_UTF8.encode(buf, chapter.label());
+                ByteBufCodecs.STRING_UTF8.encode(buf, chapter.title());
+                ByteBufCodecs.VAR_INT.encode(buf, chapter.state());
+                ByteBufCodecs.VAR_INT.encode(buf, chapter.month());
+                ByteBufCodecs.VAR_INT.encode(buf, chapter.day());
+            }
         }
 
         private static Payload read(ByteBuf buf) {
@@ -279,7 +308,14 @@ public final class StoryWindow {
             long msLeft = ByteBufCodecs.VAR_LONG.decode(buf);
             String note = ByteBufCodecs.STRING_UTF8.decode(buf);
             boolean good = ByteBufCodecs.BOOL.decode(buf);
-            return new Payload(session, mode, open, line, canGo, difficulty, rooms, myRoom, owner, msLeft, note, good);
+            int chapterCount = ByteBufCodecs.VAR_INT.decode(buf);
+            List<ChapterEntry> chapters = new ArrayList<>(Math.min(chapterCount, 32));
+            for (int i = 0; i < chapterCount; i++) {
+                chapters.add(new ChapterEntry(ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
+                        ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
+                        ByteBufCodecs.VAR_INT.decode(buf)));
+            }
+            return new Payload(session, mode, open, line, canGo, difficulty, rooms, myRoom, owner, msLeft, note, good, chapters);
         }
 
         @Override

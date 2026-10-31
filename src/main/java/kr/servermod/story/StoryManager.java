@@ -1300,7 +1300,8 @@ public final class StoryManager {
         return BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(full(id)));
     }
 
-    List<StoryChapter> chapters() {
+    /** 읽은 장 전부 — 번호 순(창의 장 선택 목록도 쓴다). */
+    public List<StoryChapter> chapters() {
         return new ArrayList<>(chapters.values());
     }
 }
