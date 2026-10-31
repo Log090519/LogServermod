@@ -1,7 +1,7 @@
 <!doctype html>
 <html
   lang="ko"
-  data-composition-variables='[{"id":"endText","type":"string","label":"끝 화면 글자","default":"Minecraft 서버","maxLength":40},{"id":"endHand","type":"string","label":"끝 화면 손글씨","default":"록으의","maxLength":20},{"id":"endNote","type":"string","label":"비공식 서버 문구","default":"Minecraft 공식 서버가 아니며, Mojang · Microsoft와 관계없습니다.","maxLength":80}]'
+  data-composition-variables='[{"id":"endText","type":"string","label":"끝 화면 글자","default":"Minecraft 서버","maxLength":40},{"id":"endHand","type":"string","label":"끝 화면 손글씨","default":"록으의","maxLength":20},{"id":"endNote","type":"string","label":"비공식 서버 문구","default":"해당 서버는 Minecraft 공식 서버가 아니며, Mojang · Microsoft와는 일절 관계가 없음을 알립니다.","maxLength":80}]'
 >
   <head>
     <meta charset="UTF-8" />
@@ -206,6 +206,7 @@
         font-size: 124px;
         line-height: 1;
         color: var(--pen);
+        translate: 74.134px 73.039px; /* 사용자가 미리보기에서 옮긴 만큼 */
       }
       #end-note {
         position: absolute;
@@ -215,6 +216,7 @@
         font-weight: 500;
         letter-spacing: -0.01em;
         color: #8c8c8c;
+        translate: 72px 46.452px; /* 사용자가 미리보기에서 옮긴 만큼 */
       }
       #end-text {
         font-size: 156px; /* 사용자가 미리보기에서 키운 크기 */
@@ -226,7 +228,7 @@
     </style>
   </head>
   <body>
-    <div id="root" data-composition-id="main" data-start="0" data-duration="%%TOTAL%%" data-width="1920" data-height="1080">
+    <div id="root" data-composition-id="main" data-start="0" data-duration="%%TOTAL%%" data-fps="60" data-width="1920" data-height="1080">
 %%CUTS%%
     </div>
     <script>

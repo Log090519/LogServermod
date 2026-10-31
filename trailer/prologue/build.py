@@ -137,7 +137,7 @@ def main():
         f'            <p id="end-text" data-var-text="endText">Minecraft 서버</p>\n'
         f'          </div>\n'
         f'        </div>\n'
-        f'        <p id="end-note" data-var-text="endNote">Minecraft 공식 서버가 아니며, Mojang · Microsoft와 관계없습니다.</p>\n'
+        f'        <p id="end-note" data-var-text="endNote">해당 서버는 Minecraft 공식 서버가 아니며, Mojang · Microsoft와는 일절 관계가 없음을 알립니다.</p>\n'
         f'      </div>')
     e = end_start
     tweens.append(f'      tl.fromTo("#end-block", {{ scale: 0.6, opacity: 0 }}, {{ scale: 1, opacity: 1, duration: 0.42, ease: "back.out(1.8)" }}, {e:.2f});')
