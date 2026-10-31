@@ -974,11 +974,21 @@ final class DevPreview {
      * JAVA_TOOL_OPTIONS=-Dservermod.preview=storywindow ./gradlew runClient --args="--quickPlaySingleplayer storytest"
      * </pre>
      */
+    /** 미리보기용 프롤로그 줄거리 — 진짜는 장 파일 summary(시험 서버가 아니라 혼자 하는 월드라 장 파일을 못 읽는다). */
+    private static final String PROLOGUE_SUMMARY = "마을에 이상한 소문이 돈다. 북쪽 얼음 바다 밑에 커다란 배 그림자가 보인다는 것이다.\n\n"
+            + "소문을 따라 언 바다로 간 [닉네임]은 얼음 밑에 가라앉은 낡은 배를 찾아낸다. 뱃머리 이름판은 반쯤 깎여 있었지만, "
+            + "그 배는 십 년 전 원정을 떠났다가 돌아오지 않은 북극성호였다.\n\n"
+            + "얼어붙은 선장실 상자 안에는 병에 담긴 지도 한 장과 젖은 일기장이 남아 있었다. 그런데 이 지도에는 해안선도, 마을도 없다. "
+            + "처음 보는 산줄기와 풀리지 않은 기호 수십 개, 그리고 어딘가로 이어지는 길만 그려져 있을 뿐이다.\n\n"
+            + "보물 지도가 아니다. 북극성호가 끝내 닿지 못한 원정의 길이다. 지도를 본 마을의 별지기 박사는 기호를 하나씩 풀어 가며 "
+            + "그 길의 끝, 지도의 종점까지 가 보자고 한다.";
+
     private static void storyWindowSteps() {
 
         java.util.function.BiFunction<Integer, Integer, kr.servermod.story.StoryWindow.ChapterEntry> chapter = (n, state) ->
                 new kr.servermod.story.StoryWindow.ChapterEntry(n, n == 0 ? "프롤로그" : n + "장",
-                        n == 0 ? "미상의 지도, 새로운 모험" : n == 1 ? "베이스캠프" : "얼음 동굴", state, 11, 1 + 7 * n);
+                        n == 0 ? "미상의 지도, 새로운 모험" : n == 1 ? "베이스캠프" : "얼음 동굴", state, 11, 1 + 7 * n,
+                        n == 0 ? PROLOGUE_SUMMARY : "");
         int done = kr.servermod.story.StoryWindow.ChapterEntry.DONE;
         int now = kr.servermod.story.StoryWindow.ChapterEntry.NOW;
         int locked = kr.servermod.story.StoryWindow.ChapterEntry.LOCKED;
@@ -1026,6 +1036,16 @@ final class DevPreview {
                             3, true, 0, "", false, prologueNow)))));
             STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "3_chapter1.png",
                     minecraft -> minecraft.gui.setScreen(new StoryScreen(gate.apply(chapterOneNow, 3)))));
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "3b_hardcore.png", minecraft -> {
+                StoryScreen screen = new StoryScreen(gate.apply(chapterOneNow, 1));
+                minecraft.gui.setScreen(screen);
+                screen.previewHardcore();
+            }));
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "1b_summary.png", minecraft -> {
+                StoryScreen screen = new StoryScreen(gate.apply(prologueNow, -1));
+                minecraft.gui.setScreen(screen);
+                screen.previewSummary();
+            }));
             STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "4_locked.png", minecraft -> {
                 StoryScreen screen = new StoryScreen(gate.apply(prologueNow, -1));
                 minecraft.gui.setScreen(screen);

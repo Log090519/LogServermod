@@ -10,7 +10,8 @@ public enum Difficulty {
     EASY("쉬움", 0.5f, 1f, "몹이 약해요"),
     NORMAL("보통", 1f, 1f, "기본 세기예요"),
     HARD("어려움", 1.5f, 1.5f, "몹이 세고 단단해요"),
-    HARDCORE("하드코어", 3f, 4f, "최대 인챈트로도 힘들어요 · 죽으면 그 장 처음부터");
+    // 보통(= 본 월드 세기)보다 받는 피해 3배 · 쓰러뜨리는 데 4배 — "최소 3배"(10-31 사용자 문장, N 은 작은 쪽)
+    HARDCORE("하드코어", 3f, 4f, "이 난이도는 전투에 관한 난이도가 일반 월드에 비해 최소 3배 이상 강해집니다.");
 
     public final String label;
     public final float taken;

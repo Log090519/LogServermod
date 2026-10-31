@@ -21,11 +21,12 @@ import java.util.Map;
  * 이야기를 이 모양으로 옮긴다. 장 = 주민 · 장소 · 소품(놓아 둘 블록) · 단계(대사 → 목표 → 보상) · 끝 대사 · 끝 보상.
  * {@code "difficulty": false} 면 난이도가 없는 장(프롤로그, 10-29 사용자) — 창에 난이도 칸이 없고 늘 보통 세기.
  * {@code "land"} = 판 땅(없으면 설산 — {@link Expedition.Land}). 장 파일의 월드 "expedition" 은 어느 땅이든 "그 사람의 판 월드".
+ * {@code "summary"} = 원정 창의 접고 펴는 줄거리(10-31 사용자 "나무위키처럼") — 문단은 빈 줄, {@code [닉네임]} 은 보는 사람 이름으로.
  */
 public record StoryChapter(int number, String title, LocalDate opens, String startNpc, Map<String, Npc> npcs,
                            Map<String, Place> places, List<Prop> props, List<Step> steps, List<Line> endDialog,
                            Reward endReward, Warp camp, boolean difficulty, List<BreakRule> breaks, Expedition.Land land,
-                           List<LeverPair> leverPairs, List<Bonus> bonuses) {
+                           List<LeverPair> leverPairs, List<Bonus> bonuses, String summary) {
 
     /** 보이는 이름 — 0장은 프롤로그(10-29 사용자: 오픈 뒤 첫 주 11-08 까지는 프롤로그만). */
     public static String label(int number) {
@@ -194,7 +195,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                 lines(json, "end_dialog"), reward(json.getAsJsonObject("end_reward")),
                 json.has("camp") ? warp(json.getAsJsonObject("camp")) : DEFAULT_CAMP,
                 !json.has("difficulty") || json.get("difficulty").getAsBoolean(), breaks, land(json.getAsJsonObject("land")),
-                leverPairs, bonuses);
+                leverPairs, bonuses, str(json, "summary", ""));
     }
 
     /** {@code "land": {"template": "prologue", "border": [x, z, 크기], "biome": "plains", "monsters": false}} — 없으면 설산. monsters 기본 true. */

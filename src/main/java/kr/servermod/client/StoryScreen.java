@@ -11,6 +11,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -29,9 +30,11 @@ import static kr.servermod.client.LeafUi.*;
  *   [ │프롤로그 ✓│   │      장 미리보기(사진)      │           ]
  *   [ │1장   ▶  │   └──────────────────────────┘           ]
  *   [ │2장 11/15│   프롤로그 · 미상의 지도, 새로운 모험         ]
- *   [ │         │   몹이 약해요 (멀티 · 방 안: 내 방 한 줄)      ]
+ *   [ │         │   몹이 약해요 · ▶ 줄거리 펼치기(멀티 · 방 안: 내 방 한 줄)]
  *   [ └─────────┘   [ 시작 ] / 멀티 [ 방 생성 ][ 방 참여 ]       ]
  * </pre>
+ * 줄거리(10-31 사용자 "나무위키처럼 접고 펴는"): 장 파일 summary — 펼치면 그림 자리가 줄거리 글(길면 휠로 내림), [닉네임] 은 내 이름.
+ * 하드코어를 고르면 창이 3초에 걸쳐 옅게 붉어지고 천천히 숨 쉬듯 — 설명 글씨도 조금 크게(사용자 문장 그대로, N = 3).
  * 멀티(10-31 사용자 "멀티 누르면 방 생성 / 방 참여로 나뉘어서"): 「방 생성」= 고른 난이도로 바로 방, 「방 참여」= 오른쪽 칸이 열린 방
  * 목록으로 바뀌고 줄마다 「참가」 · 아래 「뒤로」. 방에 들어가면 미리보기 아래에 내 방 한 줄 + 「나가기」(방장은 「시작」도).
  * 장은 골라서 미리보기만 볼 수 있고, 시작 · 방 만들기는 지금 할 장(서버가 NOW 로 보낸 것)을 골랐을 때만 — 시작하는 장은 서버가 정한다.
@@ -56,7 +59,12 @@ public final class StoryScreen extends Screen {
 
     private static final String[] DIFFICULTY = {"쉬움", "보통", "어려움", "하드코어"};
     private static final String[] DESCRIPTION = {"몹이 약해요", "기본 세기예요", "몹이 세고 단단해요",
-            "최대 인챈트로도 힘들어요 · 죽으면 그 장 처음부터"};
+            "이 난이도는 전투에 관한 난이도가 일반 월드에 비해 최소 3배 이상 강해집니다."};
+    /** 하드코어 설명 글씨 크기(사용자 "아주 살짝 키워서"). */
+    private static final float HARD_SCALE = 1.12F;
+    /** 하드코어 붉은 기 — 다 붉어지는 데 걸리는 시간(ms) · 가장 짙을 때 투명도. */
+    private static final long RED_MS = 3000;
+    private static final int RED_ALPHA = 0x40;
 
     private int session;
     private int mode;
@@ -79,6 +87,11 @@ public final class StoryScreen extends Screen {
     private boolean confirming;
     /** 멀티 「방 참여」를 눌러 열린 방 목록을 보는 중. */
     private boolean joining;
+    /** 줄거리를 펼쳤나 · 얼마나 내렸나(픽셀). */
+    private boolean summaryOpen;
+    private int summaryScroll;
+    /** 하드코어를 고른 때(붉어지기 시작) — 아니면 0. */
+    private long hardcoreSince;
     private boolean sent;
     /** 장 선택 목록에서 고른 줄(chapters 의 순번, 없으면 -1). */
     private int selected = -1;
@@ -227,9 +240,82 @@ public final class StoryScreen extends Screen {
         return multi && myRoom >= 0;
     }
 
-    /** 미리보기 그림 — 16:9, 오른쪽 칸 폭에 맞추되 아래 글 두 줄(방 안이면 내 방 한 줄까지)이 들어갈 만큼만. */
+    /** 고른 장 아래 줄 — 난이도 설명은 지금 할 장이고 난이도가 있을 때만(하드코어는 조금 큰 글씨로 한두 줄). */
+    private boolean showsDifficultyText() {
+        StoryWindow.ChapterEntry entry = picked();
+        return !noDifficulty && (entry == null || entry.state() == StoryWindow.ChapterEntry.NOW);
+    }
+
+    private List<FormattedCharSequence> hardLines() {
+        return font.split(Component.literal(DESCRIPTION[3]), Math.round(rightW() / HARD_SCALE));
+    }
+
+    private int difficultyTextH() {
+        if (!showsDifficultyText()) {
+            return 0;
+        }
+        return difficulty == 3 ? Math.round(hardLines().size() * LINE * HARD_SCALE) : LINE;
+    }
+
+    private boolean showsStatus() {
+        StoryWindow.ChapterEntry entry = picked();
+        return entry != null && entry.state() != StoryWindow.ChapterEntry.NOW;
+    }
+
+    private boolean hasSummary() {
+        StoryWindow.ChapterEntry entry = picked();
+        return entry != null && !entry.summary().isEmpty();
+    }
+
+    /** 그림 아래: 제목 · 난이도 설명 · 상태 · 줄거리 접기/펴기 · (방 안) 내 방. */
+    private int belowPicture() {
+        return 5 + LINE + difficultyTextH() + (showsStatus() ? LINE : 0) + (hasSummary() ? LINE : 0) + (inRoom() ? ROOM_ROW + 2 : 0) + 2;
+    }
+
+    /** 「▶ 줄거리 펼치기」 줄 — 누르는 자리. */
+    private int[] toggleRect() {
+        int[] p = picture();
+        int y = p[1] + p[3] + 5 + LINE + difficultyTextH() + (showsStatus() ? LINE : 0);
+        return new int[]{rightX(), y - 2, font.width(toggleLabel()) + 4, LINE};
+    }
+
+    private String toggleLabel() {
+        return summaryOpen ? "▼ 줄거리 접기" : "▶ 줄거리 펼치기";
+    }
+
+    /** 펼친 줄거리 — 그림 자리를 오른쪽 칸 폭 그대로. */
+    private int[] summaryBox() {
+        int[] p = picture();
+        return new int[]{rightX(), p[1], rightW(), p[3]};
+    }
+
+    /** 줄거리 글 줄들 — 문단 사이는 빈 줄, [닉네임] 은 내 이름. */
+    private List<FormattedCharSequence> summaryLines(int width) {
+        StoryWindow.ChapterEntry entry = picked();
+        List<FormattedCharSequence> out = new ArrayList<>();
+        if (entry == null) {
+            return out;
+        }
+        String name = minecraft.player == null ? "나" : minecraft.player.getName().getString();
+        String[] paragraphs = entry.summary().replace("[닉네임]", name).split("\n");
+        for (String paragraph : paragraphs) {
+            if (paragraph.isBlank()) {
+                out.add(FormattedCharSequence.EMPTY);
+            } else {
+                out.addAll(font.split(Component.literal(paragraph), width));
+            }
+        }
+        return out;
+    }
+
+    private int summaryMaxScroll() {
+        int[] b = summaryBox();
+        return Math.max(0, summaryLines(b[2] - 14).size() * (font.lineHeight + 2) - (b[3] - 10));
+    }
+
+    /** 미리보기 그림 — 16:9, 오른쪽 칸 폭에 맞추되 아래 줄들(제목 · 설명 · 줄거리 · 방 안이면 내 방)이 들어갈 만큼만. */
     private int[] picture() {
-        int below = LINE * 2 + 6 + (inRoom() ? ROOM_ROW + 2 : 0);
+        int below = belowPicture();
         int bottomLimit = noteY() - 4;
         int ph = Math.min(Math.round(rightW() * 9F / 16F), bottomLimit - below - bodyY());
         ph = Math.max(ph, 20);
@@ -246,10 +332,11 @@ public final class StoryScreen extends Screen {
         return Math.max(0, (noteY() - 4 - bodyY() - 14) / ROOM_ROW);
     }
 
-    /** 방 안 — 미리보기 아래 글 두 줄 밑의 내 방 한 줄. */
+    /** 방 안 — 그림 아래 줄들 밑의 내 방 한 줄. */
     private int[] myRoomRow() {
         int[] p = picture();
-        return new int[]{rightX(), p[1] + p[3] + 5 + LINE * 2 + 2, rightW(), ROOM_ROW - 2};
+        int y = p[1] + p[3] + 5 + LINE + difficultyTextH() + (showsStatus() ? LINE : 0) + (hasSummary() ? LINE : 0) + 2;
+        return new int[]{rightX(), y, rightW(), ROOM_ROW - 2};
     }
 
     private int[] roomButton(int i) {
@@ -368,6 +455,7 @@ public final class StoryScreen extends Screen {
         }
 
         panel(g, left, top, w, h, HEADER, PAD);
+        drawHardcoreRed(g);
         String title = mode == StoryWindow.EXIT ? "원정대장" : "설산 원정";
         g.text(font, title, left + PAD + 2, top + 8, C_TEXT, false);
         String right = fit(font, line, w - PAD * 2 - font.width(title) - 16);
@@ -393,6 +481,25 @@ public final class StoryScreen extends Screen {
         }
     }
 
+    /** 하드코어를 고르면 창 바탕이 3초에 걸쳐 옅게 붉어지고, 그 뒤엔 천천히 숨 쉬듯 조금 짙어졌다 옅어졌다. */
+    private void drawHardcoreRed(GuiGraphicsExtractor g) {
+        if (mode != StoryWindow.GATE || noDifficulty || difficulty != 3) {
+            hardcoreSince = 0;
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (hardcoreSince == 0) {
+            hardcoreSince = now;
+        }
+        long since = now - hardcoreSince;
+        float strength = Math.min(1F, since / (float) RED_MS);
+        if (since > RED_MS) {
+            strength = 0.85F + 0.15F * (float) Math.cos((since - RED_MS) / 1400.0);
+        }
+        int alpha = Math.round(RED_ALPHA * strength);
+        round(g, left + 1, top + 1, w - 2, h - 2, 3, (alpha << 24) | 0xC23A2E);
+    }
+
     private void drawGate(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 
         // ---- 싱글 · 멀티
@@ -408,7 +515,7 @@ public final class StoryScreen extends Screen {
         if (noDifficulty) {
             int[] c = difficultyCell(0);
             box(g, c[0], c[1], rightW(), c[3], 2, C_CARD, C_CARD_EDGE);
-            centered(g, font, "난이도 없음 — 이야기만 즐겨요", rightX() + rightW() / 2, c[1] + 6, C_SUB);
+            centered(g, font, "난이도 없음", rightX() + rightW() / 2, c[1] + 6, C_SUB);
         } else {
             for (int i = 0; i < 4; i++) {
                 int[] c = difficultyCell(i);
@@ -458,32 +565,53 @@ public final class StoryScreen extends Screen {
             return;
         }
 
-        // ---- 장 미리보기
+        // ---- 장 미리보기(펼치면 그 자리가 줄거리)
         StoryWindow.ChapterEntry entry = picked();
         int[] p = picture();
-        box(g, p[0] - 1, p[1] - 1, p[2] + 2, p[3] + 2, 2, C_PANEL_SHADE, C_CARD_EDGE);
-        if (entry != null && entry.state() != StoryWindow.ChapterEntry.LOCKED && hasPicture(entry)) {
-            g.blit(RenderPipelines.GUI_TEXTURED, pictureOf(entry), p[0], p[1], 0, 0, p[2], p[3], 512, 288, 512, 288);
+        if (summaryOpen && hasSummary()) {
+            drawSummary(g);
         } else {
-            String empty = entry == null ? "" : entry.state() == StoryWindow.ChapterEntry.LOCKED ? "🔒 " + status(entry) : "미리보기 준비 중";
-            centered(g, font, empty, p[0] + p[2] / 2, p[1] + p[3] / 2 - 4, C_SUB);
+            box(g, p[0] - 1, p[1] - 1, p[2] + 2, p[3] + 2, 2, C_PANEL_SHADE, C_CARD_EDGE);
+            if (entry != null && entry.state() != StoryWindow.ChapterEntry.LOCKED && hasPicture(entry)) {
+                g.blit(RenderPipelines.GUI_TEXTURED, pictureOf(entry), p[0], p[1], 0, 0, p[2], p[3], 512, 288, 512, 288);
+            } else {
+                String empty = entry == null ? "" : entry.state() == StoryWindow.ChapterEntry.LOCKED ? "🔒 " + status(entry) : "미리보기 준비 중";
+                centered(g, font, empty, p[0] + p[2] / 2, p[1] + p[3] / 2 - 4, C_SUB);
+            }
         }
 
-        int ty = p[1] + p[3] + 5;
+        int y = p[1] + p[3] + 5;
         if (entry != null) {
-            g.text(font, fit(font, entry.label() + " · " + entry.title(), rightW()), rightX(), ty, C_TEXT, false);
+            g.text(font, fit(font, entry.label() + " · " + entry.title(), rightW()), rightX(), y, C_TEXT, false);
         }
-        String description;
-        int color = C_SUB;
-        if (entry != null && entry.state() != StoryWindow.ChapterEntry.NOW) {
-            description = status(entry);
-        } else if (noDifficulty) {
-            description = multi ? "2~4명이 같이 가요" : "혼자 나만의 원정 판으로 가요";
-        } else {
-            description = DESCRIPTION[difficulty];
-            color = difficulty == 3 ? C_BAD : C_SUB;
+        y += LINE;
+        if (showsDifficultyText()) {
+            if (difficulty == 3) {
+                g.pose().pushMatrix();
+                g.pose().translate(rightX(), y);
+                g.pose().scale(HARD_SCALE, HARD_SCALE);
+                List<FormattedCharSequence> lines = hardLines();
+                for (int i = 0; i < lines.size(); i++) {
+                    g.text(font, lines.get(i), 0, i * LINE, C_BAD, false);
+                }
+                g.pose().popMatrix();
+            } else {
+                g.text(font, fit(font, DESCRIPTION[difficulty], rightW()), rightX(), y, C_SUB, false);
+            }
+            y += difficultyTextH();
         }
-        g.text(font, fit(font, description, rightW()), rightX(), ty + LINE, color, false);
+        if (showsStatus()) {
+            g.text(font, fit(font, status(entry), rightW()), rightX(), y, C_SUB, false);
+            y += LINE;
+        }
+        if (hasSummary()) {
+            int[] t = toggleRect();
+            boolean hover = inside(mouseX, mouseY, t[0], t[1], t[2], t[3]);
+            g.text(font, toggleLabel(), rightX(), y, hover ? C_BUTTON_HOVER : C_BUTTON, false);
+            if (hover) {
+                g.fill(rightX(), y + font.lineHeight, rightX() + font.width(toggleLabel()), y + font.lineHeight + 1, C_BUTTON_HOVER);
+            }
+        }
 
         // ---- 멀티 · 방 안 — 내 방 한 줄
         StoryWindow.RoomEntry mine = mine();
@@ -492,6 +620,31 @@ public final class StoryScreen extends Screen {
             drawRoom(g, r, mine);
             int[] b = {r[0] + r[2] - 38, r[1] + 1, 36, r[3] - 2};
             drawButton(g, font, b[0], b[1], b[2], b[3], mine.starting() ? "출발 중" : "내 방", BUTTON_USED, false);
+        }
+    }
+
+    /** 펼친 줄거리 — 그림 자리에 글. 넘치면 휠로 내리고 오른쪽에 얇은 막대. */
+    private void drawSummary(GuiGraphicsExtractor g) {
+        int[] b = summaryBox();
+        box(g, b[0], b[1], b[2], b[3], 2, C_CARD, C_CARD_EDGE);
+        List<FormattedCharSequence> lines = summaryLines(b[2] - 14);
+        int step = font.lineHeight + 2;
+        summaryScroll = Math.max(0, Math.min(summaryScroll, summaryMaxScroll()));
+        g.enableScissor(b[0] + 1, b[1] + 1, b[0] + b[2] - 1, b[1] + b[3] - 1);
+        for (int i = 0; i < lines.size(); i++) {
+            int y = b[1] + 5 + i * step - summaryScroll;
+            if (y > b[1] - step && y < b[1] + b[3]) {
+                g.text(font, lines.get(i), b[0] + 6, y, C_TEXT, false);
+            }
+        }
+        g.disableScissor();
+        int max = summaryMaxScroll();
+        if (max > 0) {
+            int track = b[3] - 6;
+            int thumb = Math.max(10, track * (b[3] - 10) / (b[3] - 10 + max));
+            int ty = b[1] + 3 + (track - thumb) * summaryScroll / max;
+            g.fill(b[0] + b[2] - 4, b[1] + 3, b[0] + b[2] - 2, b[1] + 3 + track, C_TRACK);
+            g.fill(b[0] + b[2] - 4, ty, b[0] + b[2] - 2, ty + thumb, C_THUMB);
         }
     }
 
@@ -591,7 +744,17 @@ public final class StoryScreen extends Screen {
                 if (inside(mx, my, r[0], r[1], r[2], r[3])) {
                     click();
                     selected = i;
+                    summaryScroll = 0;
                     note = "";
+                    return true;
+                }
+            }
+            if (!(multi && myRoom < 0 && joining) && hasSummary()) {
+                int[] t = toggleRect();
+                if (inside(mx, my, t[0], t[1], t[2], t[3])) {
+                    click();
+                    summaryOpen = !summaryOpen;
+                    summaryScroll = 0;
                     return true;
                 }
             }
@@ -659,6 +822,18 @@ public final class StoryScreen extends Screen {
     }
 
     @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (mode == StoryWindow.GATE && !confirming && summaryOpen && hasSummary()) {
+            int[] b = summaryBox();
+            if (inside(mouseX, mouseY, b[0], b[1], b[2], b[3])) {
+                summaryScroll = Math.max(0, Math.min(summaryMaxScroll(), summaryScroll - (int) Math.round(scrollY * (font.lineHeight + 2) * 2)));
+                return true;
+            }
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
     public boolean keyPressed(KeyEvent event) {
         if (minecraft.options.keyInventory.matches(event)) {
             onClose();
@@ -696,6 +871,17 @@ public final class StoryScreen extends Screen {
     void previewMulti() {
         multi = true;
         init();
+    }
+
+    /** 줄거리를 펼친 것처럼. */
+    void previewSummary() {
+        summaryOpen = true;
+    }
+
+    /** 하드코어를 고르고 붉은 기가 다 오른 것처럼. */
+    void previewHardcore() {
+        difficulty = 3;
+        hardcoreSince = System.currentTimeMillis() - RED_MS;
     }
 
     /** 멀티 「방 참여」를 누른 것처럼. */

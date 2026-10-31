@@ -128,7 +128,7 @@ public final class StoryWindow {
                     : chapter != null && each.number() == chapter.number() ? ChapterEntry.NOW
                     : !story.isOpen(each) ? ChapterEntry.LOCKED : ChapterEntry.LATER;
             chapters.add(new ChapterEntry(each.number(), each.label(), each.title(), state, each.opens().getMonthValue(),
-                    each.opens().getDayOfMonth()));
+                    each.opens().getDayOfMonth(), each.summary()));
         }
         return new Payload(session, mode, open, line, canGo, difficulty, rooms, mine == null ? -1 : mine.id,
                 mine != null && mine.owner.equals(player.getUUID()), msLeft, note, good, chapters);
@@ -234,8 +234,8 @@ public final class StoryWindow {
     public record RoomEntry(int id, String name, int size, int capacity, boolean joinable, boolean mine, boolean starting) {
     }
 
-    /** 장 선택 목록 한 줄 — state: 끝냄 · 지금(시작할 수 있는 장) · 앞 장을 먼저 · 아직 안 열림(month/day 에 열림). */
-    public record ChapterEntry(int number, String label, String title, int state, int month, int day) {
+    /** 장 선택 목록 한 줄 — state: 끝냄 · 지금(시작할 수 있는 장) · 앞 장을 먼저 · 아직 안 열림(month/day 에 열림). summary = 줄거리. */
+    public record ChapterEntry(int number, String label, String title, int state, int month, int day, String summary) {
 
         public static final int DONE = 0;
         public static final int NOW = 1;
@@ -286,6 +286,7 @@ public final class StoryWindow {
                 ByteBufCodecs.VAR_INT.encode(buf, chapter.state());
                 ByteBufCodecs.VAR_INT.encode(buf, chapter.month());
                 ByteBufCodecs.VAR_INT.encode(buf, chapter.day());
+                ByteBufCodecs.STRING_UTF8.encode(buf, chapter.summary());
             }
         }
 
@@ -313,7 +314,7 @@ public final class StoryWindow {
             for (int i = 0; i < chapterCount; i++) {
                 chapters.add(new ChapterEntry(ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
                         ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
-                        ByteBufCodecs.VAR_INT.decode(buf)));
+                        ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf)));
             }
             return new Payload(session, mode, open, line, canGo, difficulty, rooms, myRoom, owner, msLeft, note, good, chapters);
         }
