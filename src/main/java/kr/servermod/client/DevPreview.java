@@ -977,7 +977,7 @@ final class DevPreview {
     /** 미리보기용 프롤로그 줄거리 — 진짜는 장 파일 summary(시험 서버가 아니라 혼자 하는 월드라 장 파일을 못 읽는다). */
     private static final String PROLOGUE_SUMMARY = "마을에 이상한 소문이 돈다. 북쪽 얼음 바다 밑에 커다란 배 그림자가 보인다는 것이다.\n\n"
             + "소문을 따라 언 바다로 간 [닉네임]은 얼음 밑에 가라앉은 낡은 배를 찾아낸다. 뱃머리 이름판은 반쯤 깎여 있었지만, "
-            + "그 배는 십 년 전 원정을 떠났다가 돌아오지 않은 북극성호였다.\n\n"
+            + "그 배는 수십 년 전 원정을 떠났다가 돌아오지 않은 북극성호였다.\n\n"
             + "얼어붙은 선장실 상자 안에는 병에 담긴 지도 한 장과 젖은 일기장이 남아 있었다. 그런데 이 지도에는 해안선도, 마을도 없다. "
             + "처음 보는 산줄기와 풀리지 않은 기호 수십 개, 그리고 어딘가로 이어지는 길만 그려져 있을 뿐이다.\n\n"
             + "보물 지도가 아니다. 북극성호가 끝내 닿지 못한 원정의 길이다. 지도를 본 마을의 별지기 박사는 기호를 하나씩 풀어 가며 "
@@ -1080,7 +1080,7 @@ final class DevPreview {
         List<kr.servermod.story.StoryChapter.Line> narration = List.of(
                 new kr.servermod.story.StoryChapter.Line("", "얼음 사이로 부러진 돛대 끝이 삐죽 솟아 있다. 얼음 밑, 검은 배 그림자가 보인다."));
         List<kr.servermod.story.StoryChapter.Line> longLine = List.of(new kr.servermod.story.StoryChapter.Line("별지기 박사 주민",
-                "북극성호… 이 배 이름을 다시 듣게 될 줄이야. 십 년 전에 떠나서 돌아오지 않은 배일세. 그 배에 타고 있던 사람들 중에는 내 오랜 친구도 있었지. "
+                "북극성호… 이 배 이름을 다시 듣게 될 줄이야. 수십 년 전에 떠나서 돌아오지 않은 배일세. 그 배에 타고 있던 사람들 중에는 내 오랜 친구도 있었지. "
                         + "얼음 바다 끝에서 마지막으로 보낸 편지에는 별이 가리키는 쪽으로 간다는 말뿐이었네."));
 
         STEPS.add(new Step(100, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
