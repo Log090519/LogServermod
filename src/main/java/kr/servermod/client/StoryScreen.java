@@ -35,7 +35,7 @@ import static kr.servermod.client.LeafUi.*;
  * </pre>
  * 줄거리(10-31 사용자 "나무위키처럼 접고 펴는"): 장 파일 summary — 펼치면 「줄거리 접기」 바로 아래(글 적는 자리)에 펼쳐진다
  * (사용자 "사진 자리 말고 원래 적는 곳에" — 그림은 그대로 두고 조금 줄여 자리를 낸다, 길면 휠로 내림). [닉네임] 은 내 이름.
- * 하드코어를 고르면 창이 6초에 걸쳐 붉어지고(아래로 갈수록 진하게) 천천히 숨 쉬듯, 시작 단추도 붉게 물든다
+ * 하드코어를 고르면 창이 4초에 걸쳐 붉어지고(아래로 갈수록 진하게) 천천히 숨 쉬듯, 시작 단추도 붉게 물든다
  * — 설명 글씨도 조금 크게(사용자 문장 그대로, N = 3).
  * 멀티(10-31 사용자 "멀티 누르면 방 생성 / 방 참여로 나뉘어서"): 「방 생성」= 고른 난이도로 바로 방, 「방 참여」= 오른쪽 칸이 열린 방
  * 목록으로 바뀌고 줄마다 「참가」 · 아래 「뒤로」. 방에 들어가면 미리보기 아래에 내 방 한 줄 + 「나가기」(방장은 「시작」도).
@@ -65,7 +65,7 @@ public final class StoryScreen extends Screen {
     /** 하드코어 설명 글씨 크기(사용자 "아주 살짝 키워서"). */
     private static final float HARD_SCALE = 1.12F;
     /** 하드코어 붉은 기 — 다 붉어지는 데 걸리는 시간(ms) · 가장 짙을 때 투명도. */
-    private static final long RED_MS = 6000;
+    private static final long RED_MS = 4000; // 10-31 사용자 "최대 4초"(처음 3초 → 6초 → 4초)
     private static final int RED_ALPHA = 0x40;
     private static final int C_RED = 0xC23A2E;
     /** 펼친 줄거리가 적어도 차지할 높이 — 모자라면 그림을 줄인다. */
@@ -497,7 +497,7 @@ public final class StoryScreen extends Screen {
         }
     }
 
-    /** 하드코어 붉은 기 세기(0~1) — 고른 때부터 6초에 걸쳐 차오르고(처음엔 느리게), 그 뒤엔 천천히 숨 쉬듯. 하드코어가 아니면 0. */
+    /** 하드코어 붉은 기 세기(0~1) — 고른 때부터 4초에 걸쳐 차오르고(처음엔 느리게), 그 뒤엔 천천히 숨 쉬듯. 하드코어가 아니면 0. */
     private float redness() {
         if (mode != StoryWindow.GATE || noDifficulty || difficulty != 3) {
             hardcoreSince = 0;
