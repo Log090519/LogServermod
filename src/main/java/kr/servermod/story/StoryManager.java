@@ -1142,15 +1142,25 @@ public final class StoryManager {
         return out;
     }
 
-    /** 열린 장의 주민을 그 자리에 세우고(없으면) 소품 블록을 맞춘다. 닫힌 장 · 없는 주민은 치운다. 청크가 열린 곳만. 설산은 판 월드마다. */
+    /**
+     * 주민을 그 자리에 세우고(없으면) 열린 장의 소품 블록을 맞춘다. 없는 주민은 치운다. 청크가 열린 곳만.
+     * 본 월드 주민(원정 기지의 어부 · 썰매꾼 등)은 장이 열리기 전에도 늘 세워 둔다(11-01 사용자 "상점 · 퀘스트 주민처럼" — 말 걸면 열리는
+     * 날을 알려 준다). 판 월드 주민은 열린 장만, 그 장의 판에만.
+     */
     public void keepNpcsAndProps() {
 
         Map<String, StoryChapter.Npc> wanted = new LinkedHashMap<>();
+        Map<String, Integer> chapterOf = new HashMap<>();
         for (StoryChapter chapter : chapters.values()) {
+            for (StoryChapter.Npc npc : chapter.npcs().values()) {
+                if (npc.world() != Expedition.KEY || isOpen(chapter)) {
+                    wanted.put(npc.id(), npc);
+                    chapterOf.put(npc.id(), chapter.number());
+                }
+            }
             if (!isOpen(chapter)) {
                 continue;
             }
-            wanted.putAll(chapter.npcs());
             for (StoryChapter.Prop prop : chapter.props()) {
                 Block block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(full(prop.block())));
                 for (ServerLevel level : levelsOf(prop.world())) {
@@ -1164,7 +1174,8 @@ public final class StoryManager {
         for (ServerLevel level : server.getAllLevels()) {
             for (Villager villager : level.getEntities(EntityTypeTest.forClass(Villager.class), v -> npcIdOf(v) != null)) {
                 StoryChapter.Npc npc = wanted.get(npcIdOf(villager));
-                if (npc == null || !Expedition.matches(npc.world(), level.dimension())) {
+                if (npc == null || !Expedition.matches(npc.world(), level.dimension())
+                        || (npc.world() == Expedition.KEY && runChapter(level) != chapterOf.get(npc.id()))) {
                     villager.discard();
                 }
             }
@@ -1172,7 +1183,8 @@ public final class StoryManager {
 
         for (StoryChapter.Npc npc : wanted.values()) {
             for (ServerLevel level : levelsOf(npc.world())) {
-                if (!level.isLoaded(npc.blockPos())) {
+                if (!level.isLoaded(npc.blockPos())
+                        || (npc.world() == Expedition.KEY && runChapter(level) != chapterOf.get(npc.id()))) {
                     continue;
                 }
                 List<Villager> found = new ArrayList<>(level.getEntities(EntityTypeTest.forClass(Villager.class),
@@ -1198,6 +1210,12 @@ public final class StoryManager {
                 }
             }
         }
+    }
+
+    /** 판 월드의 장 번호 — 판이 아니면 -1. */
+    private int runChapter(ServerLevel level) {
+        StoryMode.Run run = mode.run(Expedition.runOf(level.dimension()));
+        return run == null ? -1 : run.chapter;
     }
 
     private static void spawn(ServerLevel level, StoryChapter.Npc npc) {
