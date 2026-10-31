@@ -522,7 +522,7 @@ public final class StoryScreen extends Screen {
             return;
         }
         int topAlpha = Math.round(RED_ALPHA * 0.35F * strength);
-        int bottomAlpha = Math.round(RED_ALPHA * 1.4F * strength);
+        int bottomAlpha = Math.round(RED_ALPHA * 2.3F * strength); // 아래 더 붉게(10-31 사용자 "티가 안 난다" — 1.4 → 2.3)
         // 둥근 모서리 두 줄은 비켜서
         g.fillGradient(left + 1, top + 3, left + w - 1, top + h - 3, (topAlpha << 24) | C_RED, (bottomAlpha << 24) | C_RED);
         g.fill(left + 3, top + 1, left + w - 3, top + 3, (topAlpha << 24) | C_RED);
