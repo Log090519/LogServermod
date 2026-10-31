@@ -119,7 +119,12 @@ public final class StoryWindow {
         // -1 = 이 장은 난이도 없음(프롤로그) — 창이 난이도 칸을 숨긴다
         int difficulty = chapter != null && !chapter.difficulty() ? -1
                 : mine != null ? mine.difficulty.ordinal() : Difficulty.NORMAL.ordinal();
-        boolean canGo = chapter != null && !StoryMode.active(player);
+        boolean unlocked = story.unlocked(player);
+        boolean canGo = chapter != null && !StoryMode.active(player) && unlocked;
+        if (!unlocked && mode == GATE && (note == null || note.isEmpty())) {
+            note = StoryManager.LOCKED_TEXT;
+            good = false;
+        }
 
         // 장 선택 목록(10-31 사용자 그림) — 고르는 건 창에서만, 시작은 늘 지금 장(chapter)
         List<ChapterEntry> chapters = new ArrayList<>();
@@ -164,6 +169,8 @@ public final class StoryWindow {
                     why = "이미 원정 중이에요";
                 } else if (story.chapterFor(player) == null) {
                     why = "지금 할 이야기가 없어요";
+                } else if (!story.unlocked(player)) {
+                    why = StoryManager.LOCKED_TEXT;
                 } else {
                     // 못 열면 StoryMode 가 채팅으로 알린다
                     SESSIONS.remove(player.getUUID());

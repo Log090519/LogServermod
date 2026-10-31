@@ -40,5 +40,6 @@ final class StoryFixture {
     static void fresh(StoryManager story, UUID uuid) {
         story.reset(uuid);
         story.finishForTest(uuid, 0);
+        story.unlockForTest(uuid);
     }
 }

@@ -227,6 +227,11 @@ public final class StoryMode {
         return runs.get(id);
     }
 
+    /** 열린 판 모두. */
+    public List<Run> runs() {
+        return List.copyOf(runs.values());
+    }
+
     /** 시험용 — 열린 판 수. */
     public int openRuns() {
         return runs.size();

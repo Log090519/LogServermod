@@ -114,14 +114,21 @@ final class StoryBookTest {
             // ---- 난이도 없는 창 · 방
             Bot bot = new Bot(level, id, "BookBot");
             story.reset(id);
+            story.unlockForTest(id);
             bot.setGameMode(GameType.SURVIVAL);
             bot.snapTo(-60.5, 70, 150.5, 0, 0);
             StoryWindow.Payload gate = StoryWindow.payload(bot, StoryWindow.begin(bot, StoryWindow.GATE), StoryWindow.GATE, true, "", false);
             report.check("원정대장 창: 「프롤로그 · 시험 프롤로그」 · 난이도 -1(칸 숨김)",
                     gate.line().equals("프롤로그 · 시험 프롤로그") && gate.difficulty() == -1);
+            // 도전 과제를 안 한 사람(10-31 사용자) — 창은 열리지만 시작 · 방 생성이 꺼지고 까닭이 보인다
+            Bot lockBot = new Bot(level, java.util.UUID.randomUUID(), "LockBot");
+            StoryWindow.Payload shut = StoryWindow.payload(lockBot, StoryWindow.begin(lockBot, StoryWindow.GATE), StoryWindow.GATE, true, "", false);
+            report.check("도전 과제 [다이아몬드로 날 감싸줘] 없으면 못 떠남 — 시작 꺼짐 · 까닭 한 줄", gate.canGo() && !shut.canGo()
+                    && shut.note().equals(kr.servermod.story.StoryManager.LOCKED_TEXT));
 
             Bot other = new Bot(level, partner, "BookPal");
             story.reset(partner);
+            story.unlockForTest(partner);
             mode.standIn(other);
             StoryWindow.handle(other, new StoryWindow.Action(StoryWindow.begin(other, StoryWindow.GATE), StoryWindow.Action.CREATE,
                     Difficulty.HARDCORE.ordinal()));
@@ -230,8 +237,8 @@ final class StoryBookTest {
 
             // ---- 화물칸 레버(혼자) · 덤 상자
             placeDoor(snow, cargo);
-            report.check("혼자 판: 레버 둘 다 당겨도 화물칸 안 열림", story.pullLever(in, leverA) && story.pullLever(in, leverB)
-                    && !opened(snow, cargo));
+            report.check("혼자 판: 둘째 레버는 아무 일 없음 · 첫 레버 하나로 화물칸 열림(10-31 사용자 \"싱글은 레버 하나\")",
+                    story.pullLever(in, leverB) && !opened(snow, cargo) && story.pullLever(in, leverA) && opened(snow, cargo));
             BlockPos chest = new BlockPos(-1674, 94, 1981);
             snow.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
             coins.createPlayer(id, "BookBot"); // 진짜 사람은 접속할 때 장부 줄이 생긴다
@@ -253,6 +260,7 @@ final class StoryBookTest {
 
             // ---- 멀티 판: 서로 다른 두 사람이 레버를 같이 당겨야 열림
             story.reset(third);
+            story.unlockForTest(third);
             mode.standIn(null);
             Bot pal = new Bot(level, partner, "BookPal");
             Bot tri = new Bot(level, third, "BookTri");

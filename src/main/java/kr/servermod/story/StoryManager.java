@@ -90,6 +90,12 @@ public final class StoryManager {
     private static final String TAG_PREFIX = ServerMod.MOD_ID + "_story_";
     private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
     private static final double KILL_SHARE_RADIUS = 16;
+    /** 원정을 떠나려면 이 도전 과제(「다이아몬드로 날 감싸줘」 — 다이아몬드 갑옷 아무거나)를 해야 한다(10-31 사용자). */
+    public static final Identifier UNLOCK = Identifier.withDefaultNamespace("story/shiny_gear");
+    public static final String LOCKED_TEXT = "도전 과제 [다이아몬드로 날 감싸줘]를 달성해야 원정을 떠날 수 있어요";
+    /** 같은 사람이 이야기 주민을 이만큼(틱) 안에 또 누르면 버린다 — 오른쪽 단추를 누르고 있거나 서버가 늦으면 한 번에 두 번 와서
+     *  대사 상자를 창이 밀어내거나 같은 대사가 두 번 붙었다. */
+    private static final int TALK_GUARD = 10;
 
     /** 한 사람의 한 장 진행 — step -1 = 아직 시작 안 함. */
     static final class Progress {
@@ -118,6 +124,8 @@ public final class StoryManager {
 
     private MinecraftServer server;
     private int ticks;
+    private final Map<UUID, Integer> lastTalk = new HashMap<>();
+    private final Set<UUID> unlockedForTest = new HashSet<>();
 
     public StoryManager(Database database, CoinManager coins, NameStyleManager styles) {
         this.database = database;
@@ -225,6 +233,20 @@ public final class StoryManager {
 
     public void forceOpen(int number) {
         forcedOpen.add(number);
+    }
+
+    /** 원정을 떠날 수 있는 사람인지 — 도전 과제 {@link #UNLOCK}(10-31 사용자). 도전 과제가 없는 서버면 그냥 된다. */
+    public boolean unlocked(ServerPlayer player) {
+        if (unlockedForTest.contains(player.getUUID()) || server == null) {
+            return true;
+        }
+        net.minecraft.advancements.AdvancementHolder holder = server.getAdvancements().get(UNLOCK);
+        return holder == null || player.getAdvancements().getOrStartProgress(holder).isDone();
+    }
+
+    /** 시험용 — 가짜 플레이어 · 개발 계정은 도전 과제 없이도 떠날 수 있게. */
+    public void unlockForTest(UUID uuid) {
+        unlockedForTest.add(uuid);
     }
 
     // =========================
@@ -579,6 +601,7 @@ public final class StoryManager {
 
         if (ticks % 40 == 0) {
             keepNpcsAndProps();
+            soloLevers();
         }
     }
 
@@ -730,12 +753,21 @@ public final class StoryManager {
             if (lever < 0) {
                 continue;
             }
+            Level level = player.level();
             if (pair.multi() && !run.multi) {
-                player.sendSystemMessage(Component.literal(pair.text() != null ? pair.text() : "혼자서는 꿈쩍도 하지 않는다.")
-                        .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+                // 혼자 판은 레버가 하나(10-31 사용자) — 나머지는 soloLevers 가 치운다. 남은 첫 레버만 당기면 열린다
+                if (lever == 0) {
+                    if (leverLook(level, pos, true)) {
+                        level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.3f, 0.6f);
+                    }
+                    var door = level.getBlockState(pair.door());
+                    if (!door.hasProperty(BlockStateProperties.OPEN) || !door.getValue(BlockStateProperties.OPEN)) {
+                        openDoor(level, pair.door());
+                        player.sendSystemMessage(Component.literal("철컥 — 화물칸 문이 열렸다.").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+                    }
+                }
                 return true;
             }
-            Level level = player.level();
             var door = level.getBlockState(pair.door());
             boolean open = door.hasProperty(BlockStateProperties.OPEN) && door.getValue(BlockStateProperties.OPEN);
             if (leverLook(level, pos, true)) {
@@ -759,6 +791,40 @@ public final class StoryManager {
             return true;
         }
         return false;
+    }
+
+    /**
+     * 혼자 판에서는 짝 레버를 둘째부터 치운다(10-31 사용자 "싱글은 레버가 하나만") — 레버 모양 표시 · 상호작용 상자를 지운다.
+     * 새 판 월드는 엔티티가 늦게 붙어서 판을 열 때가 아니라 2초마다 붙은 걸 본다. 멀티 판이 혼자 판으로 이어진 것(다시 접속)도 같다.
+     */
+    public void soloLevers() {
+        for (StoryMode.Run run : mode.runs()) {
+            StoryChapter chapter = chapters.get(run.chapter);
+            ServerLevel level = run.level();
+            if (run.multi || chapter == null || level == null) {
+                continue;
+            }
+            for (StoryChapter.LeverPair pair : chapter.leverPairs()) {
+                for (int i = 1; pair.multi() && i < pair.levers().size(); i++) {
+                    BlockPos pos = pair.levers().get(i);
+                    if (!level.isLoaded(pos)) {
+                        continue;
+                    }
+                    AABB around = new AABB(pos).inflate(0.5);
+                    for (Display.BlockDisplay look : level.getEntitiesOfClass(Display.BlockDisplay.class, around)) {
+                        if (look.blockPosition().equals(pos)
+                                && ((BlockDisplayAccessor) look).servermod$getBlockState().hasProperty(BlockStateProperties.POWERED)) {
+                            look.discard();
+                        }
+                    }
+                    for (Interaction box : level.getEntitiesOfClass(Interaction.class, around)) {
+                        if (box.blockPosition().equals(pos)) {
+                            box.discard();
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /** 짝 없이 젖혀 둔 물속 레버를 제자리로(10틱마다). 판이 닫혀 월드가 없으면 그냥 지운다. */
@@ -842,7 +908,12 @@ public final class StoryManager {
             if (id == null) {
                 return InteractionResult.PASS;
             }
+            Integer last = lastTalk.get(serverPlayer.getUUID());
+            if (hand == InteractionHand.MAIN_HAND && last != null && ticks - last >= 0 && ticks - last < TALK_GUARD) {
+                return InteractionResult.SUCCESS;
+            }
             if (hand == InteractionHand.MAIN_HAND) {
+                lastTalk.put(serverPlayer.getUUID(), ticks);
                 StoryChapter.Npc npc = findNpc(id);
                 if (npc != null && npc.gate()) {
                     if (!gateDialog(serverPlayer, npc)) {
@@ -1036,6 +1107,7 @@ public final class StoryManager {
 
     /** 나감 — 방에서 빼고 창을 잊는다(스토리 모드는 {@link StoryMode} 가 따로). */
     public void leave(ServerPlayer player) {
+        lastTalk.remove(player.getUUID());
         rooms.leave(player.getUUID());
         StoryWindow.forget(player);
         forget(player.getUUID());

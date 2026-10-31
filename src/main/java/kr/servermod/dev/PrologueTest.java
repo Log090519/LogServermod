@@ -202,13 +202,17 @@ final class PrologueTest {
         report.check("선장실 상자 → 지도 · 일기장", story.step(id, 0) == 5 && count(bot, ModItems.STORY_MAP) == 1
                 && count(bot, ModItems.STORY_DIARY) == 1);
 
-        // 물속 레버 — 진짜 레버 블록은 물에 쓸려 나가서 레버 모양 표시 + 상호작용 상자
+        // 물속 레버 — 진짜 레버 블록은 물에 쓸려 나가서 레버 모양 표시 + 상호작용 상자. 혼자 판은 하나만(10-31 사용자) — 둘째는 치운다
+        story.soloLevers();
         List<Interaction> boxes = boxes(land, pair);
-        report.check("물속 레버 둘 — 레버 모양 표시(칸에 딱 맞게) · 누르는 상자가 자리마다", boxes.size() == 2
-                && pair.levers().stream().allMatch(p -> StoryManager.leverLook(land, p, false) && cornered(land, p)));
+        BlockPos second = pair.levers().get(1);
+        report.check("혼자 판: 물속 레버 하나만 남음 — 레버 모양 표시(칸에 딱 맞게) · 누르는 상자, 둘째 자리는 비움 (" + boxes.size() + ")",
+                boxes.size() == 1 && boxes.getFirst().blockPosition().equals(pair.levers().getFirst())
+                && StoryManager.leverLook(land, pair.levers().getFirst(), false) && cornered(land, pair.levers().getFirst())
+                && !StoryManager.leverLook(land, second, false));
         InteractionResult pulled = boxes.isEmpty() ? InteractionResult.PASS : press(bot, land, boxes.getFirst());
-        report.check("혼자 판: 화물칸 레버(상자 누름)는 안내만 · 안 젖혀짐", pulled == InteractionResult.SUCCESS
-                && !land.getBlockState(pair.door()).getValue(DoorBlock.OPEN) && !lit(land, pair.levers().getFirst()));
+        report.check("혼자 판: 남은 레버 하나 당기면 화물칸 문이 열림", pulled == InteractionResult.SUCCESS
+                && land.getBlockState(pair.door()).getValue(DoorBlock.OPEN) && lit(land, pair.levers().getFirst()));
 
         // ---- 지도 펼침 → 마을로
         story.onRead(bot, ModItems.STORY_MAP);

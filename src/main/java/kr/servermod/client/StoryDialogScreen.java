@@ -64,6 +64,8 @@ public final class StoryDialogScreen extends Screen {
     private static final int FACE_TURN = 25;
     /** 숨이 이만큼(틱) 밑으로 떨어지면 닫는다 — 5초. */
     private static final int LOW_AIR = 100;
+    /** 상자가 뜬 직후 · 한 줄을 다 보이게 한 직후 · 다음 줄로 넘긴 직후 이만큼(ms)은 누름을 안 받는다 — 두 번 누름이 한 줄을 건너뛰지 않게. */
+    private static final int GUARD_MS = 150;
 
     private static final int C_BOX = 0xE8202A1C;
     private static final int C_BOX_EDGE = 0xFF9DBF7E;
@@ -83,6 +85,7 @@ public final class StoryDialogScreen extends Screen {
     private final Map<String, Villager> faces = new HashMap<>();
     private int index;
     private long lineStart;
+    private long guardUntil;
     /** 사람이 끝까지 넘겼거나 안전하게 닫았음 — 아니면(다른 화면에 밀림) 남은 줄을 다시 줄 세운다. */
     private boolean finished;
     /** 미리보기 — 글자가 이만큼 나온 채로 멈춤(-1 = 그대로 흐름). */
@@ -92,6 +95,7 @@ public final class StoryDialogScreen extends Screen {
         super(Component.literal("이야기"));
         this.lines.addAll(lines);
         lineStart = System.currentTimeMillis();
+        guardUntil = lineStart + GUARD_MS;
     }
 
     /** 지금 떠 있나 — 채팅 숨기기(ChatHideMixin)가 본다. 정적 표시가 아니라 지금 화면으로 봐서 꺼진 채 남을 일이 없다. */
@@ -148,7 +152,9 @@ public final class StoryDialogScreen extends Screen {
         if (frozenChars >= 0) {
             return frozenChars;
         }
-        return (int) ((System.currentTimeMillis() - lineStart) / CHAR_MS);
+        // long 으로 세고 자른다 — 한 줄 다 보이기(lineStart = 0)면 지금 시각 / 25 가 int 를 넘쳐 음수가 됐다. 그러면 글이 하나도 안 보이고
+        // 늘 "나오는 중"이라 눌러도 안 넘어갔다(10-31 사용자 "대화를 빠르게 누르면 대화 자체가 사라진다")
+        return (int) Math.min(Integer.MAX_VALUE, (System.currentTimeMillis() - lineStart) / CHAR_MS);
     }
 
     private boolean typing() {
@@ -156,6 +162,11 @@ public final class StoryDialogScreen extends Screen {
     }
 
     private void advance() {
+        long now = System.currentTimeMillis();
+        if (now < guardUntil) {
+            return;
+        }
+        guardUntil = now + GUARD_MS;
         if (typing()) {
             lineStart = 0; // 한 줄 다 보이기
             frozenChars = -1;
@@ -168,7 +179,7 @@ public final class StoryDialogScreen extends Screen {
             onClose();
             return;
         }
-        lineStart = System.currentTimeMillis();
+        lineStart = now;
     }
 
     private void closeSafely() {

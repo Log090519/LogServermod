@@ -31,6 +31,7 @@ final class PrologueTrial {
         }
         story.reset(who.getUUID());
         story.forceOpen(0);
+        story.unlockForTest(who.getUUID()); // 개발 계정은 다이아몬드 갑옷 도전 과제가 없다
 
         ServerLevel overworld = who.level().getServer().overworld();
         BlockPos under = rumor.blockPos().below();

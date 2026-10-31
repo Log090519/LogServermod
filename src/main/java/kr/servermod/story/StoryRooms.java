@@ -144,6 +144,9 @@ public final class StoryRooms {
         if (story.chapterFor(player) == null) {
             return "지금 할 이야기가 없어요";
         }
+        if (!story.unlocked(player)) {
+            return StoryManager.LOCKED_TEXT;
+        }
         return null;
     }
 
