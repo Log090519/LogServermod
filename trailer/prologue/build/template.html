@@ -1,7 +1,7 @@
 <!doctype html>
 <html
   lang="ko"
-  data-composition-variables='[{"id":"endText","type":"string","label":"끝 화면 글자","default":"Minecraft 서버","maxLength":40},{"id":"endHand","type":"string","label":"끝 화면 손글씨","default":"록으의","maxLength":20},{"id":"endNote","type":"string","label":"비공식 서버 문구","default":"해당 서버는 Minecraft 공식 서버가 아니며, Mojang · Microsoft와는 일절 관계가 없음을 알립니다.","maxLength":80}]'
+  data-composition-variables='[{"id":"endText","type":"string","label":"끝 화면 글자","default":"Minecraft 서버","maxLength":40},{"id":"endHand","type":"string","label":"끝 화면 손글씨","default":"록으의","maxLength":20},{"id":"endAddr","type":"string","label":"서버 주소","default":"logleaf.m-c.kr","maxLength":40},{"id":"endNote","type":"string","label":"비공식 서버 문구","default":"해당 서버는 Minecraft 공식 서버가 아니며, Mojang · Microsoft와는 일절 관계가 없음을 알립니다.","maxLength":80}]'
 >
   <head>
     <meta charset="UTF-8" />
@@ -207,6 +207,18 @@
         line-height: 1;
         color: var(--pen);
         translate: 74.134px 73.039px; /* 사용자가 미리보기에서 옮긴 만큼 */
+      }
+      /* 서버 주소 — 블록 · 글자 아래 가운데, 둥근 테두리(11-01 사용자 "영상에 주소") */
+      #end-addr {
+        margin-top: 44px;
+        padding: 14px 44px;
+        border: 3px solid rgba(255, 255, 255, 0.35);
+        border-radius: 999px;
+        font-size: 64px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        line-height: 1;
+        white-space: nowrap;
       }
       #end-note {
         position: absolute;

@@ -137,6 +137,7 @@ def main():
         f'            <p id="end-text" data-var-text="endText">Minecraft 서버</p>\n'
         f'          </div>\n'
         f'        </div>\n'
+        f'        <p id="end-addr" data-var-text="endAddr">logleaf.m-c.kr</p>\n'
         f'        <p id="end-note" data-var-text="endNote">해당 서버는 Minecraft 공식 서버가 아니며, Mojang · Microsoft와는 일절 관계가 없음을 알립니다.</p>\n'
         f'      </div>')
     e = end_start
@@ -144,6 +145,7 @@ def main():
     tweens.append(f'      tl.fromTo("#end-text", {{ x: 40, opacity: 0 }}, {{ x: 0, opacity: 1, duration: 0.35, ease: "power3.out" }}, {e + 0.2:.2f});')
     tweens.append(f'      tl.fromTo("#end-caret-path", {{ strokeDashoffset: 100 }}, {{ strokeDashoffset: 0, duration: 0.26, ease: "power2.out" }}, {e + 0.75:.2f});')
     tweens.append(f'      tl.fromTo("#end-hand", {{ clipPath: "inset(-20% 100% -20% 0%)" }}, {{ clipPath: "inset(-20% 0% -20% 0%)", duration: 0.55, ease: "power1.inOut" }}, {e + 0.95:.2f});')
+    tweens.append(f'      tl.fromTo("#end-addr", {{ y: 24, opacity: 0 }}, {{ y: 0, opacity: 1, duration: 0.4, ease: "power3.out" }}, {e + 1.15:.2f});')
     tweens.append(f'      tl.fromTo("#end-note", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.4, ease: "power2.out" }}, {e + 1.3:.2f});')
     total = round(t + END, 2)
     # 박자 — 소리는 이것 하나(beat.py 가 만든다)

@@ -1,7 +1,7 @@
 <!doctype html>
 <html
   lang="ko"
-  data-composition-variables='[{"id":"endText","type":"string","label":"끝 화면 글자","default":"Minecraft 서버","maxLength":40},{"id":"endHand","type":"string","label":"끝 화면 손글씨","default":"록으의","maxLength":20},{"id":"endNote","type":"string","label":"비공식 서버 문구","default":"해당 서버는 Minecraft 공식 서버가 아니며, Mojang · Microsoft와는 일절 관계가 없음을 알립니다.","maxLength":80}]'
+  data-composition-variables='[{"id":"endText","type":"string","label":"끝 화면 글자","default":"Minecraft 서버","maxLength":40},{"id":"endHand","type":"string","label":"끝 화면 손글씨","default":"록으의","maxLength":20},{"id":"endAddr","type":"string","label":"서버 주소","default":"logleaf.m-c.kr","maxLength":40},{"id":"endNote","type":"string","label":"비공식 서버 문구","default":"해당 서버는 Minecraft 공식 서버가 아니며, Mojang · Microsoft와는 일절 관계가 없음을 알립니다.","maxLength":80}]'
 >
   <head>
     <meta charset="UTF-8" />
@@ -207,6 +207,18 @@
         line-height: 1;
         color: var(--pen);
         translate: 74.134px 73.039px; /* 사용자가 미리보기에서 옮긴 만큼 */
+      }
+      /* 서버 주소 — 블록 · 글자 아래 가운데, 둥근 테두리(11-01 사용자 "영상에 주소") */
+      #end-addr {
+        margin-top: 44px;
+        padding: 14px 44px;
+        border: 3px solid rgba(255, 255, 255, 0.35);
+        border-radius: 999px;
+        font-size: 64px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        line-height: 1;
+        white-space: nowrap;
       }
       #end-note {
         position: absolute;
@@ -420,6 +432,7 @@
             <p id="end-text" data-var-text="endText">Minecraft 서버</p>
           </div>
         </div>
+        <p id="end-addr" data-var-text="endAddr">logleaf.m-c.kr</p>
         <p id="end-note" data-var-text="endNote">해당 서버는 Minecraft 공식 서버가 아니며, Mojang · Microsoft와는 일절 관계가 없음을 알립니다.</p>
       </div>
       <audio id="beat" src="assets/audio/beat.wav" data-start="0" data-duration="32.5" data-track-index="3" data-volume="1"></audio>
@@ -483,6 +496,7 @@
       tl.fromTo("#end-text", { x: 40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 27.20);
       tl.fromTo("#end-caret-path", { strokeDashoffset: 100 }, { strokeDashoffset: 0, duration: 0.26, ease: "power2.out" }, 27.75);
       tl.fromTo("#end-hand", { clipPath: "inset(-20% 100% -20% 0%)" }, { clipPath: "inset(-20% 0% -20% 0%)", duration: 0.55, ease: "power1.inOut" }, 27.95);
+      tl.fromTo("#end-addr", { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: "power3.out" }, 28.15);
       tl.fromTo("#end-note", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power2.out" }, 28.30);
 
       window.__timelines["main"] = tl;
