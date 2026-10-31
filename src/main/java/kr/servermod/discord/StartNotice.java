@@ -34,13 +34,21 @@ public final class StartNotice {
     }
 
     static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve(ServerMod.MOD_ID + "-discord.json");
-    public static final String DEFAULT_MESSAGE = "🟢 서버가 켜졌어요! 지금 들어올 수 있어요.";
+    /** 보낼 글 — 11-01 사용자가 준 그대로(디스코드 :green_circle: 은 웹훅에선 글자로 나와서 🟢 로, # · ## 는 디스코드 제목). */
+    public static final List<String> DEFAULT_LINES = List.of(
+            "🟢 🟢 🟢",
+            "",
+            "# 서버가 열렸어요! 지금 접속할 수 있어요!",
+            "## 주소 : logleaf.m-c.kr");
+    public static final String DEFAULT_MESSAGE = String.join("\n", DEFAULT_LINES);
+    /** 처음 낸 판의 기본 글 — 파일에 이대로 남아 있으면 새 기본 글로 바꾼다. */
+    static final String FIRST_MESSAGE = "🟢 서버가 켜졌어요! 지금 들어올 수 있어요.";
     /** 예전 경매 알림 칸 — 읽을 때 지운다. */
     public static final List<String> OLD_KEYS = List.of("webhook_url", "role_id", "notice_minutes");
 
     private static final String NOTE = "서버 켜짐 디스코드 알림. start_webhook_url 이 비어 있으면 안 보낸다. "
             + "start_role_id 는 멘션할 역할 번호(디스코드 개발자 모드 → 역할 우클릭 → ID 복사, 비우면 멘션 없이). "
-            + "start_message 는 보낼 글. 서버를 켤 때 읽는다.";
+            + "start_message 는 보낼 글 — 한 줄씩 따옴표로 적고 빈 줄은 \"\" (# · ## 는 디스코드 제목). 서버를 켤 때 읽는다.";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
@@ -112,14 +120,20 @@ public final class StartNotice {
 
             String url = text(json, "start_webhook_url", "").trim();
             String role = text(json, "start_role_id", "");
-            String message = text(json, "start_message", DEFAULT_MESSAGE);
+            String message = message(json);
+            if (message.equals(FIRST_MESSAGE)) {
+                message = DEFAULT_MESSAGE;
+                dirty = true;
+            }
 
             if (dirty) {
                 JsonObject out = new JsonObject();
                 out.addProperty("_설명", NOTE);
                 out.addProperty("start_webhook_url", url);
                 out.addProperty("start_role_id", role);
-                out.addProperty("start_message", message);
+                JsonArray lines = new JsonArray();
+                message.lines().forEach(lines::add);
+                out.add("start_message", lines);
                 Files.writeString(file, GSON.toJson(out) + "\n", StandardCharsets.UTF_8);
             }
             // "<@&123>" · "@역할 123" 처럼 붙여 넣어도 숫자만 쓴다
@@ -128,6 +142,16 @@ public final class StartNotice {
             ServerMod.LOGGER.warn("디스코드 설정을 읽지 못했습니다 — 켜짐 알림을 끈 채로 둡니다: {} ({})", file, e.toString());
             return new Settings("", "", DEFAULT_MESSAGE);
         }
+    }
+
+    /** 보낼 글 — 줄 목록(["…", "", "…"])이면 줄바꿈으로 잇고, 글 하나여도 된다. 없으면 기본 글. */
+    private static String message(JsonObject json) {
+        if (json.has("start_message") && json.get("start_message").isJsonArray()) {
+            List<String> lines = new java.util.ArrayList<>();
+            json.getAsJsonArray("start_message").forEach(line -> lines.add(line.isJsonPrimitive() ? line.getAsString() : ""));
+            return String.join("\n", lines);
+        }
+        return text(json, "start_message", DEFAULT_MESSAGE);
     }
 
     private static String text(JsonObject json, String key, String fallback) {

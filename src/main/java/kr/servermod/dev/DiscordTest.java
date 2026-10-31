@@ -43,7 +43,8 @@ final class DiscordTest {
             boolean gone = StartNotice.OLD_KEYS.stream().noneMatch(rewritten::has);
             report.check("예전 경매 칸(주소 · 역할 · 몇 분 전) 지움 · 새 칸은 비어 있음 → 안 보냄", gone && old.url().isEmpty()
                     && old.roleId().isEmpty() && rewritten.get("start_webhook_url").getAsString().isEmpty()
-                    && rewritten.get("start_message").getAsString().equals(StartNotice.DEFAULT_MESSAGE)
+                    && rewritten.get("start_message").isJsonArray() && rewritten.getAsJsonArray("start_message").size() == 4
+                    && rewritten.getAsJsonArray("start_message").get(1).getAsString().isEmpty()
                     && !rewritten.get("_설명").getAsString().contains("경매"));
 
             // ---- 사용자가 넣은 값은 그대로 읽힘(역할은 숫자만), 다시 쓰지 않음
@@ -55,6 +56,18 @@ final class DiscordTest {
             report.check("넣은 주소 · 역할(<@&222> → 222) · 글을 그대로 읽고 파일은 안 건드림", mine.url().equals("https://example.invalid/hook")
                     && mine.roleId().equals("222") && mine.message().equals("켜졌다!")
                     && Files.readString(file, StandardCharsets.UTF_8).equals(before));
+
+            // ---- 줄 목록으로 적은 글 · 처음 판의 기본 글은 새 기본 글(사용자가 준 글)로
+            Files.writeString(file, """
+                    {"start_webhook_url": "", "start_role_id": "", "start_message": ["가", "", "# 나"]}
+                    """, StandardCharsets.UTF_8);
+            String lines = StartNotice.load(file).message();
+            Files.writeString(file, """
+                    {"start_webhook_url": "", "start_role_id": "", "start_message": "🟢 서버가 켜졌어요! 지금 들어올 수 있어요."}
+                    """, StandardCharsets.UTF_8);
+            report.check("줄 목록은 줄바꿈으로 이음 · 처음 판 기본 글은 새 글(🟢 🟢 🟢 · 빈 줄 · # 열렸어요 · ## 주소)로",
+                    lines.equals("가\n\n# 나") && StartNotice.load(file).message().equals(
+                            "🟢 🟢 🟢\n\n# 서버가 열렸어요! 지금 접속할 수 있어요!\n## 주소 : logleaf.m-c.kr"));
 
             // ---- 보낼 글 — 역할 하나만 울리고 @everyone 은 안 울림
             JsonObject body = JsonParser.parseString(StartNotice.body(mine)).getAsJsonObject();
