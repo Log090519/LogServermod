@@ -88,6 +88,19 @@ final class PrologueTest {
             kr.servermod.story.StoryDialog.Payload back = kr.servermod.story.StoryDialog.Payload.CODEC.decode(buf);
             report.check("대사 상자 보내기 — 대사 · 얼굴 그대로 읽힘", back.equals(sent) && buf.readableBytes() == 0);
             buf.release();
+            // 원정 창 — 장 선택 목록이 붙은 뒤에도 보낸 그대로 읽혀야 한다(진짜 이 사람 창 내용으로)
+            kr.servermod.story.StoryWindow.Payload window = kr.servermod.story.StoryWindow.payload(outside, 1,
+                    kr.servermod.story.StoryWindow.GATE, true, "", false);
+            io.netty.buffer.ByteBuf windowBuf = io.netty.buffer.Unpooled.buffer();
+            kr.servermod.story.StoryWindow.Payload.CODEC.encode(windowBuf, window);
+            kr.servermod.story.StoryWindow.Payload windowBack = kr.servermod.story.StoryWindow.Payload.CODEC.decode(windowBuf);
+            // 프롤로그는 열린 날(11-01)부터 지금 할 장, 그 전엔 안 열림
+            int expected = story.isOpen(prologue) ? kr.servermod.story.StoryWindow.ChapterEntry.NOW
+                    : kr.servermod.story.StoryWindow.ChapterEntry.LOCKED;
+            report.check("원정 창 보내기 — 장 선택 목록(프롤로그 = 지금 할 장 · 열리기 전엔 잠김)까지 그대로 읽힘 — "
+                    + window.chapters(), windowBack.equals(window) && windowBuf.readableBytes() == 0 && !window.chapters().isEmpty()
+                    && window.chapters().getFirst().state() == expected);
+            windowBuf.release();
             outside.setGameMode(GameType.SURVIVAL);
             mode.standIn(outside);
             StoryMode.Run run = mode.enter(List.of(outside), 0, Difficulty.NORMAL, false);

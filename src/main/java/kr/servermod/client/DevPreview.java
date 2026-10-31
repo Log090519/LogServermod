@@ -201,6 +201,8 @@ final class DevPreview {
             inventorySteps();
         } else if (MODE.equals("storybook")) {
             storyBookSteps();
+        } else if (MODE.equals("storywindow")) {
+            storyWindowSteps();
         } else if (MODE.equals("storydialog")) {
             storyDialogSteps();
         } else if (MODE.equals("prologueland")) {
@@ -964,6 +966,73 @@ final class DevPreview {
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storybook_7_items.png", minecraft -> minecraft.gui.setScreen(
                 new net.minecraft.client.gui.screens.inventory.InventoryScreen(minecraft.player))));
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> minecraft.gui.setScreen(null)));
+    }
+
+    /**
+     * 원정 창 새 배치(10-31 사용자 그림) — GUI 3 · 4 에서: 프롤로그(난이도 없음) 싱글 · 멀티 방 · 난이도 있는 1장 · 안 열린 장 고름 · 확인 장면.
+     * <pre>
+     * JAVA_TOOL_OPTIONS=-Dservermod.preview=storywindow ./gradlew runClient --args="--quickPlaySingleplayer storytest"
+     * </pre>
+     */
+    private static void storyWindowSteps() {
+
+        java.util.function.BiFunction<Integer, Integer, kr.servermod.story.StoryWindow.ChapterEntry> chapter = (n, state) ->
+                new kr.servermod.story.StoryWindow.ChapterEntry(n, n == 0 ? "프롤로그" : n + "장",
+                        n == 0 ? "미상의 지도, 새로운 모험" : n == 1 ? "베이스캠프" : "얼음 동굴", state, 11, 1 + 7 * n);
+        int done = kr.servermod.story.StoryWindow.ChapterEntry.DONE;
+        int now = kr.servermod.story.StoryWindow.ChapterEntry.NOW;
+        int locked = kr.servermod.story.StoryWindow.ChapterEntry.LOCKED;
+        List<kr.servermod.story.StoryWindow.ChapterEntry> prologueNow = List.of(chapter.apply(0, now), chapter.apply(1, locked),
+                chapter.apply(2, locked));
+        List<kr.servermod.story.StoryWindow.ChapterEntry> chapterOneNow = List.of(chapter.apply(0, done), chapter.apply(1, now),
+                chapter.apply(2, locked));
+        List<kr.servermod.story.StoryWindow.RoomEntry> rooms = List.of(
+                new kr.servermod.story.StoryWindow.RoomEntry(1, "Log090519의 프롤로그 파티", 2, 4, true, false, false),
+                new kr.servermod.story.StoryWindow.RoomEntry(2, "눈사람의 프롤로그 파티", 4, 4, false, false, false));
+        java.util.function.BiFunction<List<kr.servermod.story.StoryWindow.ChapterEntry>, Integer, kr.servermod.story.StoryWindow.Payload> gate =
+                (list, difficulty) -> new kr.servermod.story.StoryWindow.Payload(1, kr.servermod.story.StoryWindow.GATE, true,
+                        difficulty < 0 ? "프롤로그 · 미상의 지도, 새로운 모험" : "1장 · 베이스캠프", true, difficulty, rooms, -1, false, 0, "",
+                        false, list);
+
+        int[] scale = new int[1];
+        STEPS.add(new Step(100, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            scale[0] = minecraft.options.guiScale().get();
+            onServer(minecraft, player -> {
+                command(player, "time set noon");
+                command(player, "weather clear");
+            });
+        }));
+        for (int gui : new int[]{3, 4}) {
+            String tag = "storywindow_g" + gui + "_";
+            STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+                minecraft.options.guiScale().set(gui);
+                minecraft.resizeGui();
+            }));
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "1_prologue.png",
+                    minecraft -> minecraft.gui.setScreen(new StoryScreen(gate.apply(prologueNow, -1)))));
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "2_multi.png", minecraft -> {
+                StoryScreen screen = new StoryScreen(gate.apply(prologueNow, -1));
+                minecraft.gui.setScreen(screen);
+                screen.previewMulti();
+            }));
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "3_chapter1.png",
+                    minecraft -> minecraft.gui.setScreen(new StoryScreen(gate.apply(chapterOneNow, 3)))));
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "4_locked.png", minecraft -> {
+                StoryScreen screen = new StoryScreen(gate.apply(prologueNow, -1));
+                minecraft.gui.setScreen(screen);
+                screen.previewSelect(1);
+            }));
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "5_confirm.png", minecraft -> {
+                StoryScreen screen = new StoryScreen(gate.apply(prologueNow, -1));
+                minecraft.gui.setScreen(screen);
+                screen.previewConfirm(1);
+            }));
+        }
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            minecraft.gui.setScreen(null);
+            minecraft.options.guiScale().set(scale[0]);
+            minecraft.resizeGui();
+        }));
     }
 
     /**
