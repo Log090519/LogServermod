@@ -29,9 +29,11 @@ import static kr.servermod.client.LeafUi.*;
  *   [ │프롤로그 ✓│   │      장 미리보기(사진)      │           ]
  *   [ │1장   ▶  │   └──────────────────────────┘           ]
  *   [ │2장 11/15│   프롤로그 · 미상의 지도, 새로운 모험         ]
- *   [ │         │   몹이 약해요 / (멀티: 열린 방 세 줄)         ]
- *   [ └─────────┘   [            시작            ]           ]
+ *   [ │         │   몹이 약해요 (멀티 · 방 안: 내 방 한 줄)      ]
+ *   [ └─────────┘   [ 시작 ] / 멀티 [ 방 생성 ][ 방 참여 ]       ]
  * </pre>
+ * 멀티(10-31 사용자 "멀티 누르면 방 생성 / 방 참여로 나뉘어서"): 「방 생성」= 고른 난이도로 바로 방, 「방 참여」= 오른쪽 칸이 열린 방
+ * 목록으로 바뀌고 줄마다 「참가」 · 아래 「뒤로」. 방에 들어가면 미리보기 아래에 내 방 한 줄 + 「나가기」(방장은 「시작」도).
  * 장은 골라서 미리보기만 볼 수 있고, 시작 · 방 만들기는 지금 할 장(서버가 NOW 로 보낸 것)을 골랐을 때만 — 시작하는 장은 서버가 정한다.
  * 싱글 「시작」을 누르면 같은 큰 창이 "스토리 모드로 바뀝니다" 확인 장면으로 바뀐다. 방장 출발 확인(CONFIRM) · 설산 원정대장
  * "본 월드로 돌아갈까요?"(EXIT)는 예전 작은 창 그대로.
@@ -49,7 +51,6 @@ public final class StoryScreen extends Screen {
     private static final int TOP_ROW = 20;
     private static final int CHAPTER_ROW = 18;
     private static final int ROOM_ROW = 15;
-    private static final int ROOMS = 3;
     private static final int BUTTON_H = 18;
     private static final int LINE = 12;
 
@@ -76,6 +77,8 @@ public final class StoryScreen extends Screen {
     private boolean noDifficulty;
     /** 싱글 「시작」을 누른 뒤의 확인 장면. */
     private boolean confirming;
+    /** 멀티 「방 참여」를 눌러 열린 방 목록을 보는 중. */
+    private boolean joining;
     private boolean sent;
     /** 장 선택 목록에서 고른 줄(chapters 의 순번, 없으면 -1). */
     private int selected = -1;
@@ -129,6 +132,9 @@ public final class StoryScreen extends Screen {
             difficulty = payload.difficulty();
         } else if (payload.open()) {
             difficulty = payload.difficulty();
+        }
+        if (myRoom >= 0) {
+            joining = false;
         }
         if (payload.open() || selected < 0 || selected >= chapters.size()) {
             selected = firstPick();
@@ -217,22 +223,33 @@ public final class StoryScreen extends Screen {
         return buttonsY() - LINE;
     }
 
-    private int roomsTop() {
-        return noteY() - 2 - ROOMS * ROOM_ROW;
+    private boolean inRoom() {
+        return multi && myRoom >= 0;
     }
 
-    /** 미리보기 그림 — 16:9, 오른쪽 칸 폭에 맞추되 아래 글 · 방이 들어갈 만큼만. */
+    /** 미리보기 그림 — 16:9, 오른쪽 칸 폭에 맞추되 아래 글 두 줄(방 안이면 내 방 한 줄까지)이 들어갈 만큼만. */
     private int[] picture() {
-        int below = LINE * 2 + 6;
-        int bottomLimit = (multi ? roomsTop() - LINE : noteY()) - 4;
+        int below = LINE * 2 + 6 + (inRoom() ? ROOM_ROW + 2 : 0);
+        int bottomLimit = noteY() - 4;
         int ph = Math.min(Math.round(rightW() * 9F / 16F), bottomLimit - below - bodyY());
         ph = Math.max(ph, 20);
         int pw = Math.round(ph * 16F / 9F);
         return new int[]{rightX() + (rightW() - pw) / 2, bodyY(), pw, ph};
     }
 
+    /** 「방 참여」 목록의 줄 — 오른쪽 칸 맨 위 제목 한 줄 아래부터 알림 줄 위까지. */
     private int[] roomRow(int i) {
-        return new int[]{rightX(), roomsTop() + i * ROOM_ROW, rightW(), ROOM_ROW - 2};
+        return new int[]{rightX(), bodyY() + 14 + i * ROOM_ROW, rightW(), ROOM_ROW - 2};
+    }
+
+    private int roomRows() {
+        return Math.max(0, (noteY() - 4 - bodyY() - 14) / ROOM_ROW);
+    }
+
+    /** 방 안 — 미리보기 아래 글 두 줄 밑의 내 방 한 줄. */
+    private int[] myRoomRow() {
+        int[] p = picture();
+        return new int[]{rightX(), p[1] + p[3] + 5 + LINE * 2 + 2, rightW(), ROOM_ROW - 2};
     }
 
     private int[] roomButton(int i) {
@@ -300,7 +317,10 @@ public final class StoryScreen extends Screen {
             return new String[]{"시작"};
         }
         if (myRoom < 0) {
-            return new String[]{noDifficulty ? "방 만들기" : "방 만들기 (" + DIFFICULTY[difficulty] + ")"};
+            if (joining) {
+                return new String[]{"뒤로"};
+            }
+            return new String[]{noDifficulty ? "방 생성" : "방 생성 (" + DIFFICULTY[difficulty] + ")", "방 참여"};
         }
         return owner ? new String[]{"나가기", "시작"} : new String[]{"나가기"};
     }
@@ -312,8 +332,11 @@ public final class StoryScreen extends Screen {
         if (mode != StoryWindow.GATE || confirming) {
             return true;
         }
-        if (!multi || myRoom < 0) {
+        if (!multi) {
             return canGo && pickedNow();
+        }
+        if (myRoom < 0) {
+            return joining || i == 1 || canGo && pickedNow(); // 뒤로 · 방 참여는 늘, 방 생성은 지금 할 장일 때
         }
         if (owner && i == 1) {
             StoryWindow.RoomEntry mine = mine();
@@ -416,6 +439,25 @@ public final class StoryScreen extends Screen {
             g.text(font, mark, r[0] + r[2] - 5 - font.width(mark), r[1] + 4, markColor, false);
         }
 
+        // ---- 멀티 「방 참여」 — 오른쪽 칸이 열린 방 목록
+        if (multi && myRoom < 0 && joining) {
+            g.text(font, "참여할 방 (2~4명)", rightX(), bodyY() + 3, C_SUB, false);
+            if (rooms.isEmpty()) {
+                g.text(font, "아직 열린 방이 없어요", rightX() + 3, bodyY() + 17, C_SUB, false);
+            }
+            for (int i = 0; i < Math.min(roomRows(), rooms.size()); i++) {
+                StoryWindow.RoomEntry room = rooms.get(i);
+                int[] r = roomRow(i);
+                drawRoom(g, r, room);
+                int[] b = roomButton(i);
+                String label = room.starting() ? "출발 중" : room.size() >= room.capacity() ? "가득" : "참가";
+                boolean on = room.joinable();
+                drawButton(g, font, b[0], b[1], b[2], b[3], label, on ? BUTTON_ON : BUTTON_OFF,
+                        on && inside(mouseX, mouseY, b[0], b[1], b[2], b[3]));
+            }
+            return;
+        }
+
         // ---- 장 미리보기
         StoryWindow.ChapterEntry entry = picked();
         int[] p = picture();
@@ -443,32 +485,21 @@ public final class StoryScreen extends Screen {
         }
         g.text(font, fit(font, description, rightW()), rightX(), ty + LINE, color, false);
 
-        if (!multi) {
-            return;
+        // ---- 멀티 · 방 안 — 내 방 한 줄
+        StoryWindow.RoomEntry mine = mine();
+        if (inRoom() && mine != null) {
+            int[] r = myRoomRow();
+            drawRoom(g, r, mine);
+            int[] b = {r[0] + r[2] - 38, r[1] + 1, 36, r[3] - 2};
+            drawButton(g, font, b[0], b[1], b[2], b[3], mine.starting() ? "출발 중" : "내 방", BUTTON_USED, false);
         }
+    }
 
-        // ---- 멀티 — 열린 방
-        g.text(font, "열린 방 (2~4명)", rightX(), roomsTop() - LINE + 1, C_SUB, false);
-        if (rooms.isEmpty()) {
-            g.text(font, "아직 방이 없어요", rightX() + 3, roomsTop() + 3, C_SUB, false);
-        }
-        for (int i = 0; i < Math.min(ROOMS, rooms.size()); i++) {
-            StoryWindow.RoomEntry room = rooms.get(i);
-            int[] r = roomRow(i);
-            box(g, r[0], r[1], r[2], r[3], 2, room.mine() ? C_CARD_HOVER : C_CARD, room.mine() ? C_BUTTON : C_CARD_EDGE);
-            g.text(font, fit(font, room.name(), r[2] - 74), r[0] + 4, r[1] + 3, C_TEXT, false);
-            String count = room.size() + "/" + room.capacity();
-            g.text(font, count, r[0] + r[2] - 42 - font.width(count), r[1] + 3, C_SUB, false);
-            int[] b = roomButton(i);
-            String label = room.mine() ? (room.starting() ? "출발 중" : "내 방") : room.starting() ? "출발 중" : "참가";
-            boolean on = !room.mine() && room.joinable();
-            if (room.mine()) {
-                drawButton(g, font, b[0], b[1], b[2], b[3], label, BUTTON_USED, false);
-            } else {
-                drawButton(g, font, b[0], b[1], b[2], b[3], label, on ? BUTTON_ON : BUTTON_OFF,
-                        on && inside(mouseX, mouseY, b[0], b[1], b[2], b[3]));
-            }
-        }
+    private void drawRoom(GuiGraphicsExtractor g, int[] r, StoryWindow.RoomEntry room) {
+        box(g, r[0], r[1], r[2], r[3], 2, room.mine() ? C_CARD_HOVER : C_CARD, room.mine() ? C_BUTTON : C_CARD_EDGE);
+        g.text(font, fit(font, room.name(), r[2] - 74), r[0] + 4, r[1] + 3, C_TEXT, false);
+        String count = room.size() + "/" + room.capacity();
+        g.text(font, count, r[0] + r[2] - 42 - font.width(count), r[1] + 3, C_SUB, false);
     }
 
     private void cell(GuiGraphicsExtractor g, int[] c, String label, boolean picked, boolean hover, boolean danger) {
@@ -542,6 +573,7 @@ public final class StoryScreen extends Screen {
                 if (myRoom < 0 && inside(mx, my, c[0], c[1], c[2], c[3])) {
                     click();
                     multi = i == 1;
+                    joining = false;
                     note = "";
                     return true;
                 }
@@ -563,8 +595,8 @@ public final class StoryScreen extends Screen {
                     return true;
                 }
             }
-            if (multi) {
-                for (int i = 0; i < Math.min(ROOMS, rooms.size()); i++) {
+            if (multi && myRoom < 0 && joining) {
+                for (int i = 0; i < Math.min(roomRows(), rooms.size()); i++) {
                     int[] b = roomButton(i);
                     StoryWindow.RoomEntry room = rooms.get(i);
                     if (!room.mine() && room.joinable() && inside(mx, my, b[0], b[1], b[2], b[3])) {
@@ -611,7 +643,14 @@ public final class StoryScreen extends Screen {
             return;
         }
         if (myRoom < 0) {
-            send(new StoryWindow.Action(session, StoryWindow.Action.CREATE, difficulty));
+            if (joining) {
+                joining = false; // 뒤로
+            } else if (i == 0) {
+                send(new StoryWindow.Action(session, StoryWindow.Action.CREATE, difficulty));
+            } else {
+                joining = true;
+                note = "";
+            }
         } else if (count == 2 && i == 1) {
             send(new StoryWindow.Action(session, StoryWindow.Action.ROOM_START, 0));
         } else {
@@ -656,6 +695,13 @@ public final class StoryScreen extends Screen {
 
     void previewMulti() {
         multi = true;
+        init();
+    }
+
+    /** 멀티 「방 참여」를 누른 것처럼. */
+    void previewJoining() {
+        multi = true;
+        joining = true;
         init();
     }
 

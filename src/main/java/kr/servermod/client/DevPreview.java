@@ -1015,6 +1015,15 @@ final class DevPreview {
                 minecraft.gui.setScreen(screen);
                 screen.previewMulti();
             }));
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "2b_join.png", minecraft -> {
+                StoryScreen screen = new StoryScreen(gate.apply(prologueNow, -1));
+                minecraft.gui.setScreen(screen);
+                screen.previewJoining();
+            }));
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "2c_in_room.png", minecraft -> minecraft.gui.setScreen(new StoryScreen(
+                    new kr.servermod.story.StoryWindow.Payload(1, kr.servermod.story.StoryWindow.GATE, true, "프롤로그 · 미상의 지도, 새로운 모험",
+                            true, -1, List.of(new kr.servermod.story.StoryWindow.RoomEntry(3, "Player의 프롤로그 파티", 2, 4, false, true, false)),
+                            3, true, 0, "", false, prologueNow)))));
             STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "3_chapter1.png",
                     minecraft -> minecraft.gui.setScreen(new StoryScreen(gate.apply(chapterOneNow, 3)))));
             STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "4_locked.png", minecraft -> {
