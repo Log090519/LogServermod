@@ -80,6 +80,14 @@ final class PrologueTest {
             report.check("소문 많은 어부 — 처음엔 소문 3줄 · 다음부터 창 · 도착하면 썰매꾼 한마디", heard && rumor.gate()
                     && rumor.dialog().size() == 3 && !story.gateDialog(outside, rumor)
                     && prologue.steps().getFirst().dialog().getFirst().speaker().equals("썰매꾼"));
+            // 대사 상자 — 봇은 채팅으로 받아서 상자 쪽 보내기는 여기서 따로: 보낸 그대로 읽혀야 한다(어긋나면 접속이 끊긴다)
+            kr.servermod.story.StoryDialog.Payload sent = new kr.servermod.story.StoryDialog.Payload(rumor.dialog(),
+                    List.of("minecraft:fisherman", "", "minecraft:fisherman"));
+            io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.buffer();
+            kr.servermod.story.StoryDialog.Payload.CODEC.encode(buf, sent);
+            kr.servermod.story.StoryDialog.Payload back = kr.servermod.story.StoryDialog.Payload.CODEC.decode(buf);
+            report.check("대사 상자 보내기 — 대사 · 얼굴 그대로 읽힘", back.equals(sent) && buf.readableBytes() == 0);
+            buf.release();
             outside.setGameMode(GameType.SURVIVAL);
             mode.standIn(outside);
             StoryMode.Run run = mode.enter(List.of(outside), 0, Difficulty.NORMAL, false);
