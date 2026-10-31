@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ko" data-composition-variables="[{&quot;id&quot;:&quot;endText&quot;,&quot;type&quot;:&quot;string&quot;,&quot;label&quot;:&quot;끝 화면 글자&quot;,&quot;default&quot;:&quot;Minecraft 서버&quot;,&quot;maxLength&quot;:40},{&quot;id&quot;:&quot;endHand&quot;,&quot;type&quot;:&quot;string&quot;,&quot;label&quot;:&quot;끝 화면 손글씨&quot;,&quot;default&quot;:&quot;록으의&quot;,&quot;maxLength&quot;:20},{&quot;id&quot;:&quot;endNote&quot;,&quot;type&quot;:&quot;string&quot;,&quot;label&quot;:&quot;비공식 서버 문구&quot;,&quot;default&quot;:&quot;해당 서버는 Minecraft 공식 서버가 아니며, Mojang · Microsoft와는 일절 관계가 없음을 알립니다.&quot;,&quot;maxLength&quot;:80}]">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <!-- 이 파일은 build.py 가 template.html 로 만든다 — 손으로 고치면 다음 build 때 덮인다 -->
+    <style>
+      /* Log Server 기능 소개 — 토스 광고처럼 검정 · 흰색, 큰 글자, 빠른 컷(11-01 사용자). 소리 없음. */
+      @font-face {
+        font-family: "Nanum Pen";
+        src: url("assets/fonts/NanumPenScript-Regular.ttf") format("truetype");
+      }
+      @font-face {
+        font-family: "Noto Sans KR";
+        src: url("assets/fonts/NotoSansKR-VF.ttf") format("truetype");
+        font-weight: 100 900;
+      }
+      :root {
+        --black: #000000;
+        --white: #ffffff;
+        --font: "Noto Sans KR";
+        --pen: #ff3b30; /* 고치는 표시 · 손글씨 — 빨간 펜(사용자 그림) */
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--black);
+      }
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        font-family: var(--font);
+      }
+      .beat {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .dark {
+        background: var(--black);
+        color: var(--white);
+      }
+      .light {
+        background: var(--white);
+        color: var(--black);
+      }
+      .line {
+        font-size: 150px;
+        font-weight: 800;
+        letter-spacing: -0.045em;
+        line-height: 1.15;
+        text-align: center;
+        white-space: nowrap;
+      }
+      .big {
+        font-size: 220px;
+        font-weight: 900;
+      }
+
+      /* 기능 장면(사용자 그림): 위 제목 ──▶ · 왼쪽 설명 칸 · 오른쪽 영상 칸 */
+      .panel {
+        display: block;
+      }
+      /* 11-01 사용자 "너무 작게 쓴다 — 더 넓게": 옆 여백 72 · 영상 칸 1280×720(전보다 1.44배) */
+      .panel-head {
+        position: absolute;
+        left: 72px;
+        right: 72px;
+        top: 70px;
+        display: flex;
+        align-items: center;
+        gap: 28px;
+      }
+      .panel-num {
+        font-size: 48px;
+        font-weight: 700;
+        opacity: 0.45;
+      }
+      .panel-title {
+        font-size: 124px;
+        font-weight: 900;
+        letter-spacing: -0.045em;
+        white-space: nowrap;
+        line-height: 1;
+      }
+      .panel-rule {
+        flex: 1;
+        height: 8px;
+        background: currentColor;
+        transform-origin: left center;
+      }
+      .panel-arrow {
+        width: 0;
+        height: 0;
+        margin-left: -30px;
+        border-left: 44px solid currentColor;
+        border-top: 26px solid transparent;
+        border-bottom: 26px solid transparent;
+      }
+      .panel-box {
+        position: absolute;
+        left: 72px;
+        top: 260px;
+        width: 456px;
+        height: 720px;
+        border: 5px solid currentColor;
+        border-radius: 32px;
+        padding: 48px 44px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 44px;
+      }
+      .desc-line {
+        font-size: 46px;
+        font-weight: 700;
+        line-height: 1.3;
+        letter-spacing: -0.03em;
+        word-break: keep-all;
+      }
+      .panel-slot {
+        position: absolute;
+        left: 568px;
+        top: 260px;
+        width: 1280px;
+        height: 720px;
+        border-radius: 32px;
+        background: #1c1c1c;
+      }
+      .dark .panel-slot {
+        background: #2a2a2a;
+      }
+      /* 영상 칸에 들어가는 것 — 지금은 시험용 스크린샷, 나중에 영상 */
+      .slot-media {
+        position: absolute;
+        left: 568px;
+        top: 260px;
+        width: 1280px;
+        height: 720px;
+        object-fit: cover;
+        border-radius: 32px;
+      }
+
+      /* 끝 화면: [잔디 블록] Minecraft 서버 */
+      #end-row {
+        display: flex;
+        align-items: flex-end;
+      }
+      #end-block {
+        position: relative;
+        left: 23px; /* 사용자가 미리보기에서 옮긴 만큼 */
+        width: 230px;
+        height: 256px;
+        object-fit: contain;
+        image-rendering: pixelated;
+      }
+      #end-text-wrap {
+        position: relative;
+        top: -42px; /* 사용자가 미리보기에서 올린 만큼 */
+        margin-left: 56px;
+        margin-bottom: 8px;
+      }
+      /* V 표시 — 뾰족한 끝이 블록과 글자 사이, 글자 윗변 바로 위를 가리킨다 */
+      #end-caret {
+        position: absolute;
+        left: -90px;
+        top: -82px;
+        width: 215px;
+        height: 80px;
+        overflow: visible;
+      }
+      #end-caret-path {
+        fill: none;
+        stroke: var(--pen);
+        stroke-width: 6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 100;
+      }
+      #end-hand-tilt {
+        position: absolute;
+        left: -150px;
+        top: -225px;
+        transform: rotate(-8deg);
+        white-space: nowrap;
+      }
+      #end-hand {
+        display: inline-block;
+        font-family: "Nanum Pen";
+        font-size: 124px;
+        line-height: 1;
+        color: var(--pen);
+      }
+      #end-note {
+        position: absolute;
+        right: 96px;
+        bottom: 64px;
+        font-size: 26px;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+        color: #8c8c8c;
+      }
+      #end-text {
+        font-size: 156px; /* 사용자가 미리보기에서 키운 크기 */
+        font-weight: 900;
+        letter-spacing: -0.045em;
+        line-height: 1;
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div style="--endNote: 해당 서버는 Minecraft 공식 서버가 아니며, Mojang · Microsoft와는 일절 관계가 없음을 알립니다." data-hf-id="hf-nce2" id="root" data-composition-id="main" data-start="0" data-duration="32.5" data-width="1920" data-height="1080">
+      <div data-hf-id="hf-26wu" id="say-0" class="clip beat dark" data-start="0.00" data-duration="1.00" data-track-index="1" style="z-index: 1">
+        <p data-hf-id="hf-0efi" id="say-0-t" class="line">농사짓고,</p>
+      </div>
+      <div data-hf-id="hf-lxzj" id="say-1" class="clip beat light" data-start="1.00" data-duration="1.00" data-track-index="1" style="z-index: 2">
+        <p data-hf-id="hf-jf1b" id="say-1-t" class="line">요리하고,</p>
+      </div>
+      <div data-hf-id="hf-lnqc" id="say-2" class="clip beat dark" data-start="2.00" data-duration="1.00" data-track-index="1" style="z-index: 3">
+        <p data-hf-id="hf-5jna" id="say-2-t" class="line">모험하는</p>
+      </div>
+      <div data-hf-id="hf-1o25" id="say-3" class="clip beat light" data-start="3.00" data-duration="1.00" data-track-index="1" style="z-index: 4">
+        <p data-hf-id="hf-3k9a" id="say-3-t" class="line big">Log Server.</p>
+      </div>
+      <div data-hf-id="hf-378q" id="say-4" class="clip beat dark" data-start="4.00" data-duration="1.00" data-track-index="1" style="z-index: 5">
+        <p data-hf-id="hf-dfko" id="say-4-t" class="line">뭐가 있냐면,</p>
+      </div>
+      <!-- 기능 1: 잎 상점 -->
+      <div data-hf-id="hf-rf9z" id="feat-01" class="clip beat panel light" data-start="5.00" data-duration="2.00" data-track-index="1" style="z-index: 6">
+        <div data-hf-id="hf-94zk" id="feat-01-head" class="panel-head">
+          <span data-hf-id="hf-m07k" id="feat-01-num" class="panel-num">01</span>
+          <h2 data-hf-id="hf-2hfq" id="feat-01-title" class="panel-title">잎 상점</h2>
+          <span data-hf-id="hf-f01h" id="feat-01-rule" class="panel-rule"></span>
+          <span data-hf-id="hf-zdx1" id="feat-01-arrow" class="panel-arrow"></span>
+        </div>
+        <div data-hf-id="hf-lv4s" id="feat-01-box" class="panel-box">
+            <p data-hf-id="hf-0bo7" id="feat-01-l1" class="desc-line">농작물 · 물고기 · 광물 · 요리를 팔아 잎으로</p>
+            <p data-hf-id="hf-5pil" id="feat-01-l2" class="desc-line">많이 팔수록 값이 내려가요</p>
+            <p data-hf-id="hf-5ipr" id="feat-01-l3" class="desc-line">골고루 팔면 더 벌어요</p>
+        </div>
+        <div data-hf-id="hf-hjnw" id="feat-01-slot" class="panel-slot"></div>
+      </div>
+      <img data-hf-id="hf-6l0h" id="feat-01-media" class="clip slot-media" src="assets/shots/shop_sell.png" alt="잎 상점 화면" data-start="5.12" data-duration="1.88" data-track-index="2" style="z-index: 7">
+      <!-- 기능 2: 하루 퀘스트 -->
+      <div data-hf-id="hf-cgh2" id="feat-02" class="clip beat panel dark" data-start="7.00" data-duration="2.00" data-track-index="1" style="z-index: 8">
+        <div data-hf-id="hf-11s1" id="feat-02-head" class="panel-head">
+          <span data-hf-id="hf-5bw6" id="feat-02-num" class="panel-num">02</span>
+          <h2 data-hf-id="hf-d80e" id="feat-02-title" class="panel-title">하루 퀘스트</h2>
+          <span data-hf-id="hf-qlpg" id="feat-02-rule" class="panel-rule"></span>
+          <span data-hf-id="hf-scli" id="feat-02-arrow" class="panel-arrow"></span>
+        </div>
+        <div data-hf-id="hf-uawb" id="feat-02-box" class="panel-box">
+            <p data-hf-id="hf-v2mh" id="feat-02-l1" class="desc-line">매일 쉬움 · 보통 · 어려움</p>
+            <p data-hf-id="hf-q6kx" id="feat-02-l2" class="desc-line">모아서 납품하면 끝</p>
+            <p data-hf-id="hf-amrj" id="feat-02-l3" class="desc-line">30일 다 깨면 [삼시세퀘]</p>
+        </div>
+        <div data-hf-id="hf-zjst" id="feat-02-slot" class="panel-slot"></div>
+      </div>
+      <img data-hf-id="hf-whvi" id="feat-02-media" class="clip slot-media" src="assets/shots/live_quest_open.png" alt="하루 퀘스트 화면" data-start="7.12" data-duration="1.88" data-track-index="2" style="z-index: 9">
+      <!-- 기능 3: 특별 마법 부여 -->
+      <div data-hf-id="hf-gfmm" id="feat-03" class="clip beat panel light" data-start="9.00" data-duration="2.00" data-track-index="1" style="z-index: 10">
+        <div data-hf-id="hf-p5ou" id="feat-03-head" class="panel-head">
+          <span data-hf-id="hf-49p4" id="feat-03-num" class="panel-num">03</span>
+          <h2 data-hf-id="hf-3om7" id="feat-03-title" class="panel-title">특별 마법 부여</h2>
+          <span data-hf-id="hf-9gcj" id="feat-03-rule" class="panel-rule"></span>
+          <span data-hf-id="hf-z0p3" id="feat-03-arrow" class="panel-arrow"></span>
+        </div>
+        <div data-hf-id="hf-qrae" id="feat-03-box" class="panel-box">
+            <p data-hf-id="hf-j23z" id="feat-03-l1" class="desc-line">이 서버만의 힘</p>
+            <p data-hf-id="hf-6vgd" id="feat-03-l2" class="desc-line">체인소맨 모드 · 연결 채굴 · 농사기계</p>
+            <p data-hf-id="hf-hnq6" id="feat-03-l3" class="desc-line">강화석 + 경험치 10레벨</p>
+        </div>
+        <div data-hf-id="hf-6afi" id="feat-03-slot" class="panel-slot"></div>
+      </div>
+      <img data-hf-id="hf-fsa6" id="feat-03-media" class="clip slot-media" src="assets/shots/live_enchant_result.png" alt="특별 마법 부여 화면" data-start="9.12" data-duration="1.88" data-track-index="2" style="z-index: 11">
+      <!-- 기능 4: 추가 강화 -->
+      <div data-hf-id="hf-w4j2" id="feat-04" class="clip beat panel dark" data-start="11.00" data-duration="2.00" data-track-index="1" style="z-index: 12">
+        <div data-hf-id="hf-5rjr" id="feat-04-head" class="panel-head">
+          <span data-hf-id="hf-unwy" id="feat-04-num" class="panel-num">04</span>
+          <h2 data-hf-id="hf-5pfd" id="feat-04-title" class="panel-title">추가 강화</h2>
+          <span data-hf-id="hf-we6y" id="feat-04-rule" class="panel-rule"></span>
+          <span data-hf-id="hf-f5jc" id="feat-04-arrow" class="panel-arrow"></span>
+        </div>
+        <div data-hf-id="hf-tpn1" id="feat-04-box" class="panel-box">
+            <p data-hf-id="hf-1bc2" id="feat-04-l1" class="desc-line">원래 최대 레벨을 넘어서</p>
+            <p data-hf-id="hf-zep7" id="feat-04-l2" class="desc-line">날카로움 VII · 힘 VIII</p>
+            <p data-hf-id="hf-3yep" id="feat-04-l3" class="desc-line">강화 망치 들고 모루 우클릭</p>
+        </div>
+        <div data-hf-id="hf-o893" id="feat-04-slot" class="panel-slot"></div>
+      </div>
+      <img data-hf-id="hf-uwp0" id="feat-04-media" class="clip slot-media" src="assets/shots/live_reinforce_done.png" alt="추가 강화 화면" data-start="11.12" data-duration="1.88" data-track-index="2" style="z-index: 13">
+      <!-- 기능 5: 시즌패스 -->
+      <div data-hf-id="hf-huqj" id="feat-05" class="clip beat panel light" data-start="13.00" data-duration="2.00" data-track-index="1" style="z-index: 14">
+        <div data-hf-id="hf-rv3w" id="feat-05-head" class="panel-head">
+          <span data-hf-id="hf-pwk0" id="feat-05-num" class="panel-num">05</span>
+          <h2 data-hf-id="hf-umg9" id="feat-05-title" class="panel-title">시즌패스</h2>
+          <span data-hf-id="hf-vs5d" id="feat-05-rule" class="panel-rule"></span>
+          <span data-hf-id="hf-orht" id="feat-05-arrow" class="panel-arrow"></span>
+        </div>
+        <div data-hf-id="hf-k4hk" id="feat-05-box" class="panel-box">
+            <p data-hf-id="hf-93ia" id="feat-05-l1" class="desc-line">출석 · 퀘스트 · 플레이 시간으로 점수</p>
+            <p data-hf-id="hf-zd4o" id="feat-05-l2" class="desc-line">30단계 보상</p>
+            <p data-hf-id="hf-ecki" id="feat-05-l3" class="desc-line">겨울 꾸미기 — 날개 · 오라 · 발도장</p>
+        </div>
+        <div data-hf-id="hf-sa1c" id="feat-05-slot" class="panel-slot"></div>
+      </div>
+      <img data-hf-id="hf-5juy" id="feat-05-media" class="clip slot-media" src="assets/shots/live_pass_open.png" alt="시즌패스 화면" data-start="13.12" data-duration="1.88" data-track-index="2" style="z-index: 15">
+      <!-- 기능 6: 꾸미기 · 칭호 -->
+      <div data-hf-id="hf-ae50" id="feat-06" class="clip beat panel dark" data-start="15.00" data-duration="2.00" data-track-index="1" style="z-index: 16">
+        <div data-hf-id="hf-dqnh" id="feat-06-head" class="panel-head">
+          <span data-hf-id="hf-qvd2" id="feat-06-num" class="panel-num">06</span>
+          <h2 data-hf-id="hf-5ras" id="feat-06-title" class="panel-title">꾸미기 · 칭호</h2>
+          <span data-hf-id="hf-wnjk" id="feat-06-rule" class="panel-rule"></span>
+          <span data-hf-id="hf-mema" id="feat-06-arrow" class="panel-arrow"></span>
+        </div>
+        <div data-hf-id="hf-wtp3" id="feat-06-box" class="panel-box">
+            <p data-hf-id="hf-5iub" id="feat-06-l1" class="desc-line">이름 색 16가지 · 무지개</p>
+            <p data-hf-id="hf-p8f1" id="feat-06-l2" class="desc-line">[농부] [부자] [산타] 칭호</p>
+            <p data-hf-id="hf-lujr" id="feat-06-l3" class="desc-line">바람개비 · 머리띠 · 왕관</p>
+        </div>
+        <div data-hf-id="hf-4kg1" id="feat-06-slot" class="panel-slot"></div>
+      </div>
+      <img data-hf-id="hf-qs9a" id="feat-06-media" class="clip slot-media" src="assets/shots/shop_names_colors.png" alt="꾸미기 · 칭호 화면" data-start="15.12" data-duration="1.88" data-track-index="2" style="z-index: 17">
+      <!-- 기능 7: 대결장 -->
+      <div data-hf-id="hf-ma95" id="feat-07" class="clip beat panel light" data-start="17.00" data-duration="2.00" data-track-index="1" style="z-index: 18">
+        <div data-hf-id="hf-s562" id="feat-07-head" class="panel-head">
+          <span data-hf-id="hf-a04o" id="feat-07-num" class="panel-num">07</span>
+          <h2 data-hf-id="hf-pqxi" id="feat-07-title" class="panel-title">대결장</h2>
+          <span data-hf-id="hf-4567" id="feat-07-rule" class="panel-rule"></span>
+          <span data-hf-id="hf-9yhv" id="feat-07-arrow" class="panel-arrow"></span>
+        </div>
+        <div data-hf-id="hf-c18i" id="feat-07-box" class="panel-box">
+            <p data-hf-id="hf-ou85" id="feat-07-l1" class="desc-line">난투장 · 1대1 결투</p>
+            <p data-hf-id="hf-h1v2" id="feat-07-l2" class="desc-line">져도 아무것도 안 잃어요</p>
+            <p data-hf-id="hf-vrmc" id="feat-07-l3" class="desc-line">PVP 코인으로 무기 겉모습 · 트로피</p>
+        </div>
+        <div data-hf-id="hf-ivma" id="feat-07-slot" class="panel-slot"></div>
+      </div>
+      <img data-hf-id="hf-ndli" id="feat-07-media" class="clip slot-media" src="assets/shots/pvp_ffa.png" alt="대결장 화면" data-start="17.12" data-duration="1.88" data-track-index="2" style="z-index: 19">
+      <!-- 기능 8: 바다 낚시 -->
+      <div data-hf-id="hf-ztex" id="feat-08" class="clip beat panel dark" data-start="19.00" data-duration="2.00" data-track-index="1" style="z-index: 20">
+        <div data-hf-id="hf-66yr" id="feat-08-head" class="panel-head">
+          <span data-hf-id="hf-jgju" id="feat-08-num" class="panel-num">08</span>
+          <h2 data-hf-id="hf-z9j2" id="feat-08-title" class="panel-title">바다 낚시</h2>
+          <span data-hf-id="hf-sd06" id="feat-08-rule" class="panel-rule"></span>
+          <span data-hf-id="hf-i5no" id="feat-08-arrow" class="panel-arrow"></span>
+        </div>
+        <div data-hf-id="hf-v47d" id="feat-08-box" class="panel-box">
+            <p data-hf-id="hf-ylbd" id="feat-08-l1" class="desc-line">밤마다 두 번 선장이 와요</p>
+            <p data-hf-id="hf-ufgp" id="feat-08-l2" class="desc-line">요트에서는 낚시가 2배 빠르게</p>
+            <p data-hf-id="hf-t442" id="feat-08-l3" class="desc-line">물고기는 낚시꾼에게</p>
+        </div>
+        <div data-hf-id="hf-touz" id="feat-08-slot" class="panel-slot"></div>
+      </div>
+      <img data-hf-id="hf-r5m0" id="feat-08-media" class="clip slot-media" src="assets/shots/fishing_sell.png" alt="바다 낚시 화면" data-start="19.12" data-duration="1.88" data-track-index="2" style="z-index: 21">
+      <!-- 기능 9: 이벤트 · 순위판 -->
+      <div data-hf-id="hf-xcah" id="feat-09" class="clip beat panel light" data-start="21.00" data-duration="2.00" data-track-index="1" style="z-index: 22">
+        <div data-hf-id="hf-rg6w" id="feat-09-head" class="panel-head">
+          <span data-hf-id="hf-hdi8" id="feat-09-num" class="panel-num">09</span>
+          <h2 data-hf-id="hf-vx0i" id="feat-09-title" class="panel-title">이벤트 · 순위판</h2>
+          <span data-hf-id="hf-28kd" id="feat-09-rule" class="panel-rule"></span>
+          <span data-hf-id="hf-an59" id="feat-09-arrow" class="panel-arrow"></span>
+        </div>
+        <div data-hf-id="hf-dask" id="feat-09-box" class="panel-box">
+            <p data-hf-id="hf-nqt7" id="feat-09-l1" class="desc-line">떠돌이 상인의 오늘의 부탁</p>
+            <p data-hf-id="hf-9o3x" id="feat-09-l2" class="desc-line">다 같이 꾸미는 크리스마스 트리</p>
+            <p data-hf-id="hf-1559" id="feat-09-l3" class="desc-line">잎 · 퀘스트 · 발전 과제 순위</p>
+        </div>
+        <div data-hf-id="hf-mb4k" id="feat-09-slot" class="panel-slot"></div>
+      </div>
+      <img data-hf-id="hf-sjat" id="feat-09-media" class="clip slot-media" src="assets/shots/live_tree.png" alt="이벤트 · 순위판 화면" data-start="21.12" data-duration="1.88" data-track-index="2" style="z-index: 23">
+      <!-- 기능 10: 설산 원정 -->
+      <div data-hf-id="hf-foav" id="feat-10" class="clip beat panel dark" data-start="23.00" data-duration="2.00" data-track-index="1" style="z-index: 24">
+        <div data-hf-id="hf-8f0e" id="feat-10-head" class="panel-head">
+          <span data-hf-id="hf-od0s" id="feat-10-num" class="panel-num">10</span>
+          <h2 data-hf-id="hf-v9z6" id="feat-10-title" class="panel-title">설산 원정</h2>
+          <span data-hf-id="hf-pd5f" id="feat-10-rule" class="panel-rule"></span>
+          <span data-hf-id="hf-3fw7" id="feat-10-arrow" class="panel-arrow"></span>
+        </div>
+        <div data-hf-id="hf-oeju" id="feat-10-box" class="panel-box">
+            <p data-hf-id="hf-s5an" id="feat-10-l1" class="desc-line">매주 한 장씩 열리는 이야기</p>
+            <p data-hf-id="hf-6ksv" id="feat-10-l2" class="desc-line">혼자 또는 2~4명이 함께</p>
+            <p data-hf-id="hf-37oq" id="feat-10-l3" class="desc-line">11월 1일 프롤로그</p>
+        </div>
+        <div data-hf-id="hf-pdfm" id="feat-10-slot" class="panel-slot"></div>
+      </div>
+      <img data-hf-id="hf-9fu7" id="feat-10-media" class="clip slot-media" src="assets/shots/05_wreck_under_ice.jpg" alt="설산 원정 화면" data-start="23.12" data-duration="1.88" data-track-index="2" style="z-index: 25">
+      <div data-hf-id="hf-42mj" id="say-5" class="clip beat light" data-start="25.00" data-duration="1.00" data-track-index="1" style="z-index: 26">
+        <p data-hf-id="hf-7999" id="say-5-t" class="line">이 모든 게</p>
+      </div>
+      <div data-hf-id="hf-5z4g" id="say-6" class="clip beat dark" data-start="26.00" data-duration="1.00" data-track-index="1" style="z-index: 27">
+        <p data-hf-id="hf-1z8m" id="say-6-t" class="line big">한 서버에.</p>
+      </div>
+      <div data-hf-id="hf-jouc" id="endcard" class="clip beat dark" data-start="27.00" data-duration="5.50" data-track-index="1" style="z-index: 28">
+        <!-- 끝 화면(11-01 사용자 그림): 게임 안 잔디 블록(공식 로고 대신) ∨ Minecraft 서버, V 위에 빨간 손글씨 "록으의" -->
+        <div data-hf-id="hf-4zhn" id="end-row">
+          <img data-hf-id="hf-kw69" id="end-block" src="assets/grass_block.png" alt="잔디 블록">
+          <div data-hf-id="hf-2yjd" id="end-text-wrap">
+            <svg data-hf-id="hf-ocgq" id="end-caret" viewBox="0 0 215 80"><path data-hf-id="hf-mgnu" id="end-caret-path" pathLength="100" d="M3 9 Q 40 44 78 76 Q 140 38 212 4" /></svg>
+            <div data-hf-id="hf-u6ju" id="end-hand-tilt"><span data-hf-studio-original-inline-translate="" style="translate: 74.134px 73.039px" data-hf-id="hf-wr4p" id="end-hand" data-var-text="endHand">록으의</span></div>
+            <p data-hf-id="hf-c6ph" id="end-text" data-var-text="endText">Minecraft 서버</p>
+          </div>
+        </div>
+        <p data-hf-id="hf-sfl9" id="end-note" data-var-text="endNote">Minecraft 공식 서버가 아니며, Mojang · Microsoft와 관계없습니다.</p>
+      </div>
+      <audio data-hf-id="hf-klpa" id="beat" src="assets/audio/beat.wav" data-start="0" data-duration="32.5" data-track-index="3" data-volume="1"></audio>
+    </div>
+    <script>
+gsap.set("#end-note", { x: 72, y: 46.452 });
+      const tl = gsap.timeline({ paused: true });
+
+      // 한 마디 — 아래에서 툭 올라온다
+      function line(id, t) {
+        tl.fromTo(id, { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.22, ease: "power4.out" }, t);
+      }
+      // 크게 박히는 말
+      function slam(id, t) {
+        tl.fromTo(id, { scale: 1.25, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.28, ease: "expo.out" }, t);
+      }
+      // 기능 장면 — 제목이 들어오고 줄이 화살표까지 뻗고, 설명 칸 · 영상 칸이 올라온다
+      function panel(id, t) {
+        tl.fromTo(id + "-title", { x: -40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.24, ease: "power3.out" }, t);
+        tl.fromTo(id + "-num", { opacity: 0 }, { opacity: 0.45, duration: 0.2, ease: "power2.out" }, t);
+        tl.fromTo(id + "-rule", { scaleX: 0 }, { scaleX: 1, duration: 0.34, ease: "power3.inOut" }, t + 0.08);
+        tl.fromTo(id + "-arrow", { x: -30, opacity: 0 }, { x: 0, opacity: 1, duration: 0.18, ease: "power3.out" }, t + 0.34);
+        tl.fromTo(id + "-box", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.26, ease: "power3.out" }, t + 0.06);
+        tl.fromTo(id + "-slot", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.26, ease: "power3.out" }, t + 0.06);
+        tl.fromTo(
+          [id + "-l1", id + "-l2", id + "-l3"],
+          { y: 18, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.2, ease: "power3.out", stagger: 0.12 },
+          t + 0.22,
+        );
+      }
+
+      tl.fromTo("#say-0-t", { y: 14, opacity: 1 }, { y: 0, opacity: 1, duration: 0.3, ease: "power3.out" }, 0);
+      line("#say-1-t", 1.03);
+      line("#say-2-t", 2.03);
+      slam("#say-3-t", 3.03);
+      line("#say-4-t", 4.03);
+      tl.fromTo("#say-4-t", { scale: 1 }, { scale: 1.16, duration: 0.95, ease: "power2.in" }, 4.03);
+      panel("#feat-01", 5.00);
+      tl.fromTo("#feat-01-media", { opacity: 0 }, { opacity: 1, duration: 0.22, ease: "power2.out" }, 5.12);
+      panel("#feat-02", 7.00);
+      tl.fromTo("#feat-02-media", { opacity: 0 }, { opacity: 1, duration: 0.22, ease: "power2.out" }, 7.12);
+      panel("#feat-03", 9.00);
+      tl.fromTo("#feat-03-media", { opacity: 0 }, { opacity: 1, duration: 0.22, ease: "power2.out" }, 9.12);
+      panel("#feat-04", 11.00);
+      tl.fromTo("#feat-04-media", { opacity: 0 }, { opacity: 1, duration: 0.22, ease: "power2.out" }, 11.12);
+      panel("#feat-05", 13.00);
+      tl.fromTo("#feat-05-media", { opacity: 0 }, { opacity: 1, duration: 0.22, ease: "power2.out" }, 13.12);
+      panel("#feat-06", 15.00);
+      tl.fromTo("#feat-06-media", { opacity: 0 }, { opacity: 1, duration: 0.22, ease: "power2.out" }, 15.12);
+      panel("#feat-07", 17.00);
+      tl.fromTo("#feat-07-media", { opacity: 0 }, { opacity: 1, duration: 0.22, ease: "power2.out" }, 17.12);
+      panel("#feat-08", 19.00);
+      tl.fromTo("#feat-08-media", { opacity: 0 }, { opacity: 1, duration: 0.22, ease: "power2.out" }, 19.12);
+      panel("#feat-09", 21.00);
+      tl.fromTo("#feat-09-media", { opacity: 0 }, { opacity: 1, duration: 0.22, ease: "power2.out" }, 21.12);
+      panel("#feat-10", 23.00);
+      tl.fromTo("#feat-10-media", { opacity: 0 }, { opacity: 1, duration: 0.22, ease: "power2.out" }, 23.12);
+      line("#say-5-t", 25.03);
+      slam("#say-6-t", 26.03);
+      tl.fromTo("#end-block", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.42, ease: "back.out(1.8)" }, 27.00);
+      tl.fromTo("#end-text", { x: 40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 27.20);
+      tl.fromTo("#end-caret-path", { strokeDashoffset: 100 }, { strokeDashoffset: 0, duration: 0.26, ease: "power2.out" }, 27.75);
+      tl.fromTo("#end-hand", { clipPath: "inset(-20% 100% -20% 0%)" }, { clipPath: "inset(-20% 0% -20% 0%)", duration: 0.55, ease: "power1.inOut" }, 27.95);
+      tl.fromTo("#end-note", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power2.out" }, 28.30);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

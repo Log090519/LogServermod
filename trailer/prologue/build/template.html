@@ -1,0 +1,265 @@
+<!doctype html>
+<html
+  lang="ko"
+  data-composition-variables='[{"id":"endText","type":"string","label":"끝 화면 글자","default":"Minecraft 서버","maxLength":40},{"id":"endHand","type":"string","label":"끝 화면 손글씨","default":"록으의","maxLength":20},{"id":"endNote","type":"string","label":"비공식 서버 문구","default":"Minecraft 공식 서버가 아니며, Mojang · Microsoft와 관계없습니다.","maxLength":80}]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <!-- 이 파일은 build.py 가 template.html 로 만든다 — 손으로 고치면 다음 build 때 덮인다 -->
+    <style>
+      /* Log Server 기능 소개 — 토스 광고처럼 검정 · 흰색, 큰 글자, 빠른 컷(11-01 사용자). 소리 없음. */
+      @font-face {
+        font-family: "Nanum Pen";
+        src: url("assets/fonts/NanumPenScript-Regular.ttf") format("truetype");
+      }
+      @font-face {
+        font-family: "Noto Sans KR";
+        src: url("assets/fonts/NotoSansKR-VF.ttf") format("truetype");
+        font-weight: 100 900;
+      }
+      :root {
+        --black: #000000;
+        --white: #ffffff;
+        --font: "Noto Sans KR";
+        --pen: #ff3b30; /* 고치는 표시 · 손글씨 — 빨간 펜(사용자 그림) */
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--black);
+      }
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        font-family: var(--font);
+      }
+      .beat {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .dark {
+        background: var(--black);
+        color: var(--white);
+      }
+      .light {
+        background: var(--white);
+        color: var(--black);
+      }
+      .line {
+        font-size: 150px;
+        font-weight: 800;
+        letter-spacing: -0.045em;
+        line-height: 1.15;
+        text-align: center;
+        white-space: nowrap;
+      }
+      .big {
+        font-size: 220px;
+        font-weight: 900;
+      }
+
+      /* 기능 장면(사용자 그림): 위 제목 ──▶ · 왼쪽 설명 칸 · 오른쪽 영상 칸 */
+      .panel {
+        display: block;
+      }
+      /* 11-01 사용자 "너무 작게 쓴다 — 더 넓게": 옆 여백 72 · 영상 칸 1280×720(전보다 1.44배) */
+      .panel-head {
+        position: absolute;
+        left: 72px;
+        right: 72px;
+        top: 70px;
+        display: flex;
+        align-items: center;
+        gap: 28px;
+      }
+      .panel-num {
+        font-size: 48px;
+        font-weight: 700;
+        opacity: 0.45;
+      }
+      .panel-title {
+        font-size: 124px;
+        font-weight: 900;
+        letter-spacing: -0.045em;
+        white-space: nowrap;
+        line-height: 1;
+      }
+      .panel-rule {
+        flex: 1;
+        height: 8px;
+        background: currentColor;
+        transform-origin: left center;
+      }
+      .panel-arrow {
+        width: 0;
+        height: 0;
+        margin-left: -30px;
+        border-left: 44px solid currentColor;
+        border-top: 26px solid transparent;
+        border-bottom: 26px solid transparent;
+      }
+      .panel-box {
+        position: absolute;
+        left: 72px;
+        top: 260px;
+        width: 456px;
+        height: 720px;
+        border: 5px solid currentColor;
+        border-radius: 32px;
+        padding: 48px 44px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 44px;
+      }
+      .desc-line {
+        font-size: 46px;
+        font-weight: 700;
+        line-height: 1.3;
+        letter-spacing: -0.03em;
+        word-break: keep-all;
+      }
+      .panel-slot {
+        position: absolute;
+        left: 568px;
+        top: 260px;
+        width: 1280px;
+        height: 720px;
+        border-radius: 32px;
+        background: #1c1c1c;
+      }
+      .dark .panel-slot {
+        background: #2a2a2a;
+      }
+      /* 영상 칸에 들어가는 것 — 지금은 시험용 스크린샷, 나중에 영상 */
+      .slot-media {
+        position: absolute;
+        left: 568px;
+        top: 260px;
+        width: 1280px;
+        height: 720px;
+        object-fit: cover;
+        border-radius: 32px;
+      }
+
+      /* 끝 화면: [잔디 블록] Minecraft 서버 */
+      #end-row {
+        display: flex;
+        align-items: flex-end;
+      }
+      #end-block {
+        position: relative;
+        left: 23px; /* 사용자가 미리보기에서 옮긴 만큼 */
+        width: 230px;
+        height: 256px;
+        object-fit: contain;
+        image-rendering: pixelated;
+      }
+      #end-text-wrap {
+        position: relative;
+        top: -42px; /* 사용자가 미리보기에서 올린 만큼 */
+        margin-left: 56px;
+        margin-bottom: 8px;
+      }
+      /* V 표시 — 뾰족한 끝이 블록과 글자 사이, 글자 윗변 바로 위를 가리킨다 */
+      #end-caret {
+        position: absolute;
+        left: -90px;
+        top: -82px;
+        width: 215px;
+        height: 80px;
+        overflow: visible;
+      }
+      #end-caret-path {
+        fill: none;
+        stroke: var(--pen);
+        stroke-width: 6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 100;
+      }
+      #end-hand-tilt {
+        position: absolute;
+        left: -150px;
+        top: -225px;
+        transform: rotate(-8deg);
+        white-space: nowrap;
+      }
+      #end-hand {
+        display: inline-block;
+        font-family: "Nanum Pen";
+        font-size: 124px;
+        line-height: 1;
+        color: var(--pen);
+      }
+      #end-note {
+        position: absolute;
+        right: 96px;
+        bottom: 64px;
+        font-size: 26px;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+        color: #8c8c8c;
+      }
+      #end-text {
+        font-size: 156px; /* 사용자가 미리보기에서 키운 크기 */
+        font-weight: 900;
+        letter-spacing: -0.045em;
+        line-height: 1;
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="%%TOTAL%%" data-width="1920" data-height="1080">
+%%CUTS%%
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // 한 마디 — 아래에서 툭 올라온다
+      function line(id, t) {
+        tl.fromTo(id, { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.22, ease: "power4.out" }, t);
+      }
+      // 크게 박히는 말
+      function slam(id, t) {
+        tl.fromTo(id, { scale: 1.25, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.28, ease: "expo.out" }, t);
+      }
+      // 기능 장면 — 제목이 들어오고 줄이 화살표까지 뻗고, 설명 칸 · 영상 칸이 올라온다
+      function panel(id, t) {
+        tl.fromTo(id + "-title", { x: -40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.24, ease: "power3.out" }, t);
+        tl.fromTo(id + "-num", { opacity: 0 }, { opacity: 0.45, duration: 0.2, ease: "power2.out" }, t);
+        tl.fromTo(id + "-rule", { scaleX: 0 }, { scaleX: 1, duration: 0.34, ease: "power3.inOut" }, t + 0.08);
+        tl.fromTo(id + "-arrow", { x: -30, opacity: 0 }, { x: 0, opacity: 1, duration: 0.18, ease: "power3.out" }, t + 0.34);
+        tl.fromTo(id + "-box", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.26, ease: "power3.out" }, t + 0.06);
+        tl.fromTo(id + "-slot", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.26, ease: "power3.out" }, t + 0.06);
+        tl.fromTo(
+          [id + "-l1", id + "-l2", id + "-l3"],
+          { y: 18, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.2, ease: "power3.out", stagger: 0.12 },
+          t + 0.22,
+        );
+      }
+
+%%TWEENS%%
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
