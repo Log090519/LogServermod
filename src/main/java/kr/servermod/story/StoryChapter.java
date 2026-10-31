@@ -64,13 +64,12 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     }
 
     /**
-     * role — "gate": 마을 원정대장(우클릭 = 원정대장 창 — 싱글/멀티 · 난이도 · 시작), "exit": 설산 원정대장(이야기 목표가 아니면
-     * 우클릭 = 본 월드로 돌아가기 확인). 없으면 이야기 주민.
-     * dialog — gate 가 처음 말 걸었을 때 한 번 하는 말(10-31 소문 많은 어부). 그다음부터 우클릭 = 창. 없으면 바로 창.
+     * role — "gate": 원정 창을 여는 주민(우클릭 = 원정 창 — 싱글/멀티 · 난이도 · 시작, 스토리 모드인데 목표면 이야기),
+     * "exit": 판 안의 돌아가기 주민(이야기 목표가 아니면 우클릭 = 본 월드로 돌아가기 확인). 없으면 이야기 주민.
+     * pitch = 고개 위아래(아래가 +). lookAtPlayer = 말 걸면 그 사람을 본다(10-31 밤 사용자 — 별지기 박사).
      */
-    /** pitch = 고개 위아래(아래가 +). lookAtPlayer = 말 걸면 그 사람을 본다(10-31 밤 사용자 — 별지기 박사). */
     public record Npc(String id, String name, String profession, ResourceKey<Level> world, double x, double y, double z, float yaw,
-                      String role, List<Line> dialog, float pitch, boolean lookAtPlayer) {
+                      String role, float pitch, boolean lookAtPlayer) {
 
         public boolean gate() {
             return "gate".equals(role);
@@ -135,16 +134,18 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     public record Step(List<Line> dialog, Objective objective, Reward reward, Warp warp, int clue, boolean home) {
     }
 
-    /** 스토리 모드에서 이 블록을 캐면 바닐라 드롭 대신 이 아이템(예: 항아리 → 등불 기름, 10-29 사용자). */
-    /** pos 가 있으면 그 자리 블록만 아이템이 나오고, 같은 블록 다른 자리는 빈 채로 깨진다(10-31 밤 사용자 "등불 기름은 항아리 하나에만"). */
+    /**
+     * 스토리 모드에서 이 블록을 캐면 바닐라 드롭 대신 이 아이템(예: 항아리 → 등불 기름, 10-29 사용자).
+     * pos 가 있으면 그 자리 블록만 아이템이 나오고, 같은 블록 다른 자리는 빈 채로 깨진다(10-31 밤 사용자 "등불 기름은 항아리 하나에만").
+     */
     public record BreakRule(String block, String item, int count, BlockPos pos) {
     }
 
     /**
      * 두 레버를 window 틱 안에 서로 다른 사람이 당기면 door 가 열린다(프롤로그 화물칸 — 사용자 "멀티 전용: 레버 두 개를 동시에").
-     * multi 면 멀티 판에서만. 자리는 판 월드("expedition").
+     * multi 면 혼자 판은 첫 레버 하나만 남기고 그것만 당기면 열린다(10-31 사용자). 자리는 판 월드("expedition").
      */
-    public record LeverPair(List<BlockPos> levers, BlockPos door, boolean multi, int window, String text) {
+    public record LeverPair(List<BlockPos> levers, BlockPos door, boolean multi, int window) {
     }
 
     /** 우클릭하면 한 사람에 한 번 받는 덤(프롤로그 화물칸 상자 — 사용자 "레버 문 뒤: 잎 500"). id 로 받았는지 기억한다. */
@@ -163,7 +164,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             double[] at = xyz(o.getAsJsonArray("pos"));
             npcs.put(o.get("id").getAsString(), new Npc(o.get("id").getAsString(), o.get("name").getAsString(),
                     str(o, "profession", "minecraft:cartographer"), world(str(o, "world", "overworld")), at[0], at[1], at[2],
-                    o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, str(o, "role", null), lines(o, "dialog"),
+                    o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, str(o, "role", null),
                     o.has("pitch") ? o.get("pitch").getAsFloat() : 0F, o.has("look_at_player") && o.get("look_at_player").getAsBoolean()));
         }
 
@@ -204,7 +205,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                 levers.add(pos(lever.getAsJsonArray()));
             }
             leverPairs.add(new LeverPair(levers, pos(o.getAsJsonArray("door")), !o.has("multi") || o.get("multi").getAsBoolean(),
-                    o.has("window") ? o.get("window").getAsInt() : 20, str(o, "text", null)));
+                    o.has("window") ? o.get("window").getAsInt() : 20));
         }
 
         List<Bonus> bonuses = new ArrayList<>();

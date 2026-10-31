@@ -17,7 +17,7 @@ import java.util.List;
 
 /**
  * 이야기 대사 상자(10-31 사용자 "DDLC 대화창처럼") — 서버 쪽. 모양은 클라이언트 {@code StoryDialogScreen}.
- * 장 파일의 대사 묶음(단계 · 끝 · 창 여는 주민의 첫 말)을 한 번에 보낸다. 채팅 기록에는 안 넣는다(10-31 밤 사용자 "이거 이제 없애고").
+ * 장 파일의 대사 묶음(단계 · 끝 · 묻기)을 한 번에 보낸다. 채팅 기록에는 안 넣는다(10-31 밤 사용자 "이거 이제 없애고").
  * 대사를 다 읽은 뒤에 할 일(다음 자리로 데려가기 · 장 끝나고 본 월드로)은 {@link #showThen} — 클라이언트가 그 묶음을 다 넘기면(또는 Esc ·
  * 안전 닫기) {@link Done} 을 보내고, 안 오면 {@link #AFTER_MS} 뒤에 한다.
  * 우리 모드가 없는 클라이언트(시험 봇 포함)는 예전처럼 채팅 줄로.
@@ -124,10 +124,6 @@ public final class StoryDialog {
      * 번호(0 = 없음).
      */
     public record Payload(List<StoryChapter.Line> lines, List<String> looks, List<String> options, int token) implements CustomPacketPayload {
-
-        public Payload(List<StoryChapter.Line> lines, List<String> looks) {
-            this(lines, looks, List.of(), 0);
-        }
 
         public static final Type<Payload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "story_dialog"));
 

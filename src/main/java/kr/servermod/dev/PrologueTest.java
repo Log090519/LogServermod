@@ -79,7 +79,7 @@ final class PrologueTest {
             StoryChapter.Npc sled = prologue.npcs().get("sled_base");
             StoryChapter.Ask ask = prologue.steps().getFirst().objective().ask();
             report.check("어부 = 바로 창(첫 말 없음) · 첫 단계 「어부와 대화하기」 묻기 4줄 [수락 / 거절] · 둘째 「썰매꾼과 대화하기」 · 셋째에 얼음 바다로",
-                    rumor != null && rumor.gate() && rumor.dialog().isEmpty() && !story.gateDialog(outside, rumor) && ask != null
+                    rumor != null && rumor.gate() && ask != null
                     && ask.dialog().size() == 4 && ask.yes().equals("수락") && ask.no().equals("거절") && ask.refuse().size() == 1
                     && prologue.steps().get(0).home() && prologue.steps().get(1).home() && !prologue.steps().get(2).home()
                     && prologue.steps().get(0).objective().text().equals("어부와 대화하기")

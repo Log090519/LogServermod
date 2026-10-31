@@ -71,8 +71,7 @@ final class StoryBookTest {
                 {"objective": {"type": "read", "item": "log_servermod:story_diary", "text": "일기장 읽기"}},
                 {"objective": {"type": "deliver", "item": "log_servermod:lamp_oil", "count": 1, "npc": "scientist", "text": "등불 기름"}}
               ],
-              "lever_pairs": [{"levers": [[-1680, 94, 1981], [-1678, 94, 1981]], "door": [-1676, 94, 1981], "multi": true, "window": 40,
-                               "text": "혼자서는 꿈쩍도 하지 않는다."}],
+              "lever_pairs": [{"levers": [[-1680, 94, 1981], [-1678, 94, 1981]], "door": [-1676, 94, 1981], "multi": true, "window": 40}],
               "bonuses": [{"id": "cargo", "pos": [-1674, 94, 1981], "reward": {"leaves": 500}, "text": "누군가 숨겨 둔 잎 주머니."}]
             }
             """;

@@ -1058,7 +1058,7 @@ public final class StoryManager {
                         } else {
                             StoryWindow.openExit(serverPlayer);
                         }
-                    } else if (!gateDialog(serverPlayer, npc)) {
+                    } else {
                         StoryWindow.open(serverPlayer, this);
                     }
                 } else if (npc != null && npc.exit() && StoryMode.active(serverPlayer) && !aimsAt(serverPlayer, id)) {
@@ -1219,20 +1219,6 @@ public final class StoryManager {
         villager.setCustomNameVisible(true);
         villager.addTag(TAG_PREFIX + npc.id());
         level.addFreshEntity(villager);
-    }
-
-    /**
-     * 창을 여는 주민(gate)의 첫 말 — 처음 말 걸면 dialog 를 한 번 하고 창은 안 연다(창이 채팅을 가려서). 그다음부터는 바로 창.
-     * 했으면 true. 들었다는 표시는 story_flags 에 "heard:주민" 으로 남는다(원정 진행 지우기에 같이 지워짐).
-     */
-    public boolean gateDialog(ServerPlayer player, StoryChapter.Npc npc) {
-        String flag = "heard:" + npc.id();
-        if (npc.dialog().isEmpty() || hasFlag(player.getUUID(), flag)) {
-            return false;
-        }
-        setFlag(player.getUUID(), flag);
-        StoryDialog.show(player, npc.dialog(), looks(npc.dialog()));
-        return true;
     }
 
     /** 조건이 붙은 줄(when)을 지금 맞는 것만 남긴다. */

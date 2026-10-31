@@ -22,8 +22,7 @@
     {"block": "decorated_pot", "item": "log_servermod:lamp_oil", "count": 1, "pos": [-450, 64, -954]}
   ],
   "lever_pairs": [
-    {"levers": [[-45, 49, -85], [-43, 49, -91]], "door": [-45, 48, -84], "multi": true, "window": 60,
-     "text": "혼자서는 꿈쩍도 하지 않는다. 동료와 함께 와야 열릴 것 같다."}
+    {"levers": [[-45, 49, -85], [-43, 49, -91]], "door": [-45, 48, -84], "multi": true, "window": 60}
   ],
   "bonuses": [
     {"id": "cargo", "pos": [-43, 48, -82], "reward": {"leaves": 500}, "text": "화물칸 구석, 누군가 숨겨 둔 잎 주머니가 있다."}
