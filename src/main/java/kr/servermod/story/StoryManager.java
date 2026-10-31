@@ -421,7 +421,11 @@ public final class StoryManager {
             return;
         }
 
-        // 다른 걸 할 차례 — 지금 목표를 다시 알려 준다
+        // 다른 걸 할 차례 — 지금 목표는 위쪽 막대에 있다. 스토리 모드가 아니면 막대가 없으니 시작하는 주민을 알려 준다
+        if (!StoryMode.active(player)) {
+            say(player, who, gateName(chapter) + "에게 먼저 가 보게.");
+            return;
+        }
         objective(player, chapter, p);
     }
 
@@ -702,11 +706,15 @@ public final class StoryManager {
         objective(player, chapter, p);
     }
 
+    /** 지금 목표를 알림 — 위쪽 막대로만(11-01 사용자 "채팅도 빼둬"). 채팅 줄은 {@code /원정}으로 물었을 때만({@link #goalLine}). */
     private void objective(ServerPlayer player, StoryChapter chapter, Progress p) {
+        bar(player, chapter, p);
+    }
+
+    private static Component goalLine(StoryChapter chapter, Progress p) {
         StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
         String counted = goal.type().equals("kill") ? " (" + p.count + "/" + goal.count() + ")" : "";
-        player.sendSystemMessage(Component.literal("▶ 목표: " + goal.text() + counted).withStyle(ChatFormatting.AQUA));
-        bar(player, chapter, p);
+        return Component.literal("▶ 목표: " + goal.text() + counted).withStyle(ChatFormatting.AQUA);
     }
 
     /** 다시 접속해 그 판에 그대로 돌아옴 — 대사 · 목표 줄 없이 위쪽 막대만 다시(끊길 때 막대가 버려진다). */
@@ -1471,7 +1479,7 @@ public final class StoryManager {
                         player.sendSystemMessage(Component.literal("▶ 마을의 " + (start == null ? "원정대장" : start.name()) + "에게 가서 시작하세요.")
                                 .withStyle(ChatFormatting.AQUA));
                     } else {
-                        objective(player, chapter, p);
+                        player.sendSystemMessage(goalLine(chapter, p));
                     }
                     return 1;
                 })
