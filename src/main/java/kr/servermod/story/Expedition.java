@@ -2,6 +2,14 @@ package kr.servermod.story;
 
 import kr.servermod.ServerMod;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.storage.RegionFile;
+import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -22,6 +30,8 @@ import xyz.nucleoid.fantasy.Fantasy;
 import xyz.nucleoid.fantasy.RuntimeLevelConfig;
 import xyz.nucleoid.fantasy.RuntimeLevelHandle;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -142,6 +152,12 @@ public final class Expedition {
                     copyTree(from, dir.resolve(folder));
                 }
             }
+            if (!land.monsters()) {
+                int removed = stripMonsters(dir.resolve("entities"), key);
+                if (removed > 0) {
+                    ServerMod.LOGGER.info("원정 판 {}: 평화로운 판이라 복사한 땅에서 몬스터 기록 {}개를 뺌", run, removed);
+                }
+            }
         } catch (IOException e) {
             ServerMod.LOGGER.error("설산 판 {} 을 복사하지 못했습니다", run, e);
             return null;
@@ -255,6 +271,62 @@ public final class Expedition {
         FlatLevelGeneratorSettings settings = new FlatLevelGeneratorSettings(Optional.empty(), outside, List.of())
                 .withBiomeAndLayers(List.of(new FlatLayerInfo(1, Blocks.AIR)), Optional.empty(), outside);
         return new FlatLevelSource(settings);
+    }
+
+    /**
+     * 평화로운 판 — 복사한 땅의 엔티티 파일에서 평화로움에 있을 수 없는 몬스터(스켈레톤 · 좀비 · 드라운드 · 크리퍼 …)를 미리 뺀다.
+     * 원본 땅에는 손볼 때 생긴 몬스터가 저장돼 있어서, 안 빼면 판을 열 때마다 게임이 한 마리씩 "Skipping Entity" 경고를 찍어
+     * 서버 기록을 도배했다(11-01 사용자). 원본은 그대로 두고 복사본만 고친다. 갑옷 거치대 · 블록 표시 · 상호작용 상자는 남는다.
+     * 뺀 수를 돌려준다.
+     */
+    static int stripMonsters(Path entities, ResourceKey<Level> key) throws IOException {
+        if (!Files.isDirectory(entities)) {
+            return 0;
+        }
+        List<Path> regions;
+        try (Stream<Path> files = Files.list(entities)) {
+            regions = files.filter(file -> file.getFileName().toString().matches("r\\.-?\\d+\\.-?\\d+\\.mca")).toList();
+        }
+        int removed = 0;
+        for (Path file : regions) {
+            String[] parts = file.getFileName().toString().split("\\.");
+            int rx = Integer.parseInt(parts[1]);
+            int rz = Integer.parseInt(parts[2]);
+            try (RegionFile region = new RegionFile(new RegionStorageInfo(key.identifier().toString(), key, "entities"), file, entities, false)) {
+                for (int dx = 0; dx < 32; dx++) {
+                    for (int dz = 0; dz < 32; dz++) {
+                        ChunkPos pos = new ChunkPos(rx * 32 + dx, rz * 32 + dz);
+                        if (!region.hasChunk(pos)) {
+                            continue;
+                        }
+                        CompoundTag chunk;
+                        try (DataInputStream in = region.getChunkDataInputStream(pos)) {
+                            if (in == null) {
+                                continue;
+                            }
+                            chunk = NbtIo.read(in);
+                        }
+                        ListTag list = chunk.getListOrEmpty("Entities");
+                        int before = list.size();
+                        for (int i = list.size() - 1; i >= 0; i--) {
+                            Identifier id = Identifier.tryParse(list.getCompoundOrEmpty(i).getStringOr("id", ""));
+                            EntityType<?> type = id == null ? null : BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(null);
+                            if (type != null && !type.isAllowedInPeaceful()) {
+                                list.remove(i);
+                            }
+                        }
+                        if (list.size() != before) {
+                            chunk.put("Entities", list);
+                            try (DataOutputStream out = region.getChunkDataOutputStream(pos)) {
+                                NbtIo.write(chunk, out);
+                            }
+                            removed += before - list.size();
+                        }
+                    }
+                }
+            }
+        }
+        return removed;
     }
 
     private static void copyTree(Path from, Path to) throws IOException {
