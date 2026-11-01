@@ -23,6 +23,7 @@
     "LivingEntityDamageMixin",
     "LobbyEndermanMixin",
     "LobbyExplosionMixin",
+    "MannequinAccessor",
     "PistonLobbyMixin",
     "PlayerDestroySpeedMixin",
     "PlayerDisplayNameMixin",
@@ -34,6 +35,7 @@
   "client": [
     "AbstractContainerScreenAccessor",
     "AbstractRecipeBookScreenMixin",
+    "CameraZoomMixin",
     "ChatComponentAccessor",
     "ChatHideMixin",
     "CreativeInventoryCosmeticMixin",

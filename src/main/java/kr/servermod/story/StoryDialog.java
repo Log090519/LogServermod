@@ -52,6 +52,20 @@ public final class StoryDialog {
         return true;
     }
 
+    /**
+     * 짧은 장면 — 그 엔티티의 눈으로 seconds 초 보고 돌아온 뒤에 action({@code client/CutsceneScreen}). 못 보내면(모드 없는 클라이언트 ·
+     * 시험 봇) 아무것도 안 하고 false — 그때 action 은 부른 쪽이 바로.
+     */
+    public static boolean cutsceneThen(ServerPlayer player, int entity, int seconds, Runnable action) {
+        if (!ServerPlayNetworking.canSend(player, Cutscene.TYPE)) {
+            return false;
+        }
+        int token = nextToken++;
+        AFTER.computeIfAbsent(player.getUUID(), id -> new ArrayList<>()).add(new After(token, action, System.currentTimeMillis() + AFTER_MS));
+        ServerPlayNetworking.send(player, new Cutscene(entity, seconds, token));
+        return true;
+    }
+
     /** 다 읽은 뒤 할 일이 남았나 — 그동안은 판 밖이라고 스토리 모드를 끝내지 않는다. */
     public static boolean waiting(ServerPlayer player) {
         List<After> list = AFTER.get(player.getUUID());
@@ -162,6 +176,21 @@ public final class StoryDialog {
             }
             return new Payload(lines, looks, options, ByteBufCodecs.VAR_INT.decode(buf));
         }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** 서버 → 클라이언트: 짧은 장면 — entity(엔티티 번호)의 눈으로 seconds 초, 끝나면 {@link Done}(token). */
+    public record Cutscene(int entity, int seconds, int token) implements CustomPacketPayload {
+
+        public static final Type<Cutscene> TYPE = new Type<>(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "story_cutscene"));
+
+        public static final StreamCodec<ByteBuf, Cutscene> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Cutscene::entity, ByteBufCodecs.VAR_INT, Cutscene::seconds, ByteBufCodecs.VAR_INT, Cutscene::token,
+                Cutscene::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

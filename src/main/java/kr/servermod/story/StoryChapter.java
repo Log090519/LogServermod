@@ -26,7 +26,7 @@ import java.util.Map;
 public record StoryChapter(int number, String title, LocalDate opens, String startNpc, Map<String, Npc> npcs,
                            Map<String, Place> places, List<Prop> props, List<Step> steps, List<Line> endDialog,
                            Reward endReward, Warp camp, boolean difficulty, List<BreakRule> breaks, Expedition.Land land,
-                           List<LeverPair> leverPairs, List<Bonus> bonuses, String summary) {
+                           List<LeverPair> leverPairs, List<Bonus> bonuses, String summary, Watcher watcher) {
 
     /** 보이는 이름 — 0장은 프롤로그(10-29 사용자: 오픈 뒤 첫 주 11-08 까지는 프롤로그만). */
     public static String label(int number) {
@@ -42,7 +42,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
 
     /** 대사 한 줄. 화자가 비면 해설. */
     /**
-     * 대사 한 줄. when = 이럴 때만 나오는 줄(없으면 늘) — "door_open": 말하는 주민 둘레 8칸에 열린 문이 있을 때
+     * 대사 한 줄. when = 이럴 때만 나오는 줄(없으면 늘) — "door_open": 말하는 주민 둘레 8칸에 열린 문이 있을 때.
+     * "watcher" 는 조건이 아니라 표시 — 이 줄이 뜰 때 장의 {@link Watcher}(창밖에 잠깐 서 있는 사람)가 나타난다
      * (10-31 밤 사용자 — 박사 "문 닫게, 문!" 은 문을 안 닫고 왔을 때만).
      */
     public record Line(String speaker, String text, String when) {
@@ -149,6 +150,14 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     }
 
     /** 우클릭하면 한 사람에 한 번 받는 덤(프롤로그 화물칸 상자 — 사용자 "레버 문 뒤: 잎 500"). id 로 받았는지 기억한다. */
+    /**
+     * 창밖에서 지켜보는 사람(11-01 사용자 — 프롤로그 「창문 너머」, 검은 두건) — {@code "watcher": {"world": "expedition",
+     * "pos": [x, y, z], "yaw": 0, "pitch": 0, "seconds": 3}}. 대사 중 "watcher" 표시가 붙은 줄 앞에서 그 자리에 서고, 그 사람의 눈으로
+     * 망원경을 들어 yaw · pitch 쪽을 seconds 초 본 뒤(장면) 그 줄부터 나온다. 문을 열거나 밖에 나오면 사라진다.
+     */
+    public record Watcher(ResourceKey<Level> world, double x, double y, double z, float yaw, float pitch, int seconds) {
+    }
+
     public record Bonus(String id, BlockPos pos, Reward reward, String text) {
     }
 
@@ -220,7 +229,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                 lines(json, "end_dialog"), reward(json.getAsJsonObject("end_reward")),
                 json.has("camp") ? warp(json.getAsJsonObject("camp")) : DEFAULT_CAMP,
                 !json.has("difficulty") || json.get("difficulty").getAsBoolean(), breaks, land(json.getAsJsonObject("land")),
-                leverPairs, bonuses, str(json, "summary", ""));
+                leverPairs, bonuses, str(json, "summary", ""), watcher(json.getAsJsonObject("watcher")));
     }
 
     /** {@code "land": {"template": "prologue", "border": [x, z, 크기], "biome": "plains", "monsters": false}} — 없으면 설산. monsters 기본 true. */
@@ -233,6 +242,15 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         return new Expedition.Land(o.get("template").getAsString(), border.get(0).getAsDouble(), border.get(1).getAsDouble(),
                 border.get(2).getAsDouble(), ResourceKey.create(Registries.BIOME, Identifier.parse(biome.contains(":") ? biome : "minecraft:" + biome)),
                 !o.has("monsters") || o.get("monsters").getAsBoolean());
+    }
+
+    private static Watcher watcher(JsonObject o) {
+        if (o == null) {
+            return null;
+        }
+        double[] at = xyz(o.getAsJsonArray("pos"));
+        return new Watcher(world(str(o, "world", "expedition")), at[0], at[1], at[2], o.has("yaw") ? o.get("yaw").getAsFloat() : 0F,
+                o.has("pitch") ? o.get("pitch").getAsFloat() : 0F, o.has("seconds") ? o.get("seconds").getAsInt() : 3);
     }
 
     private static Objective objective(JsonObject o) {

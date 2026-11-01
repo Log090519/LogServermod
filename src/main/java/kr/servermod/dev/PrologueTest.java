@@ -66,7 +66,7 @@ final class PrologueTest {
         boolean later = false;
         try {
             StoryChapter prologue = story.chapter(0);
-            report.check("초안 읽음 — 단계 13(본 월드 2 + 얼음 바다 · 마을 11) · 레버 문 · 덤 상자", prologue != null && prologue.steps().size() == 13
+            report.check("초안 읽음 — 단계 14(본 월드 2 + 얼음 바다 · 마을 12) · 레버 문 · 덤 상자", prologue != null && prologue.steps().size() == 14
                     && prologue.leverPairs().size() == 1 && prologue.bonuses().size() == 1);
             if (prologue == null) {
                 return report.finish("프롤로그 한 바퀴");
@@ -324,8 +324,61 @@ final class PrologueTest {
         BlockState potState = land.getBlockState(pot);
         PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(land, bot, pot, potState, land.getBlockEntity(pot));
         report.check("창고 항아리 깨기 → 등불 기름", count(bot, ModItems.LAMP_OIL) == 1);
+        bot.snapTo(-446.5, 64, -960.5, 0, 0); // 박사 집 안(박사 옆)
+        // 시험 봇은 청크를 안 불러온다 — 창밖 자리 청크를 붙잡아 둔다(진짜 사람은 32칸 앞이라 늘 불려 있다)
+        land.setChunkForced(Math.floorDiv(-456, 16), Math.floorDiv(-993, 16), true);
         story.talk(bot, "scientist");
-        report.check("기름 → 마지막 단계 · 단서 1 풀림", story.step(id, 0) == 12 && story.unlockedClues(id).contains(1));
+        report.check("기름 → 원정 권함 단계 · 단서 1 풀림", story.step(id, 0) == 12 && story.unlockedClues(id).contains(1));
+
+        // ---- 창문 너머(11-01 사용자): 창밖에 망원경 든 검은 두건 → 문을 열면 사라짐 → 밖에서 그쪽을 보면 박사 대사
+        StoryChapter.Watcher spot = prologue.watcher();
+        List<net.minecraft.world.entity.decoration.Mannequin> figures = story.watchersForTest();
+        boolean indoors = !land.canSeeSky(BlockPos.containing(bot.getEyePosition()));
+        int standing = figures.size();
+        report.check("창밖 (-455.5, 63, -992.5)에 망원경 든 검은 차림 사람이 섬 · 집 안이라 그대로 (집 안 " + indoors + ", 서 있음 " + standing
+                        + (figures.isEmpty() ? "" : ", 자리 " + figures.getFirst().position() + ", 손 " + figures.getFirst().getMainHandItem() + ", 방향 "
+                        + figures.getFirst().getYRot()) + ", 청크 " + land.isLoaded(BlockPos.containing(spot.x(), spot.y(), spot.z())) + ")",
+                standing == 1 && figures.getFirst().position().distanceToSqr(spot.x(), spot.y(), spot.z()) < 0.01
+                && figures.getFirst().getMainHandItem().is(Items.SPYGLASS)
+                && figures.getFirst().getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(Items.LEATHER_HELMET)
+                && Math.abs(figures.getFirst().getYRot() - spot.yaw()) < 0.01 && spot.seconds() == 3 && indoors);
+        BlockPos door = null;
+        for (BlockPos each : BlockPos.betweenClosed(new BlockPos(-454, 61, -968), new BlockPos(-438, 67, -952))) {
+            if (land.getBlockState(each).getBlock() instanceof DoorBlock && !land.getBlockState(each).getValue(DoorBlock.OPEN)) {
+                door = each.immutable();
+                break;
+            }
+        }
+        if (door != null) {
+            land.setBlock(door, land.getBlockState(door).setValue(DoorBlock.OPEN, true), 10);
+        }
+        report.check("박사 집 문을 열면 창밖 사람이 사라짐 (문 " + door + ")", door != null && story.watchersForTest().isEmpty()
+                && !figures.isEmpty() && figures.getFirst().isRemoved());
+        // 집과 창밖 자리 사이에서 하늘이 보이는 곳(나무 밑 아님)
+        double ox = spot.x();
+        double oz = spot.z() + 6;
+        int oy = 0;
+        for (int dz = 6; dz <= 24; dz++) {
+            int x = (int) Math.floor(spot.x());
+            int z = (int) Math.floor(spot.z()) + dz;
+            int y = land.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z);
+            if (land.canSeeSky(new BlockPos(x, y + 1, z))) {
+                oz = z + 0.5;
+                oy = y;
+                break;
+            }
+        }
+        float toward = (float) Math.toDegrees(Math.atan2(-(spot.x() - ox), spot.z() - oz));
+        bot.snapTo(ox, oy, oz, toward + 180, 0);
+        story.checkGo(bot);
+        boolean away = story.step(id, 0) == 12;
+        bot.snapTo(ox, oy, oz, toward, 0);
+        boolean looking = kr.servermod.story.StoryManager.looksAt(bot, prologue.steps().get(12).objective().pos());
+        story.checkGo(bot);
+        report.check("밖에서 다른 쪽을 보면 그대로 · 그쪽을 보면 → 박사 대사 단계(「지도에서 풀린 단서 확인하기」) (밖 "
+                        + land.canSeeSky(BlockPos.containing(bot.getEyePosition())) + ", 바라봄 " + looking + ", 방향 " + bot.getYRot() + " / "
+                        + bot.getViewVector(1F) + ", 자리 " + ox + " " + oy + " " + oz + ", " + story.step(id, 0) + ")",
+                away && story.step(id, 0) == 13 && prologue.steps().get(13).dialog().getFirst().text().startsWith("왜 그러나, 자네?"));
 
         story.onRead(bot, ModItems.STORY_MAP);
         report.check("지도에서 단서 확인 → 프롤로그 끝 · 망원경 · 가위 걷음 · 지도 · 일기장 남음", story.done(id, 0)

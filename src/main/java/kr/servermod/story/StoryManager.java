@@ -37,11 +37,15 @@ import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.entity.Interaction;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -138,6 +142,34 @@ public final class StoryManager {
     }
 
     private final Map<UUID, Waiting> waiting = new HashMap<>();
+
+    /**
+     * 서 있는 창밖 사람(장의 watcher). armed = 장면이 끝나 문 · 밖을 지켜보는 중, doorWasOpen = 그때 문이 열려 있었나(이미 열린 문은
+     * 다시 닫혔다 열려야 친다), near = 문을 찾는 곳(박사 자리), until = 이 틱엔 무조건 치운다(갇힘 방지).
+     */
+    private static final class Watching {
+        final ServerLevel level;
+        final Mannequin figure;
+        final BlockPos near;
+        final int until;
+        boolean armed;
+        boolean doorWasOpen;
+
+        Watching(ServerLevel level, Mannequin figure, BlockPos near, int until) {
+            this.level = level;
+            this.figure = figure;
+            this.near = near;
+            this.until = until;
+        }
+    }
+
+    /** 창밖 사람이 서 있는 최대 시간(틱) — 문을 안 열고 자리를 떠도 언젠가는 치운다. */
+    private static final int WATCHER_MAX = 10 * 60 * 20;
+    /** "밖에서 그쪽 바라보기"(look 목표) — 그쪽에서 이 각도(도) 안 · 이 거리(칸) 안. */
+    private static final double LOOK_ANGLE = 30;
+    private static final double LOOK_RANGE = 48;
+
+    private final List<Watching> watching = new ArrayList<>();
     private final Set<UUID> unlockedForTest = new HashSet<>();
 
     public StoryManager(Database database, CoinManager coins, NameStyleManager styles) {
@@ -696,7 +728,7 @@ public final class StoryManager {
             })) {
                 warp(player, to);
             }
-        } else {
+        } else if (!showWatched(player, chapter, step.dialog())) {
             StoryDialog.show(player, step.dialog(), looks(step.dialog()));
         }
         if (step.clue() > 0) {
@@ -773,6 +805,7 @@ public final class StoryManager {
         }
         releaseLevers();
         checkWaiting();
+        checkWatchers();
 
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             checkGo(player);
@@ -797,6 +830,9 @@ public final class StoryManager {
         StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
         StoryChapter.Place place = goal.type().equals("go") ? chapter.places().get(goal.place()) : null;
         if (place != null && place.contains(player.level().dimension(), player.position())) {
+            complete(player, chapter, p);
+        } else if (goal.type().equals("look") && goal.pos() != null && StoryMode.active(player)
+                && player.level() == levelFor(player, goal.world()) && looksAt(player, goal.pos())) {
             complete(player, chapter, p);
         }
     }
@@ -1287,15 +1323,166 @@ public final class StoryManager {
         level.addFreshEntity(villager);
     }
 
-    /** 조건이 붙은 줄(when)을 지금 맞는 것만 남긴다. */
+    /** 조건이 붙은 줄(when)을 지금 맞는 것만 남긴다("watcher" 는 조건이 아니라 표시라 늘 남는다). */
     private List<StoryChapter.Line> said(ServerPlayer player, StoryChapter chapter, List<StoryChapter.Line> lines) {
         List<StoryChapter.Line> out = new ArrayList<>(lines.size());
         for (StoryChapter.Line line : lines) {
-            if (line.when() == null || ("door_open".equals(line.when()) && doorOpenNear(player, chapter, line.speaker()))) {
+            if (line.when() == null || "watcher".equals(line.when())
+                    || ("door_open".equals(line.when()) && doorOpenNear(player, chapter, line.speaker()))) {
                 out.add(line);
             }
         }
         return out;
+    }
+
+    /**
+     * 대사에 "watcher" 표시 줄이 있으면 그 앞까지 보여 주고, 다 읽으면 창밖 사람(장의 watcher)을 세운 뒤 그 줄부터 보여 준다
+     * (11-01 사용자 — 초안 「창문 너머」: 박사와 이야기하는 사이 창밖에 검은 두건이 몇 초 서 있다 사라짐). 표시 줄이 없으면 false.
+     */
+    private boolean showWatched(ServerPlayer player, StoryChapter chapter, List<StoryChapter.Line> lines) {
+        int at = -1;
+        for (int i = 0; i < lines.size() && at < 0; i++) {
+            if ("watcher".equals(lines.get(i).when())) {
+                at = i;
+            }
+        }
+        if (at < 0 || chapter.watcher() == null) {
+            return false;
+        }
+        List<StoryChapter.Line> before = List.copyOf(lines.subList(0, at));
+        List<StoryChapter.Line> after = List.copyOf(lines.subList(at, lines.size()));
+        Runnable rest = () -> {
+            if (player.hasDisconnected()) {
+                return;
+            }
+            Watching figure = watcher(player, chapter);
+            Runnable then = () -> {
+                if (figure != null) {
+                    figure.armed = true;
+                    figure.doorWasOpen = doorOpen(figure.level, figure.near);
+                }
+                if (!player.hasDisconnected()) {
+                    StoryDialog.show(player, after, looks(after));
+                }
+            };
+            if (figure == null || !StoryDialog.cutsceneThen(player, figure.figure.getId(), chapter.watcher().seconds(), then)) {
+                then.run();
+            }
+        };
+        if (before.isEmpty() || !StoryDialog.showThen(player, before, looks(before), rest)) {
+            rest.run();
+        }
+        return true;
+    }
+
+    /**
+     * 창밖 사람 — 검은 가죽 차림에 망원경을 든 마네킹(이름 · 설명 없음, 안 밀리고 안 다침). 판에 이미 서 있으면(멀티) 그 사람.
+     * 못 세우면 null.
+     */
+    private Watching watcher(ServerPlayer player, StoryChapter chapter) {
+        StoryChapter.Watcher at = chapter.watcher();
+        ServerLevel level = levelFor(player, at.world());
+        if (level == null) {
+            return null;
+        }
+        for (Watching each : watching) {
+            if (each.level == level) {
+                return each;
+            }
+        }
+        Mannequin figure = EntityTypes.MANNEQUIN.create(level, EntitySpawnReason.COMMAND);
+        if (figure == null) {
+            return null;
+        }
+        figure.snapTo(at.x(), at.y(), at.z(), at.yaw(), at.pitch());
+        figure.setYHeadRot(at.yaw());
+        figure.setYBodyRot(at.yaw());
+        figure.setItemSlot(EquipmentSlot.HEAD, black(Items.LEATHER_HELMET));
+        figure.setItemSlot(EquipmentSlot.CHEST, black(Items.LEATHER_CHESTPLATE));
+        figure.setItemSlot(EquipmentSlot.LEGS, black(Items.LEATHER_LEGGINGS));
+        figure.setItemSlot(EquipmentSlot.FEET, black(Items.LEATHER_BOOTS));
+        figure.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.SPYGLASS));
+        ((kr.servermod.mixin.MannequinAccessor) figure).servermod$setHideDescription(true);
+        ((kr.servermod.mixin.MannequinAccessor) figure).servermod$setImmovable(true);
+        figure.setInvulnerable(true);
+        figure.setSilent(true);
+        figure.addTag(TAG_PREFIX + "watcher");
+        level.addFreshEntity(figure);
+        StoryChapter.Npc scientist = speakerNpc(chapter, player);
+        Watching made = new Watching(level, figure, scientist == null ? player.blockPosition() : scientist.blockPos(),
+                ticks + WATCHER_MAX);
+        watching.add(made);
+        return made;
+    }
+
+    /** 말하는 쪽 주민 — 지금 단계 대사의 첫 이름 있는 줄의 주민(박사), 없으면 null. */
+    private static StoryChapter.Npc speakerNpc(StoryChapter chapter, ServerPlayer player) {
+        for (StoryChapter.Npc npc : chapter.npcs().values()) {
+            if (npc.world() == Expedition.KEY && npc.role() == null) {
+                return npc;
+            }
+        }
+        return null;
+    }
+
+
+
+    private static ItemStack black(Item item) {
+        ItemStack stack = new ItemStack(item);
+        stack.set(net.minecraft.core.component.DataComponents.DYED_COLOR, new DyedItemColor(0x1A1A1E));
+        return stack;
+    }
+
+    /**
+     * 창밖 사람을 치울 때 — 장면이 끝난 뒤 문을 열었거나(이미 열려 있던 문은 닫혔다 다시 열면) 판 사람이 밖에 나왔을 때(11-01 사용자
+     * "문을 열면 창밖 인물이 사라지게"), 또는 너무 오래됨.
+     */
+    private void checkWatchers() {
+        watching.removeIf(each -> {
+            boolean gone = ticks >= each.until;
+            if (!gone && each.armed) {
+                boolean open = doorOpen(each.level, each.near);
+                gone = (open && !each.doorWasOpen) || each.level.players().stream().anyMatch(StoryManager::outside);
+                if (!open) {
+                    each.doorWasOpen = false;
+                }
+            }
+            if (gone) {
+                each.figure.discard();
+            }
+            return gone;
+        });
+    }
+
+    /** 밖인가 — 머리 위로 하늘이 보인다(집 지붕 아래가 아니다). */
+    static boolean outside(net.minecraft.world.entity.player.Player player) {
+        return player.level().canSeeSky(BlockPos.containing(player.getEyePosition()));
+    }
+
+    /**
+     * "밖에서 그쪽 바라보기"(look 목표, 11-01 사용자 — 문을 열고 나와 창밖 사람이 있던 쪽을 보면) — 밖이고, 그 자리에서 {@link #LOOK_RANGE}
+     * 칸 안이고, 보는 방향이 그쪽에서 {@link #LOOK_ANGLE}도 안.
+     */
+    public static boolean looksAt(net.minecraft.world.entity.player.Player player, BlockPos target) {
+        if (!outside(player)) {
+            return false;
+        }
+        Vec3 eye = player.getEyePosition();
+        Vec3 to = Vec3.atCenterOf(target).subtract(eye);
+        double flat = Math.sqrt(to.x * to.x + to.z * to.z);
+        if (flat > LOOK_RANGE || flat < 1) {
+            return flat < 1;
+        }
+        // 보는 방향은 몸 회전으로(머리 회전은 서버에서 늦게 따라온다)
+        Vec3 view = Vec3.directionFromRotation(player.getXRot(), player.getYRot());
+        double cos = (view.x * to.x + view.z * to.z) / (Math.sqrt(view.x * view.x + view.z * view.z) * flat);
+        return cos >= Math.cos(Math.toRadians(LOOK_ANGLE));
+    }
+
+    /** 시험용 — 지금 서 있는 창밖 사람(문 · 밖 확인을 한 번 돌린 뒤). */
+    public List<Mannequin> watchersForTest() {
+        checkWatchers();
+        return watching.stream().map(each -> each.figure).toList();
     }
 
     /** 말하는 주민(이름으로 찾음, 없으면 플레이어) 둘레 8칸 · 위아래 3칸에 열린 문이 있나. */
@@ -1310,6 +1497,11 @@ public final class StoryManager {
                 }
             }
         }
+        return doorOpen(level, center);
+    }
+
+    /** center 둘레 8칸 · 위아래 3칸에 열린 문이 있나. */
+    private static boolean doorOpen(ServerLevel level, BlockPos center) {
         for (BlockPos pos : BlockPos.betweenClosed(center.offset(-8, -3, -8), center.offset(8, 3, 8))) {
             var state = level.getBlockState(pos);
             if (state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock
