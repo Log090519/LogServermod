@@ -46,7 +46,7 @@ public final class TutorialScreen extends Screen {
     static final List<Page> PAGES = List.of(
             new Page("어서 오세요!", "Log Server 시즌 1 · 겨울", Items.OAK_SAPLING, List.of(
                     "농사짓고, 요리하고, 잎을 모아 꾸미기와 칭호를 사는 서버예요.",
-                    "꼭 알아야 할 것만 여섯 장으로 짧게 알려 드릴게요.",
+                    "꼭 알아야 할 것만 일곱 장으로 짧게 알려 드릴게요.",
                     "나중에 다시 보려면 채팅에 /튜토리얼 을 치세요.")),
             new Page("안내 주민", "스폰 마을", Items.EMERALD, List.of(
                     "마을의 안내 주민을 우클릭하면 창이 열려요. 명령어는 거의 칠 일이 없어요.",
@@ -61,6 +61,10 @@ public final class TutorialScreen extends Screen {
                     "매일 쉬움 · 보통 · 어려움이 하나씩 나와요. 한 번에 하나씩 해요.",
                     "모으는 퀘스트는 퀘스트 창에서 납품하면 끝나요.",
                     "자정에 새 퀘스트로 바뀌어요.")),
+            new Page("설산 원정", "원정 기지 · 소문 많은 어부", ModItems.STORY_MAP, List.of(
+                    "매주 한 장씩 이어지는 이야기예요. 11월 1일 프롤로그부터 시작해요.",
+                    "도전 과제 [다이아몬드로 날 감싸줘]를 달성하면, 원정 기지의 소문 많은 어부가 원정 창을 열어 줘요.",
+                    "혼자 또는 친구와 같이 해요. 원정 중엔 하던 퀘스트가 취소되고, 할 일은 화면 위쪽 막대에 보여요.")),
             new Page("도구 강화", "마법부여대 · 모루", ModItems.REINFORCE_HAMMER, List.of(
                     "특별 마법 부여: 강화석을 보조 손(F)에 들고 마법부여대를 우클릭해요.",
                     "추가 강화: 강화 망치를 보조 손에 들고 모루를 우클릭해요. 원래 최대 레벨보다 높게 올려요.",
