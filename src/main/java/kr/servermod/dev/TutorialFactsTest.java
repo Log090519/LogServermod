@@ -71,11 +71,12 @@ final class TutorialFactsTest {
                         && quota.get(ShopCatalog.ONION) == 64 && quota.get(ShopCatalog.RICE_PANICLE) == 64
                         && quota.get(Items.IRON_INGOT) == 64 && quota.get(Items.GOLD_INGOT) == 32
                         && quota.get(Items.EMERALD) == 32 && quota.get(Items.DIAMOND) == 16);
-        report.check("제값 개수: 야생 작물 7종 합쳐 32 · 물고기 4종 합쳐 32",
+        report.check("제값 개수: 야생 작물 7종 합쳐 32 · 물고기 4종 종류마다 32(11-01)",
                 ShopCatalog.WILD.stream().allMatch(item -> quota.get(item) == 32)
                         && ShopCatalog.FISH.size() == 4 && ShopCatalog.FISH.stream().allMatch(item -> quota.get(item) == 32)
                         && ShopCatalog.quotaKey(ShopCatalog.WILD.get(0)).equals(ShopCatalog.quotaKey(ShopCatalog.WILD.get(6)))
-                        && ShopCatalog.quotaKey(Items.COD).equals(ShopCatalog.quotaKey(Items.PUFFERFISH)));
+                        && ShopCatalog.FISH.stream().map(ShopCatalog::quotaKey).distinct().count() == 4
+                        && ShopCatalog.groupName(Items.COD) == null);
         int[] tierMul = (int[]) field("kr.servermod.shop.SellLedger", "TIER_MULTIPLIER");
         int[] tierPct = (int[]) field("kr.servermod.shop.SellLedger", "TIER_PERCENT");
         report.check("많이 팔면: 제값 · 2배 · 4배 · 8배 · 16배까지 100 · 80 · 50 · 20 · 10%, 그 위 5% ("

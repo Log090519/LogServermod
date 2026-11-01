@@ -318,6 +318,17 @@ final class PrologueTest {
         // 등불 기름은 그 항아리 하나에만(10-31 밤 사용자) — 다른 자리 항아리는 빈 채로 깨진다
         BlockPos other = new BlockPos(-450, 67, -954);
         land.setBlockAndUpdate(other, Blocks.DECORATED_POT.defaultBlockState());
+        // 채집 가위를 든 채 항아리를 누르면 바닐라대로 가위가 항아리에 들어가고, 항아리는 드롭 없이 깨져 가위가 사라졌다(11-01 1일차)
+        ItemStack held = bot.getMainHandItem();
+        bot.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.HARVEST_SHEARS));
+        InteractionResult potted = UseBlockCallback.EVENT.invoker().interact(bot, land, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(other), Direction.UP, other, false));
+        bot.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        InteractionResult emptyHand = UseBlockCallback.EVENT.invoker().interact(bot, land, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(other), Direction.UP, other, false));
+        bot.setItemInHand(InteractionHand.MAIN_HAND, held);
+        report.check("채집 가위를 든 채 항아리 누르기 — 막힘(" + potted + ", 넣지 못함) · 빈손은 그대로(" + emptyHand + ", 흔들리기)",
+                potted == InteractionResult.FAIL && emptyHand == InteractionResult.PASS);
         PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(land, bot, other, land.getBlockState(other), land.getBlockEntity(other));
         report.check("다른 항아리 깨기 → 빈 항아리(기름 없음 · 깨짐)", count(bot, ModItems.LAMP_OIL) == 0 && land.getBlockState(other).isAir());
         BlockPos pot = new BlockPos(-450, 64, -954);
