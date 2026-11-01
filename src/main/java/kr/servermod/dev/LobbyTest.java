@@ -21,6 +21,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
@@ -33,8 +34,9 @@ import static kr.servermod.dev.ShopTest.fresh;
 
 /**
  * /selftest lobby — 로비(본 월드 마을) 보호(10-21). 진짜 월드의 둑 모양({@code lobby_area.txt})이 맞는 자리를 덮는지, 관리자가 아닌
- * 사람이 안에서 부수기 · 놓기 · 괭이 · 양동이 · 갑옷 거치대를 못 하고 제작대(창이 열리는 블록) · 먹기는 되는지, 밖 · 부지 구역은
- * 상관없는지, 폭발이 안의 블록을 못 깨는지, 밖의 물이 흘러 들어오지 못하는지, 끄면 풀리는지 본다.
+ * 사람이 안에서 부수기 · 놓기 · 괭이 · 양동이(둑 밖 물 너머로 붓기도) · 갑옷 거치대 · 블록 우클릭(마법부여대 · 다락문 · 책장 · 상자 ·
+ * 제작대 · 문, 11-01)을 못 하고 먹기는 되는지, 밖 · 부지 구역은 상관없는지, 폭발이 안의 블록을 못 깨는지, 밖의 물이 흘러 들어오지
+ * 못하는지, 끄면 풀리는지 본다.
  *
  * <p>개발 월드는 진짜 월드와 땅이 달라서 y 200 하늘에 블록을 놓고 시험한 뒤 치운다.
  */
@@ -95,19 +97,43 @@ final class LobbyTest {
         report.check("로비 안 돌은 못 부수고, 밖 돌은 부순다",
                 level.getBlockState(in).is(Blocks.STONE) && level.getBlockState(out).isAir());
 
-        // ---- 블록 우클릭 ----
+        // ---- 블록 우클릭 — 바닐라 스폰 보호처럼 전부 막힘(11-01 사용자: 마법부여대 · 다락문 · 책장이 OP 없이 됐다) ----
         BlockPos table = in.east(2);
         set(level, placed, table, Blocks.CRAFTING_TABLE);
         BlockPos grass = in.west(2);
         set(level, placed, grass, Blocks.GRASS_BLOCK);
         set(level, placed, out, Blocks.STONE);
+        BlockPos enchanting = in.north(2);
+        set(level, placed, enchanting, Blocks.ENCHANTING_TABLE);
+        BlockPos trapdoor = in.south(2);
+        set(level, placed, trapdoor, Blocks.OAK_TRAPDOOR);
+        BlockPos bookshelf = in.north(2).east(2);
+        set(level, placed, bookshelf, Blocks.CHISELED_BOOKSHELF);
+        BlockPos chest = in.south(2).east(2);
+        set(level, placed, chest, Blocks.CHEST);
+        BlockPos door = in.north(2).west(2);
+        set(level, placed, door, Blocks.OAK_DOOR);
+        BlockPos outTrapdoor = out.north(2);
+        set(level, placed, outTrapdoor, Blocks.OAK_TRAPDOOR);
 
         report.check("로비에서 돌을 들고 돌 위에 놓기 — 막힘", use(bot, level, Items.STONE, in) == InteractionResult.FAIL);
-        report.check("로비에서 돌을 들고 제작대 누르기(창 열기) — 됨", use(bot, level, Items.STONE, table) == InteractionResult.PASS);
+        report.check("로비에서 돌을 들고 제작대 누르기 — 막힘(창도 안 열림, 11-01)", use(bot, level, Items.STONE, table) == InteractionResult.FAIL);
+        List<String> opened = new ArrayList<>();
+        for (BlockPos target : List.of(enchanting, trapdoor, bookshelf, chest, table, door)) {
+            if (use(bot, level, Items.AIR, target) != InteractionResult.FAIL) {
+                opened.add(level.getBlockState(target).getBlock().getName().getString());
+            }
+        }
+        report.check("로비에서 빈손으로 마법부여대 · 다락문 · 조각된 책장 · 상자 · 제작대 · 문 누르기 — 전부 막힘"
+                + (opened.isEmpty() ? "" : "(안 막힌 것: " + String.join(", ", opened) + ")"), opened.isEmpty());
+        report.check("로비에서 빵을 들고 상자 누르기 — 막힘(들고 누르면 열리던 길)", use(bot, level, Items.BREAD, chest) == InteractionResult.FAIL);
         report.check("로비에서 괭이로 잔디 갈기 — 막힘", use(bot, level, Items.IRON_HOE, grass) == InteractionResult.FAIL);
         report.check("로비에서 뼛가루 — 막힘", use(bot, level, Items.BONE_MEAL, grass) == InteractionResult.FAIL);
-        report.check("로비에서 빵을 들고 땅 누르기 — 막지 않음(먹기)", use(bot, level, Items.BREAD, in) == InteractionResult.PASS);
-        report.check("밖에서 돌 놓기 — 상관없음", use(bot, level, Items.STONE, out) == InteractionResult.PASS);
+        report.check("로비에서 발광 열매 · 당근(먹을 것이면서 블록) 놓기 — 막힘",
+                use(bot, level, Items.GLOW_BERRIES, in) == InteractionResult.FAIL
+                        && use(bot, level, Items.CARROT, grass) == InteractionResult.FAIL);
+        report.check("밖에서 돌 놓기 · 빈손으로 다락문 — 상관없음", use(bot, level, Items.STONE, out) == InteractionResult.PASS
+                && use(bot, level, Items.AIR, outTrapdoor) == InteractionResult.PASS);
 
         // ---- 양동이(쓰기) — 위에서 아래 돌을 내려다본다 ----
         // pick 은 지난 틱 자리 · 각도로 본다 — snapTo 가 둘 다 맞춘다
@@ -118,7 +144,40 @@ final class LobbyTest {
         InteractionResult bucketOut = UseItemCallback.EVENT.invoker().interact(bot, level, InteractionHand.MAIN_HAND);
         report.check("물 양동이: 로비 안은 막힘(" + bucket + "), 밖은 상관없음(" + bucketOut + ")",
                 bucket == InteractionResult.FAIL && bucketOut == InteractionResult.PASS);
+        bot.snapTo(in.getX() + 0.5, Y + 2, in.getZ() + 0.5, 0, 90);
+        report.check("빈 양동이 · 수련잎도 로비 안은 막힘, 빵 · 당근 먹기(쓰기)는 그대로",
+                useItem(bot, level, Items.BUCKET) == InteractionResult.FAIL && useItem(bot, level, Items.LILY_PAD) == InteractionResult.FAIL
+                        && useItem(bot, level, Items.BREAD) == InteractionResult.PASS
+                        && useItem(bot, level, Items.CARROT) == InteractionResult.PASS);
+
+        // ---- 물 양동이: 둑 밖 물을 지나 둑 안을 겨눔(11-01 사용자 "스폰 구역에서 물이 설치되는데 회수는 안 됨") ----
+        // 물 양동이는 물을 지나 보는데(ClipContext.Fluid.NONE) 예전 검사는 "아무 물"에 멈추는 한 줄만 봐서, 둑 밖 물에 맞으면 밖으로 알고
+        // 놓게 뒀다. 동쪽 둑 끝 칸 위에 빈 칸, 그 바로 바깥에 물 근원(바닥 · 벽으로 가둠) — 바깥 하늘에서 서쪽 아래 45도로 물 너머 둑 안 돌 윗면을 본다
+        int sz = 150;
+        int se = LobbyProtection.eastEdge(sz);
+        int sy = Y + 30;
+        level.getChunk(new BlockPos(se + 3, sy, sz));
+        BlockPos target = new BlockPos(se, sy - 1, sz);
+        set(level, placed, target, Blocks.STONE);
+        set(level, placed, new BlockPos(se + 1, sy - 1, sz), Blocks.STONE);
+        set(level, placed, new BlockPos(se + 1, sy, sz - 1), Blocks.STONE);
+        set(level, placed, new BlockPos(se + 1, sy, sz + 1), Blocks.STONE);
+        set(level, placed, new BlockPos(se + 2, sy, sz), Blocks.STONE);
+        set(level, placed, new BlockPos(se + 1, sy, sz), Blocks.WATER);
+        placed.add(target.above());
+        bot.snapTo(se + 2.5, sy + 2.0 - bot.getEyeHeight(), sz + 0.5, 90, 45);
+        Vec3 eye = bot.getEyePosition();
+        Vec3 end = eye.add(bot.getLookAngle().scale(bot.blockInteractionRange()));
+        BlockHitResult throughWater = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, bot));
+        BlockHitResult atWater = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.ANY, bot));
+        BlockPos pour = throughWater.getBlockPos().relative(throughWater.getDirection());
+        bot.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
+        InteractionResult overWater = UseItemCallback.EVENT.invoker().interact(bot, level, InteractionHand.MAIN_HAND);
         bot.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        report.check("물 양동이: 둑 밖 물(" + atWater.getBlockPos().toShortString() + ") 너머 둑 안(" + pour.toShortString()
+                        + ")에 붓기 — 막힘(" + overWater + ")",
+                throughWater.getBlockPos().equals(target) && atWater.getBlockPos().equals(new BlockPos(se + 1, sy, sz))
+                        && LobbyProtection.protects(level, pour) && overWater == InteractionResult.FAIL);
 
         // ---- 갑옷 거치대 ----
         ArmorStand stand = EntityTypes.ARMOR_STAND.create(level, EntitySpawnReason.COMMAND);
@@ -239,6 +298,14 @@ final class LobbyTest {
         bot.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(target).add(0, 0.5, 0), Direction.UP, target, false);
         InteractionResult result = UseBlockCallback.EVENT.invoker().interact(bot, level, InteractionHand.MAIN_HAND, hit);
+        bot.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        return result;
+    }
+
+    /** 손에 들고 "쓰기"(허공 · 물에 대고 우클릭) — 지금 바라보는 방향 그대로. */
+    private static InteractionResult useItem(Bot bot, ServerLevel level, net.minecraft.world.item.Item item) {
+        bot.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+        InteractionResult result = UseItemCallback.EVENT.invoker().interact(bot, level, InteractionHand.MAIN_HAND);
         bot.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         return result;
     }

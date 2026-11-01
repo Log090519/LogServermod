@@ -29,19 +29,39 @@ import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.HangingEntityItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.AbstractCauldronBlock;
 import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.BeehiveBlock;
 import net.minecraft.world.level.block.BellBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.CakeBlock;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.CandleBlock;
+import net.minecraft.world.level.block.ChiseledBookShelfBlock;
+import net.minecraft.world.level.block.ComposterBlock;
+import net.minecraft.world.level.block.CopperGolemStatueBlock;
+import net.minecraft.world.level.block.DaylightDetectorBlock;
+import net.minecraft.world.level.block.DecoratedPotBlock;
+import net.minecraft.world.level.block.DiodeBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.EnderChestBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.FlowerPotBlock;
+import net.minecraft.world.level.block.JukeboxBlock;
+import net.minecraft.world.level.block.LecternBlock;
 import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.NoteBlock;
+import net.minecraft.world.level.block.RespawnAnchorBlock;
+import net.minecraft.world.level.block.ShelfBlock;
+import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -49,6 +69,8 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 /**
@@ -60,16 +82,18 @@ import java.util.List;
  * 둑 꼭대기에서 바깥으로 내려가 땅 높이로 돌아오는 발치까지). 높이는 전부. 옛 부지 32칸 자리도 들어간다(10-27 부지 폐지 — 그 전엔 빼고 부지 보호가 맡았다).
  * 마을 서쪽의 <b>낚시터</b>(벚나무 다리 · 발판 · 낚시꾼과 선장의 물속 방과 계단)도 지은 블록에 딱 맞춘 네모로 들어 있다(10-24 사용자).
  *
- * <p>관리자가 아니면 안에서:
+ * <p>관리자가 아니면 안에서(바닐라 스폰 보호와 같게 — 11-01 사용자):
  * <ul>
- *   <li>블록 부수기 · 놓기 · 양동이 · 도구로 땅 바꾸기(괭이 · 삽 · 도끼 · 부싯돌 · 뼛가루 등) — 못 한다</li>
- *   <li>문 · 다락문 · 울타리 문 · 버튼 · 레버 · 종 · 침대 · 창이 열리는 블록(상자 · 제작대 · 화로 · 모루 · 마법부여대 …) — 된다
- *       (웅크린 채 블록을 들고 누르면 놓기로 보고 막는다)</li>
+ *   <li>블록 부수기 · 놓기 · 양동이(물 붓기 · 뜨기) · 도구로 땅 바꾸기(괭이 · 삽 · 도끼 · 부싯돌 · 뼛가루 등) — 못 한다</li>
+ *   <li>블록 우클릭 — 전부 못 한다. 문 · 다락문 · 울타리 문 · 버튼 · 레버 · 침대 · 책장 · 창이 열리는 블록(상자 · 제작대 · 화로 · 모루 ·
+ *       마법부여대 …)도(10-21 ~ 11-01 엔 문 · 창이 열리는 블록은 열어 줬다). 강화석 · 망치를 보조 손에 든 마법부여대 · 모루 창은 그대로 뜬다
+ *       (그 기능이 먼저 가로챈다)</li>
+ *   <li>먹기 · 마시기 — 된다</li>
  *   <li>액자 · 그림 · 갑옷 거치대 — 못 만진다. 사람 · 주민 · 안내 주민(보이지 않는 상호작용 상자)은 상관없다</li>
  * </ul>
  * 사람 말고도: 폭발이 안의 블록을 못 깬다({@code LobbyExplosionMixin}), 엔더맨이 못 집어 간다({@code LobbyEndermanMixin}),
  * 밖의 물 · 용암이 흘러 들어오지 못한다 · 밖의 피스톤이 못 건드린다({@code FluidSpreadMixin} · {@code PistonLobbyMixin}).
- * 켜져 있는 동안 바닐라 스폰 보호는 끈다({@code LobbySpawnProtectionMixin}) — 이게 더 넓고, 바닐라는 블록 우클릭까지 막아서.
+ * 켜져 있는 동안 바닐라 스폰 보호는 끈다({@code LobbySpawnProtectionMixin}) — 이게 더 넓게 같은 걸 막고, 바닐라는 강화석 · 망치 창까지 막아서.
  *
  * <p>관리자 명령 {@code /로비보호 [켜기|끄기]}. 켜짐은 {@code log_servermod-places.json} 의 {@code lobby_on}(DB 초기화에도 남음).
  */
@@ -224,23 +248,20 @@ public final class LobbyProtection {
                 return InteractionResult.PASS;
             }
 
-            // 문 · 상자 · 모루처럼 쓰는 블록은 된다 — 웅크린 채 무언가 들고 누르면(블록 놓기 · 아이템 쓰기) 쓰기가 아니다
-            if (usable(level, clicked) && !(player.isSecondaryUseActive() && !stack.isEmpty())) {
-                return InteractionResult.PASS;
-            }
-
-            // 먹을 것 · 마실 것은 블록과 상관없다 — 땅을 보며 먹어도 그대로(먹기는 블록 우클릭 뒤 "쓰기"로 따로 온다)
-            if (stack.has(DataComponents.CONSUMABLE)) {
-                return InteractionResult.PASS;
-            }
-
-            // 블록을 바꾸는 것만 안내한다 — 빈손 · 그 밖의 아이템은 조용히 막기만(눌러도 아무 일 없던 것과 같게)
-            if (stack.getItem() instanceof BlockItem) {
+            // 바닐라 스폰 보호처럼 블록은 아무것도 누를 수 없다 — 문 · 다락문 · 상자 · 제작대 · 모루 · 마법부여대 · 책장 …(11-01 사용자 "스폰에 있는
+            // 마법 부여대, 다락문, 책장 등이 OP 없이도 상호작용이 됨" — 그 전엔 문 · 창이 열리는 블록은 열어 줬다). 강화석 · 망치 창은 이보다 먼저
+            // 건 마법부여대 · 모루 가로채기(EnchantManager · ReinforceManager)가 연다 — 블록을 바꾸지 않는 서버 창이라.
+            // 먹기는 여기서 막아도 그대로다 — 블록 우클릭 뒤 "쓰기"로 따로 온다(아래 UseItemCallback 이 먹을 것은 보내 준다)
+            boolean food = stack.has(DataComponents.CONSUMABLE);
+            if (stack.getItem() instanceof BlockItem && !food) {
                 deny(player, "로비에서는 블록을 놓을 수 없어요.");
             } else if (changesBlocks(stack)) {
                 deny(player, "로비에서는 할 수 없어요.");
+            } else if (reacts(level, clicked)) {
+                deny(player, "로비의 블록은 쓸 수 없어요.");
             }
-            resync(player, level, clicked, placed);
+            // 그 밖(빈손으로 땅 · 벽 누르기 등)은 조용히 막기만 — 눌러도 아무 일 없던 것과 같게
+            resync(player, level, List.of(clicked, placed));
             return InteractionResult.FAIL;
         });
 
@@ -248,25 +269,23 @@ public final class LobbyProtection {
 
             ItemStack stack = player.getItemInHand(hand);
 
-            // 양동이 · 물 위에 놓는 블록(수련잎 등)은 블록 우클릭이 아니라 "쓰기"로 들어온다
-            if (level.isClientSide() || isAdmin(player)
+            // 양동이 · 물 위에 놓는 블록(수련잎 등)은 블록 우클릭이 아니라 "쓰기"로 들어온다. 먹을 것(당근 · 발광 열매처럼 블록이기도 한 것)은
+            // 쓰기가 먹기라 그대로
+            if (level.isClientSide() || isAdmin(player) || stack.has(DataComponents.CONSUMABLE)
                     || !(stack.getItem() instanceof BucketItem || stack.getItem() instanceof BlockItem)) {
                 return InteractionResult.PASS;
             }
 
-            HitResult hit = player.pick(player.blockInteractionRange(), 0.0F, true);
+            List<BlockPos> aimed = aimed(level, player);
 
-            if (!(hit instanceof BlockHitResult blockHit) || hit.getType() != HitResult.Type.BLOCK) {
+            if (aimed.stream().noneMatch(pos -> protects(level, pos))) {
                 return InteractionResult.PASS;
             }
 
-            BlockPos clicked = blockHit.getBlockPos();
-
-            if (!protects(level, clicked) && !protects(level, clicked.relative(blockHit.getDirection()))) {
-                return InteractionResult.PASS;
-            }
-
-            deny(player, "로비에서는 할 수 없어요.");
+            deny(player, stack.getItem() instanceof BucketItem ? "로비에서는 양동이를 쓸 수 없어요." : "로비에서는 할 수 없어요.");
+            // 클라이언트는 서버 답을 기다리지 않고 물을 그리고 손의 양동이를 빈 양동이로 바꿔 둔다 — 막고 나서 안 되돌리면 "놓였는데
+            // 회수가 안 되는" 것처럼 보였다(11-01). Fabric 도 쓰기를 막을 때 손을 되돌려 주지 않는다
+            resync(player, level, aimed);
             return InteractionResult.FAIL;
         });
 
@@ -293,8 +312,12 @@ public final class LobbyProtection {
                 || stack.getItem() instanceof HangingEntityItem;
     }
 
-    /** 눌러서 쓰는 블록 — 문 · 다락문 · 울타리 문 · 버튼 · 레버 · 종 · 침대 · 엔더 상자 · 창이 열리는 블록. */
-    static boolean usable(Level level, BlockPos pos) {
+    /**
+     * 누르면 무언가 되는 블록 — 막을 때 안내를 띄울지만 정한다(막는 건 블록 전부). 문 · 다락문 · 울타리 문 · 버튼 · 레버 · 종 · 침대 · 엔더 상자 ·
+     * 조각된 책장 · 선반 · 독서대 · 소리 블록 · 중계기 · 비교기 · 햇빛 감지기 · 화분 · 주크박스 · 케이크 · 양초 · 퇴비통 · 가마솥 · 리스폰 정박기 ·
+     * 표지판 · 장식 단지 · 모닥불 · 벌통 · 구리 골렘 조각상 · 창이 열리는 블록(상자 · 제작대 · 화로 · 모루 · 마법부여대 …).
+     */
+    static boolean reacts(Level level, BlockPos pos) {
 
         BlockState state = level.getBlockState(pos);
         Block block = state.getBlock();
@@ -302,7 +325,36 @@ public final class LobbyProtection {
         return block instanceof DoorBlock || block instanceof TrapDoorBlock || block instanceof FenceGateBlock
                 || block instanceof ButtonBlock || block instanceof LeverBlock || block instanceof BellBlock
                 || block instanceof BedBlock || block instanceof EnderChestBlock
+                || block instanceof ChiseledBookShelfBlock || block instanceof ShelfBlock || block instanceof LecternBlock
+                || block instanceof NoteBlock || block instanceof DiodeBlock || block instanceof DaylightDetectorBlock
+                || block instanceof FlowerPotBlock || block instanceof JukeboxBlock || block instanceof CakeBlock
+                || block instanceof CandleBlock || block instanceof ComposterBlock || block instanceof AbstractCauldronBlock
+                || block instanceof RespawnAnchorBlock || block instanceof SignBlock || block instanceof DecoratedPotBlock
+                || block instanceof CampfireBlock || block instanceof BeehiveBlock || block instanceof CopperGolemStatueBlock
                 || state.getMenuProvider(level, pos) != null;
+    }
+
+    /**
+     * 양동이 · 물 위에 놓는 블록이 건드릴 자리 — 바닐라({@code Item.getPlayerPOVHitResult})와 같은 지금 눈 · 방향으로, 물을 보는 방법
+     * (지나침 · 근원만 · 아무 물 · 물만)마다 맞은 블록과 그 면 앞 칸 · 위 칸(수련잎). 예전엔 "아무 물"에 멈추는 한 줄만 봐서, 둑 밖 물을
+     * 지나 둑 안 블록을 겨누면(물 양동이는 물을 지나 본다) 밖으로 알고 놓게 뒀다(11-01).
+     */
+    private static List<BlockPos> aimed(Level level, Player player) {
+
+        Vec3 eye = player.getEyePosition();
+        Vec3 end = eye.add(player.calculateViewVector(player.getXRot(), player.getYRot()).scale(player.blockInteractionRange()));
+        List<BlockPos> aimed = new ArrayList<>();
+
+        for (ClipContext.Fluid fluid : ClipContext.Fluid.values()) {
+            BlockHitResult hit = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, fluid, player));
+            if (hit.getType() == HitResult.Type.BLOCK) {
+                BlockPos pos = hit.getBlockPos();
+                aimed.add(pos);
+                aimed.add(pos.relative(hit.getDirection()));
+                aimed.add(pos.above());
+            }
+        }
+        return aimed;
     }
 
     private static boolean isAdmin(Player player) {
@@ -322,11 +374,12 @@ public final class LobbyProtection {
         return level.getBlockState(clicked).canBeReplaced() ? clicked : clicked.relative(hit.getDirection());
     }
 
-    /** 막은 뒤 클라이언트가 미리 그린 블록 · 줄어든 손을 되돌린다. */
-    private static void resync(Player player, Level level, BlockPos clicked, BlockPos other) {
+    /** 막은 뒤 클라이언트가 미리 그린 블록(물 · 놓은 블록) · 바뀐 손(줄어든 블록 · 빈 양동이)을 되돌린다. */
+    private static void resync(Player player, Level level, Collection<BlockPos> positions) {
         if (player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.connection.send(new ClientboundBlockUpdatePacket(level, clicked));
-            serverPlayer.connection.send(new ClientboundBlockUpdatePacket(level, other));
+            for (BlockPos pos : new LinkedHashSet<>(positions)) {
+                serverPlayer.connection.send(new ClientboundBlockUpdatePacket(level, pos));
+            }
             serverPlayer.inventoryMenu.sendAllDataToRemote();
         }
     }
