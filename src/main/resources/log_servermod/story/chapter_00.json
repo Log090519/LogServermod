@@ -6,7 +6,7 @@
   "opens": "2026-11-01",
   "start_npc": "rumor",
   "difficulty": false,
-  "land": {"template": "prologue", "border": [-40, -80, 300], "biome": "frozen_ocean", "monsters": false},
+  "land": {"template": "prologue", "border": [-44, -85, 54], "biome": "frozen_ocean", "monsters": false},
   "camp": {"world": "expedition", "pos": [-61.5, 63, -85.5], "yaw": -90},
   "npcs": [
     {"id": "rumor", "name": "소문 많은 어부", "profession": "fisherman", "world": "overworld", "pos": [-50.5, 71.0, 124.5], "yaw": -8.5, "role": "gate"},
@@ -57,7 +57,7 @@
         }}
     },
     {
-      "warp": {"world": "expedition", "pos": [-61.5, 63, -85.5], "yaw": -90, "border": [-40, -80, 300], "first": true},
+      "warp": {"world": "expedition", "pos": [-61.5, 63, -85.5], "yaw": -90, "border": [-44, -85, 54], "first": true},
       "dialog": [
         ["썰매꾼", "썰매는 여기 세워 둘게. 얼음 얇은 데는 조심하고, 돌아갈 땐 나한테 말해."],
         ["", "얼음 사이로 부러진 돛대 끝이 삐죽 솟아 있다. 얼음 밑, 검은 배 그림자가 보인다."],
@@ -105,7 +105,7 @@
         ["", "지도에는 해안선도, 마을도 없다. 처음 보는 산줄기와 수십 개의 기호만 가득하다."],
         ["", "이 지도를 알아볼 사람이 있을까… 근처 마을의 과학자를 찾아가 보자."]
       ],
-      "warp": {"world": "expedition", "pos": [-482.5, 63, -935.5], "yaw": 90, "border": [-480, -930, 400]},
+      "warp": {"world": "expedition", "pos": [-482.5, 63, -935.5], "yaw": 90, "border": [-467, -960, 80]},
       "objective": {"type": "talk", "npc": "scientist", "text": "마을의 과학자 찾아가기"}
     },
     {

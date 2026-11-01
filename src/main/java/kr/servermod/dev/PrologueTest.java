@@ -91,6 +91,28 @@ final class PrologueTest {
                     sled != null && sled.x() == -52.5 && sled.y() == 71.0 && sled.z() == 132.5 && sled.yaw() == -7.5F && go != null
                     && go.waitSeconds() == 180 && go.refuse().getFirst().text().equals("알겠어, 기다릴게. 3분 안에는 와야 해.")
                     && prologue.steps().get(2).warp().first() && !prologue.steps().get(8).warp().first());
+            // 경계(11-01 사용자 — 침몰 배 (-44, -85) 반지름 27, 별지기 (-467, -960) 반지름 40) 안에 그 구간의 자리가 다 들어가나
+            StoryChapter.Border ship = prologue.steps().get(2).warp().border();
+            StoryChapter.Border village = prologue.steps().get(8).warp().border();
+            List<double[]> shipSpots = new java.util.ArrayList<>(List.of(new double[]{prologue.camp().x(), prologue.camp().z()},
+                    new double[]{prologue.npcs().get("sled_ice").x(), prologue.npcs().get("sled_ice").z()},
+                    new double[]{prologue.places().get("wreck").x(), prologue.places().get("wreck").z()}));
+            for (int i = 3; i <= 6; i++) {
+                shipSpots.add(new double[]{goal(prologue, i).getX() + 0.5, goal(prologue, i).getZ() + 0.5});
+            }
+            for (BlockPos each : prologue.leverPairs().getFirst().levers()) {
+                shipSpots.add(new double[]{each.getX() + 0.5, each.getZ() + 0.5});
+            }
+            shipSpots.add(new double[]{prologue.leverPairs().getFirst().door().getX() + 0.5, prologue.leverPairs().getFirst().door().getZ() + 0.5});
+            shipSpots.add(new double[]{prologue.bonuses().getFirst().pos().getX() + 0.5, prologue.bonuses().getFirst().pos().getZ() + 0.5});
+            List<double[]> villageSpots = List.of(new double[]{prologue.steps().get(8).warp().x(), prologue.steps().get(8).warp().z()},
+                    new double[]{prologue.npcs().get("scientist").x(), prologue.npcs().get("scientist").z()},
+                    new double[]{goal(prologue, 9).getX() + 0.5, goal(prologue, 9).getZ() + 0.5},
+                    new double[]{prologue.breaks().getFirst().pos().getX() + 0.5, prologue.breaks().getFirst().pos().getZ() + 0.5});
+            report.check("경계: 침몰 배 (-44, -85) 한 변 54 · 별지기 (-467, -960) 한 변 80 — 그 구간 자리(도착 · 주민 · 조사 · 레버 · 문 · 상자 · 항아리)가 다 안",
+                    ship.x() == -44 && ship.z() == -85 && ship.size() == 54 && village.x() == -467 && village.z() == -960 && village.size() == 80
+                    && prologue.land().borderX() == -44 && prologue.land().borderZ() == -85 && prologue.land().borderSize() == 54
+                    && shipSpots.stream().allMatch(p -> inside(ship, p)) && villageSpots.stream().allMatch(p -> inside(village, p)));
             // 대사 상자 — 봇은 채팅으로 받아서 상자 쪽 보내기는 여기서 따로: 보낸 그대로 읽혀야 한다(어긋나면 접속이 끊긴다)
             kr.servermod.story.StoryDialog.Payload sent = new kr.servermod.story.StoryDialog.Payload(ask.dialog(),
                     List.of("minecraft:fisherman", "", "minecraft:fisherman", "minecraft:fisherman"), List.of("수락", "거절"), 7);
@@ -171,8 +193,9 @@ final class PrologueTest {
             ServerLevel land = run.level();
             Bot bot = new Bot(land, id, "WreckBot");
             mode.standIn(bot);
-            report.check("얼음 위 캠프 — 발밑이 얼음 · 경계 300", land.getBlockState(BlockPos.containing(-61.5, 62, -85.5)).is(Blocks.ICE)
-                    && land.getWorldBorder().getSize() == 300);
+            report.check("얼음 위 캠프 — 발밑이 얼음 · 경계 침몰 배 (-44, -85) 반지름 27", land.getBlockState(BlockPos.containing(-61.5, 62, -85.5)).is(Blocks.ICE)
+                    && land.getWorldBorder().getSize() == 54 && land.getWorldBorder().getCenterX() == -44
+                    && land.getWorldBorder().getCenterZ() == -85);
             // 싸움 없는 장 — 판 월드만 평화로움(원본 땅에 저장된 몬스터도 사라짐), 본 월드는 그대로
             report.check("몬스터 없음 — 판 월드만 평화로움", land.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL
                     && source.getServer().overworld().getDifficulty() != net.minecraft.world.Difficulty.PEACEFUL);
@@ -277,9 +300,9 @@ final class PrologueTest {
         // ---- 지도 펼침 → 마을로
         story.onRead(bot, ModItems.STORY_MAP);
         Vec3 arrived = bot.teleports.getLast().position();
-        report.check("지도 펼침 → 마을로 · 경계 옮김(-480, -930 · 400)", story.step(id, 0) == 8
-                && arrived.distanceToSqr(-482.5, 63, -935.5) < 0.01 && land.getWorldBorder().getSize() == 400
-                && land.getWorldBorder().getCenterX() == -480);
+        report.check("지도 펼침 → 마을로 · 경계 옮김(별지기 (-467, -960) 반지름 40)", story.step(id, 0) == 8
+                && arrived.distanceToSqr(-482.5, 63, -935.5) < 0.01 && land.getWorldBorder().getSize() == 80 && land.getWorldBorder().getCenterX() == -467
+                && land.getWorldBorder().getCenterZ() == -960);
         report.check("마을 도착 자리 발밑이 땅", !land.getBlockState(BlockPos.containing(arrived).below()).isAir()
                 && land.getBlockState(BlockPos.containing(arrived)).getCollisionShape(land, BlockPos.containing(arrived)).isEmpty());
 
@@ -314,6 +337,11 @@ final class PrologueTest {
         }
         report.check("위쪽 막대: 장을 끝내면 「✔ 끝」 → 본 월드로 나오면 숨김 (" + doneBar + ")", doneBar != null && doneBar.endsWith("✔ 끝")
                 && hud(id) == null);
+    }
+
+    private static boolean inside(StoryChapter.Border border, double[] at) {
+        double half = border.size() / 2;
+        return Math.abs(at[0] - border.x()) < half && Math.abs(at[1] - border.z()) < half;
     }
 
     private static String hud(UUID id) {
