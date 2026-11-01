@@ -109,7 +109,7 @@ final class ShopTest {
         report.check("판 뒤 시세 50%(제값 구간 " + quota + "의 2배 넘음)", shop.pricePercent(seller, Items.WHEAT) == 50);
         seller.closeContainer();
 
-        // ---- 한 개씩 40번 = 한 번에 40개, 어류는 묶음으로 센다 ----
+        // ---- 한 개씩 40번 = 한 번에 40개, 어류는 종류마다 따로 센다(11-01) ----
         Bot oneByOne = fresh(level, coins, 0, spot);
         Bot atOnce = fresh(level, coins, 0, spot);
         oneByOne.getInventory().add(new ItemStack(Items.COD, 40));
@@ -121,7 +121,9 @@ final class ShopTest {
         report.check("대구 한 개씩 40번 = 한 번에 40개(" + coins.getCoins(atOnce.getUUID()) + " 잎)",
                 coins.getCoins(oneByOne.getUUID()) == coins.getCoins(atOnce.getUUID())
                         && coins.getCoins(atOnce.getUUID()) > 0);
-        report.check("어류 묶음 — 대구를 팔면 연어 판 수도 40", shop.soldToday(oneByOne, Items.SALMON) == 40);
+        report.check("어류는 종류마다 따로(11-01) — 대구 40개를 팔아도 연어 판 수는 0 · 연어는 제값 그대로",
+                shop.soldToday(oneByOne, Items.COD) == 40 && shop.soldToday(oneByOne, Items.SALMON) == 0
+                        && shop.pricePercent(oneByOne, Items.SALMON) == 100);
 
         // ---- 잔돈: 80% 구간 밀은 개당 12.8 잎 — 한 개씩 팔면 12·25·38·51·64 ----
         Bot change = fresh(level, coins, 0, spot);

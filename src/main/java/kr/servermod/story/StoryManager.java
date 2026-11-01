@@ -1166,6 +1166,9 @@ public final class StoryManager {
             if (inspect(serverPlayer, pos) || bonus(serverPlayer, pos)) {
                 return InteractionResult.SUCCESS;
             }
+            if (refusePot(serverPlayer, level, pos, hand)) {
+                return InteractionResult.FAIL;
+            }
             pullLever(serverPlayer, pos); // 레버는 바닐라도 그대로 젖힌다
             return InteractionResult.PASS;
         });
@@ -1175,6 +1178,20 @@ public final class StoryManager {
                 !(player instanceof ServerPlayer serverPlayer) || !breakRule(serverPlayer, pos, state));
         mode.register();
         items.register();
+    }
+
+    /**
+     * 스토리 모드에서는 항아리에 아이템을 넣지 못한다(11-01 1일차 버그 — 채집 가위를 든 채 항아리를 우클릭하면 바닐라대로 가위가 항아리
+     * 안에 들어갔고, 항아리는 {@link #breakRule} 이 드롭 없이 깨서 가위가 사라졌다). 빈손으로 누르면 흔들리기만 하는 건 그대로.
+     * 바닐라 클라이언트는 넣기를 미리 그리지 않아서(손이 줄지 않음) 되돌릴 것은 없다. 막으면 true.
+     */
+    boolean refusePot(ServerPlayer player, Level level, BlockPos pos, InteractionHand hand) {
+        if (!StoryMode.active(player) || player.getItemInHand(hand).isEmpty()
+                || !(level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.DecoratedPotBlock)) {
+            return false;
+        }
+        player.sendOverlayMessage(Component.literal("스토리 모드에서는 항아리에 물건을 넣을 수 없어요").withStyle(ChatFormatting.RED));
+        return true;
     }
 
     /** 스토리 모드에서 장의 breaks 에 있는 블록을 캠 — 바닐라 드롭 대신 정한 아이템. 맞으면 true(바닐라 부수기는 막는다). */

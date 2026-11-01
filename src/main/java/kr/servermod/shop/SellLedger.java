@@ -27,8 +27,8 @@ import java.util.UUID;
  * <p>구간은 품목마다 다르다 — {@link ShopCatalog#defaultQuotas()} 참고. 어느 활동을
  * 해도 제값 구간 하나가 700~1,000 코인쯤 되도록 맞춰뒀다.
  *
- * <p>어류처럼 한 번의 활동으로 같이 나오는 품목은 구간을 함께 쓴다
- * ({@link ShopCatalog#quotaKey}). 안 그러면 낚싯대 하나가 구간 네 개를 먹는다.
+ * <p>야생 작물처럼 한 번의 활동으로 같이 나오는 품목은 구간을 함께 쓴다
+ * ({@link ShopCatalog#quotaKey}). 안 그러면 돌아다니기 한 번이 구간 일곱 개를 먹는다(어류는 11-01 부터 종류마다 따로).
  *
  * <h2>잔돈</h2>
  *
@@ -70,7 +70,7 @@ public final class SellLedger {
     /**
      * uuid → (구간 키 → 오늘치 기록). {@link #cacheDate} 가 오늘이 아니면 통째로 버린다.
      *
-     * <p>키가 아이템이 아니라 {@link ShopCatalog#quotaKey} 인 이유: 어류처럼 한 번의
+     * <p>키가 아이템이 아니라 {@link ShopCatalog#quotaKey} 인 이유: 야생 작물처럼 한 번의
      * 활동으로 같이 나오는 품목은 합쳐서 세야 한다.
      */
     private final Map<UUID, Map<String, Tally>> cache = new HashMap<>();

@@ -12,8 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * 로비 보호({@link LobbyProtection})가 켜져 있으면 바닐라 스폰 보호(server.properties {@code spawn-protection})는 끈다(10-21).
- * 로비 보호가 둑 끝까지 더 넓게 지키고, 바닐라는 보호 안에서 문 · 상자 · 모루 · 마법부여대 우클릭까지 막아서다.
- * {@code /로비보호 끄기} 면 바닐라 그대로.
+ * 로비 보호가 둑 끝까지 더 넓게 바닐라와 같은 걸 막고(부수기 · 놓기 · 블록 우클릭 전부, 11-01), 바닐라는 블록 우클릭을 모드보다 먼저 막아
+ * 강화석 · 망치 창(마법부여대 · 모루 가로채기)까지 안 떠서다. {@code /로비보호 끄기} 면 바닐라 그대로.
  */
 @Mixin(DedicatedServer.class)
 public abstract class LobbySpawnProtectionMixin {
