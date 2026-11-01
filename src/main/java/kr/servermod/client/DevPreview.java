@@ -205,6 +205,8 @@ final class DevPreview {
             storyWindowSteps();
         } else if (MODE.equals("storydialog")) {
             storyDialogSteps();
+        } else if (MODE.equals("watcher")) {
+            watcherSteps();
         } else if (MODE.equals("prologueland")) {
             prologueLandSteps();
         } else if (MODE.equals("editland")) {
@@ -1169,6 +1171,43 @@ final class DevPreview {
      * JAVA_TOOL_OPTIONS=-Dservermod.preview=editland ./gradlew runClient --args="--quickPlaySingleplayer storytest"
      * </pre>
      */
+    /** 창밖 마네킹 번호(서버에서 세운 것) — 장면 화면에 넘긴다. */
+    private static int watcherId = -1;
+    private static net.minecraft.world.entity.decoration.Mannequin watcherFigure;
+
+    /**
+     * 프롤로그 「창문 너머」(11-01 사용자) — 원본 땅 박사 집 안에 서 있다가 장면이 도는 동안을 차례로 찍는다: 집 안 · 어두워짐 ·
+     * 창밖 사람 눈(망원경 드는 중 · 확대) · 다시 어두워짐 · 내 눈으로 돌아옴 · 끝. 그다음 창밖에서 그 사람을 본 모습.
+     */
+    private static void watcherSteps() {
+        STEPS.add(new Step(120, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            command(player, "gamemode creative " + player.getName().getString());
+            command(player, "time set noon");
+            command(player, "weather clear");
+        })));
+        landShot("prologue", new double[]{-447.5, 64, -958.5, 160, 0}, "watcher_0_house.png", 80);
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            // 혼자 하는 월드엔 원정 기능이 안 떠서 장 파일 값을 그대로 적는다(chapter_00.json 의 watcher)
+            kr.servermod.story.StoryChapter.Watcher spot = new kr.servermod.story.StoryChapter.Watcher(net.minecraft.world.level.Level.OVERWORLD,
+                    -455.5, 63.0, -992.5, -16.7F, -1.8F, 3);
+            net.minecraft.world.entity.decoration.Mannequin figure = kr.servermod.story.StoryManager.makeWatcher(player.level(), spot);
+            player.level().addFreshEntity(figure);
+            watcherId = figure.getId();
+            watcherFigure = figure;
+        })));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, "watcher_1_fade.png", 4,
+                minecraft -> minecraft.gui.setScreen(CutsceneScreen.preview(watcherId, 3))));
+        // 서버는 시점이 바뀐 뒤(1초) 망원경을 눈에 댄다 — 여기서도 그쯤에
+        STEPS.add(new Step(14, CameraType.FIRST_PERSON, 0, "watcher_2_raise.png", 13, minecraft -> onServer(minecraft,
+                player -> watcherFigure.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND))));
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "watcher_3_scope.png", 29, minecraft -> { }));
+        STEPS.add(new Step(26, CameraType.FIRST_PERSON, 0, "watcher_4_fadeout.png", 25, minecraft -> { }));
+        STEPS.add(new Step(16, CameraType.FIRST_PERSON, 0, "watcher_5_back.png", 15, minecraft -> { }));
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "watcher_6_after.png", 29, minecraft -> { }));
+        // 밖에서 본 창밖 사람 — 집 쪽에서 그 자리를 본다
+        landShot("prologue", new double[]{-455.5, 64, -984.5, 180, 0}, "watcher_7_figure.png", 40);
+    }
+
     private static void editLand(Minecraft minecraft) {
 
         if (editWait < 0 || minecraft.player == null || minecraft.level == null || ++editWait < 60) {

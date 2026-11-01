@@ -152,14 +152,18 @@ public final class StoryManager {
         final Mannequin figure;
         final BlockPos near;
         final int until;
+        /** 이 틱에 망원경을 눈에 댄다(장면에서 시점이 바뀐 뒤 — 드는 모습이 보이게). */
+        final int raiseAt;
+        boolean raised;
         boolean armed;
         boolean doorWasOpen;
 
-        Watching(ServerLevel level, Mannequin figure, BlockPos near, int until) {
+        Watching(ServerLevel level, Mannequin figure, BlockPos near, int until, int raiseAt) {
             this.level = level;
             this.figure = figure;
             this.near = near;
             this.until = until;
+            this.raiseAt = raiseAt;
         }
     }
 
@@ -1390,6 +1394,20 @@ public final class StoryManager {
                 return each;
             }
         }
+        Mannequin figure = makeWatcher(level, at);
+        if (figure == null) {
+            return null;
+        }
+        level.addFreshEntity(figure);
+        StoryChapter.Npc scientist = speakerNpc(chapter, player);
+        Watching made = new Watching(level, figure, scientist == null ? player.blockPosition() : scientist.blockPos(),
+                ticks + WATCHER_MAX, ticks + 20);
+        watching.add(made);
+        return made;
+    }
+
+    /** 창밖 사람 하나를 만든다(세우지는 않음) — 미리보기도 쓴다. */
+    public static Mannequin makeWatcher(ServerLevel level, StoryChapter.Watcher at) {
         Mannequin figure = EntityTypes.MANNEQUIN.create(level, EntitySpawnReason.COMMAND);
         if (figure == null) {
             return null;
@@ -1407,12 +1425,7 @@ public final class StoryManager {
         figure.setInvulnerable(true);
         figure.setSilent(true);
         figure.addTag(TAG_PREFIX + "watcher");
-        level.addFreshEntity(figure);
-        StoryChapter.Npc scientist = speakerNpc(chapter, player);
-        Watching made = new Watching(level, figure, scientist == null ? player.blockPosition() : scientist.blockPos(),
-                ticks + WATCHER_MAX);
-        watching.add(made);
-        return made;
+        return figure;
     }
 
     /** 말하는 쪽 주민 — 지금 단계 대사의 첫 이름 있는 줄의 주민(박사), 없으면 null. */
@@ -1439,6 +1452,11 @@ public final class StoryManager {
      */
     private void checkWatchers() {
         watching.removeIf(each -> {
+            if (!each.raised && ticks >= each.raiseAt) {
+                // 망원경을 눈에 댄다 — 바닐라처럼 팔을 들어 올린 모습(1분 동안)
+                each.figure.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+                each.raised = true;
+            }
             boolean gone = ticks >= each.until;
             if (!gone && each.armed) {
                 boolean open = doorOpen(each.level, each.near);
