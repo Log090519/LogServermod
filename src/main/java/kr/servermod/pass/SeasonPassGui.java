@@ -145,11 +145,16 @@ public final class SeasonPassGui implements GuiPage {
         lore.add(GuiItems.gray("점수 획득 방법"));
         lore.add(GuiItems.gray(" 출석(하루 첫 접속) +" + SeasonPass.ATTENDANCE_POINTS));
         lore.add(GuiItems.gray(" 퀘스트 쉬움 +10 · 보통 +20 · 어려움 +30"));
+        lore.add(GuiItems.gray(" 오늘 퀘스트 셋 다 끝내면 +" + SeasonPass.FULL_DAY_POINTS + " 더"));
         lore.add(GuiItems.gray(" 플레이 1시간마다 +" + SeasonPass.PLAY_POINTS));
         // 1분이 안 남았어도 "0분" 대신 1분으로
         lore.add(GuiItems.text("   다음까지 " + Math.max(1, (pass.playSecondsLeft(player) + 59) / 60) + "분",
                 ChatFormatting.WHITE));
         lore.add(GuiItems.gray("   가만히 " + SeasonPass.IDLE_SECONDS / 60 + "분이 지나면 멈춥니다"));
+        lore.add(GuiItems.gray(" 발전 과제 일반 +5 · 목표 +10 · 도전 +20"));
+        lore.add(GuiItems.gray(" 선장 배 승선 +" + SeasonPass.VOYAGE_POINTS));
+        lore.add(GuiItems.gray(" 설산 원정 한 장 끝 +" + SeasonPass.CHAPTER_POINTS));
+        lore.add(GuiItems.gray(" 대결장 결투 승리 +" + SeasonPass.DUEL_POINTS));
         lore.add(GuiItems.gray(" 떠돌이 상인의 부탁 +" + SeasonPass.EVENT_POINTS));
         lore.add(GuiItems.blank());
         lore.add(GuiItems.gray("둘째 줄은 무료, 셋째 줄은 유료 보상입니다"));

@@ -9,6 +9,7 @@ import kr.servermod.pass.WinterCosmetics;
 import kr.servermod.quest.Difficulty;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
+import net.minecraft.advancements.AdvancementType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -604,8 +605,15 @@ public final class SeasonPassScreen extends Screen {
                     gray("퀘스트 쉬움 +" + SeasonPass.questPoints(Difficulty.EASY) + " · 보통 +"
                             + SeasonPass.questPoints(Difficulty.NORMAL) + " · 어려움 +"
                             + SeasonPass.questPoints(Difficulty.HARD)),
+                    gray("오늘 퀘스트 셋 다 끝내면 +" + SeasonPass.FULL_DAY_POINTS + " 더"),
                     gray("플레이 1시간마다 +" + SeasonPass.PLAY_POINTS + " (가만히 "
                             + SeasonPass.IDLE_SECONDS / 60 + "분이 지나면 멈춰요)"),
+                    gray("발전 과제 일반 +" + SeasonPass.advancementPoints(AdvancementType.TASK) + " · 목표 +"
+                            + SeasonPass.advancementPoints(AdvancementType.GOAL) + " · 도전 +"
+                            + SeasonPass.advancementPoints(AdvancementType.CHALLENGE)),
+                    gray("선장 배 승선 +" + SeasonPass.VOYAGE_POINTS),
+                    gray("설산 원정 한 장 끝 +" + SeasonPass.CHAPTER_POINTS),
+                    gray("대결장 결투 승리 +" + SeasonPass.DUEL_POINTS + " (PVP 코인을 받는 판)"),
                     gray("떠돌이 상인의 부탁 +" + SeasonPass.EVENT_POINTS)), mouseX, mouseY);
             return;
         }

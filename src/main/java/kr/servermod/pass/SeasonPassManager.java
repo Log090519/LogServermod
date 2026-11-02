@@ -7,6 +7,7 @@ import kr.servermod.gui.Sounds;
 import kr.servermod.name.NameStyleManager;
 import kr.servermod.quest.Difficulty;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -86,6 +87,9 @@ public class SeasonPassManager {
 
     private final Map<UUID, State> cache = new HashMap<>();
 
+    /** 발전 과제 믹스인이 부른다 — 믹스인은 매니저를 넘겨받을 길이 없다. */
+    private static SeasonPassManager instance;
+
     private MinecraftServer server;
     private int sinceSweep;
     private int sincePlayTick;
@@ -97,6 +101,11 @@ public class SeasonPassManager {
         this.coinManager = coinManager;
         this.nameStyles = nameStyles;
         this.cosmetics = cosmetics;
+        instance = this;
+    }
+
+    public static SeasonPassManager instance() {
+        return instance;
     }
 
     public WinterCosmetics cosmetics() {
@@ -219,6 +228,41 @@ public class SeasonPassManager {
     /** 떠돌이 상인의 부탁을 들어줬을 때 TraderEvent 가 부른다. */
     public void onTraderEvent(ServerPlayer player) {
         addPoints(player, SeasonPass.EVENT_POINTS, "떠돌이 상인의 부탁");
+    }
+
+    /** 하루 퀘스트 셋을 다 끝낸 날(하루 한 번) — QuestManager 의 onFullDay. */
+    public void onQuestFullDay(ServerPlayer player) {
+        addPoints(player, SeasonPass.FULL_DAY_POINTS, "오늘 퀘스트 셋 다");
+    }
+
+    /** 선장 배에 올랐을 때 VoyageEvent 가 부른다. */
+    public void onVoyageBoarded(ServerPlayer player) {
+        addPoints(player, SeasonPass.VOYAGE_POINTS, "선장 배 승선");
+    }
+
+    /** 설산 원정 한 장을 끝냈을 때 StoryManager 가 부른다. */
+    public void onChapterDone(ServerPlayer player, String chapter) {
+        addPoints(player, SeasonPass.CHAPTER_POINTS, "설산 원정 " + chapter);
+    }
+
+    /** 대결장 결투에서 이겼을 때(PVP 코인을 받는 판만) PvpManager 가 부른다. */
+    public void onDuelWon(ServerPlayer player) {
+        addPoints(player, SeasonPass.DUEL_POINTS, "결투 승리");
+    }
+
+    /**
+     * 발전 과제를 막 깼을 때 — {@code mixin/PlayerAdvancementsPassMixin} 이 부른다(안 깬 것이 깬 것으로 바뀔 때 한 번뿐이라 따로
+     * 기억할 것이 없다). 화면에 안 보이는 과제(레시피 해금 등 수백 개)는 뺀다. 들어오는 도중(아직 연결 전)에 저절로 깨지는 과제는
+     * 채팅을 보낼 수 없어 건너뛴다. 이름은 바로 위 바닐라 채팅이 알려 주니 "발전 과제"만.
+     */
+    public void onAdvancement(ServerPlayer player, AdvancementHolder holder) {
+
+        if (server == null || player.connection == null) {
+            return;
+        }
+
+        holder.value().display().ifPresent(display ->
+                addPoints(player, SeasonPass.advancementPoints(display.getType()), "발전 과제"));
     }
 
     /**

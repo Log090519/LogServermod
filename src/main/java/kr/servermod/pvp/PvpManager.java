@@ -146,6 +146,14 @@ public final class PvpManager {
         return skins;
     }
 
+    /** 결투에서 이긴 뒤 — PVP 코인을 받는 판만(시즌패스 점수). 대결장은 패스를 몰라도 된다. */
+    private java.util.function.Consumer<ServerPlayer> onDuelWon = player -> {
+    };
+
+    public void onDuelWon(java.util.function.Consumer<ServerPlayer> listener) {
+        this.onDuelWon = listener;
+    }
+
     public void setAnchor(Supplier<NpcPosition> anchor) {
         this.anchor = anchor;
     }
@@ -777,6 +785,9 @@ public final class PvpManager {
                         .append(paid ? Component.literal("PVP 코인 +" + DUEL_WIN).withStyle(ChatFormatting.GOLD)
                                 : Component.literal("(같은 상대와는 하루 " + PAIR_DAILY + "번까지만 코인)").withStyle(ChatFormatting.GRAY));
                 Sounds.achievement(player);
+                if (paid) {
+                    onDuelWon.accept(player);
+                }
             } else {
                 line.append(Component.literal(winnerName + "님에게 졌어요").withStyle(ChatFormatting.WHITE));
                 if (paid && knockedOut) {
@@ -1163,6 +1174,9 @@ public final class PvpManager {
                     .withStyle(ChatFormatting.WHITE)).append(paid ? Component.literal("PVP 코인 +" + DUEL_WIN)
                     .withStyle(ChatFormatting.GOLD) : Component.empty()));
             sendBack(stay);
+            if (paid) {
+                onDuelWon.accept(stay);
+            }
         }
 
         clearRoom(duel);

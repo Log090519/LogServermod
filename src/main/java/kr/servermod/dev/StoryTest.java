@@ -72,6 +72,7 @@ final class StoryTest {
         Bot bot = new Bot(level, id, "StoryBot");
         coins.createPlayer(id, "StoryBot");
         long before = coins.getCoins(id);
+        int passBefore = kr.servermod.pass.SeasonPassManager.instance().points(bot);
         StoryFixture.fresh(story, id);
         bot.setGameMode(GameType.SURVIVAL);
         bot.snapTo(-60.5, 70, 150.5, 0, 0);
@@ -141,6 +142,8 @@ final class StoryTest {
         story.talk(back, "snow_captain");
         report.check("썩은 살점 납품 → 1장 끝 · 잎 +3,000 · 망원경", story.done(id, 1) && coins.getCoins(id) == before + 4500
                 && back.getInventory().countItem(Items.SPYGLASS) == 1 && back.getInventory().countItem(Items.ROTTEN_FLESH) == 0);
+        report.check("한 장 끝 → 시즌패스 +" + kr.servermod.pass.SeasonPass.CHAPTER_POINTS,
+                kr.servermod.pass.SeasonPassManager.instance().points(back) == passBefore + kr.servermod.pass.SeasonPass.CHAPTER_POINTS);
         mode.exit(back, StoryMode.Reason.DONE);
         report.check("끝 → 본 월드 시작 자리로 · 원래 모드", !StoryMode.active(back) && back.gameMode() == GameType.SURVIVAL
                 && !back.teleports.isEmpty() && back.teleports.getLast().newLevel() == level

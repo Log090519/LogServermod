@@ -125,9 +125,15 @@ final class TutorialFactsTest {
                         "minecraft:protection", 5, "minecraft:respiration", 5, "minecraft:looting", 4, "minecraft:fire_aspect", 4)));
 
         // ---- 10. 시즌패스 ----
-        report.check("시즌패스 30단계 × 100점 · 출석 10 · 1시간 10 · 상인 30 · 3분 가만히면 멈춤",
+        report.check("시즌패스 30단계 × 100점 · 출석 10 · 1시간 10 · 상인 30 · 3분 가만히면 멈춤 · 퀘스트 셋 다 20 · 배 20 · 원정 한 장 100"
+                        + " · 결투 승리 10 · 발전 과제 5/10/20",
                 SeasonPass.TIERS == 30 && SeasonPass.POINTS_PER_TIER == 100 && SeasonPass.ATTENDANCE_POINTS == 10
                         && SeasonPass.PLAY_POINTS == 10 && SeasonPass.PLAY_SECONDS == 3600 && SeasonPass.EVENT_POINTS == 30
+                        && SeasonPass.FULL_DAY_POINTS == 20 && SeasonPass.VOYAGE_POINTS == 20 && SeasonPass.CHAPTER_POINTS == 100
+                        && SeasonPass.DUEL_POINTS == 10
+                        && SeasonPass.advancementPoints(net.minecraft.advancements.AdvancementType.TASK) == 5
+                        && SeasonPass.advancementPoints(net.minecraft.advancements.AdvancementType.GOAL) == 10
+                        && SeasonPass.advancementPoints(net.minecraft.advancements.AdvancementType.CHALLENGE) == 20
                         && SeasonPass.IDLE_SECONDS == 180);
 
         // ---- 11. 이름 꾸미기 · 칭호 ----

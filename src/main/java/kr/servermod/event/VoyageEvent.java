@@ -56,6 +56,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * 선장 · 바다 낚시 여행(10-24 사용자). 서버는 저녁 6시 ~ 새벽 2시 — 밤마다 두 번, 18:30 ~ 21:00 사이 아무 때 한 번과
@@ -363,6 +364,14 @@ public final class VoyageEvent {
         return true;
     }
 
+    /** 배에 오른 뒤(시즌패스 점수). 선장은 패스를 몰라도 된다. */
+    private Consumer<ServerPlayer> onBoarded = player -> {
+    };
+
+    public void onBoarded(Consumer<ServerPlayer> listener) {
+        this.onBoarded = listener;
+    }
+
     /** 마을 선장 창의 "승선". */
     public Result board(ServerPlayer player) {
 
@@ -381,6 +390,7 @@ public final class VoyageEvent {
         boarded.put(player.getUUID(), System.currentTimeMillis());
         NpcPosition at = arrival.place();
         teleport(player, sea, new Vec3(at.x(), at.y(), at.z()), at.yaw());
+        onBoarded.accept(player);
         return Result.OK;
     }
 

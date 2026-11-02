@@ -63,7 +63,11 @@ final class VoyageTest {
         BlockPos home = voyage.captain.place().blockPos();
         Bot bot = fresh(level, coins, 0, home);
         // 가짜 플레이어는 다른 월드로 정말 가지 않는다 — 보내진 곳(teleports)을 본다
+        kr.servermod.pass.SeasonPassManager pass = kr.servermod.pass.SeasonPassManager.instance();
+        int passBefore = pass.points(bot);
         report.check("승선하면 바다 월드 요트로", voyage.board(bot) == Result.OK && bot.teleports.getLast().newLevel() == sea);
+        report.check("승선하면 시즌패스 +" + kr.servermod.pass.SeasonPass.VOYAGE_POINTS,
+                pass.points(bot) == passBefore + kr.servermod.pass.SeasonPass.VOYAGE_POINTS);
         int sent = bot.teleports.size();
         report.check("승선하고 15분 전엔 하선 못 함", voyage.leave(bot) == Result.TOO_EARLY && bot.teleports.size() == sent);
 

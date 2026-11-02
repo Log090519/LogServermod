@@ -3,6 +3,7 @@ package kr.servermod.pass;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.name.NameColor;
 import kr.servermod.quest.Difficulty;
+import net.minecraft.advancements.AdvancementType;
 
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,13 @@ import java.util.Map;
  * "제한 둘 이유 없다"). 30단계 × 100점이라 매일 출석·퀘스트를 다 하고 2시간 놀면(하루 90) 약 5주(34일)에 끝난다
  * (시즌 10주). 퀘스트를 안 하는 사람도 출석 + 2시간이면 하루 30점이라 주 5일로 절반(15단계)까지는 간다.
  * 잠수로 시간만 채우는 건 {@link #IDLE_SECONDS} 가 막는다.
+ *
+ * <p><b>11-03 점수 길을 넓혔다</b>(사용자 "점수 지급 방법을 좀더 다양화 시켜봐 너무 안 차") — 역시 이미 하는 일에 붙였다.
+ * 발전 과제(일반 5 · 목표 10 · 도전 20 — 바닐라 + 농부의 기쁨 107 · 12 · 28개, 다 깨면 1,215 지만 보통은 60 · 8 · 5개쯤 480점 ≒ 5단계),
+ * 퀘스트 셋 다 끝낸 날 +20, 선장 배 승선 +20(밤에 두 번까지), 설산 원정 한 장 +100, 결투 승리 +10(PVP 코인을 받는 판만 — 같은
+ * 상대와 하루 3번). 매일 퀘스트를 다 하고 2시간 놀면 하루 110 에 배 · 발전 과제를 얹어 3~4주, 출석 + 2시간만 해도 4주에
+ * 15단계 언저리. 판매 · 트리 기부는 넣지 않았다 — 판매는 자동 농장으로 가만히 채워지고, 기부는 잎으로 점수를 사는 길이 된다
+ * (무료 줄이 200점마다 잎 5천을 돌려준다). 난투도 뺐다 — 두 사람 방이라 둘이 번갈아 이겨 주면 끝이 없다.
  *
  * <p><b>무료 줄</b>은 모두가 받으니 코인·소모품도 괜찮다. 다 합쳐 약 7만 코인어치 — 시즌 수입
  * 목표(400만)의 2% 라 경제를 흔들지 않는다. <b>유료 줄</b>은 전부 <b>유료 전용 꾸미기</b> — 상점 물건도,
@@ -36,6 +44,18 @@ public final class SeasonPass {
 
     /** 떠돌이 상인의 부탁을 들어주면(이벤트 한 번에 한 사람 한 번) — 어려움 퀘스트와 같다. */
     public static final int EVENT_POINTS = 30;
+
+    /** 하루 퀘스트 셋을 다 끝낸 날 한 번 더(11-03). */
+    public static final int FULL_DAY_POINTS = 20;
+
+    /** 선장 배에 오를 때 — 배마다, 밤에 두 번까지(11-03). */
+    public static final int VOYAGE_POINTS = 20;
+
+    /** 설산 원정 이야기 한 장을 끝낼 때 — 한 단계(11-03). */
+    public static final int CHAPTER_POINTS = 100;
+
+    /** 대결장 결투에서 이길 때 — PVP 코인을 받는 판만(같은 상대와 하루 3번까지, 11-03). */
+    public static final int DUEL_POINTS = 10;
 
     /** 움직이며 논 시간 {@link #PLAY_SECONDS} 마다. */
     public static final int PLAY_POINTS = 10;
@@ -158,6 +178,15 @@ public final class SeasonPass {
             case EASY -> 10;
             case NORMAL -> 20;
             case HARD -> 30;
+        };
+    }
+
+    /** 발전 과제(화면에 보이는 것)를 새로 깰 때 — 테두리 모양대로 일반 · 목표 · 도전(11-03). */
+    public static int advancementPoints(AdvancementType type) {
+        return switch (type) {
+            case TASK -> 5;
+            case GOAL -> 10;
+            case CHALLENGE -> 20;
         };
     }
 }

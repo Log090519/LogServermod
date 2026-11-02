@@ -686,6 +686,14 @@ public final class StoryManager {
         }
     }
 
+    /** 한 장을 끝낸 뒤(시즌패스 점수) — 장 이름과 함께. 원정은 패스를 몰라도 된다. */
+    private java.util.function.BiConsumer<ServerPlayer, String> onChapterDone = (player, chapter) -> {
+    };
+
+    public void onChapterDone(java.util.function.BiConsumer<ServerPlayer, String> listener) {
+        this.onChapterDone = listener;
+    }
+
     private void advance(ServerPlayer player, StoryChapter chapter, Progress p) {
 
         give(player, chapter.steps().get(p.step).reward());
@@ -698,6 +706,7 @@ public final class StoryManager {
             // 보상은 바로(끝 대사 중에 끊겨도 받게), 끝 줄 · 끝 소리 · 본 월드로는 끝 대사를 다 읽은 뒤에 — 지도를 펴자마자 끝 소리가 났고(10-31 밤
             // 사용자 "대화가 다 종료된 이후에"), 읽는 중에 옮기면 불러오기 화면이 상자를 밀어내 돌아간 뒤에 대사가 다시 떴다
             give(player, chapter.endReward());
+            onChapterDone.accept(player, chapter.label());
             items.ensure(player);
             bar(player, chapter, p);
             Runnable finish = () -> {

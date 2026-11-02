@@ -839,7 +839,57 @@ public final class SelfTest {
         bot.closeContainer();
 
         playTime(source, pass, report);
+        passPoints(source, pass, report);
         return report.finish("시즌패스");
+    }
+
+    /**
+     * 11-03 에 넓힌 점수 길 중 발전 과제 · 퀘스트 셋 다 끝낸 날. 선장 배 · 원정 한 장 · 결투 승리는 그 흐름을 끝까지 타야 해서 각자의
+     * 시험(voyage · story · pvp)에서 본다.
+     */
+    private static void passPoints(CommandSourceStack source, SeasonPassManager pass, Report report) {
+
+        net.minecraft.server.MinecraftServer server = source.getServer();
+        Bot bot = new Bot(server.overworld(), UUID.randomUUID());
+
+        java.util.Map<AdvancementType, AdvancementHolder> shownByType = new java.util.EnumMap<>(AdvancementType.class);
+        AdvancementHolder hidden = null;
+        for (AdvancementHolder holder : server.getAdvancements().getAllAdvancements()) {
+            if (holder.value().display().isEmpty()) {
+                hidden = hidden == null ? holder : hidden;
+            } else {
+                shownByType.putIfAbsent(holder.value().display().get().getType(), holder);
+            }
+        }
+
+        // 가짜 플레이어는 Fabric 이 발전 과제를 막아 둬서 깬 순간(믹스인이 부르는 곳)을 직접 부른다
+        int before = pass.points(bot);
+        pass.onAdvancement(bot, shownByType.get(AdvancementType.TASK));
+        int task = pass.points(bot) - before;
+        pass.onAdvancement(bot, shownByType.get(AdvancementType.GOAL));
+        int goal = pass.points(bot) - before - task;
+        pass.onAdvancement(bot, shownByType.get(AdvancementType.CHALLENGE));
+        int challenge = pass.points(bot) - before - task - goal;
+        int beforeHidden = pass.points(bot);
+        pass.onAdvancement(bot, hidden);
+        report.check("발전 과제 일반 +" + task + " · 목표 +" + goal + " · 도전 +" + challenge + " · 화면에 안 보이는 과제(레시피 해금 "
+                        + (hidden == null ? "없음" : hidden.id().getPath()) + ")는 0",
+                task == 5 && goal == 10 && challenge == 20 && hidden != null && pass.points(bot) == beforeHidden);
+
+        // 믹스인이 걸리는 줄(과제 보상 주기)을 못 찾았으면 서버가 아예 안 켜진다(defaultRequire 1) — 켜졌고 처리기가 붙어 있으면 된다
+        boolean hooked = java.util.Arrays.stream(net.minecraft.server.PlayerAdvancements.class.getDeclaredMethods())
+                .anyMatch(method -> method.getName().endsWith("servermod$passPoints"));
+        report.check("발전 과제 믹스인이 붙음(안 깬 과제가 깬 것으로 바뀌는 순간)", hooked);
+
+        QuestManager quests = QuestManager.instance();
+        int beforeDay = pass.points(bot);
+        quests.countFullDay(bot, "selftest");
+        int once = pass.points(bot) - beforeDay;
+        quests.countFullDay(bot, "selftest");
+        report.check("오늘 퀘스트 셋 다 끝내면 +" + once + " · 같은 날 또 세지 않음",
+                once == SeasonPass.FULL_DAY_POINTS && pass.points(bot) == beforeDay + SeasonPass.FULL_DAY_POINTS);
+
+        pass.unload(bot.getUUID());
     }
 
     /**

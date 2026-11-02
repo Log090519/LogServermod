@@ -15,7 +15,8 @@ WIDTH = int(sys.argv[3]) if len(sys.argv) > 3 else 900
 SCALE = 2
 
 src = pathlib.Path(sys.argv[1])
-out = pathlib.Path(sys.argv[2])
+# 절대 경로로 — 상대 경로를 주면 크롬이 제 작업 폴더 기준으로 써서 그림이 안 바뀌었다(11-03)
+out = pathlib.Path(sys.argv[2]).resolve()
 out.mkdir(parents=True, exist_ok=True)
 html = src.read_text(encoding="utf-8")
 

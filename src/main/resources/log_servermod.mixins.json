@@ -25,6 +25,7 @@
     "LobbyExplosionMixin",
     "MannequinAccessor",
     "PistonLobbyMixin",
+    "PlayerAdvancementsPassMixin",
     "PlayerDestroySpeedMixin",
     "PlayerDisplayNameMixin",
     "ServerPlayerPvpMixin",

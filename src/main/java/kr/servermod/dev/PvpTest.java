@@ -218,6 +218,8 @@ final class PvpTest {
 
             aBefore = pvp.stats(a.getUUID());
             bBefore = pvp.stats(b.getUUID());
+            int aPass = kr.servermod.pass.SeasonPassManager.instance().points(a);
+            int bPass = kr.servermod.pass.SeasonPassManager.instance().points(b);
             report.check("수락 → 결투 시작, 둘 다 결투장 안 · 신청은 치워짐",
                     pvp.accept(b, a.getUUID()) == PvpManager.AcceptResult.STARTED && pvp.duelOf(a.getUUID()) != null
                             && PvpArena.roomAt(level, a.position()) >= 0
@@ -258,6 +260,9 @@ final class PvpTest {
                             && pvp.stats(b.getUUID()).losses() == bBefore.losses() + 1
                             && !PvpArena.inside(level, a.position()) && !PvpArena.inside(level, b.position())
                             && b.isAlive() && b.getHealth() == b.getMaxHealth());
+            report.check("결투에서 이긴 쪽만 시즌패스 +" + kr.servermod.pass.SeasonPass.DUEL_POINTS,
+                    kr.servermod.pass.SeasonPassManager.instance().points(a) == aPass + kr.servermod.pass.SeasonPass.DUEL_POINTS
+                            && kr.servermod.pass.SeasonPassManager.instance().points(b) == bPass);
             report.check("결투가 끝나면 방에 떨어진 화살을 치움", duelArrowIn && duelArrow.isRemoved());
 
             // ---- 결투(같은 장비) — 기권 ----

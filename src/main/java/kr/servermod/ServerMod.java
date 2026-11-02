@@ -327,6 +327,10 @@ public class ServerMod implements ModInitializer {
 
         // 시즌패스 점수 — 퀘스트 보상을 받을 때마다(패스 창은 인벤토리 단추로만 연다, 10-11 사용자)
         questManager.onCompleted(seasonPass::onQuestCompleted);
+        // 11-03 점수 길 넓히기 — 선장 배 · 설산 원정 한 장 · 결투 승리(발전 과제는 믹스인, 퀘스트 셋 다는 아래 onFullDay)
+        voyage.onBoarded(seasonPass::onVoyageBoarded);
+        story.onChapterDone(seasonPass::onChapterDone);
+        pvp.onDuelWon(seasonPass::onDuelWon);
         // 인벤토리 화면의 시즌패스 단추(클라이언트 InventoryButtons)가 보낸 신호 — 받는 것만으로 클라이언트가
         // "이 서버엔 단추를 띄워도 된다"를 안다. 처리는 서버 스레드에서 돈다
         ServerPlayNetworking.registerGlobalReceiver(OpenPassPayload.TYPE, (payload, context) -> {
@@ -392,6 +396,7 @@ public class ServerMod implements ModInitializer {
         // 업적 칭호 — 해낸 순간 저절로 들어온다. 새 퀘스트가 생기면 여기에 더 건다.
         reinforceManager.onMaxed(player -> nameStyles.grant(player.getUUID(), TitleCatalog.BLACKSMITH));
         questManager.onFullDay((player, days) -> {
+            seasonPass.onQuestFullDay(player);
             if (days >= QuestManager.TITLE_DAYS) {
                 nameStyles.grant(player.getUUID(), TitleCatalog.THREE_QUESTS);
             }
