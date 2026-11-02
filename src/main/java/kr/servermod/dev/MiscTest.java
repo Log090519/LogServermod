@@ -100,6 +100,7 @@ final class MiscTest {
         Bot traveler = scrollWindow(report, level, m.coins(), base);
         wildCrops(report, level, base.offset(-24, 0, 0));
         homeCommand(report, source, level, base.offset(0, 0, 24));
+        noMending(report, level, base.offset(0, 0, -24));
         int result = report.finish("주민·지팡이·부적·귀환 주문서 창");
 
         returnScroll(source, level, traveler);
@@ -107,6 +108,34 @@ final class MiscTest {
         fireworkDamage(source, level, base);
         npcPlaces(source, level, m.npcs());
         return result;
+    }
+
+    /** 일반 주민에게서 수선 금지(11-02 사용자) — 거래로 나올 수 있는 마법에 수선이 없음 · 이미 수선 책을 파는 사서는 누르면 그 거래가 빠짐. */
+    private static void noMending(Report report, ServerLevel level, BlockPos at) {
+        var enchantments = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        var mending = enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.MENDING);
+        var efficiency = enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.EFFICIENCY);
+        boolean tagged = mending.is(net.minecraft.tags.EnchantmentTags.TRADEABLE);
+        boolean others = efficiency.is(net.minecraft.tags.EnchantmentTags.TRADEABLE)
+                && enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.FROST_WALKER).is(net.minecraft.tags.EnchantmentTags.TRADEABLE);
+
+        Villager librarian = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+        librarian.snapTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 0, 0);
+        librarian.setVillagerData(librarian.getVillagerData().withProfession(level.registryAccess(),
+                net.minecraft.world.entity.npc.villager.VillagerProfession.LIBRARIAN));
+        var offers = librarian.getOffers();
+        int generated = offers.size();
+        offers.add(new net.minecraft.world.item.trading.MerchantOffer(new net.minecraft.world.item.trading.ItemCost(Items.EMERALD, 30),
+                net.minecraft.world.item.enchantment.EnchantmentHelper.createBook(
+                        new net.minecraft.world.item.enchantment.EnchantmentInstance(mending, 1)), 12, 1, 0.2F));
+        offers.add(new net.minecraft.world.item.trading.MerchantOffer(new net.minecraft.world.item.trading.ItemCost(Items.EMERALD, 5),
+                net.minecraft.world.item.enchantment.EnchantmentHelper.createBook(
+                        new net.minecraft.world.item.enchantment.EnchantmentInstance(efficiency, 1)), 12, 1, 0.2F));
+        int removed = kr.servermod.enchant.NoMendingTrades.strip(librarian);
+        report.check("수선 금지: 주민 거래 마법 목록에 수선 없음(효율 · 차가운 걸음은 그대로) · 이미 수선 책을 팔던 사서는 그 거래만 빠짐 (뺀 "
+                        + removed + ", 남은 " + librarian.getOffers().size() + " / 처음 " + generated + ")",
+                !tagged && others && removed == 1 && librarian.getOffers().size() == generated + 1);
+        librarian.discard();
     }
 
     // =========================

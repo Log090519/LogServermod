@@ -113,18 +113,20 @@ final class LobbyTest {
         set(level, placed, chest, Blocks.CHEST);
         BlockPos door = in.north(2).west(2);
         set(level, placed, door, Blocks.OAK_DOOR);
+        BlockPos beacon = in.south(2).west(2);
+        set(level, placed, beacon, Blocks.BEACON);
         BlockPos outTrapdoor = out.north(2);
         set(level, placed, outTrapdoor, Blocks.OAK_TRAPDOOR);
 
         report.check("로비에서 돌을 들고 돌 위에 놓기 — 막힘", use(bot, level, Items.STONE, in) == InteractionResult.FAIL);
         report.check("로비에서 돌을 들고 제작대 누르기 — 막힘(창도 안 열림, 11-01)", use(bot, level, Items.STONE, table) == InteractionResult.FAIL);
         List<String> opened = new ArrayList<>();
-        for (BlockPos target : List.of(enchanting, trapdoor, bookshelf, chest, table)) {
+        for (BlockPos target : List.of(enchanting, trapdoor, bookshelf, chest, table, beacon)) {
             if (use(bot, level, Items.AIR, target) != InteractionResult.FAIL) {
                 opened.add(level.getBlockState(target).getBlock().getName().getString());
             }
         }
-        report.check("로비에서 빈손으로 마법부여대 · 다락문 · 조각된 책장 · 상자 · 제작대 누르기 — 전부 막힘"
+        report.check("로비에서 빈손으로 마법부여대 · 다락문 · 조각된 책장 · 상자 · 제작대 · 신호기 누르기 — 전부 막힘"
                 + (opened.isEmpty() ? "" : "(안 막힌 것: " + String.join(", ", opened) + ")"), opened.isEmpty());
         // 문은 열린다(11-02 사용자) — 빈손 · 무언가 든 손 모두. 웅크린 채 블록을 들고 누르면 놓기라 막힘
         report.check("로비에서 문은 열림(빈손 · 빵) · 웅크려 돌 들고 누르면 막힘", use(bot, level, Items.AIR, door) == InteractionResult.PASS
