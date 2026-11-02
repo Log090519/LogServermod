@@ -119,13 +119,16 @@ final class LobbyTest {
         report.check("로비에서 돌을 들고 돌 위에 놓기 — 막힘", use(bot, level, Items.STONE, in) == InteractionResult.FAIL);
         report.check("로비에서 돌을 들고 제작대 누르기 — 막힘(창도 안 열림, 11-01)", use(bot, level, Items.STONE, table) == InteractionResult.FAIL);
         List<String> opened = new ArrayList<>();
-        for (BlockPos target : List.of(enchanting, trapdoor, bookshelf, chest, table, door)) {
+        for (BlockPos target : List.of(enchanting, trapdoor, bookshelf, chest, table)) {
             if (use(bot, level, Items.AIR, target) != InteractionResult.FAIL) {
                 opened.add(level.getBlockState(target).getBlock().getName().getString());
             }
         }
-        report.check("로비에서 빈손으로 마법부여대 · 다락문 · 조각된 책장 · 상자 · 제작대 · 문 누르기 — 전부 막힘"
+        report.check("로비에서 빈손으로 마법부여대 · 다락문 · 조각된 책장 · 상자 · 제작대 누르기 — 전부 막힘"
                 + (opened.isEmpty() ? "" : "(안 막힌 것: " + String.join(", ", opened) + ")"), opened.isEmpty());
+        // 문은 열린다(11-02 사용자) — 빈손 · 무언가 든 손 모두. 웅크린 채 블록을 들고 누르면 놓기라 막힘
+        report.check("로비에서 문은 열림(빈손 · 빵) · 웅크려 돌 들고 누르면 막힘", use(bot, level, Items.AIR, door) == InteractionResult.PASS
+                && use(bot, level, Items.BREAD, door) == InteractionResult.PASS && sneakUse(bot, level, Items.STONE, door) == InteractionResult.FAIL);
         report.check("로비에서 빵을 들고 상자 누르기 — 막힘(들고 누르면 열리던 길)", use(bot, level, Items.BREAD, chest) == InteractionResult.FAIL);
         report.check("로비에서 괭이로 잔디 갈기 — 막힘", use(bot, level, Items.IRON_HOE, grass) == InteractionResult.FAIL);
         report.check("로비에서 뼛가루 — 막힘", use(bot, level, Items.BONE_MEAL, grass) == InteractionResult.FAIL);
@@ -299,6 +302,14 @@ final class LobbyTest {
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(target).add(0, 0.5, 0), Direction.UP, target, false);
         InteractionResult result = UseBlockCallback.EVENT.invoker().interact(bot, level, InteractionHand.MAIN_HAND, hit);
         bot.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        return result;
+    }
+
+    /** 웅크린 채 들고 블록 누르기. */
+    private static InteractionResult sneakUse(Bot bot, ServerLevel level, net.minecraft.world.item.Item item, BlockPos target) {
+        bot.setShiftKeyDown(true);
+        InteractionResult result = use(bot, level, item, target);
+        bot.setShiftKeyDown(false);
         return result;
     }
 
