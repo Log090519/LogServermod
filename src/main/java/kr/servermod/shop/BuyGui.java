@@ -106,7 +106,7 @@ public final class BuyGui {
                     GuiItems.text("이름 꾸미기", ChatFormatting.AQUA)));
 
             gui.set(SLOT_MISC, GuiItems.of(Items.WHEAT_SEEDS,
-                    GuiItems.text("기타 (씨앗 등)", ChatFormatting.GREEN)));
+                    GuiItems.text("기타 (씨앗 · 오늘의 음식)", ChatFormatting.GREEN)));
 
             gui.set(SLOT_BACK, backButton());
         }
@@ -118,7 +118,7 @@ public final class BuyGui {
                 case SLOT_BUILDING -> gui.setPage(new Building(shop));
                 case SLOT_SPECIAL -> gui.setPage(new Special(shop));
                 case SLOT_NAME -> gui.setPage(new NameStyleGui.Main(shop.nameStyles(), this));
-                case SLOT_MISC -> gui.setPage(new Shelf(shop, "기타", List.of(ShopCatalog.SEEDS), this));
+                case SLOT_MISC -> gui.setPage(new Shelf(shop, "기타", List.of(ShopCatalog.SEEDS, List.of(DailyFood.today())), this));
                 case SLOT_BACK -> gui.setPage(new ShopGui(shop));
                 default -> {
                 }
@@ -849,9 +849,20 @@ public final class BuyGui {
     /** 사고 안내한다. 전용 상점 창({@link ShopWindow})도 같은 것을 쓴다. */
     static void buy(ServerPlayer player, ShopManager shop, Item item, int amount) {
 
-        // 발자국 부적은 사람에게 하나(0.7.0) — 잎이 모자란 것과 구별해 알려 준다
-        if (item == ModItems.FOOTSTEP_CHARM && FootstepManager.owns(player)) {
-            player.sendSystemMessage(GuiItems.text("이미 발자국이 있습니다.", ChatFormatting.RED));
+        // 발자국 · 배낭은 사람에게 하나 — 잎이 모자란 것과 구별해 알려 준다
+        if (ShopManager.unlockItem(item) && ShopManager.owns(player, item)) {
+            player.sendSystemMessage(GuiItems.text(item == ModItems.BACKPACK ? "이미 배낭이 있습니다." : "이미 발자국이 있습니다.",
+                    ChatFormatting.RED));
+            Sounds.deny(player);
+            return;
+        }
+
+        // 오늘의 음식 — 오늘 것만, 한 사람 하루 32개(11-03)
+        int left = shop.dailyLeft(player, item);
+        if (left >= 0 && amount > left) {
+            player.sendSystemMessage(GuiItems.text(item != DailyFood.today() ? "오늘은 팔지 않는 음식입니다."
+                    : "오늘의 음식은 하루 " + ShopCatalog.DAILY_FOOD_LIMIT + "개까지예요. (오늘 " + left + "개 남음)",
+                    ChatFormatting.RED));
             Sounds.deny(player);
             return;
         }

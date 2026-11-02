@@ -65,7 +65,7 @@ public final class ShopWindow {
                 ShopCatalog.COPPER,
                 ShopCatalog.LIGHTING,
                 ShopCatalog.SPECIAL_BLOCKS,
-                ShopCatalog.SEEDS,
+                java.util.stream.Stream.concat(ShopCatalog.SEEDS.stream(), java.util.stream.Stream.of(DailyFood.today())).toList(),
                 ShopCatalog.SPECIAL);
     }
 
@@ -211,8 +211,11 @@ public final class ShopWindow {
         Item item = BuiltInRegistries.ITEM.getValue(action.item());
         int amount = action.amount();
 
+        // 오늘의 음식은 남은 만큼(32개 안에서 아무 수)도 산다 — 창이 "남은 n개" 단추를 띄운다
+        boolean daily = ShopCatalog.DAILY_FOODS.contains(item) && amount >= 1 && amount <= ShopCatalog.DAILY_FOOD_LIMIT;
+
         if (!ShopCatalog.BUYABLE.contains(item) || shop.buyPrice(item) <= 0
-                || !contains(ShopWindowPayload.BUY_AMOUNTS, amount)) {
+                || !contains(ShopWindowPayload.BUY_AMOUNTS, amount) && !daily) {
             return false;
         }
 
@@ -385,7 +388,7 @@ public final class ShopWindow {
                 long price = shop.buyPrice(item);
                 if (price > 0) {
                     entries.add(new ShopWindowPayload.BuyEntry(BuiltInRegistries.ITEM.getKey(item), category, price,
-                            shop.held(player, item), ""));
+                            shop.held(player, item), "", shop.dailyLeft(player, item)));
                 }
             }
         }

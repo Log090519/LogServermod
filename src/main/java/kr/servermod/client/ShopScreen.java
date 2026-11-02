@@ -430,11 +430,20 @@ public final class ShopScreen extends Screen {
             row.barLabel = "보유 중";
         }
         row.tooltip = buyDetails(stack, entry);
-        // 발자국 부적은 사람에게 하나(0.7.0) — 샀으면 더 못 산다
-        if (item == ModItems.FOOTSTEP_CHARM && entry.held() > 0) {
+        // 발자국 · 배낭은 사람에게 하나 — 샀으면 더 못 산다
+        if ((item == ModItems.FOOTSTEP_CHARM || item == ModItems.BACKPACK) && entry.held() > 0) {
             row.button = "보유 중";
             row.buttonStyle = BUTTON_USED;
             return row;
+        }
+        // 오늘의 음식(11-03) — 하루 32개, 다 사면 내일
+        if (entry.left() >= 0) {
+            row.barLabel = "오늘 " + entry.left() + "개 남음";
+            if (entry.left() == 0) {
+                row.button = "매진";
+                row.buttonStyle = BUTTON_OFF;
+                return row;
+            }
         }
         row.button = "구매";
         row.onClick = () -> popup = single ? confirmPopup(row, entry) : buyPopup(row, entry);
@@ -447,8 +456,18 @@ public final class ShopScreen extends Screen {
         Popup pop = new Popup(row, "몇 개 살까요?");
 
         for (int amount : ShopWindowPayload.BUY_AMOUNTS) {
+            // 오늘의 음식은 남은 만큼까지만 — 그 위 단추는 빼고, 남은 수가 단추에 없으면 "남은 n개"를 붙인다
+            if (entry.left() >= 0 && amount > entry.left()) {
+                continue;
+            }
             long total = entry.price() * amount;
             pop.options.add(new Option(amount + "개", String.format("-%,d 잎", total), coins >= total,
+                    () -> send(ShopActionPayload.buy(session, entry.item(), amount, entry.variant())), List.of()));
+        }
+        if (entry.left() > 1 && java.util.Arrays.stream(ShopWindowPayload.BUY_AMOUNTS).noneMatch(each -> each == entry.left())) {
+            int amount = entry.left();
+            long total = entry.price() * amount;
+            pop.options.add(new Option("남은 " + amount + "개", String.format("-%,d 잎", total), coins >= total,
                     () -> send(ShopActionPayload.buy(session, entry.item(), amount, entry.variant())), List.of()));
         }
 
@@ -1321,6 +1340,10 @@ public final class ShopScreen extends Screen {
         lines.add(priceLine(entry.price()));
         lines.add(gray("보유: ").append(Component.literal(String.format("%,d개", entry.held()))
                 .withStyle(ChatFormatting.WHITE)));
+        if (entry.left() >= 0) {
+            lines.add(gray("오늘의 음식 — 날마다 바뀝니다"));
+            lines.add(gray("하루 " + ShopCatalog.DAILY_FOOD_LIMIT + "개까지 · 오늘 " + entry.left() + "개 남음"));
+        }
 
         return lines;
     }

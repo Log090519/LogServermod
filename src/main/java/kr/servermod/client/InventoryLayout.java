@@ -84,7 +84,8 @@ public final class InventoryLayout {
     private static final int HEADER_X = 182;
     private static final int HEADER_Y = 12;
     private static final int HEADER_RIGHT = 344;
-    private static final int COINS_W = 112;
+    /** 오른쪽 끝 단추가 셋(시즌패스 · 발자국 · 배낭, 11-03)이면 맨 왼쪽 단추가 x 280 에서 시작해 112 면 겹친다 — 1천만 잎도 들어가는 94. */
+    private static final int COINS_W = 94;
 
     /** 눈 단추(누르는 자리 11 × 9) — 장식품 칸 오른쪽. */
     private static final int EYE_X = 48;

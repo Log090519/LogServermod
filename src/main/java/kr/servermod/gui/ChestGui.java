@@ -98,6 +98,11 @@ public final class ChestGui {
         return rows * 9;
     }
 
+    /** 이 창이 아직 열려 있는지 — 계속 고쳐 그리는 창(관리자 인벤토리 보기)이 닫혔는지 본다. */
+    public boolean isOpen() {
+        return menu != null && player.containerMenu == menu;
+    }
+
     public void set(int slot, ItemStack stack) {
         if (slot >= 0 && slot < size()) {
             container.setItem(slot, stack);

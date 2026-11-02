@@ -77,8 +77,11 @@ final class ShopWindowTest {
 
         Set<Identifier> listed = new HashSet<>();
         payload.buy().forEach(entry -> listed.add(entry.item()));
-        long buyable = ShopCatalog.BUYABLE.stream().filter(item -> shop.buyPrice(item) > 0).count();
-        boolean everyBuyable = ShopCatalog.BUYABLE.stream().filter(item -> shop.buyPrice(item) > 0)
+        // 오늘의 음식(11-03)은 그날 것 하나만 창에 나온다
+        java.util.function.Predicate<Item> onSale = item -> shop.buyPrice(item) > 0
+                && (!ShopCatalog.DAILY_FOODS.contains(item) || item == kr.servermod.shop.DailyFood.today());
+        long buyable = ShopCatalog.BUYABLE.stream().filter(onSale).count();
+        boolean everyBuyable = ShopCatalog.BUYABLE.stream().filter(onSale)
                 .allMatch(item -> listed.contains(id(item)));
         report.check("구매 목록: 살 수 있는 것 전부 한 번씩(" + payload.buy().size() + " / " + buyable + "개, 색 블록 16색 포함)",
                 everyBuyable && listed.size() == payload.buy().size() && payload.buy().size() == buyable);

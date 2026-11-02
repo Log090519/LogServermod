@@ -1,6 +1,7 @@
 package kr.servermod.shop;
 
 import kr.servermod.ServerMod;
+import kr.servermod.backpack.Backpack;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.cosmetic.FootstepManager;
 import kr.servermod.enchant.ModItems;
@@ -21,13 +22,47 @@ public class ShopManager {
     private final CoinManager coinManager;
     private final SellLedger ledger;
     private final NameStyleManager nameStyles;
+    private final DailyFood dailyFood;
 
     private ShopConfig config;
 
-    public ShopManager(CoinManager coinManager, SellLedger ledger, NameStyleManager nameStyles) {
+    /** 판 뒤 — 몇 개를 팔았는지([양배추] 칭호, 11-03). */
+    public interface SoldListener {
+        void sold(ServerPlayer player, Item item, int amount);
+    }
+
+    private SoldListener onSold = (player, item, amount) -> {
+    };
+
+    public ShopManager(CoinManager coinManager, SellLedger ledger, NameStyleManager nameStyles, DailyFood dailyFood) {
         this.coinManager = coinManager;
         this.ledger = ledger;
         this.nameStyles = nameStyles;
+        this.dailyFood = dailyFood;
+    }
+
+    public void onSold(SoldListener listener) {
+        this.onSold = listener;
+    }
+
+    /**
+     * 사람에게 붙는 해금(아이템이 아니다) — 발자국(0.7.0) · 배낭(11-03). 하나만, 이미 있으면 못 산다.
+     */
+    public static boolean unlockItem(Item item) {
+        return item == ModItems.FOOTSTEP_CHARM || item == ModItems.BACKPACK;
+    }
+
+    public static boolean owns(ServerPlayer player, Item item) {
+        return item == ModItems.BACKPACK ? Backpack.owns(player) : FootstepManager.owns(player);
+    }
+
+    private static boolean unlock(ServerPlayer player, Item item) {
+        return item == ModItems.BACKPACK ? Backpack.unlock(player) : FootstepManager.unlock(player);
+    }
+
+    /** 오늘의 음식이면 오늘 더 살 수 있는 개수(오늘 것이 아니면 0), 한도 없는 품목이면 -1. */
+    public int dailyLeft(ServerPlayer player, Item item) {
+        return ShopCatalog.DAILY_FOODS.contains(item) ? dailyFood.left(player.getUUID(), item) : -1;
     }
 
     /** 이름 색·칭호도 상점에서 판다. 파는 건 아이템이 아니라서 가격표가 저쪽에 있다. */
@@ -114,10 +149,17 @@ public class ShopManager {
             return -1;
         }
 
-        // 발자국 부적은 아이템이 아니라 사람에게 붙는다(0.7.0) — 하나만, 이미 있으면 못 산다
-        boolean charm = item == ModItems.FOOTSTEP_CHARM;
+        // 발자국 · 배낭은 아이템이 아니라 사람에게 붙는다 — 하나만, 이미 있으면 못 산다
+        boolean charm = unlockItem(item);
 
-        if (charm && (amount != 1 || FootstepManager.owns(player))) {
+        if (charm && (amount != 1 || owns(player, item))) {
+            return -1;
+        }
+
+        // 오늘의 음식 — 오늘 것만, 하루 한도 안에서
+        int left = dailyLeft(player, item);
+
+        if (left >= 0 && amount > left) {
             return -1;
         }
 
@@ -133,12 +175,16 @@ public class ShopManager {
 
         if (charm) {
             // 저장에 실패하면 잎을 돌려준다 — 받은 것 없이 잎만 빠지면 안 된다
-            if (!FootstepManager.unlock(player)) {
+            if (!unlock(player, item)) {
                 coinManager.addCoins(player.getUUID(), cost);
                 return -1;
             }
         } else {
             giveItems(player, item, amount);
+        }
+
+        if (left >= 0) {
+            dailyFood.record(player.getUUID(), amount);
         }
 
         return cost;
@@ -217,10 +263,10 @@ public class ShopManager {
         return ProcessResult.SUCCESS;
     }
 
-    /** 상점에 보이는 "가진 수". 발자국 부적은 아이템이 아니라 해금이라 샀으면 1(0.7.0). */
+    /** 상점에 보이는 "가진 수". 발자국 · 배낭은 아이템이 아니라 해금이라 샀으면 1. */
     public int held(ServerPlayer player, Item item) {
-        if (item == ModItems.FOOTSTEP_CHARM) {
-            return FootstepManager.owns(player) ? 1 : 0;
+        if (unlockItem(item)) {
+            return owns(player, item) ? 1 : 0;
         }
         return countItems(player, item);
     }
@@ -298,6 +344,7 @@ public class ShopManager {
 
         // 코인을 준 뒤에 적는다. 반대로 하면 지급이 실패했을 때 판 것으로 남는다.
         ledger.record(uuid, item, removed, settlement.remainder());
+        onSold.sold(player, item, removed);
 
         return new SellResult(
                 removed,

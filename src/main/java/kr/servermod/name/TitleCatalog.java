@@ -1,5 +1,7 @@
 package kr.servermod.name;
 
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
@@ -51,6 +53,9 @@ public final class TitleCatalog {
     public static final String LEAF_RICH = "golden_leaf";
     /** 하루 퀘스트 세 개를 다 깬 날이 쌓이면({@code quest.QuestManager#TITLE_DAYS}) — 이름은 10-08 사용자("삼시세끼"+퀘스트). */
     public static final String THREE_QUESTS = "three_quests";
+    /** 상점에 양배추를 모두 합쳐 {@link #CABBAGE_SOLD} 개 팔면(11-03 테스터 "양배추 태그 만들기"). */
+    public static final String CABBAGE = "cabbage";
+    public static final int CABBAGE_SOLD = 500;
 
     /** 칭호 창 셋째 줄 왼쪽(뒤로 단추 앞)에 놓인다 — 넷까지. 더 늘리면 {@code NameStyleGui.Titles} 자리를 다시 짤 것. */
     public static final List<Title> ACHIEVEMENTS = List.of(
@@ -59,8 +64,22 @@ public final class TitleCatalog {
             new Title(LEAF_RICH, "잎 부자", 0xFFC400, Items.OAK_LEAVES, 0,
                     "잎 순위 1위 — 다른 사람이 10분 동안 1위면 넘어갑니다"),
             new Title(THREE_QUESTS, "삼시세퀘", 0x7986CB, Items.MUSHROOM_STEW, 0,
-                    "하루 퀘스트 세 개를 다 깬 날 30일 (모두 합쳐)")
+                    "하루 퀘스트 세 개를 다 깬 날 30일 (모두 합쳐)"),
+            // 아이콘은 농부의 기쁨 양배추 — 나중에 찾는다({@link #lateIcon})
+            new Title(CABBAGE, "양배추", 0x9CCC65, Items.AIR, 0, "상점에 양배추 " + CABBAGE_SOLD + "개 팔기 (모두 합쳐)")
     );
+
+    /**
+     * 다른 모드 아이템 아이콘 — 칭호 id → 아이템 id. 이 목록은 모드 초기화 중에 읽힐 때가 있어서(대결장 상점 목록이 칭호를 들고 있다)
+     * 그때 찾으면 농부의 기쁨 등록 전이라 공기가 된다(11-03 시험에서 켤 때마다 달랐다). 그래서 쓸 때 찾는다({@link Title#icon()}).
+     */
+    private static final java.util.Map<String, Identifier> LATE_ICONS = java.util.Map.of(
+            CABBAGE, Identifier.fromNamespaceAndPath("farmersdelight", "cabbage"));
+
+    static net.minecraft.world.item.Item lateIcon(String id) {
+        Identifier item = LATE_ICONS.get(id);
+        return item == null ? Items.AIR : BuiltInRegistries.ITEM.getValue(item);
+    }
 
     /**
      * 시즌패스 보상. [서버 개척자]는 무료 줄 30단계(첫 시즌 완주 기념, 사용자가 이름 지음 10-04),

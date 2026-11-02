@@ -94,6 +94,8 @@ public class ServerMod implements ModInitializer {
     private final Database database = new Database();
     private final CoinManager coinManager = new CoinManager(database);
     private final SellLedger sellLedger = new SellLedger(database);
+    private final kr.servermod.shop.DailyFood dailyFood = new kr.servermod.shop.DailyFood(database);
+    private final kr.servermod.shop.SellTotals sellTotals = new kr.servermod.shop.SellTotals(database);
     private final NameStyleManager nameStyles = new NameStyleManager(database, coinManager);
     /** 원정 이야기(10-27 — 11-01 부터 주 1장 · 12장, 이야기는 사용자가 쓴다). */
     private final kr.servermod.story.StoryManager story = new kr.servermod.story.StoryManager(database, coinManager, nameStyles);
@@ -147,6 +149,11 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(OpenFootstepPayload.TYPE, OpenFootstepPayload.CODEC);
         // 서버 → 클라 "발자국을 샀는지" — 안 샀으면 그 단추를 안 띄운다(10-11)
         PayloadTypeRegistry.clientboundPlay().register(FootstepOwnedPayload.TYPE, FootstepOwnedPayload.CODEC);
+        // 배낭 단추(11-03) — 발자국 단추와 같은 짜임
+        PayloadTypeRegistry.serverboundPlay().register(kr.servermod.backpack.OpenBackpackPayload.TYPE,
+                kr.servermod.backpack.OpenBackpackPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(kr.servermod.backpack.BackpackOwnedPayload.TYPE,
+                kr.servermod.backpack.BackpackOwnedPayload.CODEC);
         // 발자국 창(10-11) — 다른 새 창과 같은 틀
         PayloadTypeRegistry.clientboundPlay().register(FootstepWindowPayload.TYPE, FootstepWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(FootstepActionPayload.TYPE, FootstepActionPayload.CODEC);
@@ -205,7 +212,11 @@ public class ServerMod implements ModInitializer {
             return;
         }
 
-        shopManager = new ShopManager(coinManager, sellLedger, nameStyles);
+        shopManager = new ShopManager(coinManager, sellLedger, nameStyles, dailyFood);
+        // 배낭(11-03) — 플레이어 데이터에 붙는 칸이라 월드를 읽기 전에 등록
+        kr.servermod.backpack.Backpack.register();
+        // 관리자 인벤토리 보기(/인벤) — 열어 둔 창을 반 초마다 다시 그린다
+        InventoryViewCommand.registerTicks();
         questManager = new QuestManager(database, coinManager, shopManager::buyPrice);
         winterCosmetics = new WinterCosmetics(database);
         seasonPass = new SeasonPassManager(database, coinManager, nameStyles, winterCosmetics);
@@ -246,6 +257,8 @@ public class ServerMod implements ModInitializer {
             advancementTally.onServerStarted(server);
             winterCosmetics.onServerStarted(server);
             sellLedger.onServerStarted();
+            dailyFood.onServerStarted();
+            sellTotals.onServerStarted();
             // 인챈트는 데이터팩 레지스트리라 서버가 뜬 뒤에야 조회할 수 있다
             enchantManager.onServerStarted(server);
             // 안내 주민은 월드가 열린 뒤에 세운다
@@ -401,6 +414,13 @@ public class ServerMod implements ModInitializer {
                 nameStyles.grant(player.getUUID(), TitleCatalog.THREE_QUESTS);
             }
         });
+        // [양배추](11-03) — 상점에 판 양배추가 모두 합쳐 500개
+        shopManager.onSold((player, item, amount) -> {
+            if (item == kr.servermod.shop.ShopCatalog.CABBAGE
+                    && sellTotals.add(player.getUUID(), item, amount) >= TitleCatalog.CABBAGE_SOLD) {
+                nameStyles.grant(player.getUUID(), TitleCatalog.CABBAGE);
+            }
+        });
 
         // 접속 시 플레이어 레코드 확보 + 이름 갱신 (레거시 PlayerListener 와 동일한 역할). 내 잎도 한 번 보낸다
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -429,6 +449,7 @@ public class ServerMod implements ModInitializer {
             VoyageCommand.register(dispatcher, voyage);
             // 관리자 /home — 월드 스폰으로 바로(10-24)
             HomeCommand.register(dispatcher);
+            InventoryViewCommand.register(dispatcher);
             ChristmasTreeCommand.register(dispatcher, christmasTree);
             PvpCommand.register(dispatcher, pvp);
             LobbyProtection.registerCommand(dispatcher);

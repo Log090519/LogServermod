@@ -42,7 +42,7 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, boolean
 
     /** 구매 카테고리 — 예전 건축자재 여섯 + 씨앗 + 특수 아이템(10-10 사용자: 둘 자리 바꾸기 — 특수 아이템이 맨 아래). */
     public static final List<String> BUY_CATEGORIES = List.of(
-            "기본 자재", "목재", "색 블록", "구리", "조명·장식", "특수 블록", "씨앗", "특수 아이템");
+            "기본 자재", "목재", "색 블록", "구리", "조명·장식", "특수 블록", "씨앗·음식", "특수 아이템");
 
     /**
      * 판매 품목 한 줄.
@@ -60,8 +60,16 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, boolean
                             int[] percentsAfter) {
     }
 
-    /** 구매 품목 한 줄 — 개당 값과 가방에 있는 개수. */
-    public record BuyEntry(Identifier item, int category, long price, int held, String variant) {
+    /**
+     * 구매 품목 한 줄 — 개당 값과 가방에 있는 개수.
+     *
+     * @param left 오늘 더 살 수 있는 개수(오늘의 음식), 한도가 없으면 -1
+     */
+    public record BuyEntry(Identifier item, int category, long price, int held, String variant, int left) {
+
+        public BuyEntry(Identifier item, int category, long price, int held, String variant) {
+            this(item, category, price, held, variant, -1);
+        }
     }
 
     public static final Type<ShopWindowPayload> TYPE =
@@ -103,6 +111,7 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, boolean
             ByteBufCodecs.VAR_LONG.encode(buf, entry.price());
             ByteBufCodecs.VAR_INT.encode(buf, entry.held());
             ByteBufCodecs.STRING_UTF8.encode(buf, entry.variant());
+            ByteBufCodecs.VAR_INT.encode(buf, entry.left() + 1);
         }
 
         ByteBufCodecs.VAR_INT.encode(buf, stones);
@@ -149,7 +158,7 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, boolean
         for (int n = 0; n < buySize; n++) {
             buy.add(new BuyEntry(Identifier.STREAM_CODEC.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
                     ByteBufCodecs.VAR_LONG.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
-                    ByteBufCodecs.STRING_UTF8.decode(buf)));
+                    ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.VAR_INT.decode(buf) - 1));
         }
 
         int stones = ByteBufCodecs.VAR_INT.decode(buf);

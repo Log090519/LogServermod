@@ -16,6 +16,12 @@ import net.minecraft.world.item.Item;
  */
 public record Title(String id, String text, int color, Item icon, long price, String hint) {
 
+    /** 다른 모드 아이템 아이콘은 쓸 때 찾는다({@link TitleCatalog#lateIcon}). */
+    @Override
+    public Item icon() {
+        return icon != net.minecraft.world.item.Items.AIR ? icon : TitleCatalog.lateIcon(id);
+    }
+
     public boolean purchasable() {
         return price > 0;
     }

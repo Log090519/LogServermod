@@ -213,6 +213,15 @@ public final class ModItems {
             1, List.of("걸을 때 발밑에 발자국이 남습니다.", "인벤토리의 발자국 단추 - 모양 고르기 · 켜고 끄기"));
 
     // =========================
+    // 배낭(11-03 테스터 요청) — 발자국처럼 사람에게 붙는 해금. 상점에서 사면 인벤토리 화면에 배낭 단추가 생긴다.
+    // 아이템은 상점 아이콘으로만 쓴다. 기능은 kr.servermod.backpack.Backpack, 그림은 tools/backpackbutton/draw.py(단추와 같은 그림).
+    // =========================
+
+    public static final Item BACKPACK = register(
+            "backpack", Component.literal("배낭").withStyle(style -> style.withColor(0xC8925A)),
+            1, List.of("27칸짜리 보관함입니다. 죽어도 안의 물건은 그대로 남습니다.", "인벤토리의 배낭 단추 - 열기"));
+
+    // =========================
     // 강화 망치 — 인챈트를 바닐라 최대 레벨 너머로 올린다
     //
     // 보조 손에 들고 모루를 우클릭하면 추가 강화 창이 열린다(강화석 + 마법부여대와 같은 규칙).
@@ -307,7 +316,7 @@ public final class ModItems {
         registerCreativeTab();
 
         StartupLog.add("아이템", "강화석 3 · 바람개비 " + PINWHEELS.size() + " · 머리 코스메틱 " + (3 + ANIMAL_EARS.size())
-                + " · 지팡이 2 · 시즌패스(손 3 · 머리 4) · 발자국 부적 · 강화 망치 · 귀환 주문서 · 경험치 병 · 원정 물건 4");
+                + " · 지팡이 2 · 시즌패스(손 3 · 머리 4) · 발자국 부적 · 배낭 · 강화 망치 · 귀환 주문서 · 경험치 병 · 원정 물건 4");
     }
 
     /**

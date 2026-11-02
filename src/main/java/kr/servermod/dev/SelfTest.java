@@ -251,6 +251,9 @@ public final class SelfTest {
                 .then(Commands.literal("shopopen")
                         .executes(ctx -> guarded(ctx.getSource(), "전용 상점 창 열기(진짜 접속)",
                                 () -> ShopWindowTest.openForPlayers(ctx.getSource(), m.shop(), m.coins()))))
+                .then(Commands.literal("shopextras")
+                        .executes(ctx -> guarded(ctx.getSource(), "상점 추가분",
+                                () -> ShopExtrasTest.run(ctx.getSource(), m.shop(), m.coins(), m.styles()))))
                 .then(Commands.literal("shopwindow")
                         .executes(ctx -> windowGuarded(ctx.getSource(), "전용 상점 창",
                                 () -> ShopWindowTest.run(ctx.getSource(), m.shop(), m.coins(), m.quests()))))

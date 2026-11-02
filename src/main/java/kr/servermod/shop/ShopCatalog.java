@@ -221,13 +221,44 @@ public final class ShopCatalog {
      * 그 구멍이 원천적으로 막히고, 가격도 서로 눈치 볼 것 없이 매길 수 있다.
      *
      * <p>양배추·토마토는 FD 가 씨앗을 따로 주고, 쌀은 수확할 때 이삭이 따로 나온다.
-     * 양파만 가를 수가 없어서 구매 목록에서 뺐다.
+     * 양파만 가를 수가 없어서 예전엔 구매 목록에서 뺐다 — 11-03 에 테스터 요청("상점에 양파 팔기")으로 넣었다.
+     * 대신 판매가보다 비싸게만 판다({@link #BOTH_WAYS}). 사서 바로 되팔면 손해라 심는 용도로만 남는다.
      */
     public static final List<Item> SEEDS = List.of(
             CABBAGE_SEEDS,
             TOMATO_SEEDS,
-            RICE
+            RICE,
+            ONION
     );
+
+    /**
+     * 사고팔기가 둘 다 되는 품목 — 양파 하나. 아래 겹침 검사에서 빼는 대신 구매가가 판매가(제값)보다 커야 한다
+     * ({@link ShopConfig} 가 설정을 읽을 때 지킨다). 누진 하락은 값을 내리기만 해서 제값보다 비싸게 사면 되팔아 남을 길이 없다.
+     */
+    public static final List<Item> BOTH_WAYS = List.of(ONION);
+
+    /**
+     * 오늘의 음식 — 날마다 하나씩 돌아가며, 한 사람이 하루 {@link #DAILY_FOOD_LIMIT} 개까지(11-03 사용자: "스테이크나 돼지고기
+     * 이런 기본 품목 돌려가면서 하루에 32개만"). <b>익힌 것만</b>(사용자 "안 구운 거 팔면 안 된다") — 날고기는 파는 요리
+     * (만두 · 양배추 말이 · 소고기 스튜 …)의 재료라, 사서 요리해 팔면 남는다. 여기 것은 파는 요리 22종 어디에도 안 들어간다
+     * (11-03 FD 레시피에서 확인 — 빵만 양파 수프에 들어가는데 하루 32개라 남는 게 몇백 잎이다).
+     */
+    public static final List<Item> DAILY_FOODS = List.of(
+            Items.COOKED_BEEF,
+            Items.COOKED_PORKCHOP,
+            Items.COOKED_CHICKEN,
+            Items.COOKED_MUTTON,
+            Items.BAKED_POTATO,
+            Items.BREAD
+    );
+
+    /** 오늘의 음식 하루 한도(한 사람). */
+    public static final int DAILY_FOOD_LIMIT = 32;
+
+    /** 그날의 음식 — 날짜(한국 시간)로 차례대로 돈다. 서버를 다시 켜도 같은 날이면 같다. */
+    public static Item dailyFood(java.time.LocalDate day) {
+        return DAILY_FOODS.get((int) Math.floorMod(day.toEpochDay(), DAILY_FOODS.size()));
+    }
 
     /**
      * 팔 수 있는 모든 품목.
@@ -263,7 +294,8 @@ public final class ShopCatalog {
             ModItems.PROPELLER_HAT,
             ModItems.HALO,
             ModItems.CROWN,
-            ModItems.FOOTSTEP_CHARM);
+            ModItems.FOOTSTEP_CHARM,
+            ModItems.BACKPACK);
 
     /**
      * 쓰면 없어지는 것 — 아랫줄. 계속 사야 해서 코인이 꾸준히 빠진다.
@@ -391,9 +423,9 @@ public final class ShopCatalog {
             .flatMap(List::stream)
             .toList();
 
-    /** 살 수 있는 모든 품목. 겹침 검사와 설정 읽기가 이 목록을 본다. */
+    /** 살 수 있는 모든 품목. 겹침 검사와 설정 읽기가 이 목록을 본다. 오늘의 음식은 그날 것만 창에 나오지만 값은 다 적어 둔다. */
     public static final List<Item> BUYABLE =
-            Stream.of(SEEDS, SPECIAL, BUILDING).flatMap(List::stream).toList();
+            Stream.of(SEEDS, DAILY_FOODS, SPECIAL, BUILDING).flatMap(List::stream).toList();
 
     /**
      * 사는 것과 파는 것이 겹치지 않는지 확인한다. 겹치면 서버를 띄우지 않는다.
@@ -403,7 +435,7 @@ public final class ShopCatalog {
      */
     static {
         for (Item item : BUYABLE) {
-            if (SELLABLE.contains(item)) {
+            if (SELLABLE.contains(item) && !BOTH_WAYS.contains(item)) {
 
                 throw new IllegalStateException(
                         "상점에서 사고팔 수 있는 품목이 겹칩니다: "
@@ -674,6 +706,16 @@ public final class ShopCatalog {
         prices.put(CABBAGE_SEEDS, 9L);
         prices.put(TOMATO_SEEDS, 8L);
         prices.put(RICE, 12L);
+        // 양파는 씨앗이 곧 작물이라 판매가(48)의 두 배 남짓 — 밭을 여는 몇 개만 사게(11-03)
+        prices.put(ONION, 100L);
+
+        // 오늘의 음식 — 배고픔 한 칸에 10 잎쯤. 하루 한도 32개 = 많아야 2,560 잎(쉬움 퀘스트 하나쯤)
+        prices.put(Items.COOKED_BEEF, 80L);
+        prices.put(Items.COOKED_PORKCHOP, 80L);
+        prices.put(Items.COOKED_CHICKEN, 60L);
+        prices.put(Items.COOKED_MUTTON, 60L);
+        prices.put(Items.BAKED_POTATO, 50L);
+        prices.put(Items.BREAD, 50L);
 
         // 바람개비 — 한 색 5만, 무지개 15만 (사용자 지정). 하루 수입이 1만 남짓이라
         // 한 색이 닷새치다. 여덟 종을 다 모으면 50만으로, 하드 유저 시즌 수입의 절반쯤 된다.
@@ -685,6 +727,8 @@ public final class ShopCatalog {
         // 발자국 부적 5만 — 파티클 아홉 종을 하나로 다 쓸 수 있다.
         prices.put(ModItems.PROPELLER_HAT, 100_000L);
         prices.put(ModItems.FOOTSTEP_CHARM, 50_000L);
+        // 배낭 3만(11-03) — 27칸 보관함. 꾸미기가 아니라 다들 일찍 사고 싶어 할 물건이라 발자국보다 싸게
+        prices.put(ModItems.BACKPACK, 30_000L);
 
         // 천사 고리 10만 — 프로펠러 모자와 같은 급. 동물 귀는 셋 다 5만(모으는 재미).
         // 왕관 50만 — 하드 유저의 시즌 수입 절반. 쓰고 다니는 것 자체가 "부자 인증"이라
@@ -703,8 +747,8 @@ public final class ShopCatalog {
         // 강화 자체는 코인을 안 쓴다. 망치로 사두게 해서 코인이 빠지는 곳을 상점 하나로 모았다.
         prices.put(ModItems.REINFORCE_HAMMER, 10_000L);
 
-        // 귀환 주문서 5천(사용자 지정) — 하루 목표 수입(1만)의 절반. 걸어가면 공짜라 편의값이다.
-        prices.put(ModItems.RETURN_SCROLL, 5_000L);
+        // 귀환 주문서 2,500 — 처음엔 5천(사용자 지정), 11-03 사용자가 "절반 낮추기"(테스터: 스폰 가는 게 힘들다). 걸어가면 공짜라 편의값이다.
+        prices.put(ModItems.RETURN_SCROLL, 2_500L);
 
         // 경험치 병 한 병 5레벨에 3천 — 강화 1단계(30레벨)면 6병 1.8만, 망치 값(1만)보다 조금 비싸다.
         // 몹 사냥으로 모으면 공짜라, 시간을 코인으로 사는 값이다.

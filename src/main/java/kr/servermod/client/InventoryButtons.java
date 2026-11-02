@@ -1,6 +1,8 @@
 package kr.servermod.client;
 
 import kr.servermod.ServerMod;
+import kr.servermod.backpack.BackpackOwnedPayload;
+import kr.servermod.backpack.OpenBackpackPayload;
 import kr.servermod.cosmetic.FootstepOwnedPayload;
 import kr.servermod.cosmetic.OpenFootstepPayload;
 import kr.servermod.mixin.AbstractContainerScreenAccessor;
@@ -60,9 +62,13 @@ final class InventoryButtons {
     /** 서버가 알려 준 "발자국을 샀는지". 나가면 지운다. */
     private static boolean footstepOwned;
 
+    /** 서버가 알려 준 "배낭을 샀는지"(11-03). 나가면 지운다. */
+    private static boolean backpackOwned;
+
     private static final List<Kind> KINDS = List.of(
             new Kind("season_pass", OpenPassPayload.INSTANCE, "시즌패스", () -> true),
-            new Kind("footstep", OpenFootstepPayload.INSTANCE, "발자국", () -> footstepOwned));
+            new Kind("footstep", OpenFootstepPayload.INSTANCE, "발자국", () -> footstepOwned),
+            new Kind("backpack", OpenBackpackPayload.INSTANCE, "배낭", () -> backpackOwned));
 
     /** 단추(20 × 18) 사이 간격 포함 — 레시피북 단추에서부터 2칸씩 띄운다. */
     private static final int STEP_X = 22;
@@ -81,7 +87,12 @@ final class InventoryButtons {
 
         ClientPlayNetworking.registerGlobalReceiver(FootstepOwnedPayload.TYPE,
                 (payload, context) -> footstepOwned = payload.owned());
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> footstepOwned = false);
+        ClientPlayNetworking.registerGlobalReceiver(BackpackOwnedPayload.TYPE,
+                (payload, context) -> backpackOwned = payload.owned());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            footstepOwned = false;
+            backpackOwned = false;
+        });
 
         ScreenEvents.AFTER_INIT.register((minecraft, screen, width, height) -> {
 
