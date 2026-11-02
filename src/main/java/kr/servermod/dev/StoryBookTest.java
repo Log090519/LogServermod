@@ -248,6 +248,13 @@ final class StoryBookTest {
             report.check("덤 상자 → +500잎 · 두 번째는 안 줌", first == InteractionResult.SUCCESS && second == InteractionResult.SUCCESS
                     && after == before + 500 && coins.getCoins(id) == after);
 
+            // ---- 지도 · 일기장을 배낭에(11-03 사용자) — 원정 중엔 배낭을 못 여니 꺼내 준다
+            kr.servermod.backpack.Backpack.unlock(in);
+            stowMap(in);
+            story.items().ensure(in);
+            report.check("원정 중 지도가 배낭에만 있으면 가방으로 꺼내 줌(새로 만들지 않음)", count(in, ModItems.STORY_MAP) == 1
+                    && !kr.servermod.backpack.Backpack.contains(in, ModItems.STORY_MAP));
+
             // ---- 기름 납품 → 끝 → 가위 걷음 · 지도 · 일기장은 남음
             story.talk(in, "scientist");
             report.check("기름 납품 → 프롤로그 끝 · 채집 가위 걷음 · 지도 · 일기장 남음", story.done(id, 0)
@@ -256,6 +263,10 @@ final class StoryBookTest {
             report.check("끝낸 장은 단서도 그대로", story.unlockedClues(id).contains(1));
             mode.exit(in, StoryMode.Reason.DONE);
             report.check("나온 뒤에도 가위는 다시 안 줌", !StoryMode.active(in) && count(in, ModItems.HARVEST_SHEARS) == 0);
+            stowMap(in);
+            story.items().ensure(in);
+            report.check("원정 밖에선 배낭에 넣은 지도를 가진 것으로 침(가방에 새로 안 생김)", count(in, ModItems.STORY_MAP) == 0
+                    && kr.servermod.backpack.Backpack.contains(in, ModItems.STORY_MAP) && count(in, ModItems.STORY_DIARY) == 1);
 
             // ---- 멀티 판: 서로 다른 두 사람이 레버를 같이 당겨야 열림
             story.reset(third);
@@ -309,6 +320,14 @@ final class StoryBookTest {
     private static InteractionResult useBlock(Bot bot, ServerLevel level, BlockPos pos) {
         return UseBlockCallback.EVENT.invoker().interact(bot, level, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+    }
+
+    /** 가방의 지도를 배낭으로 — 사람은 배낭 창에서 옮기지만 원정 중엔 창이 안 열려서 붙인 데이터에 바로 넣는다. */
+    private static void stowMap(Bot bot) {
+        ItemStack map = bot.getInventory().removeItemNoUpdate(bot.getInventory().findSlotMatchingItem(find(bot, ModItems.STORY_MAP)));
+        net.minecraft.core.NonNullList<ItemStack> items = kr.servermod.backpack.Backpack.items(bot);
+        items.set(0, map);
+        bot.setAttached(kr.servermod.backpack.Backpack.CONTENTS, net.minecraft.world.item.component.ItemContainerContents.fromItems(items));
     }
 
     private static ItemStack find(Bot bot, Item item) {

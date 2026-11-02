@@ -1,5 +1,6 @@
 package kr.servermod.story;
 
+import kr.servermod.backpack.Backpack;
 import kr.servermod.enchant.ModItems;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
@@ -145,13 +146,29 @@ public final class StoryItems {
         }
     }
 
-    /** 가져야 할 이야기 물건을 맞춘다 — 없는 지도 · 일기장은 주고, 이제 못 쓰는 채집 가위는 걷는다. */
+    /**
+     * 가져야 할 이야기 물건을 맞춘다 — 없는 지도 · 일기장은 주고, 이제 못 쓰는 채집 가위는 걷는다.
+     *
+     * <p>지도 · 일기장은 <b>배낭에 넣어 둬도 가진 것</b>으로 친다(11-03 사용자 — 늘 가방 두 칸을 차지해 불편하다는 말이 잦았다. 상자에
+     * 넣으면 접속할 때마다 새로 생겼다). 원정 중엔 배낭을 못 여니 그때는 배낭에서 꺼내 가방에 넣어 준다.
+     */
     public void ensure(ServerPlayer player) {
 
         Set<Item> want = story.ownedStoryItems(player);
 
+        if (StoryMode.active(player)) {
+            for (Item item : KEEP) {
+                if (count(player, item) == 0 && player.getInventory().getFreeSlot() >= 0) {
+                    ItemStack taken = Backpack.take(player, item);
+                    if (!taken.isEmpty()) {
+                        player.getInventory().add(taken);
+                    }
+                }
+            }
+        }
+
         for (Item item : want) {
-            if (count(player, item) == 0) {
+            if (count(player, item) == 0 && !(KEEP.contains(item) && Backpack.contains(player, item))) {
                 player.getInventory().add(stack(item, 1, player));
             }
         }

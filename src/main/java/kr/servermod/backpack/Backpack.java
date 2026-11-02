@@ -78,6 +78,30 @@ public final class Backpack {
         return items;
     }
 
+    public static boolean contains(ServerPlayer player, net.minecraft.world.item.Item item) {
+        return items(player).stream().anyMatch(stack -> stack.is(item));
+    }
+
+    /**
+     * 배낭에서 이 아이템 한 칸을 꺼낸다(없으면 빈 것) — 원정에 들어갈 때 배낭에 넣어 둔 지도 · 일기장을 꺼내 주는 데 쓴다.
+     * 배낭이 열려 있으면 먼저 닫는다 — 열린 창이 든 것을 따로 들고 있다가 닫힐 때 덮어쓴다.
+     */
+    public static ItemStack take(ServerPlayer player, net.minecraft.world.item.Item item) {
+        if (player.containerMenu instanceof ChestMenu chest && chest.getContainer() instanceof Box) {
+            player.closeContainer();
+        }
+        NonNullList<ItemStack> items = items(player);
+        for (int i = 0; i < items.size(); i++) {
+            if (items.get(i).is(item)) {
+                ItemStack taken = items.get(i);
+                items.set(i, ItemStack.EMPTY);
+                player.setAttached(CONTENTS, ItemContainerContents.fromItems(items));
+                return taken;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
     public static void open(ServerPlayer player) {
 
         if (!owns(player)) {
