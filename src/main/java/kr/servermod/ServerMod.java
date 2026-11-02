@@ -402,6 +402,7 @@ public class ServerMod implements ModInitializer {
             var nameAndId = handler.getPlayer().nameAndId();
             coinManager.createPlayer(nameAndId.id(), nameAndId.name());
             sendCoins(handler.getPlayer());
+            unlockRecipes(handler.getPlayer(), server);
         });
 
         // 잎이 바뀔 때마다(판매·구매·퀘스트·기부·관리자 명령 — 전부 CoinManager 를 지난다) 접속 중이면 새 잎을 보낸다
@@ -438,6 +439,17 @@ public class ServerMod implements ModInitializer {
         });
 
         StartupLog.flush("모드 준비", true);
+    }
+
+    /**
+     * 모드 조합법(강화석 파편 · 강화석 …)을 레시피북에 넣는다 — 바닐라는 재료를 얻을 때 푸는 숨은 발전과제로 넣는데 모드 조합법엔 그게 없어서
+     * 레시피북에 안 보였다(11-02 사용자 "조합법 레시피에 올려두고"). 이미 아는 건 건너뛴다(처음 한 번만 "새 레시피" 알림).
+     */
+    public static int unlockRecipes(ServerPlayer player, MinecraftServer server) {
+        List<net.minecraft.world.item.crafting.RecipeHolder<?>> ours = server.getRecipeManager().getRecipes().stream()
+                .filter(each -> each.id().identifier().getNamespace().equals(MOD_ID))
+                .collect(java.util.stream.Collectors.toList());
+        return player.awardRecipes(ours);
     }
 
     /** 이 사람 클라이언트에 지금 잎을 보낸다. 우리 모드가 없는 클라이언트(받을 수 없음)면 건너뛴다. */

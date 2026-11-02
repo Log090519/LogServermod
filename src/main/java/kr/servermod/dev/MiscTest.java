@@ -138,6 +138,21 @@ final class MiscTest {
                 !tagged && others && removed == 1 && librarian.getOffers().size() == generated + 1);
         librarian.discard();
         mendingLoot(report, level, at, enchantments, mending, efficiency);
+        recipeBook(report, level);
+    }
+
+    /** 접속하면 모드 조합법이 레시피북에(11-02 사용자) — 강화석 파편 · 강화석, 두 번째부턴 새로 넣는 것 없음. */
+    private static void recipeBook(Report report, ServerLevel level) {
+        Bot reader = new Bot(level, java.util.UUID.randomUUID());
+        int first = kr.servermod.ServerMod.unlockRecipes(reader, level.getServer());
+        int again = kr.servermod.ServerMod.unlockRecipes(reader, level.getServer());
+        boolean fragment = reader.getRecipeBook().contains(net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.RECIPE, Identifier.fromNamespaceAndPath(kr.servermod.ServerMod.MOD_ID, "enchant_stone_fragment")));
+        boolean stone = reader.getRecipeBook().contains(net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.RECIPE, Identifier.fromNamespaceAndPath(kr.servermod.ServerMod.MOD_ID, "enchant_stone")));
+        report.check("접속하면 레시피북에 강화석 파편 · 강화석 조합법 (처음 " + first + "개 · 다시 " + again + "개)",
+                fragment && stone && first >= 2 && again == 0);
+        reader.discard();
     }
 
     /**
