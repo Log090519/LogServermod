@@ -111,12 +111,49 @@ final class VoyageTest {
                         + mainWait[0] + "~" + mainWait[1] + "틱(평균 " + mainWait[2] + ")",
                 seaWait[0] >= 50 && seaWait[1] <= 300 && mainWait[0] >= 100 && mainWait[1] > 300 && mainWait[1] <= 600
                         && Math.abs(seaWait[2] * 2 - mainWait[2]) < 60);
+        // 미끼 III(한 단계 100틱 → 300) — 다시 뽑느라 지나간 틱까지 센다. 예전엔 바다에서 늘 0 이하라 영영 안 왔다(11-02 사용자)
+        int[] seaLure = lureTicks(fisher, sea, new BlockPos(20, 62, 20), 300);
+        int[] mainLure = lureTicks(fisher, level, home, 300);
+        report.check("바다 미끼 III: 입질까지 200번 — 바다 평균 " + seaLure[0] + "틱(최대 " + seaLure[1] + ", 못 옴 " + seaLure[2] + ") · 본 월드 평균 "
+                        + mainLure[0] + "틱(최대 " + mainLure[1] + ") · 미끼 없는 바다 평균 " + seaWait[2],
+                seaLure[2] == 0 && seaLure[1] <= 160 && Math.abs(seaLure[0] * 2 - mainLure[0]) < 40 && seaLure[0] < seaWait[2]
+                        && VoyageEvent.seaLure(600, 300) == 450 && VoyageEvent.seaLure(300, 300) == 300 && VoyageEvent.seaLure(600, 0) == 300);
         report.check("끝난 뒤 바다 월드에 선장이 안 남음", sea.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(Villager.class),
                 each -> each.entityTags().contains(VoyageEvent.TAG)).isEmpty());
 
         level.setChunkForced(lobbyChunk.x(), lobbyChunk.z(), false);
         sea.setChunkForced(yachtChunk.x(), yachtChunk.z(), false);
         return report.finish("선장");
+    }
+
+    /**
+     * 미끼 몫(lure 틱)이 있는 찌로 입질이 올 때까지 걸리는 틱을 200번 — 0 이하로 뽑히면 다음 틱에 다시 뽑는 것까지 센다.
+     * {평균, 최대, 2,000틱 안에 못 온 수}.
+     */
+    private static int[] lureTicks(Bot bot, ServerLevel where, BlockPos pos, int lure) {
+        FishingHook hook = new FishingHook(bot, where, 0, lure);
+        FishingHookAccessor access = (FishingHookAccessor) hook;
+        int max = 0;
+        int never = 0;
+        long sum = 0;
+        for (int i = 0; i < 200; i++) {
+            int spent = 0;
+            access.servermod$setTimeUntilLured(0);
+            access.servermod$catchingFish(pos);
+            while (access.servermod$timeUntilLured() <= 0 && spent < 2000) {
+                spent++;
+                access.servermod$catchingFish(pos);
+            }
+            if (access.servermod$timeUntilLured() <= 0) {
+                never++;
+                continue;
+            }
+            int total = spent + access.servermod$timeUntilLured();
+            max = Math.max(max, total);
+            sum += total;
+        }
+        bot.fishing = null;
+        return new int[]{(int) (sum / Math.max(1, 200 - never)), max, never};
     }
 
     /** 찌를 그 월드에 만들어 입질 기다림을 200번 뽑는다 — {최소, 최대, 평균} 틱. 찌는 월드에 넣지 않는다. */

@@ -128,6 +128,18 @@ public final class VoyageEvent {
         return level.dimension() == SEA;
     }
 
+    /**
+     * 바다의 입질 기다림 — 바닐라는 뽑은 값(roll)에서 미끼 몫(lure)을 빼고, 0 이하면 다음 틱에 다시 뽑는다. 바다에선 남은 시간이 반
+     * (올림, 최소 1)이 되게 뺄 몫을 돌려준다. 남은 시간이 0 이하면 그대로(다시 뽑기) — 미끼 III 도 바다에서 그대로 2배(11-02).
+     */
+    public static int seaLure(int roll, int lure) {
+        int rest = roll - lure;
+        if (rest <= 0) {
+            return lure;
+        }
+        return roll - Math.max(1, (rest + 1) / 2);
+    }
+
     public void register() {
 
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
