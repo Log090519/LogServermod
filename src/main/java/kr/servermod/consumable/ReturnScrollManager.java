@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -48,6 +49,9 @@ public class ReturnScrollManager {
 
     private static final int CAST_TICKS = 60;
 
+    /** 대결장 월드에서 쓰려 할 때. */
+    public static final String ARENA_DENIED = "대결장에서는 귀환 주문서를 쓸 수 없어요";
+
     /** 시작 자리에서 이만큼(블록) 벗어나면 움직인 것으로 친다. 고개 돌리기는 괜찮다. */
     private static final double MAX_MOVE = 0.5;
 
@@ -81,6 +85,10 @@ public class ReturnScrollManager {
             if (kr.servermod.story.StoryMode.active(serverPlayer)) {
                 // 스토리 모드(10-29) — 설산 원정대장에게 돌아가기로
                 kr.servermod.story.StoryMode.deny(serverPlayer);
+            } else if (kr.servermod.pvp.PvpArena.inWorld(serverPlayer.level())) {
+                // 대결장(결투 · 난투) 안 — 싸우다 빠져나가는 길이 되고, 맡겨 둔 물건 · 체력이 안 돌아온다(11-02 사용자)
+                serverPlayer.sendOverlayMessage(Component.literal(ARENA_DENIED).withStyle(ChatFormatting.RED));
+                Sounds.deny(serverPlayer);
             } else if (casts.containsKey(serverPlayer.getUUID())) {
                 serverPlayer.sendSystemMessage(GuiItems.text("이미 귀환하는 중입니다.", ChatFormatting.YELLOW));
             } else if (!hasBed(serverPlayer)) {

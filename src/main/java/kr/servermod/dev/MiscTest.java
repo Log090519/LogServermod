@@ -98,6 +98,7 @@ final class MiscTest {
         wands(report, level, m.coins(), base);
         footstepCharm(report, level, m.coins(), base);
         Bot traveler = scrollWindow(report, level, m.coins(), base);
+        scrollInArena(report, m.pvp());
         wildCrops(report, level, base.offset(-24, 0, 0));
         homeCommand(report, source, level, base.offset(0, 0, 24));
         noMending(report, level, base.offset(0, 0, -24));
@@ -446,6 +447,30 @@ final class MiscTest {
         report.check("닫기", traveler.containerMenu == traveler.inventoryMenu && traveler.teleports.isEmpty());
         traveler.setRespawnPosition(null, false);
         return traveler;
+    }
+
+    /** 대결장 월드에선 주문서를 못 씀(11-02 사용자) — 창도 귀환도 없고 주문서 그대로. */
+    private static void scrollInArena(Report report, kr.servermod.pvp.PvpManager pvp) {
+        ServerLevel arena = pvp.level();
+        if (arena == null) {
+            report.check("대결장에선 귀환 주문서 못 씀 — 대결장 월드가 없음", false);
+            return;
+        }
+        Vec3 at = kr.servermod.pvp.PvpArena.outside();
+        arena.getChunk(BlockPos.containing(at));
+        Bot fighter = new Bot(arena, java.util.UUID.randomUUID());
+        fighter.snapTo(at.x, at.y, at.z, 0, 0);
+        fighter.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.RETURN_SCROLL, 2));
+        // 침대가 있어도(창이 뜨는 경우) · 없어도(바로 가는 경우) 막혀야 한다
+        use(fighter, arena);
+        boolean noBed = fighter.containerMenu == fighter.inventoryMenu && !kr.servermod.consumable.ReturnScrollWindow.casting(fighter);
+        fighter.setRespawnPosition(new ServerPlayer.RespawnConfig(
+                LevelData.RespawnData.of(Level.OVERWORLD, BlockPos.ZERO, 0F, 0F), false), false);
+        use(fighter, arena);
+        boolean withBed = fighter.containerMenu == fighter.inventoryMenu && !kr.servermod.consumable.ReturnScrollWindow.casting(fighter);
+        report.check("대결장 월드에선 귀환 주문서 못 씀 — 창 · 귀환 없음 · 주문서 그대로(침대 없음 " + noBed + " · 있음 " + withBed + ")",
+                noBed && withBed && scrolls(fighter) == 2 && fighter.teleports.isEmpty());
+        fighter.discard();
     }
 
     /**
