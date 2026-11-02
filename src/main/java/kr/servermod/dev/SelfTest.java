@@ -1250,6 +1250,9 @@ public final class SelfTest {
         /** true 면 맞는다(귀환 주문서 "맞으면 취소" 시험). Fabric 가짜 플레이어는 원래 늘 무적이다. */
         boolean vulnerable;
 
+        /** 받은 채팅(글만) — 누가 무슨 말을 했나 보는 시험용. */
+        final List<String> chat = new ArrayList<>();
+
         Bot(ServerLevel level) {
             this(level, BOT_ID);
         }
@@ -1267,6 +1270,12 @@ public final class SelfTest {
         public ServerPlayer teleport(TeleportTransition transition) {
             teleports.add(transition);
             return transition.newLevel() == level() ? super.teleport(transition) : this;
+        }
+
+        @Override
+        public void sendSystemMessage(net.minecraft.network.chat.Component message) {
+            chat.add(message.getString());
+            super.sendSystemMessage(message);
         }
 
         @Override

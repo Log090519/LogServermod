@@ -101,6 +101,8 @@ public final class StoryManager {
     /** 같은 사람이 이야기 주민을 이만큼(틱) 안에 또 누르면 버린다 — 오른쪽 단추를 누르고 있거나 서버가 늦으면 한 번에 두 번 와서
      *  대사 상자를 창이 밀어내거나 같은 대사가 두 번 붙었다. */
     private static final int TALK_GUARD = 10;
+    /** 할 장이 없을 때 시작하는 주민(어부)의 말. */
+    public static final String NO_STORY = "지금은 들려줄 이야기가 없네. 다음 원정을 기다려 주게.";
 
     /** 한 사람의 한 장 진행 — step -1 = 아직 시작 안 함. */
     static final class Progress {
@@ -419,9 +421,12 @@ public final class StoryManager {
         String who = npc == null ? "?" : npc.name();
 
         if (chapter == null) {
-            StoryChapter next = nextLocked(player.getUUID());
-            say(player, who, next == null ? "지금은 들려줄 이야기가 없네. 다음 원정을 기다려 주게."
-                    : "다음 이야기는 " + next.opens().getMonthValue() + "월 " + next.opens().getDayOfMonth() + "일에 열려.");
+            // 할 장이 없다는 말은 시작하는 주민(어부)만 — 썰매꾼 같은 다른 주민은 말없이(11-02 사용자)
+            if (npc != null && npc.gate()) {
+                StoryChapter next = nextLocked(player.getUUID());
+                say(player, who, next == null ? NO_STORY
+                        : "다음 이야기는 " + next.opens().getMonthValue() + "월 " + next.opens().getDayOfMonth() + "일에 열려.");
+            }
             return;
         }
 
@@ -1146,6 +1151,9 @@ public final class StoryManager {
                         } else {
                             StoryWindow.openExit(serverPlayer);
                         }
+                    } else if (chapterFor(serverPlayer) == null) {
+                        // 할 장이 없음(다 끝냄 · 다음 장은 아직) — 창 대신 시작하는 주민이 말로(11-02 사용자: 이 말이 썰매꾼에게서 나왔다)
+                        talk(serverPlayer, id);
                     } else {
                         StoryWindow.open(serverPlayer, this);
                     }

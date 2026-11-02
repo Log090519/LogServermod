@@ -146,6 +146,27 @@ final class StoryTest {
                 && !back.teleports.isEmpty() && back.teleports.getLast().newLevel() == level
                 && back.teleports.getLast().position().distanceToSqr(-60.5, 70, 150.5) < 0.01);
         report.check("끝낸 장은 창에서 또 시작 안 됨", story.chapterFor(bot) == null);
+        // 할 장이 없을 때 "들려줄 이야기가 없네"는 시작하는 주민만(11-02 사용자 — 썰매꾼에게서 나왔다)
+        StoryChapter.Npc gateNpc = null;
+        StoryChapter.Npc otherNpc = null;
+        for (StoryChapter.Npc each : story.chapter(0).npcs().values()) {
+            if (each.gate() && gateNpc == null) {
+                gateNpc = each;
+            } else if (!each.gate() && !each.exit() && each.world() != kr.servermod.story.Expedition.KEY && otherNpc == null) {
+                otherNpc = each;
+            }
+        }
+        int heardBefore = bot.chat.size();
+        if (otherNpc != null) {
+            story.talk(bot, otherNpc.id());
+        }
+        boolean otherQuiet = bot.chat.size() == heardBefore;
+        if (gateNpc != null) {
+            story.talk(bot, gateNpc.id());
+        }
+        boolean gateSays = bot.chat.size() > heardBefore && bot.chat.getLast().contains(gateNpc.name());
+        report.check("할 장이 없으면 썰매꾼은 말없이 · 어부가 말함 (" + (otherNpc == null ? "?" : otherNpc.name()) + " → "
+                        + (gateNpc == null ? "?" : gateNpc.name()) + ")", otherNpc != null && gateNpc != null && otherQuiet && gateSays);
 
         // ---- 3. 하드코어
         UUID hardId = UUID.randomUUID();
