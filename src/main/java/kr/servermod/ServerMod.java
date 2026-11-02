@@ -295,7 +295,7 @@ public class ServerMod implements ModInitializer {
         seasonPass.register();
         winterCosmetics.register();
         enchantManager.register();
-        kr.servermod.enchant.NoMendingTrades.register();
+        kr.servermod.enchant.NoMending.register();
         npcManager.register();
         footstepManager.register();
         reinforceManager.register();

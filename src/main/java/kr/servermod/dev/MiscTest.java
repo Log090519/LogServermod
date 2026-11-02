@@ -132,11 +132,83 @@ final class MiscTest {
         offers.add(new net.minecraft.world.item.trading.MerchantOffer(new net.minecraft.world.item.trading.ItemCost(Items.EMERALD, 5),
                 net.minecraft.world.item.enchantment.EnchantmentHelper.createBook(
                         new net.minecraft.world.item.enchantment.EnchantmentInstance(efficiency, 1)), 12, 1, 0.2F));
-        int removed = kr.servermod.enchant.NoMendingTrades.strip(librarian);
+        int removed = kr.servermod.enchant.NoMending.stripTrades(librarian);
         report.check("수선 금지: 주민 거래 마법 목록에 수선 없음(효율 · 차가운 걸음은 그대로) · 이미 수선 책을 팔던 사서는 그 거래만 빠짐 (뺀 "
                         + removed + ", 남은 " + librarian.getOffers().size() + " / 처음 " + generated + ")",
                 !tagged && others && removed == 1 && librarian.getOffers().size() == generated + 1);
         librarian.discard();
+        mendingLoot(report, level, at, enchantments, mending, efficiency);
+    }
+
+    /**
+     * 전리품에서 수선 금지(11-02 사용자 "낚시, 광산, 엔드 등등에서 나오는 수선 템에서 수선 인챈트만 제거") — 무작위 전리품 마법 목록에 수선 없음 ·
+     * 수선만 떼고 나머지는 그대로 · 진짜 전리품 표를 굴려 봐도 수선이 안 나옴.
+     */
+    private static void mendingLoot(Report report, ServerLevel level, BlockPos at,
+                                    net.minecraft.core.Registry<net.minecraft.world.item.enchantment.Enchantment> enchantments,
+                                    net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> mending,
+                                    net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> efficiency) {
+        var onRandomLoot = net.minecraft.tags.EnchantmentTags.ON_RANDOM_LOOT;
+        boolean tagKept = enchantments.listElements().allMatch(each ->
+                !each.is(net.minecraft.tags.EnchantmentTags.NON_TREASURE) || each.is(onRandomLoot))
+                && enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.FROST_WALKER).is(onRandomLoot);
+        report.check("수선 금지: 낚시 · 상자 마법 목록(on_random_loot)에 수선 없음 · 다른 마법(농사 모드 것 포함)은 그대로",
+                !mending.is(onRandomLoot) && tagKept);
+
+        ItemStack onlyBook = net.minecraft.world.item.enchantment.EnchantmentHelper.createBook(
+                new net.minecraft.world.item.enchantment.EnchantmentInstance(mending, 1));
+        onlyBook.setCount(2);
+        ItemStack onlyAfter = kr.servermod.enchant.NoMending.strip(onlyBook);
+        ItemStack mixedBook = net.minecraft.world.item.enchantment.EnchantmentHelper.createBook(
+                new net.minecraft.world.item.enchantment.EnchantmentInstance(efficiency, 3));
+        net.minecraft.world.item.enchantment.EnchantmentHelper.updateEnchantments(mixedBook, each -> each.set(mending, 1));
+        ItemStack mixedAfter = kr.servermod.enchant.NoMending.strip(mixedBook);
+        var stored = mixedAfter.get(DataComponents.STORED_ENCHANTMENTS);
+        ItemStack rod = new ItemStack(Items.FISHING_ROD);
+        rod.enchant(mending, 1);
+        rod.enchant(efficiency, 2);
+        ItemStack rodAfter = kr.servermod.enchant.NoMending.strip(rod);
+        ItemStack plain = net.minecraft.world.item.enchantment.EnchantmentHelper.createBook(
+                new net.minecraft.world.item.enchantment.EnchantmentInstance(efficiency, 1));
+        report.check("수선만 떼기: 수선만 붙은 책 → 그냥 책(2권 그대로) · 수선+효율 책 → 효율 III 만 · 수선 낚싯대 → 낚싯대 그대로 효율만 · 수선 없는 책은 손 안 댐",
+                onlyAfter.is(Items.BOOK) && onlyAfter.getCount() == 2
+                        && mixedAfter.is(Items.ENCHANTED_BOOK) && stored != null && stored.size() == 1 && stored.getLevel(efficiency) == 3
+                        && rodAfter.is(Items.FISHING_ROD) && rodAfter.getEnchantments().size() == 1 && rodAfter.getEnchantments().getLevel(efficiency) == 2
+                        && kr.servermod.enchant.NoMending.strip(plain) == plain);
+
+        // 진짜 전리품 표 — 시련의 금고 희귀 보상은 목록을 안 거치고 책 마법 다섯(그중 수선) 중 하나를 집는다: 3000번이면 수선 책이 50번쯤
+        var tables = level.getServer().reloadableRegistries();
+        Vec3 origin = Vec3.atCenterOf(at);
+        var chest = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, origin)
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
+        var vault = tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.TRIAL_CHAMBERS_REWARD_RARE);
+        int vaultMending = 0;
+        int vaultPlainBooks = 0;
+        int vaultEnchantedBooks = 0;
+        for (int i = 0; i < 3000; i++) {
+            for (ItemStack each : vault.getRandomItems(chest)) {
+                vaultMending += kr.servermod.enchant.NoMending.hasMending(each) ? 1 : 0;
+                vaultPlainBooks += each.is(Items.BOOK) ? 1 : 0;
+                vaultEnchantedBooks += each.is(Items.ENCHANTED_BOOK) ? 1 : 0;
+            }
+        }
+        var fishing = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, origin)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.TOOL, new ItemStack(Items.FISHING_ROD))
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.FISHING);
+        var treasure = tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.FISHING_TREASURE);
+        int fishMending = 0;
+        int fishEnchanted = 0;
+        for (int i = 0; i < 3000; i++) {
+            for (ItemStack each : treasure.getRandomItems(fishing)) {
+                fishMending += kr.servermod.enchant.NoMending.hasMending(each) ? 1 : 0;
+                fishEnchanted += net.minecraft.world.item.enchantment.EnchantmentHelper.hasAnyEnchantments(each) ? 1 : 0;
+            }
+        }
+        report.check("진짜 전리품 3000번씩: 시련의 금고 희귀 보상 수선 " + vaultMending + "(수선 책 → 그냥 책 " + vaultPlainBooks + " · 마법 책 "
+                        + vaultEnchantedBooks + ") · 낚시 보물 수선 " + fishMending + "(마법 붙은 것 " + fishEnchanted + ")",
+                vaultMending == 0 && vaultPlainBooks > 0 && vaultEnchantedBooks > 0 && fishMending == 0 && fishEnchanted > 100);
     }
 
     // =========================
