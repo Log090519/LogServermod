@@ -18,16 +18,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
 
 /**
  * 디스코드 봇 — 닉네임 연동(11-04 사용자 "디스코드 연동을 시켜서 디스코드 닉네임으로 보이게")에 쓰는 아주 작은 연결.
  *
- * <p>디스코드에 상시 붙어 있는 연결(게이트웨이) 없이 <b>REST 로 묻기만</b> 한다 — 연동 채널의 새 글 읽기, 서버 멤버(별명) 읽기, 답글.
- * 따로 프로그램을 띄우지 않고 마크 서버가 직접 묻는다. 그래서 디스코드 개발자 페이지에서 봇의 "Message Content Intent" 를 켜야
- * 연동 채널 글의 내용을 읽을 수 있다(그 밖의 권한 설정은 {@code docs/디스코드_봇_만들기.md}).
+ * <p>따로 프로그램을 띄우지 않고 마크 서버가 직접 디스코드에 붙는다. 단추 누름은 늘 붙어 있는 연결({@link DiscordGateway})로 받고,
+ * 나머지(단추에 답하기 · 답 고치기 · 단추 글 올리기 · 서버 멤버 별명 읽기)는 여기 REST 로 묻는다(1.4.1 — 그 전엔 연동 채널 글을
+ * 5초마다 읽었다). 특별 권한(Intent)은 하나도 쓰지 않는다 — 권한 설정은 {@code docs/디스코드_봇_만들기.md}.
  *
  * <p>토큰 · 서버 번호 · 채널 번호는 {@code config/log_servermod-discord-bot.json} 에만 둔다 — 비밀값이라 저장소 · 채팅에 올리지 말 것.
  * 셋 중 하나라도 비면 연동 기능이 꺼진다.
@@ -42,10 +39,6 @@ public final class DiscordBot {
         }
     }
 
-    /** 연동 채널의 글 하나. name = 디스코드 표시 이름(없으면 사용자 이름). */
-    public record Message(String id, String authorId, String authorName, boolean bot, String content) {
-    }
-
     /** 디스코드 서버 멤버 — nick = 이 서버 별명(없으면 null), name = 표시 이름(없으면 사용자 이름). */
     public record Member(String nick, String name) {
     }
@@ -53,14 +46,17 @@ public final class DiscordBot {
     /** 디스코드에 묻는 것 — 시험은 가짜로 바꿔 끼운다. 실패는 IOException(서버 로그에만, 다음에 다시). */
     public interface Api {
 
-        /** 그 글 다음(afterId, 비면 최근 50개)의 글들 — 오래된 것부터. */
-        List<Message> messagesAfter(String channelId, String afterId) throws IOException;
-
         /** 서버 멤버. 서버에 없으면 null. */
         Member member(String guildId, String userId) throws IOException;
 
-        /** 그 글에 답글(아무도 안 울리게). */
-        void reply(String channelId, String messageId, String text) throws IOException;
+        /** 단추 누름에 답한다 — 누른 사람에게만 보이게(3초 안에). */
+        void respond(String interactionId, String interactionToken, String text) throws IOException;
+
+        /** 그 답을 고친다(누른 뒤 15분 안). */
+        void editResponse(String applicationId, String interactionToken, String text) throws IOException;
+
+        /** 채널에 단추 하나 달린 글을 올린다(아무도 안 울리게). 올린 글 번호. */
+        String postButton(String channelId, String content, String label, String customId) throws IOException;
     }
 
     static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve(ServerMod.MOD_ID + "-discord-bot.json");
@@ -131,29 +127,6 @@ public final class DiscordBot {
         }
 
         @Override
-        public List<Message> messagesAfter(String channelId, String afterId) throws IOException {
-
-            String query = afterId.isEmpty() ? "?limit=50" : "?limit=50&after=" + afterId;
-            JsonElement body = send("GET", "/channels/" + channelId + "/messages" + query, null, false);
-            List<Message> out = new ArrayList<>();
-
-            for (JsonElement each : body.getAsJsonArray()) {
-                JsonObject message = each.getAsJsonObject();
-                JsonObject author = message.getAsJsonObject("author");
-                String global = author.has("global_name") && !author.get("global_name").isJsonNull()
-                        ? author.get("global_name").getAsString() : null;
-                out.add(new Message(message.get("id").getAsString(), author.get("id").getAsString(),
-                        global != null ? global : author.get("username").getAsString(),
-                        author.has("bot") && author.get("bot").getAsBoolean(),
-                        message.has("content") ? message.get("content").getAsString() : ""));
-            }
-
-            // 디스코드는 최근 것부터 준다 — 번호(시간 순)로 다시 줄 세운다
-            out.sort(Comparator.comparing((Message message) -> message.id().length()).thenComparing(Message::id));
-            return out;
-        }
-
-        @Override
         public Member member(String guildId, String userId) throws IOException {
 
             JsonElement body = send("GET", "/guilds/" + guildId + "/members/" + userId, null, true);
@@ -171,18 +144,51 @@ public final class DiscordBot {
         }
 
         @Override
-        public void reply(String channelId, String messageId, String text) throws IOException {
+        public void respond(String interactionId, String interactionToken, String text) throws IOException {
+            JsonObject data = new JsonObject();
+            data.addProperty("content", text);
+            data.addProperty("flags", 64); // EPHEMERAL — 누른 사람만 본다
+            data.add("allowed_mentions", noMentions());
+            JsonObject json = new JsonObject();
+            json.addProperty("type", 4); // CHANNEL_MESSAGE_WITH_SOURCE
+            json.add("data", data);
+            send("POST", "/interactions/" + interactionId + "/" + interactionToken + "/callback", json.toString(), false);
+        }
+
+        @Override
+        public void editResponse(String applicationId, String interactionToken, String text) throws IOException {
             JsonObject json = new JsonObject();
             json.addProperty("content", text);
-            JsonObject reference = new JsonObject();
-            reference.addProperty("message_id", messageId);
-            reference.addProperty("fail_if_not_exists", false);
-            json.add("message_reference", reference);
+            json.add("allowed_mentions", noMentions());
+            send("PATCH", "/webhooks/" + applicationId + "/" + interactionToken + "/messages/@original", json.toString(), false);
+        }
+
+        @Override
+        public String postButton(String channelId, String content, String label, String customId) throws IOException {
+            JsonObject button = new JsonObject();
+            button.addProperty("type", 2);  // 단추
+            button.addProperty("style", 1); // 파란 단추
+            button.addProperty("label", label);
+            button.addProperty("custom_id", customId);
+            JsonArray buttons = new JsonArray();
+            buttons.add(button);
+            JsonObject row = new JsonObject();
+            row.addProperty("type", 1);     // 단추 줄
+            row.add("components", buttons);
+            JsonArray rows = new JsonArray();
+            rows.add(row);
+            JsonObject json = new JsonObject();
+            json.addProperty("content", content);
+            json.add("components", rows);
+            json.add("allowed_mentions", noMentions());
+            JsonElement body = send("POST", "/channels/" + channelId + "/messages", json.toString(), false);
+            return body.isJsonObject() && body.getAsJsonObject().has("id") ? body.getAsJsonObject().get("id").getAsString() : "";
+        }
+
+        private static JsonObject noMentions() {
             JsonObject allowed = new JsonObject();
             allowed.add("parse", new JsonArray());
-            allowed.addProperty("replied_user", false);
-            json.add("allowed_mentions", allowed);
-            send("POST", "/channels/" + channelId + "/messages", json.toString(), false);
+            return allowed;
         }
 
         /** 보내고 JSON 을 돌려준다. notFoundIsNull 이면 404 는 null. */
@@ -212,7 +218,7 @@ public final class DiscordBot {
                 return null;
             }
             if (response.statusCode() >= 300) {
-                throw new IOException("디스코드 " + method + " " + path.replaceAll("\\d{5,}", "…") + " → " + response.statusCode()
+                throw new IOException("디스코드 " + method + " " + path.replaceAll("\\d{5,}", "…").replaceAll("/[A-Za-z0-9_\\-.]{40,}", "/…") + " → " + response.statusCode()
                         + " " + response.body());
             }
             return response.body().isBlank() ? new JsonObject() : JsonParser.parseString(response.body());

@@ -176,9 +176,9 @@ public final class ShopWindow {
             case ShopActionPayload.PROCESS -> atShop && !session.fishing() && process(player);
             case ShopActionPayload.SET_COLOR, ShopActionPayload.BUY_COLOR,
                  ShopActionPayload.SET_TITLE, ShopActionPayload.BUY_TITLE -> names(player, action);
-            // 디스코드 닉네임 연동(11-04) — 이름 꾸미기 창 어디서나
+            // 디스코드 닉네임 연동(11-04) — 이름 꾸미기 창 어디서나. 1.4.1 부터 숫자는 디스코드 단추가 주므로 여기선 방법만 채팅에 알린다
             case ShopActionPayload.DISCORD_LINK -> kr.servermod.discord.DiscordLink.instance() != null
-                    && kr.servermod.discord.DiscordLink.instance().requestCode(player) != null;
+                    && kr.servermod.discord.DiscordLink.instance().guide(player);
             case ShopActionPayload.DISCORD_UNLINK -> kr.servermod.discord.DiscordLink.instance() != null
                     && kr.servermod.discord.DiscordLink.instance().unlink(player.getUUID());
             default -> false;
@@ -338,7 +338,7 @@ public final class ShopWindow {
             return ShopWindowPayload.Discord.OFF;
         }
         String name = kr.servermod.discord.DiscordLink.displayName(player.getUUID());
-        return new ShopWindowPayload.Discord(name == null ? "" : name, link.codeOf(player.getUUID()), link.channelName());
+        return new ShopWindowPayload.Discord(name == null ? "" : name, link.channelName());
     }
 
     /** 판매 품목마다 지금 시세·가진 수·수량 단추별 받을 잎. */

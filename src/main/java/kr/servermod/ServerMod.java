@@ -285,6 +285,8 @@ public class ServerMod implements ModInitializer {
         });
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            // 디스코드에 늘 붙어 있는 연결(연동 단추, 1.4.1)을 닫는다
+            discordLink.onServerStopping();
             // 나가기 처리(DISCONNECT)는 DB 를 닫은 뒤에 와서 여기서 먼저 쓴다
             seasonPass.saveAll();
             // 진행 중인 결투는 무승부로 — 맡긴 인벤토리를 DB 를 닫기 전에 돌려준다

@@ -678,8 +678,8 @@ public final class ShopScreen extends Screen {
     }
 
     /**
-     * 디스코드 닉네임 연동 칸(11-04 사용자) — 한 줄. 연동했으면 보이는 모습 + [해제], 안 했으면 [연동하기] → 받은 숫자를 디스코드 채널에
-     * 보내라는 안내. 서버에 봇이 없으면 잠김.
+     * 디스코드 닉네임 연동 칸(11-04 사용자) — 한 줄. 연동했으면 보이는 모습 + [해제], 안 했으면 [연동하기] → 방법을 채팅에(1.4.1 — 디스코드
+     * 채널의 [마크 연동하기] 단추가 나만 보이는 숫자를 주고, 게임에서 /연동 숫자). 서버에 봇이 없으면 잠김.
      */
     private List<Row> discordRows() {
 
@@ -699,18 +699,13 @@ public final class ShopScreen extends Screen {
             row.button = "해제";
             row.onClick = () -> send(ShopActionPayload.name(session, ShopActionPayload.DISCORD_UNLINK, ""));
             tip.add(gray("해제하면 다시 마크 닉으로 보여요."));
-        } else if (!discord.code().isEmpty()) {
-            row.second = Component.literal("디스코드 " + discord.channel() + " 에 " + discord.code() + " 보내기");
-            row.secondColor = C_TEXT;
-            row.button = "대기 중";
-            row.buttonStyle = BUTTON_USED;
-            tip.add(Component.literal("숫자 " + discord.code() + " 를 디스코드 " + discord.channel() + " 채널에 보내 주세요(10분).")
-                    .withStyle(ChatFormatting.GOLD));
         } else {
-            row.second = Component.literal("마크 닉 대신 디스코드 이름으로 보여요");
+            row.second = Component.literal("디스코드 " + discord.channel() + " 단추 → /연동 숫자");
             row.secondColor = C_SUB;
             row.button = "연동하기";
             row.onClick = () -> send(ShopActionPayload.name(session, ShopActionPayload.DISCORD_LINK, ""));
+            tip.add(Component.literal("1. 디스코드 " + discord.channel() + " 채널의 [마크 연동하기] 단추를 눌러요.").withStyle(ChatFormatting.GOLD));
+            tip.add(Component.literal("2. 나만 보이는 숫자가 나오면 게임 채팅에 /연동 숫자 를 쳐요(10분).").withStyle(ChatFormatting.GOLD));
         }
 
         row.tooltip = tip;
