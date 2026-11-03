@@ -1,6 +1,8 @@
 package kr.servermod.discord;
 
+import com.google.gson.JsonObject;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import kr.servermod.ServerMod;
 import kr.servermod.StartupLog;
 import kr.servermod.database.Database;
@@ -26,51 +28,50 @@ import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * 디스코드 닉네임 연동(11-04 사용자 "멀티플레이 내에서 닉네임으로 보이는 게 아니라 디스코드 연동을 시켜서 디스코드 닉네임으로").
  *
- * <p><b>연동</b> — 상점 창 이름 꾸미기의 디스코드 칸에서 [연동하기] → 6자리 숫자(10분)를 받는다 → 디스코드의 연동 채널에 그 숫자를
- * 보내면 봇이 읽어 그 디스코드 계정과 짝짓는다. 숫자를 거치니 남의 디스코드를 사칭할 수 없다. 디스코드 계정 하나에 마크 계정 하나.
+ * <p><b>연동(1.4.1 — 11-04 사용자 "디스코드 채널에 연동하기 버튼을 만들어서")</b> — 디스코드 연동 채널의 [마크 연동하기] 단추를 누르면
+ * 봇이 누른 사람에게만 보이는 6자리 숫자(10분)를 준다 → 게임 채팅에 {@code /연동 숫자} → 그 디스코드 계정과 짝짓는다. 숫자를 게임에서
+ * 넣으니 남의 마크 계정을 가져갈 수 없고, 틀린 숫자 다섯 번이면 10분 동안 막아 숫자를 찍어 맞히지 못한다. 디스코드 계정 하나에 마크 계정 하나.
+ * (1.4.0 엔 거꾸로 게임에서 받은 숫자를 채널에 보내게 했다 — 글 하나에 숫자를 잔뜩 넣어 남의 숫자를 맞힐 수 있어 바꿨다.)
  *
  * <p><b>보이는 이름</b> — 그 디스코드 서버의 별명, 없으면 디스코드 표시 이름. 이모지 · 마크 서식 기호(§) 같은 건 빼고 16자까지({@link #clean}).
  * 채팅 · 머리 위 · 탭 목록 · 입장 문구는 이름 꾸미기({@code name.NameStyleManager})가, 순위판은 {@code ranking.RankingBoard} 가 이걸 본다.
  * 명령어 대상 · 귓속말은 마크 닉 그대로({@code getName} 은 안 건드린다) — 채팅 이름에 마우스를 올리면 마크 닉이 보인다(바닐라).
  * 디스코드에서 별명을 바꾸면 접속할 때 · 10분마다 따라 바뀐다.
  *
- * <p>디스코드에 묻는 건 따로 된 스레드에서({@link #io}) — 서버를 막지 않게. 결과는 서버 스레드로 넘겨 적용한다({@link #main}).
- * 디스코드 연결 · 설정은 {@link DiscordBot}.
+ * <p>단추 누름은 {@link DiscordGateway}(디스코드에 늘 붙어 있는 연결)가 받아 서버 스레드로 넘기고({@link #main}), 디스코드에 답하는 건 따로
+ * 된 스레드에서({@link #io}) — 서버를 막지 않게. 디스코드 REST · 설정은 {@link DiscordBot}.
  */
 public final class DiscordLink {
 
     /** 연동 숫자가 살아 있는 시간. */
-    static final long CODE_MILLIS = 10 * 60 * 1000L;
-    /** 연동 채널을 볼 간격(숫자를 받은 사람이 있을 때만) — 5초. */
-    private static final int POLL_TICKS = 100;
+    public static final long CODE_MILLIS = 10 * 60 * 1000L;
+    /** 틀린 숫자를 이만큼 넣으면 {@link #LOCK_MILLIS} 동안 막는다. */
+    public static final int MAX_WRONG = 5;
+    public static final long LOCK_MILLIS = 10 * 60 * 1000L;
     /** 별명을 다시 볼 간격 — 10분. */
     private static final int REFRESH_TICKS = 20 * 60 * 10;
     /** 보이는 이름 최대 글자 수. */
     public static final int MAX_NAME = 16;
-
-    private static final Pattern CODE = Pattern.compile("(?<!\\d)(\\d{6})(?!\\d)");
+    /** 연동 단추의 이름표(디스코드가 누름과 함께 돌려준다). */
+    public static final String BUTTON_ID = "logserver:link";
 
     private static DiscordLink instance;
 
     record Link(String discordId, String name) {
     }
 
-    record Pending(UUID uuid, long created, long expires) {
+    /** 단추로 받은 숫자 — 누른 디스코드 계정 · 그때 이름 · 답을 고칠 때 쓰는 값(applicationId · token, 15분). */
+    record Pending(String discordId, String name, String applicationId, String token, long expires) {
     }
 
-    /** 디스코드 글 번호(snowflake)에 든 작성 시각(밀리초). */
-    static long timeOf(String snowflake) {
-        try {
-            return (Long.parseLong(snowflake) >> 22) + 1_420_070_400_000L;
-        } catch (NumberFormatException e) {
-            return 0;
-        }
+    /** /연동 에서 틀린 횟수(서버 스레드에서만). */
+    private static final class Attempts {
+        int wrong;
+        long lockedUntil;
     }
 
     private final Database database;
@@ -78,21 +79,21 @@ public final class DiscordLink {
 
     /** 연동된 사람 전부(몇십 명이라 메모리에). */
     private final Map<UUID, Link> links = new HashMap<>();
-    /** 연동 숫자 → 받은 사람. */
+    /** 연동 숫자 → 단추를 누른 디스코드 계정. */
     private final Map<String, Pending> pending = new HashMap<>();
+    private final Map<UUID, Attempts> attempts = new HashMap<>();
 
     private DiscordBot.Settings settings = new DiscordBot.Settings("", "", "", "#마크-연동");
     private DiscordBot.Api api;
+    private DiscordGateway gateway;
     private Executor io = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "LogServer-Discord");
         thread.setDaemon(true);
         return thread;
     });
     private Executor main = Runnable::run;
-
-    /** 연동 채널에서 마지막으로 본 글 번호. 비면 아직 안 봤다 — 그땐 최근 글들을 보되 숫자를 받은 뒤에 쓴 글만 센다({@link #handle}). */
-    private String lastMessage = "";
-    private boolean polling;
+    /** 지금 시각 — 시험은 앞당겨 본다. */
+    private java.util.function.LongSupplier clock = System::currentTimeMillis;
 
     private MinecraftServer server;
     /** 보이는 이름이 바뀌었을 때(이름 꾸미기가 탭 목록 · 이름표를 다시 보낸다). */
@@ -101,7 +102,7 @@ public final class DiscordLink {
     /** 접속한 사람 찾기(시험은 가짜 플레이어도 찾게 바꿔 끼운다). */
     private java.util.function.Function<UUID, ServerPlayer> online =
             uuid -> server == null ? null : server.getPlayerList().getPlayer(uuid);
-    /** 마크 닉(접속 안 한 사람 — 디스코드 답글에 씀). */
+    /** 마크 닉(접속 안 한 사람 — 디스코드 답에 씀). */
     private java.util.function.Function<UUID, String> mcNames = UUID::toString;
 
     public DiscordLink(Database database) {
@@ -137,7 +138,7 @@ public final class DiscordLink {
     }
 
     // =========================
-    // 켜기
+    // 켜기 · 끄기
     // =========================
 
     public void onServerStarted(MinecraftServer server) {
@@ -149,8 +150,19 @@ public final class DiscordLink {
 
         settings = DiscordBot.load();
         api = settings.enabled() ? new DiscordBot.Http(settings.token()) : null;
+        if (settings.enabled()) {
+            gateway = new DiscordGateway(settings.token(), d -> main.execute(() -> onInteraction(d)));
+            gateway.start();
+        }
         StartupLog.add("디스코드 닉네임 연동", settings.enabled() ? "켜짐 · 연동 " + links.size() + "명 · " + settings.channelName()
-                : "꺼짐(봇 설정 없음 — " + DiscordBot.FILE.getFileName() + ")");
+                + " 단추 · 디스코드에 붙는 중" : "꺼짐(봇 설정 없음 — " + DiscordBot.FILE.getFileName() + ")");
+    }
+
+    public void onServerStopping() {
+        if (gateway != null) {
+            gateway.stop();
+            gateway = null;
+        }
     }
 
     public void register() {
@@ -163,12 +175,8 @@ public final class DiscordLink {
             return;
         }
 
-        long now = System.currentTimeMillis();
+        long now = clock.getAsLong();
         pending.values().removeIf(each -> each.expires() < now);
-
-        if (!pending.isEmpty() && server.getTickCount() % POLL_TICKS == 0) {
-            poll();
-        }
 
         if (server.getTickCount() % REFRESH_TICKS == 0) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -180,42 +188,161 @@ public final class DiscordLink {
     }
 
     // =========================
-    // 연동
+    // 디스코드 단추
     // =========================
 
-    /** 연동 숫자를 받는다(이미 받은 게 살아 있으면 그것). 연동이 꺼져 있거나 이미 연동했으면 null. */
-    public String requestCode(ServerPlayer player) {
+    /**
+     * 디스코드에서 단추를 눌렀다(서버 스레드). [마크 연동하기]면 누른 사람에게만 보이게 숫자를 준다 — 10분 안에 또 누르면 같은 숫자.
+     * 이미 연동한 디스코드 계정이면 숫자 대신 어느 마크 계정인지 알린다. 다른 디스코드 서버에서 누른 건 거절.
+     */
+    public void onInteraction(JsonObject d) {
 
-        if (!enabled() || links.containsKey(player.getUUID())) {
-            return null;
+        if (!enabled() || !d.has("type") || d.get("type").getAsInt() != 3 || !d.has("data")
+                || !BUTTON_ID.equals(text(d.getAsJsonObject("data"), "custom_id"))) {
+            return;
         }
 
-        long now = System.currentTimeMillis();
+        String interactionId = text(d, "id");
+        String token = text(d, "token");
+
+        if (!settings.guildId().equals(text(d, "guild_id")) || !d.has("member")) {
+            respondLater(interactionId, token, "이 디스코드 서버에서는 마크 연동을 할 수 없어요.");
+            return;
+        }
+
+        JsonObject member = d.getAsJsonObject("member");
+        JsonObject user = member.getAsJsonObject("user");
+        String discordId = text(user, "id");
+        String global = text(user, "global_name");
+        String name = pick(new DiscordBot.Member(text(member, "nick").isEmpty() ? null : text(member, "nick"),
+                global.isEmpty() ? text(user, "username") : global), null);
+
+        UUID owner = owner(discordId);
+        if (owner != null) {
+            respondLater(interactionId, token, "이미 마크 계정 " + nameOf(owner) + " 와(과) 연동돼 있어요. "
+                    + "바꾸려면 게임에서 `/연동해제` 를 친 뒤 다시 눌러 주세요.");
+            return;
+        }
+
+        long now = clock.getAsLong();
+        pending.values().removeIf(each -> each.expires() < now);
+        String code = null;
         for (Map.Entry<String, Pending> each : pending.entrySet()) {
-            if (each.getValue().uuid().equals(player.getUUID()) && each.getValue().expires() > now) {
-                return each.getKey();
+            if (each.getValue().discordId().equals(discordId) && each.getValue().expires() > now) {
+                code = each.getKey();
             }
         }
+        long expires = code == null ? now + CODE_MILLIS : pending.get(code).expires();
+        if (code == null) {
+            do {
+                code = String.format("%06d", random.nextInt(1_000_000));
+            } while (pending.containsKey(code));
+        }
+        // 다시 누르면 숫자는 그대로, 고칠 답은 새 것으로(먼저 받은 답은 닫혔을 수 있다)
+        pending.put(code, new Pending(discordId, name, text(d, "application_id"), token, expires));
 
-        String code;
-        do {
-            code = String.format("%06d", random.nextInt(1_000_000));
-        } while (pending.containsKey(code));
-
-        pending.put(code, new Pending(player.getUUID(), now, now + CODE_MILLIS));
-        player.sendSystemMessage(Component.literal("[디스코드] ").withStyle(ChatFormatting.BLUE)
-                .append(Component.literal("디스코드 " + settings.channelName() + " 채널에 이 숫자를 보내 주세요: ").withStyle(ChatFormatting.WHITE))
-                .append(Component.literal(code).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
-                .append(Component.literal(" (10분)").withStyle(ChatFormatting.GRAY)));
-        return code;
+        long minutes = Math.max(1, (expires - now + 59_999) / 60_000);
+        respondLater(interactionId, token, "연동 숫자: **" + code + "**\n게임 채팅에 `/연동 " + code + "` 을(를) 쳐 주세요. "
+                + minutes + "분 동안 쓸 수 있어요.\n(이 글은 나만 보여요. 숫자를 다른 사람에게 알려 주지 마세요.)");
     }
 
-    /** 지금 살아 있는 연동 숫자(창에 보여 줌). 없으면 빈 글자. */
-    public String codeOf(UUID uuid) {
-        long now = System.currentTimeMillis();
-        return pending.entrySet().stream()
-                .filter(each -> each.getValue().uuid().equals(uuid) && each.getValue().expires() > now)
-                .map(Map.Entry::getKey).findFirst().orElse("");
+    /** 채널에 연동 단추 글을 올린다(관리자 명령). 끝나면 done 에 결과 한 줄(서버 스레드). */
+    public void postButton(Consumer<String> done) {
+
+        if (!enabled()) {
+            done.accept("디스코드 연동이 꺼져 있어요(봇 설정 없음).");
+            return;
+        }
+
+        DiscordBot.Api current = api;
+        String channel = settings.channelId();
+        String content = "**마크 계정 연동**\n"
+                + "아래 단추를 누르면 나만 보이는 숫자가 나와요. 게임 채팅에 `/연동 숫자` 를 치면 게임에서 디스코드 닉네임으로 보여요.\n"
+                + "(명령어 · 귓속말은 마크 닉 그대로예요. 풀려면 게임에서 `/연동해제`)";
+        io.execute(() -> {
+            String result;
+            try {
+                current.postButton(channel, content, "마크 연동하기", BUTTON_ID);
+                result = "연동 채널에 단추를 올렸어요. 디스코드에서 그 글을 고정해 주세요.";
+            } catch (IOException | RuntimeException e) {
+                ServerMod.LOGGER.warn("디스코드 연동 단추를 올리지 못했습니다: {}", e.toString());
+                result = "단추를 올리지 못했어요 — 서버 로그를 보세요(봇이 채널을 볼 수 있는지 · 메시지 보내기 권한).";
+            }
+            String line = result;
+            main.execute(() -> done.accept(line));
+        });
+    }
+
+    // =========================
+    // 게임 쪽
+    // =========================
+
+    /** 상점 창 [연동하기] — 방법을 채팅에. 연동이 꺼져 있거나 이미 연동했으면 false. */
+    public boolean guide(ServerPlayer player) {
+
+        if (!enabled() || links.containsKey(player.getUUID())) {
+            return false;
+        }
+
+        player.sendSystemMessage(Component.literal("[디스코드] ").withStyle(ChatFormatting.BLUE)
+                .append(Component.literal("디스코드 " + settings.channelName() + " 채널의 ").withStyle(ChatFormatting.WHITE))
+                .append(Component.literal("[마크 연동하기]").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
+                .append(Component.literal(" 단추를 누르고, 나온 숫자를 채팅에 ").withStyle(ChatFormatting.WHITE))
+                .append(Component.literal("/연동 숫자").withStyle(ChatFormatting.YELLOW))
+                .append(Component.literal(" 로 쳐 주세요.").withStyle(ChatFormatting.WHITE)));
+        return true;
+    }
+
+    /** /연동 숫자 — 맞으면 짝짓는다. 결과 한 줄(채팅에 보냄)을 돌려준다(시험이 본다). */
+    public Component link(ServerPlayer player, String code) {
+
+        UUID uuid = player.getUUID();
+
+        if (!enabled()) {
+            return bad("지금은 디스코드 연동이 꺼져 있어요.");
+        }
+        if (links.containsKey(uuid)) {
+            return bad("이미 디스코드와 연동돼 있어요. 다른 디스코드로 바꾸려면 /연동해제 를 먼저 쳐 주세요.");
+        }
+
+        long now = clock.getAsLong();
+        Attempts tries = attempts.computeIfAbsent(uuid, key -> new Attempts());
+        if (tries.lockedUntil > now) {
+            long minutes = Math.max(1, (tries.lockedUntil - now + 59_999) / 60_000);
+            return bad("숫자를 너무 많이 틀렸어요. " + minutes + "분 뒤에 다시 해 주세요.");
+        }
+
+        Pending found = code.matches("\\d{6}") ? pending.get(code) : null;
+        if (found == null || found.expires() < now) {
+            tries.wrong++;
+            if (tries.wrong >= MAX_WRONG) {
+                tries.wrong = 0;
+                tries.lockedUntil = now + LOCK_MILLIS;
+                return bad("숫자가 맞지 않아요. " + MAX_WRONG + "번 틀려서 " + LOCK_MILLIS / 60_000 + "분 동안 막혀요.");
+            }
+            return bad("숫자가 맞지 않거나 시간이 지났어요. 디스코드에서 단추를 다시 눌러 주세요(" + (MAX_WRONG - tries.wrong)
+                    + "번 더 틀리면 잠깐 막혀요).");
+        }
+
+        pending.remove(code);
+        UUID other = owner(found.discordId());
+        if (other != null && !other.equals(uuid)) {
+            return bad("그 디스코드 계정은 이미 다른 마크 계정과 연동돼 있어요.");
+        }
+
+        attempts.remove(uuid);
+        save(uuid, found.discordId(), found.name());
+        String mcName = player.getName().getString();
+        String shown = found.name() == null ? mcName : found.name();
+        editLater(found, "✅ 마크 계정 " + mcName + " 와(과) 연동됐어요. 게임에서 \"" + shown + "\"(으)로 보여요.");
+        ServerMod.LOGGER.info("디스코드 연동: {} ↔ {}", mcName, shown);
+        return Component.literal("[디스코드] ").withStyle(ChatFormatting.BLUE)
+                .append(Component.literal("연동됐어요! 이제 \"" + shown + "\"(으)로 보여요.").withStyle(ChatFormatting.GREEN));
+    }
+
+    private static Component bad(String text) {
+        return Component.literal("[디스코드] ").withStyle(ChatFormatting.BLUE)
+                .append(Component.literal(text).withStyle(ChatFormatting.RED));
     }
 
     /** 연동을 푼다 — 다시 마크 닉으로. 풀었으면 true. */
@@ -235,89 +362,6 @@ public final class DiscordLink {
 
         onNameChanged.accept(uuid);
         return true;
-    }
-
-    /** 연동 채널의 새 글을 본다(디스코드 스레드에서) → 숫자가 맞는 글은 서버 스레드에서 짝짓는다. */
-    private void poll() {
-
-        if (polling) {
-            return;
-        }
-        polling = true;
-        DiscordBot.Api current = api;
-        String channel = settings.channelId();
-        String after = lastMessage;
-
-        io.execute(() -> {
-            try {
-                List<DiscordBot.Message> messages = current.messagesAfter(channel, after);
-                main.execute(() -> {
-                    polling = false;
-                    handle(messages);
-                });
-            } catch (IOException | RuntimeException e) {
-                main.execute(() -> polling = false);
-                ServerMod.LOGGER.warn("디스코드 연동 채널을 읽지 못했습니다: {}", e.toString());
-            }
-        });
-    }
-
-    /** 새 글들(오래된 것부터) — 숫자가 살아 있는 연동 숫자와 맞고, 그 숫자를 받은 뒤(1분 여유)에 쓴 글이면 짝짓는다. */
-    void handle(List<DiscordBot.Message> messages) {
-
-        for (DiscordBot.Message message : messages) {
-
-            lastMessage = message.id();
-
-            if (message.bot()) {
-                continue;
-            }
-
-            Matcher matcher = CODE.matcher(message.content());
-            while (matcher.find()) {
-                Pending found = pending.get(matcher.group(1));
-                if (found != null && found.expires() > System.currentTimeMillis()
-                        && timeOf(message.id()) >= found.created() - 60_000L) {
-                    pending.remove(matcher.group(1));
-                    claim(found.uuid(), message);
-                    break;
-                }
-            }
-        }
-    }
-
-    /** 이 디스코드 글쓴이와 짝짓는다 — 별명을 물어 이름을 정한다. */
-    private void claim(UUID uuid, DiscordBot.Message message) {
-
-        UUID other = owner(message.authorId());
-        if (other != null && !other.equals(uuid)) {
-            replyLater(message, "이 디스코드 계정은 이미 다른 마크 계정과 연동돼 있어요. 관리자에게 말해 주세요.");
-            tell(uuid, Component.literal("[디스코드] 그 디스코드 계정은 이미 다른 마크 계정과 연동돼 있어요.").withStyle(ChatFormatting.RED));
-            return;
-        }
-
-        DiscordBot.Api current = api;
-        String guild = settings.guildId();
-
-        io.execute(() -> {
-            DiscordBot.Member member = null;
-            try {
-                member = current.member(guild, message.authorId());
-            } catch (IOException | RuntimeException e) {
-                ServerMod.LOGGER.warn("디스코드 별명을 읽지 못했습니다(표시 이름으로): {}", e.toString());
-            }
-            DiscordBot.Member got = member;
-            main.execute(() -> {
-                String name = pick(got, message.authorName());
-                save(uuid, message.authorId(), name);
-                String mcName = nameOf(uuid);
-                replyLater(message, "✅ 마크 계정 " + mcName + " 와(과) 연동됐어요. 게임에서 \"" + (name == null ? mcName : name) + "\"(으)로 보여요.");
-                tell(uuid, Component.literal("[디스코드] ").withStyle(ChatFormatting.BLUE)
-                        .append(Component.literal("연동됐어요! 이제 \"" + (name == null ? mcName : name) + "\"(으)로 보여요.")
-                                .withStyle(ChatFormatting.GREEN)));
-                ServerMod.LOGGER.info("디스코드 연동: {} ↔ {}", mcName, name);
-            });
-        });
     }
 
     /** 별명을 다시 묻는다(접속할 때 · 10분마다) — 바뀌었으면 이름을 다시 알린다. 디스코드 서버를 나갔으면 그대로 둔다. */
@@ -386,23 +430,30 @@ public final class DiscordLink {
         return text.isEmpty() ? null : text;
     }
 
-    private void replyLater(DiscordBot.Message message, String text) {
+    private void respondLater(String interactionId, String token, String text) {
         DiscordBot.Api current = api;
-        String channel = settings.channelId();
         io.execute(() -> {
             try {
-                current.reply(channel, message.id(), text);
+                current.respond(interactionId, token, text);
             } catch (IOException | RuntimeException e) {
-                ServerMod.LOGGER.warn("디스코드에 답하지 못했습니다: {}", e.toString());
+                ServerMod.LOGGER.warn("디스코드 단추에 답하지 못했습니다: {}", e.toString());
             }
         });
     }
 
-    private void tell(UUID uuid, Component message) {
-        ServerPlayer player = online.apply(uuid);
-        if (player != null) {
-            player.sendSystemMessage(message);
-        }
+    private void editLater(Pending found, String text) {
+        DiscordBot.Api current = api;
+        io.execute(() -> {
+            try {
+                current.editResponse(found.applicationId(), found.token(), text);
+            } catch (IOException | RuntimeException e) {
+                ServerMod.LOGGER.warn("디스코드 연동 답을 고치지 못했습니다: {}", e.toString());
+            }
+        });
+    }
+
+    private static String text(JsonObject json, String key) {
+        return json != null && json.has(key) && json.get(key).isJsonPrimitive() ? json.get(key).getAsString() : "";
     }
 
     private String nameOf(UUID uuid) {
@@ -475,16 +526,44 @@ public final class DiscordLink {
     }
 
     // =========================
-    // 관리자 명령
+    // 명령
     // =========================
 
     public void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
+
+        // 누구나 — 디스코드 단추로 받은 숫자 넣기 · 내 연동 풀기
+        dispatcher.register(Commands.literal("연동")
+                .then(Commands.argument("숫자", StringArgumentType.word()).executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    player.sendSystemMessage(link(player, StringArgumentType.getString(ctx, "숫자")));
+                    return 1;
+                })));
+        dispatcher.register(Commands.literal("연동해제").executes(ctx -> {
+            ServerPlayer player = ctx.getSource().getPlayerOrException();
+            boolean done = unlink(player.getUUID());
+            player.sendSystemMessage(done
+                    ? Component.literal("[디스코드] ").withStyle(ChatFormatting.BLUE)
+                            .append(Component.literal("연동을 풀었어요. 다시 마크 닉으로 보여요.").withStyle(ChatFormatting.WHITE))
+                    : bad("디스코드와 연동돼 있지 않아요."));
+            return done ? 1 : 0;
+        }));
+
         dispatcher.register(Commands.literal("디스코드연동")
                 .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                 .then(Commands.literal("정보").executes(ctx -> {
-                    ctx.getSource().sendSuccess(() -> Component.literal("[디스코드 연동] " + (enabled() ? "켜짐" : "꺼짐(봇 설정 없음)")
-                            + " · 연동 " + links.size() + "명 · 채널 " + settings.channelName() + " · 기다리는 숫자 " + pending.size() + "개")
+                    String state = !enabled() ? "꺼짐(봇 설정 없음)"
+                            : gateway != null && gateway.connected() ? "켜짐 · 디스코드에 붙어 있음"
+                            : "켜짐 · 디스코드에 안 붙어 있음" + (gateway != null && !gateway.problem().isEmpty()
+                            ? " — " + gateway.problem() : "(붙는 중이거나 다시 붙는 중)");
+                    ctx.getSource().sendSuccess(() -> Component.literal("[디스코드 연동] " + state + " · 연동 " + links.size()
+                            + "명 · 채널 " + settings.channelName() + " · 기다리는 숫자 " + pending.size() + "개")
                             .withStyle(ChatFormatting.GREEN), false);
+                    return 1;
+                }))
+                .then(Commands.literal("버튼").executes(ctx -> {
+                    CommandSourceStack source = ctx.getSource();
+                    postButton(line -> source.sendSuccess(() -> Component.literal("[디스코드 연동] " + line)
+                            .withStyle(ChatFormatting.GREEN), true));
                     return 1;
                 }))
                 .then(Commands.literal("해제").then(Commands.argument("플레이어", EntityArgument.player()).executes(ctx -> {
@@ -517,25 +596,39 @@ public final class DiscordLink {
         DiscordBot.Api oldApi = api;
         Executor oldIo = io;
         Executor oldMain = main;
-        String oldLast = lastMessage;
+        java.util.function.LongSupplier oldClock = clock;
+        Map<String, Pending> oldPending = new HashMap<>(pending);
         settings = new DiscordBot.Settings("test", "1", "2", "#시험-연동");
         api = fake;
         io = Runnable::run;
         main = Runnable::run;
-        lastMessage = "";
+        pending.clear();
+        for (ServerPlayer each : players) {
+            attempts.remove(each.getUUID());
+        }
         return () -> {
             settings = oldSettings;
             api = oldApi;
             io = oldIo;
             main = oldMain;
-            lastMessage = oldLast;
+            clock = oldClock;
+            pending.clear();
+            pending.putAll(oldPending);
             online = oldOnline;
-            polling = false;
+            for (ServerPlayer each : players) {
+                attempts.remove(each.getUUID());
+            }
         };
     }
 
-    /** 시험 — 연동 채널을 지금 한 번 본다. */
-    public void pollNow() {
-        poll();
+    /** 시험 — 시계를 앞당긴다(숫자 만료 · 막힘 풀림). */
+    public void advanceForTest(long millis) {
+        java.util.function.LongSupplier base = clock;
+        clock = () -> base.getAsLong() + millis;
+    }
+
+    /** 시험 — 지금 기다리는 숫자들. */
+    public java.util.Set<String> pendingForTest() {
+        return java.util.Set.copyOf(pending.keySet());
     }
 }

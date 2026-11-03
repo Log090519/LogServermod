@@ -33,12 +33,12 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, boolean
                                 List<String> titles, int questDays, Discord discord) implements CustomPacketPayload {
 
     /**
-     * 디스코드 연동 칸 — name = 연동한 디스코드 이름(안 했으면 빈 글자), code = 받아 둔 연동 숫자(없으면 빈 글자),
-     * channel = 숫자를 보낼 채널 이름(연동이 꺼져 있으면 빈 글자).
+     * 디스코드 연동 칸 — name = 연동한 디스코드 이름(안 했으면 빈 글자), channel = 연동 단추가 있는 채널 이름(연동이 꺼져 있으면 빈 글자).
+     * (1.4.1 부터 연동 숫자는 디스코드 단추가 준다 — 창에는 숫자가 없다.)
      */
-    public record Discord(String name, String code, String channel) {
+    public record Discord(String name, String channel) {
 
-        public static final Discord OFF = new Discord("", "", "");
+        public static final Discord OFF = new Discord("", "");
     }
 
     public ShopWindowPayload(int session, boolean open, boolean shop, boolean fishing, long coins, List<SellEntry> sell,
@@ -137,7 +137,6 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, boolean
         writeStrings(buf, titles);
         ByteBufCodecs.VAR_INT.encode(buf, questDays);
         ByteBufCodecs.STRING_UTF8.encode(buf, discord.name());
-        ByteBufCodecs.STRING_UTF8.encode(buf, discord.code());
         ByteBufCodecs.STRING_UTF8.encode(buf, discord.channel());
     }
 
@@ -186,8 +185,7 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, boolean
         List<String> colors = readStrings(buf);
         List<String> titles = readStrings(buf);
         int questDays = ByteBufCodecs.VAR_INT.decode(buf);
-        Discord discord = new Discord(ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
-                ByteBufCodecs.STRING_UTF8.decode(buf));
+        Discord discord = new Discord(ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf));
 
         return new ShopWindowPayload(session, open, shop, fishing, coins, sell, buy, stones, color, title, colors, titles,
                 questDays, discord);
