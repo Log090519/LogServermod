@@ -15,6 +15,10 @@ public interface AbstractContainerScreenAccessor {
     @Accessor("topPos")
     int servermod$getTopPos();
 
+    /** 창 폭 — 바닐라 인벤토리에서 시즌패스 · 발자국 · 배낭 단추를 창 오른쪽 끝에 맞춘다(11-04). */
+    @Accessor("imageWidth")
+    int servermod$getImageWidth();
+
     /** 인벤토리 새 창(client/InventoryLayout)은 바닐라보다 넓다 — 26.x 에서 창 크기는 final 이라 열어 둔다. */
     @Mutable
     @Accessor("imageWidth")

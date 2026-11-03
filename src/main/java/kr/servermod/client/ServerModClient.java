@@ -97,12 +97,14 @@ public class ServerModClient implements ClientModInitializer {
         // 추가 강화 창 — 보조 손 망치로 모루를 누르면 서버가 연다(10-10)
         ReinforceScreen.register();
 
-        // 겨울 창 꾸미기(아이디어 3) — 바닐라 창 그림을 우리 창과 같은 잎 색으로 다시 칠하고(1.1.0) 눈·호랑가시·전구(tools/wintergui).
-        // 기본으로 켜지고 리소스팩 목록에서
-        // 끌 수 있다. 서버 리소스팩과 달리 접속할 때 받기 창이 안 뜬다. 시즌 1(겨울)이 끝나면 이 등록을 지운다
+        // 창 꾸미기 — 바닐라 창 그림을 우리 창과 같은 잎 색으로 다시 칠하고(1.1.0) 눈·호랑가시·전구(tools/wintergui, 아이디어 3),
+        // 인벤토리 새 창(A안)도 이 팩이 켜져 있을 때만(11-04 사용자 "인벤토리도 기본으로 되돌릴 수 있게" — 표시 그림
+        // inventory/new_layout, InventoryLayout.enabled). 기본으로 켜지고 리소스팩 목록에서 끄면 바닐라 창 · 바닐라 인벤토리.
+        // 서버 리소스팩과 달리 접속할 때 받기 창이 안 뜬다. 시즌 1(겨울)이 끝나면 겨울 장식 그림만 빼고 팩은 남길 것 —
+        // 팩 등록을 지우면 인벤토리도 바닐라로 돌아간다
         FabricLoader.getInstance().getModContainer(ServerMod.MOD_ID).ifPresent(mod -> ResourceLoader.registerBuiltinPack(
                 Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "winter_gui"), mod,
-                Component.literal("겨울 창 꾸미기"), PackActivationType.DEFAULT_ENABLED));
+                Component.literal("Log Server 창 꾸미기"), PackActivationType.DEFAULT_ENABLED));
         // 핫바 겨울 꾸미기만 따로 켬/끔 — 키 지정에서 고른 키로(10-23, 기본 키 없음)
         WinterHotbar.register();
 

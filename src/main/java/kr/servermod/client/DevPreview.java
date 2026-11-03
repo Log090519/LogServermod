@@ -1663,6 +1663,86 @@ final class DevPreview {
             }
             ServerMod.LOGGER.info("[inventory] {} 창작 가방 탭에서 장식품 칸 {}개가 화면 밖", hidden == 4 ? "PASS" : "FAIL", hidden);
         }));
+
+        // 창 꾸미기 팩을 끄면 인벤토리도 바닐라(11-04) — 끄고 열고, 다시 켜고 연다
+        String[] pack = {null};
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            minecraft.gui.setScreen(null);
+            onServer(minecraft, player -> command(player, "gamemode survival " + player.getName().getString()));
+            var repository = minecraft.getResourcePackRepository();
+            for (String id : repository.getSelectedIds()) {
+                if (id.contains("winter_gui")) {
+                    pack[0] = id;
+                }
+            }
+            ServerMod.LOGGER.info("[inventory] 창 꾸미기 팩 {} — 끈다", pack[0]);
+            if (pack[0] != null) {
+                repository.removePack(pack[0]);
+                minecraft.reloadResourcePacks();
+            }
+        }));
+        STEPS.add(new Step(120, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+        }));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "inv_pack_off.png", minecraft -> {
+            minecraft.player.getRecipeBook().setOpen(net.minecraft.world.inventory.RecipeBookType.CRAFTING, false);
+            minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
+            AbstractContainerScreenAccessor panel = (AbstractContainerScreenAccessor) minecraft.gui.screen();
+            var bag = minecraft.player.inventoryMenu.slots.get(net.minecraft.world.inventory.InventoryMenu.INV_SLOT_START);
+            var shield = minecraft.player.inventoryMenu.slots.get(net.minecraft.world.inventory.InventoryMenu.SHIELD_SLOT);
+            boolean vanilla = !InventoryLayout.enabled() && bag.x == 8 && bag.y == 84 && shield.x == 77 && shield.y == 62
+                    && !minecraft.player.inventoryMenu.slots.get(kr.servermod.cosmetic.CosmeticSlots.FIRST_MENU_SLOT).isActive();
+            ServerMod.LOGGER.info("[inventory] {} 팩을 끄면 바닐라 인벤토리 — 새 창 {} · 가방 첫 칸 {},{} · 보조 손 {},{} · 장식품 칸 보임 {} · 창 왼쪽 위 {},{}",
+                    vanilla ? "PASS" : "FAIL", InventoryLayout.enabled(), bag.x, bag.y, shield.x, shield.y,
+                    minecraft.player.inventoryMenu.slots.get(kr.servermod.cosmetic.CosmeticSlots.FIRST_MENU_SLOT).isActive(),
+                    panel.servermod$getLeftPos(), panel.servermod$getTopPos());
+        }));
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            // 서버가 "장식품 칸 안 보임"을 받았는지 · Shift+클릭한 산타 모자가 안 보이는 칸에 안 들어가는지
+            var menu = player.inventoryMenu;
+            var cosmetic = menu.slots.get(kr.servermod.cosmetic.CosmeticSlots.FIRST_MENU_SLOT);
+            ItemStack crown = cosmetic.getItem().copy();
+            cosmetic.set(ItemStack.EMPTY);
+            int hat = -1;
+            for (int i = net.minecraft.world.inventory.InventoryMenu.INV_SLOT_START; i < net.minecraft.world.inventory.InventoryMenu.USE_ROW_SLOT_END; i++) {
+                if (menu.slots.get(i).getItem().is(ModItems.SANTA_HAT)) {
+                    hat = i;
+                }
+            }
+            boolean told = !kr.servermod.cosmetic.CosmeticSlots.slotsShown(player);
+            if (hat >= 0) {
+                menu.quickMoveStack(player, hat);
+            }
+            boolean stayed = cosmetic.getItem().isEmpty();
+            ServerMod.LOGGER.info("[inventory] {} 서버가 안 보임을 받음({}) · Shift+클릭한 산타 모자(칸 {})가 안 보이는 장식품 칸에 안 들어감({})",
+                    told && stayed && hat >= 0 ? "PASS" : "FAIL", told, hat, stayed);
+            if (!stayed) {
+                // 들어갔으면 가방으로 되돌린다
+                player.getInventory().add(cosmetic.getItem().copy());
+            }
+            cosmetic.set(crown);
+        })));
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            minecraft.gui.setScreen(null);
+            if (pack[0] != null) {
+                minecraft.getResourcePackRepository().addPack(pack[0]);
+                minecraft.reloadResourcePacks();
+            }
+        }));
+        STEPS.add(new Step(120, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+        }));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "inv_pack_on_again.png", minecraft -> {
+            minecraft.player.getRecipeBook().setOpen(net.minecraft.world.inventory.RecipeBookType.CRAFTING, false);
+            minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
+            var bag = minecraft.player.inventoryMenu.slots.get(net.minecraft.world.inventory.InventoryMenu.INV_SLOT_START);
+            boolean layout = InventoryLayout.enabled() && bag.x != 8
+                    && minecraft.player.inventoryMenu.slots.get(kr.servermod.cosmetic.CosmeticSlots.FIRST_MENU_SLOT).isActive();
+            ServerMod.LOGGER.info("[inventory] {} 다시 켜면 새 창 — 새 창 {} · 가방 첫 칸 {},{}", layout ? "PASS" : "FAIL",
+                    InventoryLayout.enabled(), bag.x, bag.y);
+        }));
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player ->
+                ServerMod.LOGGER.info("[inventory] {} 다시 켜면 서버도 보임으로",
+                        kr.servermod.cosmetic.CosmeticSlots.slotsShown(player) ? "PASS" : "FAIL"))));
+
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
             minecraft.gui.setScreen(null);
             CoinsHud.preview(-1);

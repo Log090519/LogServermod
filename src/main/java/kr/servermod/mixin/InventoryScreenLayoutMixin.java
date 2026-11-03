@@ -24,6 +24,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * 인벤토리 화면을 새 창(A안, 10-23 사용자)으로 — 크기 · 칸 자리 · 바탕 그림 · 캐릭터 자리 · 레시피북 단추 자리를 바꾼다.
  * 그리는 것과 자리 숫자는 {@link InventoryLayout}. 창작 인벤토리는 다른 화면이라 그대로다.
+ * 창 꾸미기 리소스팩을 끄면({@link InventoryLayout#enabled}) 바닐라 그대로 — 옮겼던 칸도 제자리로(11-04).
  */
 @Mixin(InventoryScreen.class)
 public abstract class InventoryScreenLayoutMixin extends AbstractRecipeBookScreen<InventoryMenu> {
@@ -39,6 +40,9 @@ public abstract class InventoryScreenLayoutMixin extends AbstractRecipeBookScree
             ((AbstractContainerScreenAccessor) (Object) this).servermod$setImageWidth(InventoryLayout.WIDTH);
             ((AbstractContainerScreenAccessor) (Object) this).servermod$setImageHeight(InventoryLayout.HEIGHT);
             InventoryLayout.placeSlots(this.menu);
+        } else {
+            // 창 꾸미기 팩을 끄면 바닐라 창 — 전에 옮겨 둔 칸을 제자리로(11-04)
+            InventoryLayout.restoreSlots(this.menu);
         }
     }
 

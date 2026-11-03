@@ -135,27 +135,20 @@ final class InventoryButtons {
                 return;
             }
 
-            ImageButton recipeBook = recipeBookButton(widgets, List.of());
-
-            if (recipeBook == null) {
-                return;
-            }
-
+            // 바닐라 인벤토리(창 꾸미기 팩을 끈 사람, 11-04) — 창 위쪽 오른쪽 끝에 한 줄(왼쪽엔 잎). 예전엔 레시피북 단추 옆에 붙였는데
+            // 배낭 단추(1.2.0)까지 넷이 되자 창 오른쪽 끝을 넘었다. 레시피북을 여닫으면 창이 밀리니 그릴 때마다 붙인다
             List<ImageButton> ours = new ArrayList<>();
-            for (int i = 0; i < kinds.size(); i++) {
-                ImageButton button = button(kinds.get(i), recipeBook.getX() + STEP_X * (i + 1), recipeBook.getY());
+            for (Kind kind : kinds) {
+                ImageButton button = button(kind, 0, 0);
                 ours.add(button);
                 widgets.add(button);
             }
-
-            // 레시피북을 여닫으면 그 단추가 옮겨진다 — 그릴 때마다 옆에 다시 붙인다
             ScreenEvents.beforeExtract(screen).register((current, graphics, mouseX, mouseY, delta) -> {
-                ImageButton book = recipeBookButton(Screens.getWidgets(current), ours);
-                if (book != null) {
-                    for (int i = 0; i < ours.size(); i++) {
-                        ours.get(i).setX(book.getX() + STEP_X * (i + 1));
-                        ours.get(i).setY(book.getY());
-                    }
+                AbstractContainerScreenAccessor panel = (AbstractContainerScreenAccessor) current;
+                int right = panel.servermod$getLeftPos() + panel.servermod$getImageWidth();
+                for (int i = 0; i < ours.size(); i++) {
+                    ours.get(i).setX(right - 20 - (ours.size() - 1 - i) * STEP_X);
+                    ours.get(i).setY(panel.servermod$getTopPos() - 20);
                 }
             });
         });
@@ -173,13 +166,4 @@ final class InventoryButtons {
         return button;
     }
 
-    /** 인벤토리 화면의 그림 단추는 레시피북 단추 하나뿐이다(우리 것은 빼고 찾는다). */
-    private static ImageButton recipeBookButton(List<AbstractWidget> widgets, List<ImageButton> except) {
-        for (AbstractWidget widget : widgets) {
-            if (widget instanceof ImageButton image && !except.contains(image)) {
-                return image;
-            }
-        }
-        return null;
-    }
 }

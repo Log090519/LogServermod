@@ -204,6 +204,8 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(WelcomeTutorial.Choice.TYPE, WelcomeTutorial.Choice.CODEC);
         // 갑옷 칸 옆 장식품 칸(10-23) — 첨부 등록 · 눈 단추 신호. 혼자 하는 월드에서도 돌게 전용 서버 검사보다 앞에서
         PayloadTypeRegistry.serverboundPlay().register(CosmeticSlots.TogglePayload.TYPE, CosmeticSlots.TogglePayload.CODEC);
+        // 바닐라 인벤토리(창 꾸미기 팩을 끈 사람)는 장식품 칸이 안 보인다고 알림(11-04)
+        PayloadTypeRegistry.serverboundPlay().register(CosmeticSlots.ShownPayload.TYPE, CosmeticSlots.ShownPayload.CODEC);
         CosmeticSlots.init();
         CosmeticSlots.registerReceiver();
 

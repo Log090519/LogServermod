@@ -144,6 +144,26 @@ public final class CosmeticSlots {
                 toggle(context.player(), Part.values()[payload.part()]);
             }
         });
+        ServerPlayNetworking.registerGlobalReceiver(ShownPayload.TYPE, (payload, context) -> {
+            if (payload.shown()) {
+                HIDDEN.remove(context.player().getUUID());
+            } else {
+                HIDDEN.add(context.player().getUUID());
+            }
+        });
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register(
+                (handler, server) -> HIDDEN.remove(handler.getPlayer().getUUID()));
+    }
+
+    /**
+     * 화면에 장식품 칸이 없는 사람(창 꾸미기 리소스팩을 꺼서 바닐라 인벤토리인 사람, 11-04) — Shift+클릭으로 안 보이는 칸에 넣지 않는다.
+     * 클라이언트가 인벤토리를 열 때 알린다({@link ShownPayload}). 서버에서만 쓴다.
+     */
+    private static final java.util.Set<java.util.UUID> HIDDEN = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** 이 사람 화면에 장식품 칸이 보이는지 — 클라이언트는 자기 창 상태, 서버는 받은 신호(못 받았으면 보인다고 친다). */
+    public static boolean slotsShown(Player player) {
+        return player.level().isClientSide() ? clientShown.getAsBoolean() : !HIDDEN.contains(player.getUUID());
     }
 
     public static Data data(Player player) {
@@ -205,6 +225,9 @@ public final class CosmeticSlots {
      * 채운다({@code client/InventoryLayout}). 공용 코드라 클라이언트 전용 클래스를 직접 부르지 않으려고 이렇게 넘겨받는다.
      */
     public static java.util.function.BooleanSupplier clientSupported = () -> true;
+
+    /** 클라이언트 창에 장식품 칸을 그리는지 — 인벤토리 새 창이 꺼져 바닐라 창이면 false(11-04, 창 꾸미기 리소스팩을 끄면). 클라이언트가 바꿔 끼운다. */
+    public static java.util.function.BooleanSupplier clientShown = () -> true;
 
     /** 서버 칸 — 첨부를 그대로 읽고, 바꿀 때마다 새 값으로 다시 붙인다(그래야 저장 · 주변에 보내기가 된다). */
     private static final class AttachedContainer implements Container {
@@ -326,6 +349,21 @@ public final class CosmeticSlots {
         }
     }
 
+    /** 클라이언트 → 서버: 내 인벤토리 화면에 장식품 칸이 보이는지(바닐라 창이면 false). 인벤토리를 열 때 바뀌었으면 보낸다. */
+    public record ShownPayload(boolean shown) implements CustomPacketPayload {
+
+        public static final Type<ShownPayload> TYPE =
+                new Type<>(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "cosmetic_shown"));
+
+        public static final StreamCodec<ByteBuf, ShownPayload> CODEC =
+                ByteBufCodecs.BOOL.map(ShownPayload::new, ShownPayload::shown);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     /** 칸 하나 — 그 부위 장식품만, 하나씩. */
     public static final class CosmeticSlot extends net.minecraft.world.inventory.Slot {
 
@@ -352,10 +390,13 @@ public final class CosmeticSlots {
             return 1;
         }
 
-        /** 우리 모드가 없는 서버에 붙었으면 클라이언트에서 칸을 숨긴다(눌러도 받을 곳이 없다). */
+        /**
+         * 클라이언트에서 칸을 숨기는 때 — 우리 모드가 없는 서버에 붙었을 때(눌러도 받을 곳이 없다) · 인벤토리가 바닐라 창일 때
+         * (창 꾸미기 리소스팩을 꺼서, 11-04 — 바닐라 창엔 둘 자리가 없다. 이미 낀 장식품은 그대로 보인다).
+         */
         @Override
         public boolean isActive() {
-            return owner == null || !owner.level().isClientSide() || clientSupported.getAsBoolean();
+            return owner == null || !owner.level().isClientSide() || clientSupported.getAsBoolean() && clientShown.getAsBoolean();
         }
     }
 }

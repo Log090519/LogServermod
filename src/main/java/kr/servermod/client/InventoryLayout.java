@@ -94,18 +94,57 @@ public final class InventoryLayout {
     private InventoryLayout() {
     }
 
-    /** 새 창을 쓸지 — 비교 사진을 찍을 때만 {@code -Dservermod.vanillaInventory=true} 로 바닐라. */
+    /**
+     * 창 꾸미기 리소스팩에만 든 표시 그림 — 이게 있으면 팩이 켜진 것(11-04 사용자 "인벤토리도 기본으로 되돌릴 수 있게 리소스팩의 역할을").
+     * 팩을 끄면 리소스를 다시 읽어 이 그림이 사라지고, 다음에 여는 인벤토리부터 바닐라 창이다.
+     */
+    static final net.minecraft.resources.Identifier MARKER =
+            net.minecraft.resources.Identifier.fromNamespaceAndPath(kr.servermod.ServerMod.MOD_ID, "inventory/new_layout");
+
+    /**
+     * 새 창을 쓸지 — 창 꾸미기 리소스팩이 켜져 있으면(옵션 → 리소스 팩의 「Log Server 창 꾸미기」). 끄면 바닐라 인벤토리(칸 자리 ·
+     * 바탕 · 캐릭터 · 레시피북 그대로, 장식품 칸은 숨김 · 잎은 창 위에 · 시즌패스 단추들은 레시피북 단추 옆).
+     * 비교 사진을 찍을 때는 {@code -Dservermod.vanillaInventory=true} 로도 바닐라.
+     */
     public static boolean enabled() {
-        return !Boolean.getBoolean("servermod.vanillaInventory");
+        return !Boolean.getBoolean("servermod.vanillaInventory") && packOn();
     }
+
+    private static boolean packOn() {
+        try {
+            net.minecraft.client.renderer.texture.TextureAtlas atlas =
+                    Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(net.minecraft.data.AtlasIds.GUI);
+            return atlas.getSprite(MARKER) != atlas.missingSprite();
+        } catch (RuntimeException e) {
+            return true; // 리소스를 아직 다 못 읽은 처음 — 기본(켜짐)으로
+        }
+    }
+
+    /** 이 서버에 마지막으로 알린 장식품 칸 보임 — 다른 서버에 붙으면 다시 알린다. */
+    private static Boolean shownSent;
 
     static void register() {
 
         CosmeticSlots.clientSupported = () -> ClientPlayNetworking.canSend(CosmeticSlots.TogglePayload.TYPE);
+        CosmeticSlots.clientShown = InventoryLayout::enabled;
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
+                (handler, sender, client) -> shownSent = null);
 
         ScreenEvents.AFTER_INIT.register((minecraft, screen, width, height) -> {
 
-            if (!(screen instanceof InventoryScreen) || !enabled()) {
+            if (!(screen instanceof InventoryScreen)) {
+                return;
+            }
+
+            // 장식품 칸이 보이는지 서버에 알린다 — 바닐라 창(팩을 끔)이면 서버가 Shift+클릭으로 안 보이는 칸에 넣지 않게.
+            // 클릭보다 먼저 가도록 창을 열 때, 바뀌었을 때만
+            boolean layout = enabled();
+            if (!Boolean.valueOf(layout).equals(shownSent) && ClientPlayNetworking.canSend(CosmeticSlots.ShownPayload.TYPE)) {
+                ClientPlayNetworking.send(new CosmeticSlots.ShownPayload(layout));
+                shownSent = layout;
+            }
+
+            if (!layout) {
                 return;
             }
 
@@ -128,10 +167,17 @@ public final class InventoryLayout {
         });
     }
 
+    /** 처음 옮기기 전 바닐라 자리 — 팩을 끄면 되돌린다. 메뉴는 플레이어마다 하나라 몇 개 안 된다. */
+    private static final java.util.Map<Slot, int[]> VANILLA = new java.util.WeakHashMap<>();
+
     /** 바닐라 칸을 A안 자리로(장식품 칸은 처음부터 제자리). 인벤토리 화면이 열 때마다 — 같은 값이라 여러 번 해도 된다. */
     public static void placeSlots(InventoryMenu menu) {
 
         List<Slot> slots = menu.slots;
+        for (int i = 0; i < InventoryMenu.SHIELD_SLOT + 1 && i < slots.size(); i++) {
+            Slot slot = slots.get(i);
+            VANILLA.computeIfAbsent(slot, key -> new int[]{key.x, key.y});
+        }
         move(slots.get(InventoryMenu.RESULT_SLOT), RESULT_X, RESULT_Y);
 
         for (int i = 0; i < InventoryMenu.CRAFT_SLOT_COUNT; i++) {
@@ -147,6 +193,16 @@ public final class InventoryLayout {
             move(slots.get(InventoryMenu.USE_ROW_SLOT_START + i), BAG_X + i * 18, HOTBAR_Y);
         }
         move(slots.get(InventoryMenu.SHIELD_SLOT), ARMOR_X, OFFHAND_Y);
+    }
+
+    /** 새 창이 꺼졌으면(팩을 끔) 옮겼던 칸을 바닐라 자리로. 옮긴 적 없으면 그대로. */
+    public static void restoreSlots(InventoryMenu menu) {
+        for (Slot slot : menu.slots) {
+            int[] at = VANILLA.get(slot);
+            if (at != null) {
+                move(slot, at[0], at[1]);
+            }
+        }
     }
 
     private static void move(Slot slot, int x, int y) {
