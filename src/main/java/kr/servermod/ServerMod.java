@@ -334,7 +334,8 @@ public class ServerMod implements ModInitializer {
                 (payload, context) -> story.answer(context.player(), payload.option()));
         ServerPlayNetworking.registerGlobalReceiver(kr.servermod.story.StoryDialog.Done.TYPE,
                 (payload, context) -> kr.servermod.story.StoryDialog.done(context.player(), payload.token()));
-        // 로비(본 월드 마을) 보호 — 잔디 둑 끝까지(10-21). 다른 기능의 블록 우클릭(모루 · 마법부여대)보다 뒤에 건다
+        // 로비(본 월드 마을) 보호 — 잔디 둑 끝까지(10-21). 다른 기능의 블록 우클릭(모루 · 마법부여대)보다 뒤에 건다 — 그 기능들이
+        // LobbyProtection.denies 를 보고 넘기면 여기서 안내와 함께 막는다(11-03 마을에선 강화석 · 망치 창도 막음)
         LobbyProtection.init();
         LobbyProtection.register();
         christmasTree.register();

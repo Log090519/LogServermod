@@ -3,6 +3,7 @@ package kr.servermod.dev;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.dev.SelfTest.Bot;
 import kr.servermod.dev.SelfTest.Report;
+import kr.servermod.enchant.ModItems;
 import kr.servermod.lobby.LobbyProtection;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -97,6 +98,25 @@ final class LobbyTest {
         report.check("로비 안 돌은 못 부수고, 밖 돌은 부순다",
                 level.getBlockState(in).is(Blocks.STONE) && level.getBlockState(out).isAir());
 
+        // ---- 높이: 바닥(y 45) 밑은 야생처럼 캔다(11-03 사용자 "스폰 보호에 y 제한이 없어서 아래쪽 블럭이 안 캐진대") ----
+        int floor = LobbyProtection.floor();
+        BlockPos deep = new BlockPos(in.getX(), floor - 1, in.getZ());
+        BlockPos atFloor = new BlockPos(in.getX(), floor, in.getZ());
+        set(level, placed, deep, Blocks.STONE);
+        set(level, placed, atFloor, Blocks.STONE);
+        bot.setPos(in.getX() + 0.5, floor - 3, in.getZ() + 0.5);
+        bot.gameMode.destroyBlock(atFloor);
+        bot.gameMode.destroyBlock(deep);
+        report.check("높이: 바닥 y " + floor + "(기본 " + LobbyProtection.DEFAULT_FLOOR + ")부터 지킴 — y " + floor + " 돌은 못 부수고, y " + (floor - 1)
+                        + " 돌은 부순다 · 낚시꾼 방 바닥(y 50) · 마을 땅(y 70)은 지킴",
+                floor == LobbyProtection.DEFAULT_FLOOR && level.getBlockState(atFloor).is(Blocks.STONE) && level.getBlockState(deep).isAir()
+                        && LobbyProtection.protects(level, new BlockPos(-226, 50, 226)) && LobbyProtection.protects(level, new BlockPos(-109, 70, 154))
+                        && !LobbyProtection.protects(level, new BlockPos(-109, 12, 154)));
+        LobbyProtection.setFloor(floor + 10);
+        boolean moved = !LobbyProtection.protects(level, atFloor) && LobbyProtection.protects(level, atFloor.above(10));
+        LobbyProtection.setFloor(floor);
+        report.check("/로비보호 바닥 <y> 로 바닥을 옮김 · 되돌림", moved && LobbyProtection.protects(level, atFloor));
+
         // ---- 블록 우클릭 — 바닐라 스폰 보호처럼 전부 막힘(11-01 사용자: 마법부여대 · 다락문 · 책장이 OP 없이 됐다) ----
         BlockPos table = in.east(2);
         set(level, placed, table, Blocks.CRAFTING_TABLE);
@@ -132,6 +152,16 @@ final class LobbyTest {
         report.check("로비에서 문은 열림(빈손 · 빵) · 웅크려 돌 들고 누르면 막힘", use(bot, level, Items.AIR, door) == InteractionResult.PASS
                 && use(bot, level, Items.BREAD, door) == InteractionResult.PASS && sneakUse(bot, level, Items.STONE, door) == InteractionResult.FAIL);
         report.check("로비에서 빵을 들고 상자 누르기 — 막힘(들고 누르면 열리던 길)", use(bot, level, Items.BREAD, chest) == InteractionResult.FAIL);
+        // 보조 손 강화석 · 망치 창도 로비에선 못 연다(11-03 사용자 "보조손 저거도 막아둬") — 마법부여대 · 모루 가로채기가 로비 보호로 넘긴다
+        BlockPos anvil = in.south(4);
+        set(level, placed, anvil, Blocks.ANVIL);
+        bot.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.ENCHANT_STONE));
+        InteractionResult stoneTable = use(bot, level, Items.IRON_SWORD, enchanting);
+        bot.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.REINFORCE_HAMMER));
+        InteractionResult hammerAnvil = use(bot, level, Items.IRON_SWORD, anvil);
+        bot.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        report.check("로비에서 보조 손 강화석 → 마법부여대(" + stoneTable + ") · 망치 → 모루(" + hammerAnvil + ") — 창 안 열리고 막힘",
+                stoneTable == InteractionResult.FAIL && hammerAnvil == InteractionResult.FAIL);
         report.check("로비에서 괭이로 잔디 갈기 — 막힘", use(bot, level, Items.IRON_HOE, grass) == InteractionResult.FAIL);
         report.check("로비에서 뼛가루 — 막힘", use(bot, level, Items.BONE_MEAL, grass) == InteractionResult.FAIL);
         report.check("로비에서 발광 열매 · 당근(먹을 것이면서 블록) 놓기 — 막힘",
