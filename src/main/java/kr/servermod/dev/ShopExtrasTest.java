@@ -54,7 +54,7 @@ final class ShopExtrasTest {
         inventoryView(report, level, spot, coins, packer);
         cabbage(report, level, spot, shop, coins, styles);
 
-        return report.finish("상점 추가분(양파 · 오늘의 음식 · 배낭 · 양배추 · 인벤 보기)");
+        return report.finish("상점 추가분(오늘의 음식 · 양파 뺌 · 배낭 · 양배추 · 인벤 보기)");
     }
 
     private static void dailyFood(Report report, ServerLevel level, BlockPos spot, ShopManager shop, CoinManager coins) {
@@ -101,15 +101,16 @@ final class ShopExtrasTest {
 
     private static void onion(Report report, ServerLevel level, BlockPos spot, ShopManager shop, CoinManager coins) {
 
+        // 11-03 에 넣었다가 11-04 사용자가 다시 뺐다 — 서버 설정 파일엔 1.2.0 이 쓴 값(100)이 남아 있어도 안 읽힌다
         Bot farmer = fresh(level, coins, 10_000, spot);
         long before = coins.getCoins(farmer.getUUID());
-        boolean bought = shop.buy(farmer, ShopCatalog.ONION, 1) == shop.buyPrice(ShopCatalog.ONION);
-        shop.sell(farmer, ShopCatalog.ONION, 1);
-        long net = coins.getCoins(farmer.getUUID()) - before;
-        report.check("양파: 사는 값 " + shop.buyPrice(ShopCatalog.ONION) + " > 파는 값 " + shop.basePrice(ShopCatalog.ONION)
-                        + " · 사서 바로 팔면 " + net + " 잎(손해)",
-                bought && shop.buyPrice(ShopCatalog.ONION) > shop.basePrice(ShopCatalog.ONION) && net < 0
-                        && ShopCatalog.SEEDS.contains(ShopCatalog.ONION));
+        int session = ShopWindow.begin(farmer, true);
+        report.check("양파는 다시 구매 목록에 없음(설정 파일에 값이 남아 있어도) · 사려 해도 안 됨 · 파는 값은 그대로 "
+                        + shop.basePrice(ShopCatalog.ONION),
+                !ShopCatalog.BUYABLE.contains(ShopCatalog.ONION) && shop.buyPrice(ShopCatalog.ONION) == 0
+                        && shop.buy(farmer, ShopCatalog.ONION, 1) < 0 && coins.getCoins(farmer.getUUID()) == before
+                        && entry(ShopWindow.payload(farmer, session, true), ShopCatalog.ONION) == null
+                        && shop.basePrice(ShopCatalog.ONION) == 48);
     }
 
     private static Bot backpack(Report report, ServerLevel level, BlockPos spot, ShopManager shop, CoinManager coins) {

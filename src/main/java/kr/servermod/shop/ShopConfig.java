@@ -49,17 +49,6 @@ public final class ShopConfig {
         this.buyPrices = buyPrices;
         this.sellPrices = sellPrices;
         this.quotas = quotas;
-
-        // 사고팔기 둘 다 되는 품목(양파) — 사는 값이 파는 제값 이하면 사서 되팔기만으로 잎이 생긴다. 설정을 잘못 적었으면 두 배로 올린다
-        for (Item item : ShopCatalog.BOTH_WAYS) {
-            long sell = sellPrices.getOrDefault(item, 0L);
-            long buy = buyPrices.getOrDefault(item, 0L);
-            if (buy > 0 && buy <= sell) {
-                ServerMod.LOGGER.warn("상점 설정: {} 구매가({})가 판매가({}) 이하라 {} 로 올립니다 — 사서 되팔면 잎이 생깁니다.",
-                        idOf(item), buy, sell, sell * 2);
-                buyPrices.put(item, sell * 2);
-            }
-        }
     }
 
     public long buyPrice(Item item) {
@@ -124,7 +113,7 @@ public final class ShopConfig {
             if (root == null || incomplete(root, buy, sell, quota)) {
                 write(path, buy, sell, quota);
                 ServerMod.LOGGER.info("상점 설정에 빠진 항목을 채워 넣었습니다: {}", path);
-            } else if (hasRemovedItems(root)) {
+            } else if (hasRemovedItems(root, buy, sell)) {
                 // 상점에서 뺀 품목(예: 0.16.1 의 깃발·우산)이 파일에 남아 있으면 켤 때마다
                 // "알 수 없는 상점 아이템" 경고가 뜬다. 지금 있는 품목만 다시 써서 치운다.
                 write(path, buy, sell, quota);
@@ -139,7 +128,12 @@ public final class ShopConfig {
         return new ShopConfig(buy, sell, quota);
     }
 
-    /** 설정에 있는 항목만 덮어쓴다 — 빠진 품목은 기본값이 유지된다. */
+    /**
+     * 설정에 있는 항목만 덮어쓴다 — 빠진 품목은 기본값이 유지된다.
+     *
+     * <p>기본값 표({@link ShopCatalog})에 없는 품목은 파일에 적혀 있어도 안 읽는다. 예전엔 아이템이기만 하면 읽어서, 상점에서 뺀
+     * 품목(11-04 양파 구매)의 값이 파일에 남아 있으면 그 값이 살아 있었다. 그런 줄은 {@link #hasRemovedItems} 가 파일에서도 치운다.
+     */
     private static void readSection(JsonObject root, String section, Map<Item, Long> target) {
 
         if (!root.has(section) || !root.get(section).isJsonObject()) {
@@ -154,6 +148,10 @@ public final class ShopConfig {
 
             if (item == null) {
                 ServerMod.LOGGER.warn("알 수 없는 상점 아이템: {} ({} 섹션)", key, section);
+                continue;
+            }
+
+            if (!target.containsKey(item)) {
                 continue;
             }
 
@@ -212,8 +210,8 @@ public final class ShopConfig {
                 || missing(root, "quota", quota.keySet());
     }
 
-    /** 파일에 지금 상점에 없는 품목이 적혀 있는지. */
-    private static boolean hasRemovedItems(JsonObject root) {
+    /** 파일에 지금 상점에 없는 품목이 적혀 있는지 — 없는 아이템이거나, 사고팔기 칸에선 기본값 표에 없는 품목. */
+    private static boolean hasRemovedItems(JsonObject root, Map<Item, Long> buy, Map<Item, Long> sell) {
 
         for (String section : new String[]{"buy", "sell", "quota"}) {
 
@@ -221,8 +219,11 @@ public final class ShopConfig {
                 continue;
             }
 
+            Map<Item, Long> known = section.equals("buy") ? buy : section.equals("sell") ? sell : null;
+
             for (String key : root.getAsJsonObject(section).keySet()) {
-                if (itemById(key) == null) {
+                Item item = itemById(key);
+                if (item == null || known != null && !known.containsKey(item)) {
                     return true;
                 }
             }

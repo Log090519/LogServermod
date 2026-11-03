@@ -221,21 +221,14 @@ public final class ShopCatalog {
      * 그 구멍이 원천적으로 막히고, 가격도 서로 눈치 볼 것 없이 매길 수 있다.
      *
      * <p>양배추·토마토는 FD 가 씨앗을 따로 주고, 쌀은 수확할 때 이삭이 따로 나온다.
-     * 양파만 가를 수가 없어서 예전엔 구매 목록에서 뺐다 — 11-03 에 테스터 요청("상점에 양파 팔기")으로 넣었다.
-     * 대신 판매가보다 비싸게만 판다({@link #BOTH_WAYS}). 사서 바로 되팔면 손해라 심는 용도로만 남는다.
+     * 양파만 가를 수가 없어서 구매 목록에서 뺐다. 11-03 에 테스터 요청("상점에 양파 팔기")으로 판매가보다 비싸게 넣었다가
+     * 11-04 사용자가 다시 뺐다(1.2.1).
      */
     public static final List<Item> SEEDS = List.of(
             CABBAGE_SEEDS,
             TOMATO_SEEDS,
-            RICE,
-            ONION
+            RICE
     );
-
-    /**
-     * 사고팔기가 둘 다 되는 품목 — 양파 하나. 아래 겹침 검사에서 빼는 대신 구매가가 판매가(제값)보다 커야 한다
-     * ({@link ShopConfig} 가 설정을 읽을 때 지킨다). 누진 하락은 값을 내리기만 해서 제값보다 비싸게 사면 되팔아 남을 길이 없다.
-     */
-    public static final List<Item> BOTH_WAYS = List.of(ONION);
 
     /**
      * 오늘의 음식 — 날마다 하나씩 돌아가며, 한 사람이 하루 {@link #DAILY_FOOD_LIMIT} 개까지(11-03 사용자: "스테이크나 돼지고기
@@ -435,7 +428,7 @@ public final class ShopCatalog {
      */
     static {
         for (Item item : BUYABLE) {
-            if (SELLABLE.contains(item) && !BOTH_WAYS.contains(item)) {
+            if (SELLABLE.contains(item)) {
 
                 throw new IllegalStateException(
                         "상점에서 사고팔 수 있는 품목이 겹칩니다: "
@@ -706,8 +699,6 @@ public final class ShopCatalog {
         prices.put(CABBAGE_SEEDS, 9L);
         prices.put(TOMATO_SEEDS, 8L);
         prices.put(RICE, 12L);
-        // 양파는 씨앗이 곧 작물이라 판매가(48)의 두 배 남짓 — 밭을 여는 몇 개만 사게(11-03)
-        prices.put(ONION, 100L);
 
         // 오늘의 음식 — 배고픔 한 칸에 10 잎쯤. 하루 한도 32개 = 많아야 2,560 잎(쉬움 퀘스트 하나쯤)
         prices.put(Items.COOKED_BEEF, 80L);
