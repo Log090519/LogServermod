@@ -2,6 +2,7 @@ package kr.servermod.lobby;
 
 import kr.servermod.StartupLog;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import kr.servermod.ServerMod;
 import kr.servermod.gui.GuiItems;
 import kr.servermod.npc.PlaceCommands;
@@ -13,6 +14,7 @@ import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -79,7 +81,9 @@ import java.util.List;
  * 안에서는 문 · 상자 · 모루 · 마법부여대까지 막혔다.
  *
  * <p>모양은 둑을 따라 줄마다 서쪽 끝 ~ 동쪽 끝({@code log_servermod/lobby_area.txt}, 10-15 백업 월드의 높이에서 뽑았다 —
- * 둑 꼭대기에서 바깥으로 내려가 땅 높이로 돌아오는 발치까지). 높이는 전부. 옛 부지 32칸 자리도 들어간다(10-27 부지 폐지 — 그 전엔 빼고 부지 보호가 맡았다).
+ * 둑 꼭대기에서 바깥으로 내려가 땅 높이로 돌아오는 발치까지). 높이는 <b>y 45 위</b>만(11-03 사용자 "스폰 보호에 y 제한이 없어서 아래쪽 블럭이
+ * 안 캐진대" — 마을 땅은 y 70 안팎, 가장 낮게 지은 낚시꾼 · 선장 물속 방 바닥이 y 50 이라 그보다 다섯 칸 아래까지. 그 밑 광산 · 동굴은 야생과 같다).
+ * 바닥은 {@code /로비보호 바닥 <y>} 로 바꾼다. 옛 부지 32칸 자리도 들어간다(10-27 부지 폐지 — 그 전엔 빼고 부지 보호가 맡았다).
  * 마을 서쪽의 <b>낚시터</b>(벚나무 다리 · 발판 · 낚시꾼과 선장의 물속 방과 계단)도 지은 블록에 딱 맞춘 네모로 들어 있다(10-24 사용자).
  *
  * <p>관리자가 아니면 안에서(바닐라 스폰 보호와 같게 — 11-01 사용자):
@@ -87,7 +91,7 @@ import java.util.List;
  *   <li>블록 부수기 · 놓기 · 양동이(물 붓기 · 뜨기) · 도구로 땅 바꾸기(괭이 · 삽 · 도끼 · 부싯돌 · 뼛가루 등) — 못 한다</li>
  *   <li>블록 우클릭 — 문만 된다(11-02 사용자 "문은 열리게 냅두고"). 다락문 · 울타리 문 · 버튼 · 레버 · 침대 · 책장 · 창이 열리는 블록
  *       (상자 · 제작대 · 화로 · 모루 · 마법부여대 …)은 못 한다(10-21 ~ 11-01 엔 문 · 창이 열리는 블록은 열어 줬다). 강화석 · 망치를 보조 손에
- *       든 마법부여대 · 모루 창은 그대로 뜬다(그 기능이 먼저 가로챈다)</li>
+ *       든 마법부여대 · 모루 창도 못 연다(11-03 사용자 "보조손 저거도 막아둬" — 그 기능이 먼저 가로채서 {@link #denies} 를 묻는다)</li>
  *   <li>먹기 · 마시기 — 된다</li>
  *   <li>액자 · 그림 · 갑옷 거치대 — 못 만진다. 사람 · 주민 · 안내 주민(보이지 않는 상호작용 상자)은 상관없다</li>
  * </ul>
@@ -101,12 +105,16 @@ public final class LobbyProtection {
 
     private static final String NAME = "로비 보호";
     private static final String ON_KEY = "lobby_on";
+    private static final String FLOOR_KEY = "lobby_floor";
+    /** 이 높이부터 위만 지킨다 — 낚시꾼 · 선장 물속 방 바닥(y 50)보다 다섯 칸 아래(11-03). */
+    public static final int DEFAULT_FLOOR = 45;
 
     /** 줄(z)마다 [서쪽 끝, 동쪽 끝] x 쌍들 — 한 줄에 떨어진 구역이 둘일 수 있다(마을 · 낚시터). 없으면 빈 배열. */
     private static int zMin;
     private static int[][] spans = new int[0][];
 
     private static boolean on = true;
+    private static int floor = DEFAULT_FLOOR;
 
     private LobbyProtection() {
     }
@@ -118,6 +126,7 @@ public final class LobbyProtection {
     public static void init() {
         load();
         on = PlaceConfig.number(ON_KEY, 1) != 0;
+        floor = (int) PlaceConfig.number(FLOOR_KEY, DEFAULT_FLOOR);
     }
 
     private static void load() {
@@ -200,9 +209,28 @@ public final class LobbyProtection {
         return edge;
     }
 
-    /** 이 자리를 로비 보호가 지키는지 — 켜져 있고, 본 월드이고, 둑 안. 높이는 보지 않는다. */
+    /** 이 자리를 로비 보호가 지키는지 — 켜져 있고, 본 월드이고, 둑 안이고, 바닥({@link #floor()}) 위. */
     public static boolean protects(Level level, BlockPos pos) {
-        return on && level.dimension() == Level.OVERWORLD && inArea(pos.getX(), pos.getZ());
+        return on && level.dimension() == Level.OVERWORLD && pos.getY() >= floor && inArea(pos.getX(), pos.getZ());
+    }
+
+    /**
+     * 관리자가 아닌 이 사람이 이 자리 블록을 못 쓰는지 — 로비 보호보다 먼저 블록 우클릭을 가로채는 기능(강화석 마법부여대 · 망치 모루)이 묻는다.
+     * true 면 그 기능은 PASS 를 돌려주고, 뒤에 건 로비 보호가 안내와 함께 막는다.
+     */
+    public static boolean denies(Player player, Level level, BlockPos pos) {
+        return !level.isClientSide() && !isAdmin(player) && protects(level, pos);
+    }
+
+    /** 지키는 가장 낮은 높이. */
+    public static int floor() {
+        return floor;
+    }
+
+    /** 시험 · 명령용. */
+    public static void setFloor(int value) {
+        floor = value;
+        PlaceConfig.setNumber(FLOOR_KEY, value);
     }
 
     /** 밭을 밟아도 흙으로 안 바뀌는 자리(mixin/FarmlandTrampleMixin) — 로비는 누구도(몹도). 그 밖(야생)은 바닐라 그대로. */
@@ -249,8 +277,8 @@ public final class LobbyProtection {
             }
 
             // 바닐라 스폰 보호처럼 블록은 아무것도 누를 수 없다 — 문 · 다락문 · 상자 · 제작대 · 모루 · 마법부여대 · 책장 …(11-01 사용자 "스폰에 있는
-            // 마법 부여대, 다락문, 책장 등이 OP 없이도 상호작용이 됨" — 그 전엔 문 · 창이 열리는 블록은 열어 줬다). 강화석 · 망치 창은 이보다 먼저
-            // 건 마법부여대 · 모루 가로채기(EnchantManager · ReinforceManager)가 연다 — 블록을 바꾸지 않는 서버 창이라.
+            // 마법 부여대, 다락문, 책장 등이 OP 없이도 상호작용이 됨" — 그 전엔 문 · 창이 열리는 블록은 열어 줬다). 강화석 · 망치 창도 못 연다 —
+            // 이보다 먼저 건 마법부여대 · 모루 가로채기(EnchantManager · ReinforceManager)가 denies 를 보고 여기로 넘긴다(11-03).
             // 먹기는 여기서 막아도 그대로다 — 블록 우클릭 뒤 "쓰기"로 따로 온다(아래 UseItemCallback 이 먹을 것은 보내 준다)
             // 문은 열린다(11-02 사용자 "문은 열리게 냅두고, 상자 · 물 설치 · 다락문 · 책장 상호작용을 막아야") — 웅크린 채 무언가 들고 누르면
             // 문 열기가 아니라 놓기 · 쓰기라 막는다
@@ -409,7 +437,14 @@ public final class LobbyProtection {
                     PlaceCommands.tell(ctx.getSource(), NAME, "껐습니다 — 바닐라 스폰 보호(server.properties)로 돌아갑니다",
                             List.of(state()));
                     return 1;
-                })));
+                }))
+                // 이 높이부터 위만 지킨다(11-03) — 그 밑은 야생처럼 캔다
+                .then(PlaceCommands.admin("바닥")
+                        .then(Commands.argument("y", IntegerArgumentType.integer(-64, 320)).executes(ctx -> {
+                            setFloor(IntegerArgumentType.getInteger(ctx, "y"));
+                            PlaceCommands.tell(ctx.getSource(), NAME, "바닥을 바꿨습니다", List.of(state()));
+                            return 1;
+                        }))));
     }
 
     private static Component state() {
@@ -419,6 +454,6 @@ public final class LobbyProtection {
         int minX = java.util.Arrays.stream(spans).flatMapToInt(java.util.Arrays::stream).min().getAsInt();
         int maxX = java.util.Arrays.stream(spans).flatMapToInt(java.util.Arrays::stream).max().getAsInt();
         return Component.literal((on ? "켜짐" : "꺼짐") + " · 잔디 둑 안쪽 + 낚시터 x " + minX + "~" + maxX + " · z " + zMin + "~"
-                + (zMin + spans.length - 1) + " · 높이 전부");
+                + (zMin + spans.length - 1) + " · y " + floor + " 위(그 밑은 야생)");
     }
 }

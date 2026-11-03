@@ -1,5 +1,6 @@
 package kr.servermod.enchant;
 
+import kr.servermod.lobby.LobbyProtection;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -62,8 +63,9 @@ public class EnchantManager {
                 return InteractionResult.PASS;
             }
 
-            // 보조 손에 강화석이 없으면 평소처럼 바닐라 마법부여대를 쓴다
-            if (!ModItems.isEnchantStone(player.getOffhandItem())) {
+            // 보조 손에 강화석이 없으면 평소처럼 바닐라 마법부여대를 쓴다. 로비(마을) 마법부여대는 강화석 창도 못 연다(11-03 사용자) —
+            // 넘기면 뒤에 건 로비 보호가 안내와 함께 막는다
+            if (!ModItems.isEnchantStone(player.getOffhandItem()) || LobbyProtection.denies(player, level, pos)) {
                 return InteractionResult.PASS;
             }
 

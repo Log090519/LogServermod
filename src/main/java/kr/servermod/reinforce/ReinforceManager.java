@@ -2,6 +2,7 @@ package kr.servermod.reinforce;
 
 import kr.servermod.enchant.ModItems;
 import kr.servermod.gui.ChestGui;
+import kr.servermod.lobby.LobbyProtection;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
@@ -62,8 +63,10 @@ public class ReinforceManager {
                 return InteractionResult.PASS;
             }
 
-            // 보조 손에 망치가 없으면 평소처럼 바닐라 모루를 쓴다
-            if (config == null || !player.getOffhandItem().is(ModItems.REINFORCE_HAMMER)) {
+            // 보조 손에 망치가 없으면 평소처럼 바닐라 모루를 쓴다. 로비(마을) 모루는 망치 창도 못 연다(11-03 사용자) —
+            // 넘기면 뒤에 건 로비 보호가 안내와 함께 막는다
+            if (config == null || !player.getOffhandItem().is(ModItems.REINFORCE_HAMMER)
+                    || LobbyProtection.denies(player, level, hit.getBlockPos())) {
                 return InteractionResult.PASS;
             }
 
