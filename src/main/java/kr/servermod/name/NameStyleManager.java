@@ -104,17 +104,27 @@ public class NameStyleManager {
         return out.append(color == null ? Component.literal(name) : color.paint(name));
     }
 
-    /** 믹스인이 부른다. 꾸민 게 없으면 null — 바닐라 이름 그대로 둔다. */
+    /**
+     * 보이는 닉네임 — 디스코드를 연동했으면 디스코드 이름(11-04 사용자, {@code discord.DiscordLink}), 아니면 마크 닉.
+     * {@code getName} 은 그대로라 명령어 대상 · 귓속말은 마크 닉이다.
+     */
+    public static String shownName(Player player) {
+        String discord = kr.servermod.discord.DiscordLink.displayName(player.getUUID());
+        return discord != null ? discord : player.getName().getString();
+    }
+
+    /** 믹스인이 부른다. 꾸민 것도 디스코드 이름도 없으면 null — 바닐라 이름 그대로 둔다. */
     private Component styledName(Player player) {
 
         try {
             Profile profile = profile(player.getUUID());
 
-            if (profile.color == null && profile.title == null) {
+            if (profile.color == null && profile.title == null
+                    && kr.servermod.discord.DiscordLink.displayName(player.getUUID()) == null) {
                 return null;
             }
 
-            return compose(player.getName().getString(), profile.color, profile.title);
+            return compose(shownName(player), profile.color, profile.title);
 
         } catch (RuntimeException e) {
             // 이름 하나 때문에 채팅이나 접속이 막히면 안 된다
@@ -126,7 +136,12 @@ public class NameStyleManager {
     /** 창에 보여줄 "지금 내 이름". 꾸민 게 없어도 이름은 나온다. */
     public Component currentName(ServerPlayer player) {
         Profile profile = profile(player.getUUID());
-        return compose(player.getName().getString(), profile.color, profile.title);
+        return compose(shownName(player), profile.color, profile.title);
+    }
+
+    /** 보이는 이름이 바뀌었다(디스코드 연동 · 별명) — 탭 목록 · 이름표를 다시 보낸다. */
+    public void refreshName(UUID uuid) {
+        broadcastName(uuid);
     }
 
     // =========================

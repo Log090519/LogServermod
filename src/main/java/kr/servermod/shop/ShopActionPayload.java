@@ -28,6 +28,9 @@ public record ShopActionPayload(int session, int action, Identifier item, int am
     public static final int SET_TITLE = 5;
     public static final int BUY_TITLE = 6;
     public static final int CLOSE = 7;
+    /** 디스코드 닉네임 연동 — 숫자 받기 · 풀기(11-04). */
+    public static final int DISCORD_LINK = 8;
+    public static final int DISCORD_UNLINK = 9;
 
     /** "전부 판매" — 서버가 가방에 있는 만큼으로 바꾼다. */
     public static final int ALL = -1;

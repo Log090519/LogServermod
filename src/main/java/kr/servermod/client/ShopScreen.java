@@ -97,7 +97,7 @@ public final class ShopScreen extends Screen {
         }
     }
 
-    private static final List<String> NAME_TABS = List.of("이름 색", "칭호");
+    private static final List<String> NAME_TABS = List.of("이름 색", "칭호", "디스코드");
 
     /** 구매 "색 블록" 책갈피 번호. */
     private static final int COLOR_TAB = 2;
@@ -181,6 +181,8 @@ public final class ShopScreen extends Screen {
     private Title title;
     private Set<String> ownedColors = Set.of();
     private Set<String> ownedTitles = Set.of();
+    /** 디스코드 연동 칸(11-04). */
+    private ShopWindowPayload.Discord discord = ShopWindowPayload.Discord.OFF;
     /** [삼시세퀘]까지 쌓인 날 — 칭호 줄에 n / 30일(10-10 사용자, 퀘스트 창에서 옮겨 왔다). */
     private int questDays;
 
@@ -268,6 +270,7 @@ public final class ShopScreen extends Screen {
         title = payload.title().isEmpty() ? null : TitleCatalog.byId(payload.title());
         ownedColors = new HashSet<>(payload.colors());
         ownedTitles = new HashSet<>(payload.titles());
+        discord = payload.discord();
         questDays = payload.questDays();
 
         if (!atShop) {
@@ -298,7 +301,7 @@ public final class ShopScreen extends Screen {
             case SELL -> sellRows();
             case BUY -> buyRows();
             case PROCESS -> List.of();
-            case NAMES -> tab() == 0 ? colorRows() : titleRows();
+            case NAMES -> tab() == 0 ? colorRows() : tab() == 1 ? titleRows() : discordRows();
         };
 
         setScroll(scroll());
@@ -666,8 +669,52 @@ public final class ShopScreen extends Screen {
                 : Component.literal(String.format("%,d 잎이 부족해요", price - coins)).withColor(C_BAD));
     }
 
+    /** 미리보기에 쓰는 내 이름 — 디스코드를 연동했으면 디스코드 이름. */
     private String myName() {
+        if (!discord.name().isEmpty()) {
+            return discord.name();
+        }
         return minecraft != null && minecraft.player != null ? minecraft.player.getName().getString() : "나";
+    }
+
+    /**
+     * 디스코드 닉네임 연동 칸(11-04 사용자) — 한 줄. 연동했으면 보이는 모습 + [해제], 안 했으면 [연동하기] → 받은 숫자를 디스코드 채널에
+     * 보내라는 안내. 서버에 봇이 없으면 잠김.
+     */
+    private List<Row> discordRows() {
+
+        Row row = new Row(new ItemStack(Items.WRITABLE_BOOK), "디스코드 닉네임");
+        List<Component> tip = new ArrayList<>();
+        tip.add(Component.literal("디스코드 닉네임으로 보이기"));
+        tip.add(gray("연동하면 채팅 · 머리 위 · 탭 목록 · 순위판에 디스코드 이름이 보여요."));
+        tip.add(gray("디스코드 서버 별명이 있으면 별명, 없으면 디스코드 이름이에요."));
+
+        if (discord.channel().isEmpty()) {
+            row.second = Component.literal("지금은 연동할 수 없어요");
+            row.secondColor = C_SUB;
+            row.button = "잠김";
+            row.buttonStyle = BUTTON_OFF;
+        } else if (!discord.name().isEmpty()) {
+            row.plate = NameStyleManager.compose(discord.name(), color, title);
+            row.button = "해제";
+            row.onClick = () -> send(ShopActionPayload.name(session, ShopActionPayload.DISCORD_UNLINK, ""));
+            tip.add(gray("해제하면 다시 마크 닉으로 보여요."));
+        } else if (!discord.code().isEmpty()) {
+            row.second = Component.literal("디스코드 " + discord.channel() + " 에 " + discord.code() + " 보내기");
+            row.secondColor = C_TEXT;
+            row.button = "대기 중";
+            row.buttonStyle = BUTTON_USED;
+            tip.add(Component.literal("숫자 " + discord.code() + " 를 디스코드 " + discord.channel() + " 채널에 보내 주세요(10분).")
+                    .withStyle(ChatFormatting.GOLD));
+        } else {
+            row.second = Component.literal("마크 닉 대신 디스코드 이름으로 보여요");
+            row.secondColor = C_SUB;
+            row.button = "연동하기";
+            row.onClick = () -> send(ShopActionPayload.name(session, ShopActionPayload.DISCORD_LINK, ""));
+        }
+
+        row.tooltip = tip;
+        return List.of(row);
     }
 
     // =========================
@@ -693,7 +740,7 @@ public final class ShopScreen extends Screen {
             case BUY -> buyTabs;
             case PROCESS -> List.of();
             case NAMES -> List.of(new ItemStack(color == null ? Items.DYE.pick(DyeColor.WHITE) : color.icon()),
-                    new ItemStack(Items.NAME_TAG));
+                    new ItemStack(Items.NAME_TAG), new ItemStack(Items.WRITABLE_BOOK));
         };
     }
 

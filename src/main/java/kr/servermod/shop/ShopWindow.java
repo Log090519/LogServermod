@@ -176,6 +176,11 @@ public final class ShopWindow {
             case ShopActionPayload.PROCESS -> atShop && !session.fishing() && process(player);
             case ShopActionPayload.SET_COLOR, ShopActionPayload.BUY_COLOR,
                  ShopActionPayload.SET_TITLE, ShopActionPayload.BUY_TITLE -> names(player, action);
+            // 디스코드 닉네임 연동(11-04) — 이름 꾸미기 창 어디서나
+            case ShopActionPayload.DISCORD_LINK -> kr.servermod.discord.DiscordLink.instance() != null
+                    && kr.servermod.discord.DiscordLink.instance().requestCode(player) != null;
+            case ShopActionPayload.DISCORD_UNLINK -> kr.servermod.discord.DiscordLink.instance() != null
+                    && kr.servermod.discord.DiscordLink.instance().unlink(player.getUUID());
             default -> false;
         };
 
@@ -323,7 +328,17 @@ public final class ShopWindow {
                 atShop ? buyEntries(player, fishing) : List.of(),
                 atShop && !fishing ? shop.countItems(player, ModItems.ENCHANT_STONE) : 0,
                 color == null ? "" : color.id(), title == null ? "" : title.id(), colors, titles,
-                questDays.applyAsInt(player.getUUID()));
+                questDays.applyAsInt(player.getUUID()), discordState(player));
+    }
+
+    /** 디스코드 연동 칸 — 연동이 꺼져 있으면 채널이 빈 글자. */
+    private static ShopWindowPayload.Discord discordState(ServerPlayer player) {
+        kr.servermod.discord.DiscordLink link = kr.servermod.discord.DiscordLink.instance();
+        if (link == null || !link.enabled()) {
+            return ShopWindowPayload.Discord.OFF;
+        }
+        String name = kr.servermod.discord.DiscordLink.displayName(player.getUUID());
+        return new ShopWindowPayload.Discord(name == null ? "" : name, link.codeOf(player.getUUID()), link.channelName());
     }
 
     /** 판매 품목마다 지금 시세·가진 수·수량 단추별 받을 잎. */

@@ -26,10 +26,26 @@ import java.util.List;
  * @param colors 가진 이름 색 id
  * @param titles 가진 칭호 id
  * @param questDays [삼시세퀘]까지 쌓인 날 — 하루 퀘스트 셋을 다 깬 날(모두 합쳐). 칭호 줄에 n / 30일(10-10 사용자)
+ * @param discord  디스코드 닉네임 연동 칸(11-04)
  */
 public record ShopWindowPayload(int session, boolean open, boolean shop, boolean fishing, long coins, List<SellEntry> sell,
                                 List<BuyEntry> buy, int stones, String color, String title, List<String> colors,
-                                List<String> titles, int questDays) implements CustomPacketPayload {
+                                List<String> titles, int questDays, Discord discord) implements CustomPacketPayload {
+
+    /**
+     * 디스코드 연동 칸 — name = 연동한 디스코드 이름(안 했으면 빈 글자), code = 받아 둔 연동 숫자(없으면 빈 글자),
+     * channel = 숫자를 보낼 채널 이름(연동이 꺼져 있으면 빈 글자).
+     */
+    public record Discord(String name, String code, String channel) {
+
+        public static final Discord OFF = new Discord("", "", "");
+    }
+
+    public ShopWindowPayload(int session, boolean open, boolean shop, boolean fishing, long coins, List<SellEntry> sell,
+                             List<BuyEntry> buy, int stones, String color, String title, List<String> colors,
+                             List<String> titles, int questDays) {
+        this(session, open, shop, fishing, coins, sell, buy, stones, color, title, colors, titles, questDays, Discord.OFF);
+    }
 
     /** 판매 수량 단추. 마지막은 "전부"(가진 만큼). */
     public static final int[] SELL_AMOUNTS = {1, 16, 64, ShopActionPayload.ALL};
@@ -120,6 +136,9 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, boolean
         writeStrings(buf, colors);
         writeStrings(buf, titles);
         ByteBufCodecs.VAR_INT.encode(buf, questDays);
+        ByteBufCodecs.STRING_UTF8.encode(buf, discord.name());
+        ByteBufCodecs.STRING_UTF8.encode(buf, discord.code());
+        ByteBufCodecs.STRING_UTF8.encode(buf, discord.channel());
     }
 
     private static ShopWindowPayload read(ByteBuf buf) {
@@ -167,9 +186,11 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, boolean
         List<String> colors = readStrings(buf);
         List<String> titles = readStrings(buf);
         int questDays = ByteBufCodecs.VAR_INT.decode(buf);
+        Discord discord = new Discord(ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
+                ByteBufCodecs.STRING_UTF8.decode(buf));
 
         return new ShopWindowPayload(session, open, shop, fishing, coins, sell, buy, stones, color, title, colors, titles,
-                questDays);
+                questDays, discord);
     }
 
     private static void writeStrings(ByteBuf buf, List<String> list) {

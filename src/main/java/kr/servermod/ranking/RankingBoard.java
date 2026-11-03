@@ -515,7 +515,10 @@ public final class RankingBoard implements Placeable, Placeable.Sized, Placeable
             TextColor rank = i < MEDALS.length ? MEDALS[i] : TextColor.fromLegacyFormat(ChatFormatting.GRAY);
 
             text.append(Component.literal("\n" + (i + 1) + "위 ").withStyle(style -> style.withColor(rank)));
-            text.append(Component.literal(row.name() == null ? "?" : row.name()).withStyle(ChatFormatting.WHITE));
+            // 디스코드를 연동한 사람은 디스코드 이름(11-04)
+            String discord = row.uuid() == null ? null : kr.servermod.discord.DiscordLink.displayName(row.uuid());
+            String shown = discord != null ? discord : row.name();
+            text.append(Component.literal(shown == null ? "?" : shown).withStyle(ChatFormatting.WHITE));
             text.append(Component.literal("  " + String.format("%,d", row.value()) + kind.unit())
                     .withStyle(ChatFormatting.YELLOW));
         }

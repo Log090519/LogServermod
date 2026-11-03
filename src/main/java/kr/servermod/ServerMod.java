@@ -126,6 +126,8 @@ public class ServerMod implements ModInitializer {
     /** 처음 들어오면 한 번 뜨는 튜토리얼 창(10-22) */
     private final WelcomeTutorial welcomeTutorial = new WelcomeTutorial(database);
     private kr.servermod.tutorial.TutorialRun tutorialRun;
+    /** 디스코드 닉네임 연동(11-04) — 봇 설정은 config/log_servermod-discord-bot.json */
+    private final kr.servermod.discord.DiscordLink discordLink = new kr.servermod.discord.DiscordLink(database);
 
     /** 떠 있는 서버 — 잎이 바뀌었을 때 접속 중인 사람을 찾으려고. */
     private MinecraftServer server;
@@ -276,6 +278,7 @@ public class ServerMod implements ModInitializer {
             pvp.onServerStarted(server);
             welcomeTutorial.onServerStarted();
             tutorialRun.onServerStarted(server);
+            discordLink.onServerStarted(server);
             // 다 켜진 뒤 디스코드에 알림(주소는 config 에만)
             kr.servermod.discord.StartNotice.onServerStarted();
             StartupLog.flush("서버 준비 완료", false);
@@ -305,6 +308,7 @@ public class ServerMod implements ModInitializer {
             footstepManager.tick();
             returnScrolls.tick();
             pvp.tick();
+            discordLink.tick(server);
         });
 
         // Log Perf(클라 최적화 모드)의 프레임 측정 결과 받기 — 알파 테스트용
@@ -343,6 +347,9 @@ public class ServerMod implements ModInitializer {
         returnScrolls.register();
         pvp.register();
         welcomeTutorial.register();
+        discordLink.onNameChanged(nameStyles::refreshName);
+        discordLink.mcNames(coinManager::getName);
+        discordLink.register();
         tutorialRun = new kr.servermod.tutorial.TutorialRun(database, coinManager);
         tutorialRun.register();
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> tutorialRun.onServerStopping());
@@ -465,6 +472,7 @@ public class ServerMod implements ModInitializer {
             LobbyProtection.registerCommand(dispatcher);
             welcomeTutorial.registerCommand(dispatcher);
             story.registerCommand(dispatcher);
+            discordLink.registerCommand(dispatcher);
 
             // 개발 서버 전용 — 가짜 플레이어로 창·블록 경로를 시험한다
             if (FabricLoader.getInstance().isDevelopmentEnvironment()) {

@@ -253,6 +253,9 @@ public final class SelfTest {
                                 () -> ShopWindowTest.openForPlayers(ctx.getSource(), m.shop(), m.coins()))))
                 .then(Commands.literal("tutorialrun")
                         .executes(ctx -> guarded(ctx.getSource(), "튜토리얼 무대", () -> TutorialRunTest.run(ctx.getSource(), m))))
+                .then(Commands.literal("discordlink")
+                        .executes(ctx -> guarded(ctx.getSource(), "디스코드 연동",
+                                () -> DiscordLinkTest.run(ctx.getSource(), m.styles(), m.coins()))))
                 .then(Commands.literal("shopextras")
                         .executes(ctx -> guarded(ctx.getSource(), "상점 추가분",
                                 () -> ShopExtrasTest.run(ctx.getSource(), m.shop(), m.coins(), m.styles()))))
