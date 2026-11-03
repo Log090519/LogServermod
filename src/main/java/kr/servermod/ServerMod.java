@@ -125,6 +125,7 @@ public class ServerMod implements ModInitializer {
     private final PvpManager pvp = new PvpManager(database, nameStyles);
     /** 처음 들어오면 한 번 뜨는 튜토리얼 창(10-22) */
     private final WelcomeTutorial welcomeTutorial = new WelcomeTutorial(database);
+    private kr.servermod.tutorial.TutorialRun tutorialRun;
 
     /** 떠 있는 서버 — 잎이 바뀌었을 때 접속 중인 사람을 찾으려고. */
     private MinecraftServer server;
@@ -196,6 +197,9 @@ public class ServerMod implements ModInitializer {
         // 처음 들어오면 뜨는 튜토리얼 창(10-22)
         PayloadTypeRegistry.clientboundPlay().register(WelcomeTutorial.Open.TYPE, WelcomeTutorial.Open.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(WelcomeTutorial.Done.TYPE, WelcomeTutorial.Done.CODEC);
+        // 처음 들어오면 "튜토리얼 시작 / 건너뛰기"(11-04)
+        PayloadTypeRegistry.clientboundPlay().register(WelcomeTutorial.Offer.TYPE, WelcomeTutorial.Offer.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(WelcomeTutorial.Choice.TYPE, WelcomeTutorial.Choice.CODEC);
         // 갑옷 칸 옆 장식품 칸(10-23) — 첨부 등록 · 눈 단추 신호. 혼자 하는 월드에서도 돌게 전용 서버 검사보다 앞에서
         PayloadTypeRegistry.serverboundPlay().register(CosmeticSlots.TogglePayload.TYPE, CosmeticSlots.TogglePayload.CODEC);
         CosmeticSlots.init();
@@ -271,6 +275,7 @@ public class ServerMod implements ModInitializer {
             pvp.setAnchor(() -> npcManager.position(NpcType.PVP));
             pvp.onServerStarted(server);
             welcomeTutorial.onServerStarted();
+            tutorialRun.onServerStarted(server);
             // 다 켜진 뒤 디스코드에 알림(주소는 config 에만)
             kr.servermod.discord.StartNotice.onServerStarted();
             StartupLog.flush("서버 준비 완료", false);
@@ -337,6 +342,10 @@ public class ServerMod implements ModInitializer {
         returnScrolls.register();
         pvp.register();
         welcomeTutorial.register();
+        tutorialRun = new kr.servermod.tutorial.TutorialRun(database, coinManager);
+        tutorialRun.register();
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> tutorialRun.onServerStopping());
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(tutorialRun::tick);
 
         // 시즌패스 점수 — 퀘스트 보상을 받을 때마다(패스 창은 인벤토리 단추로만 연다, 10-11 사용자)
         questManager.onCompleted(seasonPass::onQuestCompleted);

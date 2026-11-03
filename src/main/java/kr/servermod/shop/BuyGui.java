@@ -849,6 +849,13 @@ public final class BuyGui {
     /** 사고 안내한다. 전용 상점 창({@link ShopWindow})도 같은 것을 쓴다. */
     static void buy(ServerPlayer player, ShopManager shop, Item item, int amount) {
 
+        // 튜토리얼 무대에선 잎을 되돌려서 해금(배낭 · 발자국)은 못 산다
+        if (ShopManager.unlockItem(item) && kr.servermod.tutorial.TutorialRun.inStage(player)) {
+            player.sendSystemMessage(GuiItems.text("튜토리얼에서는 살 수 없어요.", ChatFormatting.RED));
+            Sounds.deny(player);
+            return;
+        }
+
         // 발자국 · 배낭은 사람에게 하나 — 잎이 모자란 것과 구별해 알려 준다
         if (ShopManager.unlockItem(item) && ShopManager.owns(player, item)) {
             player.sendSystemMessage(GuiItems.text(item == ModItems.BACKPACK ? "이미 배낭이 있습니다." : "이미 발자국이 있습니다.",

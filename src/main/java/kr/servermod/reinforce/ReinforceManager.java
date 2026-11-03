@@ -193,6 +193,8 @@ public class ReinforceManager {
 
         removeHammers(player, step.hammers());
         player.giveExperienceLevels(-step.levels());
+        // 튜토리얼 — 성공이든 실패든 해 본 것으로
+        kr.servermod.tutorial.TutorialRun.reached(player, kr.servermod.tutorial.TutorialRun.Goal.REINFORCE);
 
         if (random.nextInt(100) >= step.chance()) {
             return Outcome.FAILURE;
@@ -200,8 +202,9 @@ public class ReinforceManager {
 
         EnchantmentHelper.updateEnchantments(tool, mutable -> mutable.set(enchantment, level + 1));
 
-        // 끝까지 올린 건 서버 전체에 알린다 — "서버 최초 효율 VII" 같은 기록거리가 된다
-        if (level + 1 >= entry.max()) {
+        // 끝까지 올린 건 서버 전체에 알린다 — "서버 최초 효율 VII" 같은 기록거리가 된다. 튜토리얼 무대에선 안 알리고 칭호도 없다
+        // (거기서 산 망치는 잎을 되돌려 공짜다)
+        if (level + 1 >= entry.max() && !kr.servermod.tutorial.TutorialRun.inStage(player)) {
             announce(player, tool, enchantment, level + 1);
             onMaxed.accept(player);
         }

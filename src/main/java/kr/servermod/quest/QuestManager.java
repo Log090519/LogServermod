@@ -1147,7 +1147,7 @@ public class QuestManager {
     public void updateHud(ServerPlayer player) {
 
         // 스토리 모드 동안은 원정 목표가 막대를 쓴다({@link #showStoryGoal}) — 자정 · 접속 때 불려도 덮지 않는다
-        if (kr.servermod.story.StoryMode.active(player)) {
+        if (kr.servermod.story.StoryMode.active(player) || kr.servermod.tutorial.TutorialRun.active(player)) {
             return;
         }
 

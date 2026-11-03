@@ -104,6 +104,14 @@ public final class Backpack {
 
     public static void open(ServerPlayer player) {
 
+        // 튜토리얼 무대 — 진짜 배낭 대신 빈 연습용(연습 물건이 진짜 배낭으로 새지 않게, 닫으면 사라짐)
+        if (kr.servermod.tutorial.TutorialRun.inStage(player)) {
+            player.openMenu(new SimpleMenuProvider((id, inventory, user) -> ChestMenu.threeRows(id, inventory,
+                    new SimpleContainer(SIZE)), Component.literal("배낭 (연습용)")));
+            kr.servermod.tutorial.TutorialRun.reached(player, kr.servermod.tutorial.TutorialRun.Goal.BACKPACK);
+            return;
+        }
+
         if (!owns(player)) {
             return;
         }
@@ -126,9 +134,10 @@ public final class Backpack {
                 SoundEvents.ARMOR_EQUIP_LEATHER.value(), SoundSource.PLAYERS, 0.6f, 1.0f);
     }
 
-    private static void sync(ServerPlayer player) {
+    /** 단추를 띄울지 알린다 — 샀거나 튜토리얼 중(연습용 배낭). 튜토리얼이 시작 · 끝날 때도 부른다. */
+    public static void sync(ServerPlayer player) {
         if (ServerPlayNetworking.canSend(player, BackpackOwnedPayload.TYPE)) {
-            ServerPlayNetworking.send(player, new BackpackOwnedPayload(owns(player)));
+            ServerPlayNetworking.send(player, new BackpackOwnedPayload(owns(player) || kr.servermod.tutorial.TutorialRun.active(player)));
         }
     }
 

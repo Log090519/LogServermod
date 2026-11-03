@@ -47,6 +47,7 @@ public final class SeasonPassWindow {
         }
         int session = begin(player);
         ServerPlayNetworking.send(player, payload(player, session, true));
+        kr.servermod.tutorial.TutorialRun.reached(player, kr.servermod.tutorial.TutorialRun.Goal.PASS);
 
         return true;
     }
@@ -76,6 +77,15 @@ public final class SeasonPassWindow {
 
         if (action.action() == SeasonPassActionPayload.CLOSE) {
             SESSIONS.remove(uuid);
+            return;
+        }
+
+        // 튜토리얼 무대에선 구경만 — 받은 보상이 맡긴 가방과 함께 사라진다
+        if ((action.action() == SeasonPassActionPayload.CLAIM || action.action() == SeasonPassActionPayload.CLAIM_ALL)
+                && kr.servermod.tutorial.TutorialRun.inStage(player)) {
+            player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("튜토리얼에서는 보상을 받을 수 없어요")
+                    .withStyle(net.minecraft.ChatFormatting.RED));
+            Sounds.deny(player);
             return;
         }
 

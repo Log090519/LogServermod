@@ -257,7 +257,8 @@ public class SeasonPassManager {
      */
     public void onAdvancement(ServerPlayer player, AdvancementHolder holder) {
 
-        if (server == null || player.connection == null) {
+        // 튜토리얼 무대에서 깬 과제(연습 물건)는 점수 없음
+        if (server == null || player.connection == null || kr.servermod.tutorial.TutorialRun.inStage(player)) {
             return;
         }
 

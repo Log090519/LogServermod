@@ -80,6 +80,8 @@ public class ServerModClient implements ClientModInitializer {
         LiveChat.register();
         // 처음 들어오면 뜨는 튜토리얼 창(10-22)
         TutorialScreen.register();
+        // 처음 들어오면 "튜토리얼 시작 / 건너뛰기"(11-04)
+        TutorialOfferScreen.register();
         // 인벤토리 새 창(A안) · 갑옷 칸 옆 장식품 칸 눈 단추(10-23)
         InventoryLayout.register();
         GuiScaleDefault.register();

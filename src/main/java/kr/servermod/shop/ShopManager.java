@@ -152,7 +152,7 @@ public class ShopManager {
         // 발자국 · 배낭은 아이템이 아니라 사람에게 붙는다 — 하나만, 이미 있으면 못 산다
         boolean charm = unlockItem(item);
 
-        if (charm && (amount != 1 || owns(player, item))) {
+        if (charm && (amount != 1 || owns(player, item) || kr.servermod.tutorial.TutorialRun.inStage(player))) {
             return -1;
         }
 
@@ -183,8 +183,15 @@ public class ShopManager {
             giveItems(player, item, amount);
         }
 
-        if (left >= 0) {
+        // 튜토리얼 무대에서 산 건 잎을 되돌려서 한도에도 안 센다
+        boolean stage = kr.servermod.tutorial.TutorialRun.inStage(player);
+
+        if (left >= 0 && !stage) {
             dailyFood.record(player.getUUID(), amount);
+        }
+
+        if (stage) {
+            kr.servermod.tutorial.TutorialRun.reached(player, kr.servermod.tutorial.TutorialRun.Goal.BUY);
         }
 
         return cost;
@@ -343,8 +350,13 @@ public class ShopManager {
         }
 
         // 코인을 준 뒤에 적는다. 반대로 하면 지급이 실패했을 때 판 것으로 남는다.
-        ledger.record(uuid, item, removed, settlement.remainder());
-        onSold.sold(player, item, removed);
+        // 튜토리얼 무대에서 판 건 잎을 되돌리니 오늘 판매량 · 판매 누적(칭호)에도 안 센다
+        if (kr.servermod.tutorial.TutorialRun.inStage(player)) {
+            kr.servermod.tutorial.TutorialRun.reached(player, kr.servermod.tutorial.TutorialRun.Goal.SELL);
+        } else {
+            ledger.record(uuid, item, removed, settlement.remainder());
+            onSold.sold(player, item, removed);
+        }
 
         return new SellResult(
                 removed,

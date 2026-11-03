@@ -23,7 +23,11 @@ import java.sql.SQLException;
 import java.util.UUID;
 
 /**
- * 서버에 처음 들어온 사람에게 튜토리얼 창을 한 번 띄운다(10-22 사용자 "멀티서버 처음 들어왔을 때 튜토리얼을 띄우게" — 초안).
+ * <b>11-04 부터 처음 들어오면 이 창 대신 "튜토리얼 시작 / 건너뛰기"를 묻는다</b>({@link Offer} → 클라이언트 {@code TutorialOfferScreen}
+ * → {@link Choice}, DB {@code tutorial_offer} — 사용자 "모두에게 한 번씩"이라 예전에 이 창을 본 사람도 한 번 묻는다). 시작하면
+ * {@link TutorialRun}. 아래 설명 창(7장)은 {@code /튜토리얼} 다시 보기로만 남았다.
+ *
+ * <p>(옛 설명) 서버에 처음 들어온 사람에게 튜토리얼 창을 한 번 띄운다(10-22 사용자 "멀티서버 처음 들어왔을 때 튜토리얼을 띄우게" — 초안).
  *
  * <p>글은 클라이언트 창({@code client/TutorialScreen})에 있고 서버는 "열어라"({@link Open})만 보낸다. 끝까지 보거나
  * 건너뛰면 클라이언트가 "봤음"({@link Done})을 보내고, 그때 DB {@code tutorial_seen} 에 적는다 — 보다가 끊기면 다음 접속
@@ -53,14 +57,39 @@ public final class WelcomeTutorial {
         } catch (SQLException e) {
             ServerMod.LOGGER.error("tutorial_seen 테이블을 만들지 못했습니다.", e);
         }
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement("""
+                CREATE TABLE IF NOT EXISTS tutorial_offer (
+                    uuid TEXT PRIMARY KEY,
+                    started INTEGER NOT NULL,
+                    at INTEGER NOT NULL
+                )
+                """)) {
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("tutorial_offer 테이블을 만들지 못했습니다.", e);
+        }
     }
 
     public void register() {
 
+        // 처음(이 표에 없으면) — 시작 / 건너뛰기를 묻는다. 고르기 전에 끊기면 다음 접속 때 다시
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
-            if (!hasSeen(player.getUUID())) {
-                open(player, true);
+            if (!offered(player.getUUID()) && ServerPlayNetworking.canSend(player, Offer.TYPE)) {
+                ServerPlayNetworking.send(player, Offer.INSTANCE);
+            }
+        });
+
+        ServerPlayNetworking.registerGlobalReceiver(Choice.TYPE, (payload, context) -> {
+            ServerPlayer player = context.player();
+            if (offered(player.getUUID())) {
+                return;
+            }
+            markOffered(player.getUUID(), payload.start());
+            ServerMod.LOGGER.info("{} 님이 튜토리얼을 {}.", player.getName().getString(), payload.start() ? "시작했습니다" : "건너뛰었습니다");
+            if (payload.start() && TutorialRun.instance() != null) {
+                TutorialRun.instance().start(player);
             }
         });
 
@@ -70,7 +99,83 @@ public final class WelcomeTutorial {
         });
     }
 
+    /** 시작 / 건너뛰기를 이미 골랐는지. 못 읽으면 고른 것으로(DB 가 고장 났다고 들어올 때마다 묻지 않게). */
+    public boolean offered(UUID uuid) {
+
+        try (PreparedStatement statement = database.getConnection()
+                .prepareStatement("SELECT 1 FROM tutorial_offer WHERE uuid = ?")) {
+            statement.setString(1, uuid.toString());
+            try (ResultSet rows = statement.executeQuery()) {
+                return rows.next();
+            }
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("튜토리얼 고른 기록을 읽지 못했습니다: {}", uuid, e);
+            return true;
+        }
+    }
+
+    public void markOffered(UUID uuid, boolean started) {
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "INSERT OR IGNORE INTO tutorial_offer (uuid, started, at) VALUES (?, ?, ?)")) {
+            statement.setString(1, uuid.toString());
+            statement.setInt(2, started ? 1 : 0);
+            statement.setLong(3, System.currentTimeMillis());
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("튜토리얼 고른 기록을 쓰지 못했습니다: {}", uuid, e);
+        }
+    }
+
+    /** 다음 접속 때 다시 묻게(관리자 {@code /튜토리얼무대 다시묻기}). */
+    public void forgetOffer(UUID uuid) {
+
+        try (PreparedStatement statement = database.getConnection()
+                .prepareStatement("DELETE FROM tutorial_offer WHERE uuid = ?")) {
+            statement.setString(1, uuid.toString());
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("튜토리얼 고른 기록을 지우지 못했습니다: {}", uuid, e);
+        }
+    }
+
     public void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
+
+        // 관리자 — 튜토리얼 무대(11-04)
+        dispatcher.register(Commands.literal("튜토리얼무대")
+                .requires(source -> source.permissions().hasPermission(
+                        net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
+                .then(Commands.literal("시작").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    return TutorialRun.instance() != null && TutorialRun.instance().start(player) ? 1 : 0;
+                }))
+                .then(Commands.literal("끝").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    if (TutorialRun.instance() != null) {
+                        TutorialRun.instance().finish(player, false);
+                    }
+                    return 1;
+                }))
+                .then(Commands.literal("다시짓기").executes(ctx -> {
+                    var stage = ctx.getSource().getServer().getLevel(TutorialStage.KEY);
+                    if (stage == null) {
+                        ctx.getSource().sendFailure(Component.literal("튜토리얼 무대 월드가 없어요."));
+                        return 0;
+                    }
+                    TutorialStage.build(stage);
+                    ctx.getSource().sendSuccess(() -> Component.literal("[튜토리얼무대] 다시 지었습니다.")
+                            .withStyle(ChatFormatting.GREEN), true);
+                    return 1;
+                }))
+                .then(Commands.literal("다시묻기")
+                        .then(Commands.argument("플레이어", net.minecraft.commands.arguments.EntityArgument.player())
+                                .executes(ctx -> {
+                                    ServerPlayer target = net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "플레이어");
+                                    forgetOffer(target.getUUID());
+                                    ctx.getSource().sendSuccess(() -> Component.literal("[튜토리얼무대] " + target.getName().getString()
+                                            + " 님에게 다음 접속 때 다시 묻습니다.").withStyle(ChatFormatting.GREEN), true);
+                                    return 1;
+                                }))));
         dispatcher.register(Commands.literal("튜토리얼").executes(ctx -> {
             ServerPlayer player = ctx.getSource().getPlayerOrException();
             if (!open(player, false)) {
@@ -135,6 +240,34 @@ public final class WelcomeTutorial {
         public static final Type<Open> TYPE = new Type<>(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "tutorial_open"));
 
         public static final StreamCodec<ByteBuf, Open> CODEC = ByteBufCodecs.BOOL.map(Open::new, Open::first);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** 서버 → 클라이언트: "튜토리얼을 시작할지 물어라"(처음 들어왔을 때 한 번). 빈 신호. */
+    public record Offer() implements CustomPacketPayload {
+
+        public static final Offer INSTANCE = new Offer();
+
+        public static final Type<Offer> TYPE = new Type<>(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "tutorial_offer"));
+
+        public static final StreamCodec<ByteBuf, Offer> CODEC = StreamCodec.unit(INSTANCE);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** 클라이언트 → 서버: 시작(true) / 건너뛰기(false). */
+    public record Choice(boolean start) implements CustomPacketPayload {
+
+        public static final Type<Choice> TYPE = new Type<>(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "tutorial_choice"));
+
+        public static final StreamCodec<ByteBuf, Choice> CODEC = ByteBufCodecs.BOOL.map(Choice::new, Choice::start);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

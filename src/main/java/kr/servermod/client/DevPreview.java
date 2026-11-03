@@ -3291,9 +3291,9 @@ final class DevPreview {
     }
 
     /**
-     * 튜토리얼 진짜 접속 시험(10-22) — 본 기록이 없는 채로 들어오면: 저절로 뜨는지 → [다음]으로 끝까지 넘기고 [시작하기]로
-     * 닫히는지 → {@code /튜토리얼} 로 다시 열리는지 → [건너뛰기]로 닫히는지. "봤음" 기록은 서버 로그 {@code 튜토리얼을 봤습니다}.
-     * 결과는 로그 {@code [tutoriallive]}.
+     * 튜토리얼 진짜 접속 시험(11-04 — 처음 들어오면 "튜토리얼 시작 / 건너뛰기"): 고른 기록이 없는 채로 들어오면 고르는 창이 저절로
+     * 뜨는지 → [튜토리얼 시작]을 누르면 튜토리얼 무대 월드로 가는지 · 안내원 대사 창이 뜨는지 → 대사를 닫으면 무대가 보이는지(사진).
+     * 결과는 로그 {@code [tutoriallive]}, 사진 {@code live_tutorial_offer · intro · stage}. (10-22 판은 설명 창 7장을 넘기는 시험이었다.)
      */
     private static void tutorialLive(Minecraft minecraft) {
 
@@ -3304,61 +3304,42 @@ final class DevPreview {
         minecraft.gui.toastManager().clear();
         liveTicks++;
         Screen screen = minecraft.gui.screen();
-        int pages = TutorialScreen.PAGES.size();
 
         switch (livePhase) {
             case 0 -> {
-                if (screen instanceof TutorialScreen tutorial) {
-                    tutorialLog(tutorial.previewPageIndex() == 0, "처음 들어오자 튜토리얼이 저절로 뜸(들어온 지 " + liveTicks + "틱)");
-                    nextLive();
+                if (screen instanceof TutorialOfferScreen offer) {
+                    if (liveTicks % 10 == 0) {
+                        tutorialLog(true, "처음 들어오자 시작 / 건너뛰기 창이 저절로 뜸(들어온 지 " + liveTicks + "틱)");
+                        shot(minecraft, "live_tutorial_offer.png");
+                        pressAt(offer, offer.previewStart());
+                        nextLive();
+                    }
                 } else if (liveTicks > 20 * 90) {
-                    tutorialLog(false, "90초 안에 튜토리얼이 안 뜸");
+                    tutorialLog(false, "90초 안에 시작 / 건너뛰기 창이 안 뜸");
                     ServerMod.LOGGER.info("[tutoriallive] 끝");
                     minecraft.stop();
                 }
             }
             case 1 -> {
-                if (liveTicks == 20) {
-                    shot(minecraft, "live_tutorial_first.png");
-                } else if (liveTicks > 20 && liveTicks % 6 == 0 && screen instanceof TutorialScreen tutorial) {
-                    if (tutorial.previewPageIndex() == pages - 1) {
-                        shot(minecraft, "live_tutorial_last.png");
-                        pressAt(tutorial, tutorial.previewNext());
-                        nextLive();
-                    } else {
-                        pressAt(tutorial, tutorial.previewNext());
-                    }
+                boolean inStage = minecraft.level != null && minecraft.level.dimension() == kr.servermod.tutorial.TutorialStage.KEY;
+                if (inStage && screen instanceof StoryDialogScreen && liveTicks > 40) {
+                    tutorialLog(true, "[튜토리얼 시작] → 무대 월드 · 안내원 대사 창");
+                    shot(minecraft, "live_tutorial_intro.png");
+                    screen.onClose();
+                    nextLive();
                 } else if (liveTicks > 20 * 30) {
-                    tutorialLog(false, "30초 안에 끝까지 못 넘김");
-                    nextLive();
-                }
-            }
-            case 2 -> {
-                if (liveTicks == 10) {
-                    tutorialLog(screen == null, pages + "장을 [다음]으로 넘기고 [시작하기]를 누르면 닫힘");
-                } else if (liveTicks == 40) {
-                    minecraft.player.connection.sendCommand("튜토리얼");
-                    nextLive();
-                }
-            }
-            case 3 -> {
-                if (screen instanceof TutorialScreen tutorial) {
-                    if (liveTicks >= 10) {
-                        tutorialLog(tutorial.previewPageIndex() == 0, "/튜토리얼 로 다시 열림(첫 장부터)");
-                        pressAt(tutorial, tutorial.previewSkip());
-                        nextLive();
-                    }
-                } else if (liveTicks > 20 * 10) {
-                    tutorialLog(false, "/튜토리얼 을 쳤는데 안 열림");
+                    tutorialLog(false, "30초 안에 무대로 안 감(무대 " + inStage + " · 창 " + screen + ")");
                     ServerMod.LOGGER.info("[tutoriallive] 끝");
                     minecraft.stop();
                 }
             }
-            case 4 -> {
-                if (liveTicks == 10) {
-                    tutorialLog(screen == null, "[건너뛰기]를 누르면 닫힘");
-                } else if (liveTicks == 20 * 5) {
-                    tutorialLog(screen == null, "5초 동안 다시 안 뜸");
+            case 2 -> {
+                if (minecraft.gui.screen() != null && liveTicks % 10 == 0) {
+                    minecraft.gui.screen().onClose();
+                }
+                if (liveTicks == 60) {
+                    shot(minecraft, "live_tutorial_stage.png");
+                    tutorialLog(minecraft.gui.screen() == null, "대사를 닫으면 무대가 보임(사진)");
                     ServerMod.LOGGER.info("[tutoriallive] 끝");
                     minecraft.stop();
                 }

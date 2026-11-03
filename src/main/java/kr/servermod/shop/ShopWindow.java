@@ -254,7 +254,9 @@ public final class ShopWindow {
 
             case ShopActionPayload.BUY_COLOR -> {
                 NameColor color = colorById(id);
-                if (color == null || styles.owns(player, color) || NameStyleManager.price(color) <= 0) {
+                // 튜토리얼 무대에선 잎을 되돌려서 이름 꾸미기는 못 산다
+                if (color == null || styles.owns(player, color) || NameStyleManager.price(color) <= 0
+                        || kr.servermod.tutorial.TutorialRun.inStage(player)) {
                     return false;
                 }
                 NameStyleGui.purchase(player, styles, color);

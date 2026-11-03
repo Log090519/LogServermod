@@ -97,6 +97,14 @@ public final class QuestWindow {
             return;
         }
 
+        // 튜토리얼 무대에선 창 구경만 — 연습 물건으로 진짜 퀘스트를 내면 안 된다
+        if (kr.servermod.tutorial.TutorialRun.inStage(player)) {
+            player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("튜토리얼에서는 구경만 할 수 있어요")
+                    .withStyle(net.minecraft.ChatFormatting.RED));
+            Sounds.deny(player);
+            return;
+        }
+
         Difficulty[] difficulties = Difficulty.values();
         boolean valid = near(player, session) && action.difficulty() >= 0 && action.difficulty() < difficulties.length;
 

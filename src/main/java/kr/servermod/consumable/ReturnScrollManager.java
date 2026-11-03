@@ -91,7 +91,8 @@ public class ReturnScrollManager {
                 Sounds.deny(serverPlayer);
             } else if (casts.containsKey(serverPlayer.getUUID())) {
                 serverPlayer.sendSystemMessage(GuiItems.text("이미 귀환하는 중입니다.", ChatFormatting.YELLOW));
-            } else if (!hasBed(serverPlayer)) {
+            } else if (!hasBed(serverPlayer) || kr.servermod.tutorial.TutorialRun.inStage(serverPlayer)) {
+                // 튜토리얼 무대에선 어디로 갈지 안 묻는다 — 튜토리얼을 끝내고 원래 자리로
                 // 고를 게 스폰 하나뿐이면 창 없이 바로(10-10 사용자)
                 start(serverPlayer, Destination.SPAWN);
             } else if (!ReturnScrollWindow.open(serverPlayer)) {
@@ -210,6 +211,14 @@ public class ReturnScrollManager {
         if (!removeScroll(player)) {
             player.sendSystemMessage(GuiItems.text("귀환 주문서가 없어서 이동하지 못했습니다.", ChatFormatting.RED));
             Sounds.deny(player);
+            return;
+        }
+
+        // 튜토리얼 무대 — 맡긴 것을 돌려주고 들어오기 전 자리로(튜토리얼이 보낸다)
+        if (kr.servermod.tutorial.TutorialRun.inStage(player) && kr.servermod.tutorial.TutorialRun.instance() != null) {
+            player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8f, 1.0f);
+            kr.servermod.tutorial.TutorialRun.instance().scrollUsed(player);
             return;
         }
 

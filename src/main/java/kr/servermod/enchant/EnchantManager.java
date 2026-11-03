@@ -132,6 +132,7 @@ public class EnchantManager {
 
         stone.shrink(1);
         player.giveExperienceLevels(-LEVEL_COST);
+        kr.servermod.tutorial.TutorialRun.reached(player, kr.servermod.tutorial.TutorialRun.Goal.ENCHANT);
 
         return EnchantResult.SUCCESS;
     }
