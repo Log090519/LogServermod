@@ -41,8 +41,8 @@ public abstract class InventoryMenuCosmeticMixin extends AbstractCraftingMenu {
     @Inject(method = "quickMoveStack", at = @At("HEAD"), cancellable = true)
     private void servermod$quickMoveToCosmetic(Player player, int index, CallbackInfoReturnable<ItemStack> info) {
 
-        // 가방(9~35) · 핫바(36~44)에서 Shift+클릭한 것만
-        if (index < InventoryMenu.INV_SLOT_START || index >= InventoryMenu.USE_ROW_SLOT_END) {
+        // 가방(9~35) · 핫바(36~44)에서 Shift+클릭한 것만. 장식품 칸이 화면에 없는 사람(바닐라 창, 11-04)은 안 보이는 칸에 넣지 않는다
+        if (index < InventoryMenu.INV_SLOT_START || index >= InventoryMenu.USE_ROW_SLOT_END || !CosmeticSlots.slotsShown(player)) {
             return;
         }
 
