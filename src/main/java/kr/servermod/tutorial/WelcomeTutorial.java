@@ -87,7 +87,7 @@ public final class WelcomeTutorial {
                 return;
             }
             markOffered(player.getUUID(), payload.start());
-            ServerMod.LOGGER.info("{} 님이 튜토리얼을 {}.", player.getName().getString(), payload.start() ? "시작했습니다" : "건너뛰었습니다");
+            ServerMod.LOGGER.info("{} 님이 {}.", player.getName().getString(), payload.start() ? "튜토리얼 시작을 골랐습니다" : "튜토리얼을 건너뛰었습니다");
             if (payload.start() && TutorialRun.instance() != null) {
                 TutorialRun.instance().start(player);
             }

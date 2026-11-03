@@ -433,7 +433,10 @@ public final class TutorialRun {
         }
     }
 
-    /** 다음 단계로 — 그 단계의 안내 줄(채팅)과 막대. */
+    /**
+     * 다음 단계로 — 그 단계의 안내 줄(채팅)과 막대. 소리는 내지 않는다 — 단계마다 도전 과제 팡파르를 냈더니 판매 · 마법 부여 · 강화가
+     * 내는 제 소리와 겹쳐 한 판에 열두 번 울렸다(11-04 사용자 "효과음이 너무 남용"). 넘어간 건 막대 · 채팅으로 안다.
+     */
     private void advance(ServerPlayer player) {
 
         int next = active.getOrDefault(player.getUUID(), 0) + 1;
@@ -443,7 +446,6 @@ public final class TutorialRun {
         }
 
         active.put(player.getUUID(), next);
-        Sounds.achievement(player);
 
         for (String line : STEPS.get(next).hint()) {
             player.sendSystemMessage(Component.literal("[튜토리얼] ").withStyle(ChatFormatting.GOLD)
