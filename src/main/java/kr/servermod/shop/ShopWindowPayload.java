@@ -34,7 +34,7 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, boolean
 
     /**
      * 디스코드 연동 칸 — name = 연동한 디스코드 이름(안 했으면 빈 글자), channel = 연동 단추가 있는 채널 이름(연동이 꺼져 있으면 빈 글자).
-     * (1.4.0.1 부터 연동 숫자는 디스코드 단추가 준다 — 창에는 숫자가 없다.)
+     * (1.4.1 부터 연동 숫자는 디스코드 단추가 준다 — 창에는 숫자가 없다.)
      */
     public record Discord(String name, String channel) {
 

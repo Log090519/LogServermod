@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
- * 디스코드에 늘 붙어 있는 연결(게이트웨이, 1.4.0.1) — 연동 채널의 [마크 연동하기] 단추 누름(INTERACTION_CREATE)을 받으려고 쓴다.
+ * 디스코드에 늘 붙어 있는 연결(게이트웨이, 1.4.1) — 연동 채널의 [마크 연동하기] 단추 누름(INTERACTION_CREATE)을 받으려고 쓴다.
  * 단추 누름은 특별 권한(Intent) 없이도 오므로 intents 는 0 이다.
  *
  * <p>디스코드가 정한 대로: 붙으면 HELLO 로 받은 간격마다 심장 박동을 보내고, 답(ACK)이 안 오면 끊고 다시 붙는다. 끊기면 이어 붙기(RESUME)를
