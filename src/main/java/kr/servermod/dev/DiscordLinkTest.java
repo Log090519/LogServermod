@@ -167,16 +167,17 @@ final class DiscordLinkTest {
         // 관리자 명령으로 단추 글 올리기
         List<String> done = new ArrayList<>();
         link.postButton(done::add);
-        report.check("/디스코드연동 버튼 → 연동 채널(2)에 [마크 연동하기] 단추 글 · 관리자에게 고정하라고",
-                fake.posts.size() == 1 && fake.posts.getFirst().startsWith("2|마크 연동하기|" + button + "|")
-                        && fake.posts.getFirst().contains("/연동") && done.size() == 1 && done.getFirst().contains("고정"));
+        report.check("/디스코드연동 버튼 → 연동 채널(2)에 [Minecraft 연동하기] 단추 글 · 관리자에게 고정하라고",
+                fake.posts.size() == 1 && fake.posts.getFirst().startsWith("2|Minecraft 연동하기|" + button + "|")
+                        && fake.posts.getFirst().contains("**Minecraft와 Discord 계정 연동**") && fake.posts.getFirst().contains("`/연동해제`")
+                        && done.size() == 1 && done.getFirst().contains("고정"));
 
         // 상점 창 [연동하기] → 채팅에 방법
         int session = ShopWindow.begin(bot, false);
         ShopWindow.handle(bot, ShopActionPayload.name(session, ShopActionPayload.DISCORD_LINK, ""));
         ShopWindowPayload before = ShopWindow.payload(bot, session, true);
         report.check("상점 [연동하기] → 채팅에 채널 단추 · /연동 안내, 창은 채널 이름만",
-                bot.chat.stream().anyMatch(line -> line.contains("#시험-연동") && line.contains("마크 연동하기") && line.contains("/연동"))
+                bot.chat.stream().anyMatch(line -> line.contains("#시험-연동") && line.contains("Minecraft 연동하기") && line.contains("/연동"))
                         && "#시험-연동".equals(before.discord().channel()) && before.discord().name().isEmpty());
 
         // 단추 누름 → 나만 보이는 숫자

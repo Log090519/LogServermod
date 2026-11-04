@@ -32,7 +32,7 @@ import java.util.function.Consumer;
 /**
  * 디스코드 닉네임 연동(11-04 사용자 "멀티플레이 내에서 닉네임으로 보이는 게 아니라 디스코드 연동을 시켜서 디스코드 닉네임으로").
  *
- * <p><b>연동(1.4.1 — 11-04 사용자 "디스코드 채널에 연동하기 버튼을 만들어서")</b> — 디스코드 연동 채널의 [마크 연동하기] 단추를 누르면
+ * <p><b>연동(1.4.1 — 11-04 사용자 "디스코드 채널에 연동하기 버튼을 만들어서")</b> — 디스코드 연동 채널의 [Minecraft 연동하기] 단추를 누르면
  * 봇이 누른 사람에게만 보이는 6자리 숫자(10분)를 준다 → 게임 채팅에 {@code /연동 숫자} → 그 디스코드 계정과 짝짓는다. 숫자를 게임에서
  * 넣으니 남의 마크 계정을 가져갈 수 없고, 틀린 숫자 다섯 번이면 10분 동안 막아 숫자를 찍어 맞히지 못한다. 디스코드 계정 하나에 마크 계정 하나.
  * (1.4.0 엔 거꾸로 게임에서 받은 숫자를 채널에 보내게 했다 — 글 하나에 숫자를 잔뜩 넣어 남의 숫자를 맞힐 수 있어 바꿨다.)
@@ -192,7 +192,7 @@ public final class DiscordLink {
     // =========================
 
     /**
-     * 디스코드에서 단추를 눌렀다(서버 스레드). [마크 연동하기]면 누른 사람에게만 보이게 숫자를 준다 — 10분 안에 또 누르면 같은 숫자.
+     * 디스코드에서 단추를 눌렀다(서버 스레드). [Minecraft 연동하기]면 누른 사람에게만 보이게 숫자를 준다 — 10분 안에 또 누르면 같은 숫자.
      * 이미 연동한 디스코드 계정이면 숫자 대신 어느 마크 계정인지 알린다. 다른 디스코드 서버에서 누른 건 거절.
      */
     public void onInteraction(JsonObject d) {
@@ -256,13 +256,13 @@ public final class DiscordLink {
 
         DiscordBot.Api current = api;
         String channel = settings.channelId();
-        String content = "**마크 계정 연동**\n"
-                + "아래 단추를 누르면 나만 보이는 숫자가 나와요. 게임 채팅에 `/연동 숫자` 를 치면 게임에서 디스코드 닉네임으로 보여요.\n"
-                + "(명령어 · 귓속말은 마크 닉 그대로예요. 풀려면 게임에서 `/연동해제`)";
+        String content = "**Minecraft와 Discord 계정 연동**\n"
+                + "\"연동하기\" 버튼을 누르면 6자리 코드가 나와요. `/연동 숫자` 를 치면 Minecraft에서 Discord 별명이 표시 돼요.\n"
+                + "해제를 원한다면 Minecraft에서 `/연동해제` 를 입력해 주세요.";
         io.execute(() -> {
             String result;
             try {
-                current.postButton(channel, content, "마크 연동하기", BUTTON_ID);
+                current.postButton(channel, content, "Minecraft 연동하기", BUTTON_ID);
                 result = "연동 채널에 단추를 올렸어요. 디스코드에서 그 글을 고정해 주세요.";
             } catch (IOException | RuntimeException e) {
                 ServerMod.LOGGER.warn("디스코드 연동 단추를 올리지 못했습니다: {}", e.toString());
@@ -286,7 +286,7 @@ public final class DiscordLink {
 
         player.sendSystemMessage(Component.literal("[디스코드] ").withStyle(ChatFormatting.BLUE)
                 .append(Component.literal("디스코드 " + settings.channelName() + " 채널의 ").withStyle(ChatFormatting.WHITE))
-                .append(Component.literal("[마크 연동하기]").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
+                .append(Component.literal("[Minecraft 연동하기]").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD))
                 .append(Component.literal(" 단추를 누르고, 나온 숫자를 채팅에 ").withStyle(ChatFormatting.WHITE))
                 .append(Component.literal("/연동 숫자").withStyle(ChatFormatting.YELLOW))
                 .append(Component.literal(" 로 쳐 주세요.").withStyle(ChatFormatting.WHITE)));

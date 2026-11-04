@@ -679,7 +679,7 @@ public final class ShopScreen extends Screen {
 
     /**
      * 디스코드 닉네임 연동 칸(11-04 사용자) — 한 줄. 연동했으면 보이는 모습 + [해제], 안 했으면 [연동하기] → 방법을 채팅에(1.4.1 — 디스코드
-     * 채널의 [마크 연동하기] 단추가 나만 보이는 숫자를 주고, 게임에서 /연동 숫자). 서버에 봇이 없으면 잠김.
+     * 채널의 [Minecraft 연동하기] 단추가 나만 보이는 숫자를 주고, 게임에서 /연동 숫자). 서버에 봇이 없으면 잠김.
      */
     private List<Row> discordRows() {
 
@@ -704,7 +704,7 @@ public final class ShopScreen extends Screen {
             row.secondColor = C_SUB;
             row.button = "연동하기";
             row.onClick = () -> send(ShopActionPayload.name(session, ShopActionPayload.DISCORD_LINK, ""));
-            tip.add(Component.literal("1. 디스코드 " + discord.channel() + " 채널의 [마크 연동하기] 단추를 눌러요.").withStyle(ChatFormatting.GOLD));
+            tip.add(Component.literal("1. 디스코드 " + discord.channel() + " 채널의 [Minecraft 연동하기] 단추를 눌러요.").withStyle(ChatFormatting.GOLD));
             tip.add(Component.literal("2. 나만 보이는 숫자가 나오면 게임 채팅에 /연동 숫자 를 쳐요(10분).").withStyle(ChatFormatting.GOLD));
         }
 
