@@ -292,6 +292,7 @@ public final class TutorialRun {
         String denied = active.containsKey(player.getUUID()) ? "이미 튜토리얼 중이에요."
                 : kr.servermod.story.StoryMode.active(player) ? "설산 원정 중에는 튜토리얼을 시작할 수 없어요."
                 : kr.servermod.pvp.PvpArena.inWorld(player.level()) ? "대결장에서는 튜토리얼을 시작할 수 없어요."
+                : kr.servermod.plot.PlotManager.busy(player) ? "부지에서는 튜토리얼을 시작할 수 없어요. 「부지 나가기」 주민으로 나간 뒤에 해 주세요."
                 : TutorialStage.inWorld(player.level()) ? "이미 튜토리얼 무대에 있어요."
                 : server == null || server.getLevel(TutorialStage.KEY) == null ? "튜토리얼 무대를 찾지 못했어요." : null;
 
