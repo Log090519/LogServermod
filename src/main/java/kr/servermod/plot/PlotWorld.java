@@ -22,6 +22,7 @@ import net.minecraft.world.entity.vehicle.minecart.MinecartTNT;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -92,6 +93,17 @@ public final class PlotWorld {
     /** 처음 들어오는 자리 · 손님이 서는 자리 — 부지 가운데. */
     public static Vec3 spawn(int index) {
         return new Vec3(minX(index) + SIZE / 2.0 + 0.5, GROUND_Y + 1, minZ(index) + SIZE / 2.0 + 0.5);
+    }
+
+    /**
+     * 손님 · 쓰러진 사람이 서는 자리 — 부지 가운데, 주인이 지은 것이 있으면 그 위. 가운데 바닥에 그대로 세우면 바닥을 깐 부지에선
+     * 블록 속에 낀다(손님은 못 부순다).
+     */
+    public static Vec3 safeSpawn(ServerLevel level, int index) {
+        Vec3 center = spawn(index);
+        BlockPos at = BlockPos.containing(center);
+        level.getChunk(at);
+        return new Vec3(center.x, Math.max(GROUND_Y + 1, level.getHeight(Heightmap.Types.MOTION_BLOCKING, at.getX(), at.getZ())), center.z);
     }
 
     /** 부지 안쪽으로 당긴 자리(경계를 넘었을 때) — 높이는 그대로, 월드 바닥 아래면 땅 위로. */

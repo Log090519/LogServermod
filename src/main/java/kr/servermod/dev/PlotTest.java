@@ -9,14 +9,18 @@ import kr.servermod.pass.SeasonPassManager;
 import kr.servermod.plot.PlotManager;
 import kr.servermod.plot.PlotWorld;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -76,12 +80,52 @@ final class PlotTest {
         try {
             flow(report, manager, pass, plots, overworld, owner, guest);
             inside(report, manager, plots, source);
+            guards(report, manager, pass, overworld, owner, guest);
+            visitors(report, manager, plots);
         } finally {
             pass.setPremium(owner.getUUID(), false);
             manager.deleteForTest(owner.getUUID());
             manager.deleteForTest(guest.getUUID());
         }
+        monsterNearby(source, coins, manager, pass, overworld, spot);
         return report.finish("시즌패스 부지");
+    }
+
+    /** 몬스터 곁의 /부지 — 엔티티가 보이려면 청크를 붙잡고 2초 뒤에(개발 서버엔 사람이 없다). */
+    private static void monsterNearby(CommandSourceStack source, CoinManager coins, PlotManager manager, SeasonPassManager pass,
+                                      ServerLevel level, BlockPos spot) {
+
+        ChunkPos chunk = new ChunkPos(spot.getX() >> 4, spot.getZ() >> 4);
+        level.setChunkForced(chunk.x(), chunk.z(), true);
+
+        SelfTest.later(40, () -> {
+
+            Report report = new Report(source);
+            Bot bot = new Bot(level, UUID.randomUUID(), "PlotMonster");
+            coins.createPlayer(bot.getUUID(), "PlotMonster");
+            bot.setPos(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
+            bot.setGameMode(GameType.SURVIVAL);
+            bot.setOnGround(true);
+            pass.premium(bot);
+            pass.setPremium(bot.getUUID(), true);
+
+            try {
+                Zombie zombie = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.SPAWN_ITEM_USE);
+                boolean refused = false;
+                if (zombie != null) {
+                    zombie.setPos(bot.position().add(3, 0, 0));
+                    level.addFreshEntity(zombie);
+                    refused = !manager.requestEnter(bot) && bot.chat.stream().anyMatch(line -> line.contains("몬스터"));
+                    zombie.discard();
+                }
+                report.check("곁에 몬스터가 있으면 /부지 가 거절되고, 없으면 기다리기 시작", refused && manager.requestEnter(bot));
+            } finally {
+                pass.setPremium(bot.getUUID(), false);
+                manager.deleteForTest(bot.getUUID());
+                level.setChunkForced(chunk.x(), chunk.z(), false);
+            }
+            report.finish("시즌패스 부지(2초 뒤 확인)");
+        });
     }
 
     private static void flow(Report report, PlotManager manager, SeasonPassManager pass, ServerLevel plots, ServerLevel overworld,
@@ -269,5 +313,148 @@ final class PlotTest {
         } finally {
             manager.forgetForTest(builder.getUUID());
         }
+    }
+
+    /** 위험한 순간의 /부지 · 3초 기다리기 — 돈 낸 사람만 쓰는 비상 탈출이 되지 않게(11-05 PR 검토). */
+    private static void guards(Report report, PlotManager manager, SeasonPassManager pass, ServerLevel overworld, Bot owner, Bot guest) {
+
+        UUID id = owner.getUUID();
+        pass.setPremium(id, true);
+        owner.setOnGround(true);
+        guest.setOnGround(true);
+        manager.clearHurtForTest(id);
+
+        owner.setRemainingFireTicks(100);
+        boolean fire = !manager.requestEnter(owner);
+        owner.setRemainingFireTicks(0);
+
+        owner.setOnGround(false);
+        boolean air = !manager.requestEnter(owner);
+        owner.setOnGround(true);
+
+        hurt(owner);
+        boolean hurt = !manager.requestEnter(owner);
+        manager.clearHurtForTest(id);
+
+        report.check("불붙음 · 공중 · 피해 직후엔 /부지 가 거절되고 맡기지도 않음", fire && air && hurt && !manager.hasStashForTest(id));
+
+        boolean started = manager.requestEnter(owner);
+        boolean instant = manager.hasStashForTest(id);
+        wait(manager, PlotManager.WAIT_TICKS - 1);
+        boolean early = manager.hasStashForTest(id);
+        wait(manager, 1);
+        report.check("/부지 는 바로 안 가고 3초(60틱) 뒤에 감", started && !instant && !early && manager.hasStashForTest(id));
+        manager.exit(owner, true);
+
+        Vec3 stood = owner.position();
+        manager.requestEnter(owner);
+        owner.setPos(stood.add(2, 0, 0));
+        wait(manager, PlotManager.WAIT_TICKS);
+        owner.setPos(stood);
+        report.check("기다리다 움직이면 취소", !manager.hasStashForTest(id) && owner.chat.stream().anyMatch(line -> line.contains("취소")));
+
+        manager.requestEnter(owner);
+        hurt(owner);
+        wait(manager, PlotManager.WAIT_TICKS);
+        manager.clearHurtForTest(id);
+        report.check("기다리다 피해를 입으면 취소", !manager.hasStashForTest(id));
+
+        manager.invite(owner, guest);
+        boolean waiting = manager.requestAccept(guest, "PlotOwner");
+        boolean guestInstant = manager.visit(guest.getUUID()) != null;
+        wait(manager, PlotManager.WAIT_TICKS);
+        report.check("[수락]도 3초 뒤에 감", waiting && !guestInstant && manager.visit(guest.getUUID()) != null
+                && manager.visit(guest.getUUID()).guest());
+        manager.exit(guest, true);
+
+        report.check("부지 밖에서 /부지 나가기 는 거절됨", !manager.leave(owner));
+    }
+
+    private static void hurt(Bot bot) {
+        ServerLivingEntityEvents.AFTER_DAMAGE.invoker().afterDamage(bot, bot.damageSources().generic(), 1.0F, 1.0F, false);
+    }
+
+    private static void wait(PlotManager manager, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            manager.tickWaits();
+        }
+    }
+
+    /** 손님 · 침대 · 나가는 길 · 돌려줄 기록이 없을 때(11-05 PR 검토). */
+    private static void visitors(Report report, PlotManager manager, ServerLevel plots) {
+
+        int index = 902; // 시험용 먼 번호
+        Vec3 center = PlotWorld.spawn(index);
+        BlockPos in = BlockPos.containing(center);
+        plots.getChunk(in);
+
+        Bot host = new Bot(plots, UUID.randomUUID(), "PlotHost");
+        Bot visitor = new Bot(plots, UUID.randomUUID(), "PlotVisitor");
+        Bot stranded = new Bot(plots, UUID.randomUUID(), "PlotStranded");
+        Bot lost = new Bot(plots, UUID.randomUUID(), "PlotLost");
+        for (Bot bot : new Bot[]{host, visitor, stranded, lost}) {
+            bot.setPos(center.x, center.y, center.z);
+        }
+        visitor.setGameMode(GameType.ADVENTURE);
+        manager.putVisitForTest(host.getUUID(), new PlotManager.Visit(host.getUUID(), index, false));
+        manager.putVisitForTest(visitor.getUUID(), new PlotManager.Visit(host.getUUID(), index, true));
+
+        try {
+            BlockPos bed = in.east(3);
+            plots.setBlockAndUpdate(bed, Blocks.BED.red().defaultBlockState());
+            report.check("침대는 주인도 손님도 못 씀(본 월드 리스폰을 덮어쓰지 않게)",
+                    use(host, plots, bed) == InteractionResult.FAIL && use(visitor, plots, bed) == InteractionResult.FAIL);
+
+            BlockPos chest = in.west(3);
+            plots.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+            BlockPos trapdoor = in.north(3);
+            plots.setBlockAndUpdate(trapdoor, Blocks.OAK_TRAPDOOR.defaultBlockState());
+            report.check("손님은 상자를 못 열고 다락문은 씀 · 주인은 상자를 염",
+                    use(visitor, plots, chest) == InteractionResult.FAIL && use(visitor, plots, trapdoor) == InteractionResult.PASS
+                            && use(host, plots, chest) == InteractionResult.PASS);
+
+            ArmorStand stand = EntityTypes.ARMOR_STAND.create(plots, EntitySpawnReason.SPAWN_ITEM_USE);
+            boolean entities = false;
+            if (stand != null) {
+                stand.setPos(center.add(2, 0, 0));
+                plots.addFreshEntity(stand);
+                entities = UseEntityCallback.EVENT.invoker().interact(visitor, plots, InteractionHand.MAIN_HAND, stand, null) == InteractionResult.FAIL
+                        && AttackEntityCallback.EVENT.invoker().interact(visitor, plots, InteractionHand.MAIN_HAND, stand, null) == InteractionResult.FAIL
+                        && UseEntityCallback.EVENT.invoker().interact(host, plots, InteractionHand.MAIN_HAND, stand, null) == InteractionResult.PASS;
+                stand.discard();
+            }
+            report.check("손님은 갑옷 거치대 같은 것을 못 건드림 · 주인은 씀", entities);
+
+            boolean ground = PlotWorld.safeSpawn(plots, index).y == center.y;
+            plots.setBlockAndUpdate(in, Blocks.STONE.defaultBlockState());
+            plots.setBlockAndUpdate(in.above(), Blocks.STONE.defaultBlockState());
+            boolean onTop = PlotWorld.safeSpawn(plots, index).y == center.y + 2;
+            plots.setBlockAndUpdate(in, Blocks.AIR.defaultBlockState());
+            plots.setBlockAndUpdate(in.above(), Blocks.AIR.defaultBlockState());
+            report.check("손님은 빈 땅이면 바닥, 지어 둔 것이 있으면 그 위에 섬(블록 속에 안 낌)", ground && onTop);
+
+            stranded.setGameMode(GameType.CREATIVE);
+            stranded.getInventory().setItem(0, new ItemStack(Items.NETHERITE_BLOCK, 64));
+            manager.onJoin(stranded);
+            report.check("맡긴 기록 없이 부지 안에서 접속하면 빈 가방 · 서바이벌로 스폰에(창작 모드가 본 월드로 안 나감)",
+                    stranded.gameMode() == GameType.SURVIVAL && stranded.getInventory().isEmpty()
+                            && !stranded.teleports.isEmpty() && stranded.teleports.getLast().newLevel() != plots);
+
+            lost.setGameMode(GameType.CREATIVE);
+            lost.getInventory().setItem(0, new ItemStack(Items.NETHERITE_BLOCK, 64));
+            manager.putVisitForTest(lost.getUUID(), new PlotManager.Visit(lost.getUUID(), index, false));
+            boolean left = manager.leave(lost);
+            report.check("/부지 나가기 — 돌려줄 기록을 못 읽어도 나가고, 창작 · 부지 물건은 안 나감",
+                    left && lost.gameMode() == GameType.SURVIVAL && lost.getInventory().isEmpty() && manager.visit(lost.getUUID()) == null
+                            && !lost.teleports.isEmpty() && lost.teleports.getLast().newLevel() != plots);
+        } finally {
+            manager.forgetForTest(host.getUUID());
+            manager.forgetForTest(visitor.getUUID());
+        }
+    }
+
+    private static InteractionResult use(Bot bot, ServerLevel level, BlockPos pos) {
+        return UseBlockCallback.EVENT.invoker().interact(bot, level, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
     }
 }
