@@ -1792,6 +1792,7 @@ final class DevPreview {
 
     private static void hotbarSteps() {
 
+        String[] pack = {null};
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> {
             WinterHotbar.set(true);
             onServer(minecraft, player -> {
@@ -1804,6 +1805,27 @@ final class DevPreview {
             });
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+        // 겨울 핫바 팩은 기본 꺼짐(11-05) — 처음엔 바닐라 핫바, 목록에는 있어야 한다. 켜고 나서 겨울 핫바
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 10, "hotbar_default.png", minecraft -> {
+            var repository = minecraft.getResourcePackRepository();
+            pack[0] = repository.getAvailableIds().stream().filter(id -> id.contains("winter_hotbar")).findFirst().orElse(null);
+            boolean off = pack[0] != null && !repository.getSelectedIds().contains(pack[0]);
+            boolean window = repository.getSelectedIds().stream().anyMatch(id -> id.contains("winter_gui"));
+            ServerMod.LOGGER.info("[hotbar] {} 겨울 핫바 팩 {} — 목록에 있고 기본 꺼짐 · 창 꾸미기 팩은 켜져 있음 {}",
+                    off && window ? "PASS" : "FAIL", pack[0], window);
+        }));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 10, "hotbar_packs.png", minecraft -> minecraft.gui.setScreen(
+                new net.minecraft.client.gui.screens.packs.PackSelectionScreen(minecraft.getResourcePackRepository(), repository -> {
+                }, minecraft.getResourcePackDirectory(), Component.literal("리소스 팩")))));
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            minecraft.gui.setScreen(null);
+            if (pack[0] != null) {
+                minecraft.getResourcePackRepository().addPack(pack[0]);
+                minecraft.reloadResourcePacks();
+            }
+        }));
+        STEPS.add(new Step(120, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+        }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 10, "hotbar_on.png", minecraft -> {
             var key = WinterHotbar.previewKey();
             ServerMod.LOGGER.info("[hotbar] {} 키 '{}' · 분류 '{}' · 기본 키 없음 {} · 지금 {}",
@@ -1822,6 +1844,10 @@ final class DevPreview {
         STEPS.add(new Step(10, CameraType.FIRST_PERSON, 10, null, minecraft -> {
             ServerMod.LOGGER.info("[hotbar] {} 한 번 더 누르면 켜짐", WinterHotbar.on() ? "PASS" : "FAIL");
             WinterHotbar.previewUnbind();
+            if (pack[0] != null) {
+                minecraft.getResourcePackRepository().removePack(pack[0]);
+                minecraft.reloadResourcePacks();
+            }
         }));
     }
 

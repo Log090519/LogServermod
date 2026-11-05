@@ -105,7 +105,11 @@ public class ServerModClient implements ClientModInitializer {
         FabricLoader.getInstance().getModContainer(ServerMod.MOD_ID).ifPresent(mod -> ResourceLoader.registerBuiltinPack(
                 Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "winter_gui"), mod,
                 Component.literal("Log Server 창 꾸미기"), PackActivationType.DEFAULT_ENABLED));
-        // 핫바 겨울 꾸미기만 따로 켬/끔 — 키 지정에서 고른 키로(10-23, 기본 키 없음)
+        // 겨울 핫바는 창 꾸미기와 따로 — 기본 꺼짐, 리소스팩 목록에서 켠 사람만(11-05 사용자 "그거만 따로 빼서 기본 미적용").
+        // 켠 뒤에는 키 지정에서 고른 키로도 바로 켬/끔(10-23, 기본 키 없음)
+        FabricLoader.getInstance().getModContainer(ServerMod.MOD_ID).ifPresent(mod -> ResourceLoader.registerBuiltinPack(
+                Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "winter_hotbar"), mod,
+                Component.literal("Log Server 겨울 핫바"), PackActivationType.NORMAL));
         WinterHotbar.register();
 
         // 머리 위 이름표에 칭호·이름 색. 서버가 탭 목록 이름으로 보내준 걸 그대로 쓴다

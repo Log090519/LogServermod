@@ -20,6 +20,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -28,6 +29,7 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
@@ -248,12 +250,21 @@ final class StoryBookTest {
             report.check("덤 상자 → +500잎 · 두 번째는 안 줌", first == InteractionResult.SUCCESS && second == InteractionResult.SUCCESS
                     && after == before + 500 && coins.getCoins(id) == after);
 
-            // ---- 지도 · 일기장을 배낭에(11-03 사용자) — 원정 중엔 배낭을 못 여니 꺼내 준다
-            kr.servermod.backpack.Backpack.unlock(in);
-            stowMap(in);
-            story.items().ensure(in);
-            report.check("원정 중 지도가 배낭에만 있으면 가방으로 꺼내 줌(새로 만들지 않음)", count(in, ModItems.STORY_MAP) == 1
-                    && !kr.servermod.backpack.Backpack.contains(in, ModItems.STORY_MAP));
+            // ---- 원정 땅에서 생긴 것 · 내 물건(11-05 사용자 — 원정 물건은 본 월드로 안 나온다)
+            ItemEntity driedKelp = new ItemEntity(snow, in.getX(), in.getY(), in.getZ(), new ItemStack(Items.DRIED_KELP, 3));
+            snow.addFreshEntity(driedKelp);
+            in.getInventory().add(driedKelp.getItem().copy());
+            driedKelp.discard();
+            ItemEntity mine = new ItemEntity(snow, in.getX(), in.getY(), in.getZ(), new ItemStack(Items.DIAMOND, 2));
+            mine.setThrower(in);
+            snow.addFreshEntity(mine);
+            in.getInventory().add(mine.getItem().copy());
+            mine.discard();
+            ItemEntity thrown2 = in.drop(new ItemStack(Items.EMERALD, 4), true);
+            if (thrown2 != null) {
+                in.getInventory().add(thrown2.getItem().copy());
+                thrown2.discard();
+            }
 
             // ---- 기름 납품 → 끝 → 가위 걷음 · 지도 · 일기장은 남음
             story.talk(in, "scientist");
@@ -263,10 +274,33 @@ final class StoryBookTest {
             report.check("끝낸 장은 단서도 그대로", story.unlockedClues(id).contains(1));
             mode.exit(in, StoryMode.Reason.DONE);
             report.check("나온 뒤에도 가위는 다시 안 줌", !StoryMode.active(in) && count(in, ModItems.HARVEST_SHEARS) == 0);
-            stowMap(in);
+            report.check("나오면 지도 · 일기장 · 원정에서 생긴 말린 켈프가 사라짐", count(in, ModItems.STORY_MAP) == 0
+                    && count(in, ModItems.STORY_DIARY) == 0 && count(in, Items.DRIED_KELP) == 0);
+            report.check("내가 버렸다 주운 물건은 그대로", count(in, Items.DIAMOND) == 2 && count(in, Items.EMERALD) == 4);
+
+            // ---- 업데이트 전에 들고 나온 옛 지도 · 일기장
+            kr.servermod.backpack.Backpack.unlock(in);
+            stow(in, StoryItems.stack(ModItems.STORY_MAP, 1, in));
+            in.getEnderChestInventory().setItem(0, StoryItems.stack(ModItems.STORY_DIARY, 1, in));
+            in.getEnderChestInventory().setItem(1, new ItemStack(Items.GOLD_INGOT, 5));
+            in.getInventory().add(StoryItems.stack(ModItems.STORY_DIARY, 1, in));
             story.items().ensure(in);
-            report.check("원정 밖에선 배낭에 넣은 지도를 가진 것으로 침(가방에 새로 안 생김)", count(in, ModItems.STORY_MAP) == 0
-                    && kr.servermod.backpack.Backpack.contains(in, ModItems.STORY_MAP) && count(in, ModItems.STORY_DIARY) == 1);
+            NonNullList<ItemStack> bag = kr.servermod.backpack.Backpack.items(in);
+            report.check("본 월드의 옛 지도 · 일기장을 가방 · 배낭 · 엔더 상자에서 걷음(다른 물건은 그대로)", count(in, ModItems.STORY_DIARY) == 0
+                    && bag.stream().noneMatch(stack -> stack.is(ModItems.STORY_MAP)) && bag.get(1).is(Items.DIAMOND)
+                    && in.getEnderChestInventory().getItem(0).isEmpty() && in.getEnderChestInventory().getItem(1).getCount() == 5);
+            ItemEntity old = new ItemEntity(level, in.getX(), in.getY(), in.getZ(), StoryItems.stack(ModItems.STORY_MAP, 1, in));
+            level.addFreshEntity(old);
+            story.items().giveBack(old);
+            report.check("본 월드에 떨어진 옛 지도는 돌아오지 않고 사라짐", old.isRemoved() && count(in, ModItems.STORY_MAP) == 0);
+
+            // ---- 다음 원정에 들어가면 다시 받음
+            StoryMode.Run rerun = mode.enter(List.of(in), 0, Difficulty.NORMAL, false);
+            report.check("다시 원정에 들어가면 지도 · 일기장을 다시 받음", rerun != null && StoryMode.active(in)
+                    && count(in, ModItems.STORY_MAP) == 1 && count(in, ModItems.STORY_DIARY) == 1);
+            mode.exit(in, StoryMode.Reason.LEFT);
+            report.check("중간에 나와도 다시 사라짐", !StoryMode.active(in) && count(in, ModItems.STORY_MAP) == 0
+                    && count(in, ModItems.STORY_DIARY) == 0);
 
             // ---- 멀티 판: 서로 다른 두 사람이 레버를 같이 당겨야 열림
             story.reset(third);
@@ -323,10 +357,10 @@ final class StoryBookTest {
     }
 
     /** 가방의 지도를 배낭으로 — 사람은 배낭 창에서 옮기지만 원정 중엔 창이 안 열려서 붙인 데이터에 바로 넣는다. */
-    private static void stowMap(Bot bot) {
-        ItemStack map = bot.getInventory().removeItemNoUpdate(bot.getInventory().findSlotMatchingItem(find(bot, ModItems.STORY_MAP)));
-        net.minecraft.core.NonNullList<ItemStack> items = kr.servermod.backpack.Backpack.items(bot);
-        items.set(0, map);
+    private static void stow(Bot bot, ItemStack stack) {
+        NonNullList<ItemStack> items = kr.servermod.backpack.Backpack.items(bot);
+        items.set(0, stack);
+        items.set(1, new ItemStack(Items.DIAMOND));
         bot.setAttached(kr.servermod.backpack.Backpack.CONTENTS, net.minecraft.world.item.component.ItemContainerContents.fromItems(items));
     }
 

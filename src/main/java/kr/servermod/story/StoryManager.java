@@ -366,8 +366,8 @@ public final class StoryManager {
     }
 
     /**
-     * 지금 가방에 있어야 할 이야기 물건 — 지난 단계 보상 · 끝낸 장의 끝 보상 중 지도 · 일기장, 그리고 지금 스토리 모드로 하는 장에서
-     * 받은 채집 가위.
+     * 스토리 모드 동안 가방에 있어야 할 이야기 물건 — 지난 단계 보상 · 끝낸 장의 끝 보상 중 지도 · 일기장, 그리고 지금 스토리 모드로 하는
+     * 장에서 받은 채집 가위.
      */
     Set<Item> ownedStoryItems(ServerPlayer player) {
         Set<Item> out = new HashSet<>();
@@ -1652,7 +1652,7 @@ public final class StoryManager {
             ItemStack stack = StoryItems.isStory(it) ? StoryItems.stack(it, each.count(), player) : new ItemStack(it, each.count());
             player.sendSystemMessage(Component.literal("+ ").append(stack.getHoverName()).append(" ×" + each.count()).withStyle(ChatFormatting.GREEN));
             if (!player.getInventory().add(stack)) {
-                player.drop(stack, false);
+                player.drop(stack, true); // 던진 사람을 남긴다 — 보상이 원정 땅에서 생긴 물건으로 걷히지 않게
             }
         }
         if (reward.title() != null && styles.grant(player.getUUID(), reward.title())) {

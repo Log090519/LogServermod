@@ -23,9 +23,9 @@ import java.util.Properties;
  * 핫바 겨울 꾸미기 켬/끔(10-23 사용자 — "좀 구려 보임", 설정 → 조작 → 키 지정에서 직접 정하게). 기본 키는 비워 둔다(다른 키와
  * 겹치지 않게). 끈 상태는 {@code config/log_servermod-client.properties} 에 기억한다.
  *
- * <p>겨울 핫바 그림은 겨울 창 꾸미기 팩 안에서 바닐라 이름이 아니라 우리 이름({@link #SPRITE})으로 들어 있고, 켜져 있을 때만
- * 바닐라 핫바 대신 그린다({@code mixin/HotbarSpriteMixin}) — 리소스를 다시 읽지 않아 키를 누르면 바로 바뀐다.
- * 겨울 팩을 꺼서 그림이 없으면 바닐라 그대로.
+ * <p>겨울 핫바 그림은 따로 떼어 낸 내장 리소스팩 {@code winter_hotbar}(기본 꺼짐, 11-05 사용자)에 바닐라 이름이 아니라
+ * 우리 이름({@link #SPRITE})으로 들어 있고, 켜져 있을 때만 바닐라 핫바 대신 그린다({@code mixin/HotbarSpriteMixin}) —
+ * 리소스를 다시 읽지 않아 키를 누르면 바로 바뀐다. 그 팩을 켜지 않아 그림이 없으면 바닐라 그대로.
  */
 public final class WinterHotbar {
 
@@ -54,7 +54,7 @@ public final class WinterHotbar {
         });
     }
 
-    /** 믹스인이 부른다 — 바닐라 핫바 그림 대신 그릴 것. 꺼져 있거나 겨울 팩이 꺼져 그림이 없으면 바닐라 그대로. */
+    /** 믹스인이 부른다 — 바닐라 핫바 그림 대신 그릴 것. 꺼져 있거나 겨울 핫바 팩이 꺼져 그림이 없으면 바닐라 그대로. */
     public static Identifier sprite(Identifier vanilla) {
 
         if (!on) {

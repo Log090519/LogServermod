@@ -12,6 +12,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.PlayerEnderChestContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -28,9 +29,11 @@ import java.util.UUID;
  * <ul>
  *   <li>받은 사람을 아이템에 적는다. 버리면(바닥에 떨어지면) 다음 틱에 주인 가방으로 돌아간다 — 주인이 없거나 죽어 있으면 지우고,
  *       {@link #ensure} 가 다시 준다</li>
- *   <li>{@link #KEEP}(지도 · 일기장): 그 보상을 받은 단계를 지났으면 늘 가방에 — 접속 · 되살아남 · 판에 들어옴 · 나감 때 맞춘다</li>
- *   <li>{@link #RUN_ONLY}(채집 가위): 그 장을 스토리 모드로 하는 동안에만. 장을 끝내거나 나가면 걷는다(본 월드에서 안 닳는 가위가
- *       되지 않게)</li>
+ *   <li>{@link #KEEP}(지도 · 일기장): 그 보상을 받은 단계를 지났으면 스토리 모드 동안 늘 가방에 — 접속 · 되살아남 · 판에 들어옴 때 맞춘다</li>
+ *   <li>{@link #RUN_ONLY}(채집 가위): 그 장을 스토리 모드로 하는 동안에만. 장을 끝내면 걷는다</li>
+ *   <li><b>원정 물건은 본 월드로 안 나온다</b>(11-05 사용자 "왜 본월드로 갖고오게 하는거야, 없애 걍"). 스토리 모드가 아니면 이야기 물건과
+ *       원정 땅에 저절로 떨어져 주운 것({@link #RUN_KEY} — 켈프 · 말린 켈프 등)을 가방 · 배낭 · 엔더 상자에서 걷는다. 상자에 넣어 둔 것은
+ *       닿을 수 없어서 꺼내는 순간 걷는다({@link #SWEEP_TICKS}). 원정에 들고 들어간 내 물건과 장의 보상(망원경 · 잎)은 그대로</li>
  *   <li>지도 · 일기장 우클릭 = {@link StoryBook} 창</li>
  * </ul>
  * 가질 것은 진행에서 거꾸로 셈한다({@link StoryManager#ownedStoryItems}) — 따로 적어 두지 않는다.
@@ -38,6 +41,10 @@ import java.util.UUID;
 public final class StoryItems {
 
     static final String OWNER_KEY = "log_servermod_owner";
+    /** 원정 땅에서 생긴 물건 표시. 사람이 버린 것(던진 사람이 있음)은 원래 자기 물건이라 안 붙는다. */
+    static final String RUN_KEY = "log_servermod_expedition";
+    /** 본 월드 사람의 가방을 훑는 간격 — 상자에서 옛 지도를 꺼낸 것도 곧 사라지게. */
+    private static final int SWEEP_TICKS = 40;
 
     static final Set<Item> KEEP = Set.of(ModItems.STORY_MAP, ModItems.STORY_DIARY);
     static final Set<Item> RUN_ONLY = Set.of(ModItems.HARVEST_SHEARS);
@@ -54,6 +61,18 @@ public final class StoryItems {
 
     public static boolean isStory(Item item) {
         return KEEP.contains(item) || RUN_ONLY.contains(item) || CONSUMABLE.contains(item);
+    }
+
+    /** 본 월드로 못 나가는 것 — 이야기 물건이거나 원정 땅에서 생긴 것. */
+    static boolean isRunItem(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        if (isStory(stack.getItem())) {
+            return true;
+        }
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        return data != null && data.copyTag().contains(RUN_KEY);
     }
 
     /** 이 사람 것으로 적은 새 이야기 물건. */
@@ -94,8 +113,13 @@ public final class StoryItems {
 
         // 떨어진 건 다음 틱에 — 월드에 넣는 도중에 지우지 않는다
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-            if (entity instanceof ItemEntity item && isStory(item.getItem().getItem())) {
+            if (!(entity instanceof ItemEntity item)) {
+                return;
+            }
+            if (isStory(item.getItem().getItem())) {
                 dropped.add(item);
+            } else if (Expedition.isRun(level.dimension()) && item.getOwner() == null) {
+                CustomData.update(DataComponents.CUSTOM_DATA, item.getItem(), tag -> tag.putBoolean(RUN_KEY, true));
             }
         });
         ServerPlayerEvents.AFTER_RESPAWN.register((old, fresh, alive) -> check.add(fresh.getUUID()));
@@ -120,9 +144,17 @@ public final class StoryItems {
             }
             check.clear();
         }
+
+        if (server.getTickCount() % SWEEP_TICKS == 0) {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (!StoryMode.active(player)) {
+                    stripHeld(player);
+                }
+            }
+        }
     }
 
-    /** 바닥의 이야기 물건을 주인 가방으로. 가방이 차 있으면 주인만 주울 수 있게 두고 사라지지 않게 한다. */
+    /** 바닥의 이야기 물건을 주인 가방으로(원정 중일 때만). 가방이 차 있으면 주인만 주울 수 있게 두고 사라지지 않게 한다. */
     public void giveBack(ItemEntity entity) {
 
         if (entity.isRemoved()) {
@@ -130,7 +162,7 @@ public final class StoryItems {
         }
         UUID owner = owner(entity.getItem());
         ServerPlayer player = owner == null ? null : story.mode().find(owner);
-        if (player == null || !player.isAlive()) {
+        if (player == null || !player.isAlive() || !StoryMode.active(player)) {
             entity.discard();
             return;
         }
@@ -147,28 +179,18 @@ public final class StoryItems {
     }
 
     /**
-     * 가져야 할 이야기 물건을 맞춘다 — 없는 지도 · 일기장은 주고, 이제 못 쓰는 채집 가위는 걷는다.
-     *
-     * <p>지도 · 일기장은 <b>배낭에 넣어 둬도 가진 것</b>으로 친다(11-03 사용자 — 늘 가방 두 칸을 차지해 불편하다는 말이 잦았다. 상자에
-     * 넣으면 접속할 때마다 새로 생겼다). 원정 중엔 배낭을 못 여니 그때는 배낭에서 꺼내 가방에 넣어 준다.
+     * 가져야 할 이야기 물건을 맞춘다 — 원정 중이면 없는 지도 · 일기장은 주고 이제 못 쓰는 채집 가위는 걷는다. 원정 밖이면 모두 걷는다.
      */
     public void ensure(ServerPlayer player) {
 
-        Set<Item> want = story.ownedStoryItems(player);
-
-        if (StoryMode.active(player)) {
-            for (Item item : KEEP) {
-                if (count(player, item) == 0 && player.getInventory().getFreeSlot() >= 0) {
-                    ItemStack taken = Backpack.take(player, item);
-                    if (!taken.isEmpty()) {
-                        player.getInventory().add(taken);
-                    }
-                }
-            }
+        if (!StoryMode.active(player)) {
+            strip(player);
+            return;
         }
 
+        Set<Item> want = story.ownedStoryItems(player);
         for (Item item : want) {
-            if (count(player, item) == 0 && !(KEEP.contains(item) && Backpack.contains(player, item))) {
+            if (count(player, item) == 0) {
                 player.getInventory().add(stack(item, 1, player));
             }
         }
@@ -177,9 +199,28 @@ public final class StoryItems {
                 remove(player, item);
             }
         }
-        if (!StoryMode.active(player)) {
-            for (Item item : CONSUMABLE) {
-                remove(player, item);
+    }
+
+    /** 가방 · 손에 든 것에서 원정 물건을 걷는다. */
+    private static void stripHeld(ServerPlayer player) {
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (isRunItem(player.getInventory().getItem(i))) {
+                player.getInventory().setItem(i, ItemStack.EMPTY);
+            }
+        }
+        if (isRunItem(player.containerMenu.getCarried())) {
+            player.containerMenu.setCarried(ItemStack.EMPTY);
+        }
+    }
+
+    /** 배낭 · 엔더 상자까지 — 접속 · 되살아남 · 원정에서 나올 때. */
+    private static void strip(ServerPlayer player) {
+        stripHeld(player);
+        Backpack.removeIf(player, StoryItems::isRunItem);
+        PlayerEnderChestContainer ender = player.getEnderChestInventory();
+        for (int i = 0; i < ender.getContainerSize(); i++) {
+            if (isRunItem(ender.getItem(i))) {
+                ender.setItem(i, ItemStack.EMPTY);
             }
         }
     }

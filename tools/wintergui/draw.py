@@ -19,7 +19,8 @@
   아랫변: 전구 줄 — 늘어진 전선에 빨강·금·초록·파랑 전구, 둘레가 은은하게 빛난다.
 - 레시피북 판은 잎 색만(겨울 장식 없음 — 우리 인벤토리 창 옆에 붙는다).
 - 인벤토리 그림(container/inventory.png)은 안 넣는다 — 우리 인벤토리 창(InventoryLayout)이 직접 그린다.
-- 핫바: 바깥 테두리 한 바퀴만 사탕 줄무늬(눈은 안 덮는다 — 줄무늬가 부스러져 보였다).
+- 핫바: 바깥 테두리 한 바퀴만 사탕 줄무늬(눈은 안 덮는다 — 줄무늬가 부스러져 보였다). 창 꾸미기와 따로 떼어
+  resourcepacks/winter_hotbar(기본 꺼짐, 11-05 사용자)에 넣는다 — 다시 그릴 때는 hotbar_pack() 만 불러도 된다.
 - 처음 판(0.1.19)은 눈·호랑가시·전구만 얹었더니 "GUI 너무 안 꾸민 것 같다, 좀 더 꾸며 줘"(10-07 사용자) → 바탕·테두리까지 바꿨다.
   그때 바탕은 옅은 얼음색이었고, 1.1.0 에 잎 색으로.
 - 결과는 src/main/resources/resourcepacks/winter_gui(만들 때마다 assets 를 비우고 새로) — ServerModClient 가 "겨울 창 꾸미기"
@@ -40,6 +41,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 JAR = pathlib.Path.home() / '.gradle' / 'caches' / 'fabric-loom' / '26.2' / 'minecraft-client.jar'
 PACK = ROOT / 'src' / 'main' / 'resources' / 'resourcepacks' / 'winter_gui'
+HOTBAR_PACK = ROOT / 'src' / 'main' / 'resources' / 'resourcepacks' / 'winter_hotbar'
 GUI = 'assets/minecraft/textures/gui/'
 FD_GUI = 'assets/farmersdelight/textures/gui/'
 
@@ -577,6 +579,33 @@ def hotbar(im):
             px[x, y] = colors[((x + y) // 2) % 2]
 
 
+def hotbar_pack(jar):
+    """겨울 핫바만 든 팩 — 기본 꺼짐(11-05 사용자 "그거만 따로 빼서 기본 미적용"). 창 꾸미기 팩과 따로 켜고 끈다."""
+    vanilla = Image.open(io.BytesIO(jar.read(GUI + 'sprites/hud/hotbar.png'))).convert('RGBA')
+    im = vanilla.copy()
+    hotbar(im)
+    # 핫바는 우리 이름표로 — 켬/끔 키(client/WinterHotbar)가 바닐라 그림 대신 이걸 그린다(10-23)
+    save(im, HOTBAR_PACK / 'assets' / 'log_servermod' / 'textures' / 'gui' / 'sprites' / 'hud' / 'winter_hotbar.png')
+    im.resize((im.width * 4, im.height * 4), Image.NEAREST).save(HERE / 'preview_hotbar.png')
+
+    # 리소스팩 목록 그림 — 핫바 양 끝을 붙인 칸 하나에 같은 줄무늬 + 사탕 지팡이
+    tile = Image.new('RGBA', (22, 22), CLEAR)
+    tile.paste(vanilla.crop((0, 0, 11, 22)), (0, 0))
+    tile.paste(vanilla.crop((vanilla.width - 11, 0, vanilla.width, 22)), (11, 0))
+    hotbar(tile)
+    tile.alpha_composite(Image.open(RES / 'item' / 'candy_cane.png').convert('RGBA'), (3, 3))
+    tile.resize((132, 132), Image.NEAREST).save(HOTBAR_PACK / 'pack.png')
+
+    # 이름 "Log Server 겨울 핫바"는 ServerModClient 가 등록할 때 붙인다
+    (HOTBAR_PACK / 'pack.mcmeta').write_text(json.dumps({
+        'pack': {
+            'description': '사탕 줄무늬 핫바 — 끄면 바닐라',
+            'min_format': PACK_FORMAT,
+            'max_format': PACK_FORMAT,
+        }
+    }, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
+
+
 # ================================================================== 팩 그림
 ICON = 64
 RES = ROOT / 'src' / 'main' / 'resources' / 'assets' / 'log_servermod' / 'textures'
@@ -742,12 +771,7 @@ def main():
     sprite(fd, FD_GUI + 'sprites/container/slot/bowl.png', ghost)
     sprites = len(SPRITES) + len(PROGRESS_SPRITES) + len(HOVER_SPRITES) + len(ARROW_SPRITES) + len(browns) + len(ghosts) + 1
 
-    name = GUI + 'sprites/hud/hotbar.png'
-    im = Image.open(io.BytesIO(jar.read(name))).convert('RGBA')
-    hotbar(im)
-    # 핫바는 우리 이름표로 — 켬/끔 키(client/WinterHotbar)가 바닐라 그림 대신 이걸 그린다(10-23)
-    save(im, PACK / 'assets' / 'log_servermod' / 'textures' / 'gui' / 'sprites' / 'hud' / 'winter_hotbar.png')
-    im.resize((im.width * 4, im.height * 4), Image.NEAREST).save(HERE / 'preview_hotbar.png')
+    hotbar_pack(jar)
 
     pack_icon(jar)
     # 리소스팩 목록의 설명 — 짧게(10-25 사용자 "그냥 간단하게 '전용 창 리소스팩'"). 두 줄까지만 보이고 끝에 게임이 " (내장)"을 붙인다.
@@ -762,7 +786,7 @@ def main():
 
     for name, w, h, slots, g in done:
         print('%-40s %dx%d  칸 %d%s' % (name, w, h, slots, '  반짝이 줄' if g else ''))
-    print('창 %d개 + 작은 그림 %d개 + 핫바 → %s' % (len(done), sprites, PACK))
+    print('창 %d개 + 작은 그림 %d개 → %s · 핫바 → %s' % (len(done), sprites, PACK, HOTBAR_PACK))
 
 
 if __name__ == '__main__':

@@ -318,7 +318,7 @@ public final class StoryMode {
             player.level().playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.6f, 1.2f);
         }
         player.setGameMode(state.gameMode());
-        // 원정 안에서만 쓰는 물건(채집 가위)을 걷는다
+        // 원정 물건은 본 월드로 안 나온다 — 지도 · 일기장 · 채집 가위 · 원정 땅에서 생긴 것을 걷는다(11-05 사용자)
         story.items().ensure(player);
         // 위쪽 막대를 원정 목표에서 퀘스트로 되돌린다(들어갈 때 취소돼서 보통은 숨김)
         kr.servermod.quest.QuestManager quests = kr.servermod.quest.QuestManager.instance();
