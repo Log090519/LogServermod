@@ -382,7 +382,17 @@ public final class CosmeticSlots {
 
         @Override
         public boolean mayPlace(ItemStack stack) {
-            return accepts(owner, part, stack);
+            return !lockedInPlot() && accepts(owner, part, stack);
+        }
+
+        /** 시즌패스 부지(1.5.0)에선 잠근다 — 장식품 칸은 본 월드와 같은 칸이라 부지 물건을 넣으면 새어 나간다. 낀 것은 그대로 보인다. */
+        @Override
+        public boolean mayPickup(Player player) {
+            return !lockedInPlot() && super.mayPickup(player);
+        }
+
+        private boolean lockedInPlot() {
+            return owner != null && kr.servermod.plot.PlotWorld.inWorld(owner.level());
         }
 
         @Override

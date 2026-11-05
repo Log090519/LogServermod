@@ -777,8 +777,8 @@ public class QuestManager {
     private void addProgress(ServerPlayer player, Quest.Type type,
                              Item item, EntityType<?> entityType, int amount) {
 
-        // 원정 스토리 모드(10-29)에서 한 일은 퀘스트에 안 친다
-        if (amount <= 0 || kr.servermod.story.StoryMode.active(player)) {
+        // 원정 스토리 모드(10-29) · 시즌패스 부지(1.5.0)에서 한 일은 퀘스트에 안 친다
+        if (amount <= 0 || kr.servermod.story.StoryMode.active(player) || kr.servermod.plot.PlotManager.busy(player)) {
             return;
         }
 
