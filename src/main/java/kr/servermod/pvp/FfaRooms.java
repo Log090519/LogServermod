@@ -250,10 +250,6 @@ public final class FfaRooms {
         if (pvp.duelOf(player.getUUID()) != null) {
             return Result.IN_DUEL;
         }
-        // 시즌패스 부지(1.5.0) — 부지 물건을 든 채 대결장으로 가는 길이 된다
-        if (kr.servermod.plot.PlotManager.busy(player)) {
-            return Result.BAD;
-        }
         if (inMatch(player.getUUID())) {
             return Result.IN_MATCH;
         }

@@ -25,15 +25,6 @@ public abstract class FluidSpreadMixin {
                                       Direction direction, FluidState fluid, CallbackInfo info) {
 
         // 로비(본 월드 마을, 10-21): 밖의 물 · 용암이 둑 안으로 흘러 들어오지 못한다. 안에서 안으로는 그대로(분수 등)
-        // 시즌패스 부지(1.5.0): 물 · 용암이 부지 밖(빈 땅 · 남의 부지)으로 안 흐른다
-        if (level instanceof Level plots && kr.servermod.plot.PlotWorld.inWorld(plots)) {
-            BlockPos from = pos.relative(direction.getOpposite());
-            if (kr.servermod.plot.PlotWorld.indexAt(pos.getX(), pos.getZ()) != kr.servermod.plot.PlotWorld.indexAt(from.getX(), from.getZ())) {
-                info.cancel();
-            }
-            return;
-        }
-
         if (level instanceof Level world && LobbyProtection.protects(world, pos)
                 && !LobbyProtection.protects(world, pos.relative(direction.getOpposite()))) {
             info.cancel();

@@ -126,8 +126,6 @@ public class ServerMod implements ModInitializer {
     /** 처음 들어오면 한 번 뜨는 튜토리얼 창(10-22) */
     private final WelcomeTutorial welcomeTutorial = new WelcomeTutorial(database);
     private kr.servermod.tutorial.TutorialRun tutorialRun;
-    /** 시즌패스 전용 부지(1.5.0) — 부지 월드는 dimension/plots.json */
-    private kr.servermod.plot.PlotManager plots;
     /** 디스코드 닉네임 연동(11-04) — 봇 설정은 config/log_servermod-discord-bot.json */
     private final kr.servermod.discord.DiscordLink discordLink = new kr.servermod.discord.DiscordLink(database);
 
@@ -282,7 +280,6 @@ public class ServerMod implements ModInitializer {
             pvp.onServerStarted(server);
             welcomeTutorial.onServerStarted();
             tutorialRun.onServerStarted(server);
-            plots.onServerStarted(server);
             discordLink.onServerStarted(server);
             // 다 켜진 뒤 디스코드에 알림(주소는 config 에만)
             kr.servermod.discord.StartNotice.onServerStarted();
@@ -361,9 +358,6 @@ public class ServerMod implements ModInitializer {
         tutorialRun.register();
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> tutorialRun.onServerStopping());
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(tutorialRun::tick);
-        plots = new kr.servermod.plot.PlotManager(database, coinManager);
-        plots.register();
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(plots::tick);
 
         // 시즌패스 점수 — 퀘스트 보상을 받을 때마다(패스 창은 인벤토리 단추로만 연다, 10-11 사용자)
         questManager.onCompleted(seasonPass::onQuestCompleted);
@@ -481,7 +475,6 @@ public class ServerMod implements ModInitializer {
             PvpCommand.register(dispatcher, pvp);
             LobbyProtection.registerCommand(dispatcher);
             welcomeTutorial.registerCommand(dispatcher);
-            plots.registerCommand(dispatcher);
             story.registerCommand(dispatcher);
             discordLink.registerCommand(dispatcher);
 

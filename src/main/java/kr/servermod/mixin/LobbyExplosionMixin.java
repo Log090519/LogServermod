@@ -26,12 +26,6 @@ public abstract class LobbyExplosionMixin {
     @Inject(method = "calculateExplodedPositions", at = @At("RETURN"), cancellable = true)
     private void servermod$keepLobby(CallbackInfoReturnable<List<BlockPos>> info) {
 
-        // 시즌패스 부지(1.5.0)에선 폭발이 블록을 안 깬다(리스폰 정박기 · 침대 등 남은 길까지)
-        if (kr.servermod.plot.PlotWorld.inWorld(level)) {
-            info.setReturnValue(new ArrayList<>());
-            return;
-        }
-
         List<BlockPos> positions = info.getReturnValue();
 
         if (positions.stream().noneMatch(pos -> LobbyProtection.protects(level, pos))) {

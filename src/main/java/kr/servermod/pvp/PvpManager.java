@@ -490,10 +490,10 @@ public final class PvpManager {
         if (from == to) {
             return ChallengeResult.SELF;
         }
-        if (duelOf(from.getUUID()) != null || ffa.inMatch(from.getUUID()) || kr.servermod.story.StoryMode.active(from) || kr.servermod.plot.PlotManager.busy(from)) {
+        if (duelOf(from.getUUID()) != null || ffa.inMatch(from.getUUID()) || kr.servermod.story.StoryMode.active(from)) {
             return ChallengeResult.BUSY;
         }
-        if (duelOf(to.getUUID()) != null || ffa.inMatch(to.getUUID()) || kr.servermod.story.StoryMode.active(to) || kr.servermod.plot.PlotManager.busy(to)) {
+        if (duelOf(to.getUUID()) != null || ffa.inMatch(to.getUUID()) || kr.servermod.story.StoryMode.active(to)) {
             return ChallengeResult.THEY_BUSY;
         }
 
@@ -542,8 +542,7 @@ public final class PvpManager {
         if (level == null) {
             return AcceptResult.NO_WORLD;
         }
-        if (duelOf(to.getUUID()) != null || duelOf(from) != null || ffa.inMatch(to.getUUID()) || ffa.inMatch(from)
-                || kr.servermod.plot.PlotManager.busy(to) || kr.servermod.plot.PlotManager.busy(challenger)) {
+        if (duelOf(to.getUUID()) != null || duelOf(from) != null || ffa.inMatch(to.getUUID()) || ffa.inMatch(from)) {
             return AcceptResult.BUSY;
         }
 

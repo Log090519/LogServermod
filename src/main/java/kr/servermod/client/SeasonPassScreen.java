@@ -37,7 +37,7 @@ import static kr.servermod.client.LeafUi.*;
  *   [무료  [ ] [잎] [ ] [병] …                                              ]   ← 받을 수 있는 칸은 노랑 + 깜박이는 테두리
  *   [유료  [발도장] [사탕] …                                                 ]   ← 유료 줄이 닫혀 있으면 자물쇠
  *   [다음 13단계 — 입장 연출 썰매 종소리                                       ]
- *   [(모두 받기 3개) (겨울 꾸미기)                       유료 줄은 구매하면 열려요]
+ *   [(모두 받기 3개) (겨울 꾸미기)                       유료 줄은 후원하면 열려요]
  * </pre>
  *
  * <p>"겨울 꾸미기"는 같은 창의 다른 화면 — 종류마다 한 줄(오라 · 입장 연출 · 등 날개 · 손에 드는 것 · 머리 장식), 줄 이름
@@ -337,7 +337,7 @@ public final class SeasonPassScreen extends Screen {
         drawButton(g, font, c[0], c[1], c[2], c[3], "겨울 꾸미기", BUTTON_ON, inside(mouseX, mouseY, c[0], c[1], c[2], c[3]));
 
         if (!premium) {
-            String hint = "유료 줄은 구매하면 열려요";
+            String hint = "유료 줄은 후원하면 열려요";
             g.text(font, hint, left + W - PAD - font.width(hint), a[1] + 3, C_SUB, false);
         }
     }
@@ -639,7 +639,7 @@ public final class SeasonPassScreen extends Screen {
             case CLAIMABLE -> Component.literal("클릭해서 받기").withStyle(ChatFormatting.GREEN);
             case CLAIMED -> gray("✔ 받음");
             case NOT_REACHED -> gray(tier + "단계에 닿으면 받을 수 있어요");
-            case NEED_PREMIUM -> Component.literal("유료 줄 — 구매하면 열려요").withStyle(ChatFormatting.RED);
+            case NEED_PREMIUM -> Component.literal("유료 줄 — 후원하면 열려요").withStyle(ChatFormatting.RED);
             case NOT_READY -> Component.literal("다음 패치에서 받을 수 있어요").withStyle(ChatFormatting.LIGHT_PURPLE);
             case NONE -> Component.empty();
         };
