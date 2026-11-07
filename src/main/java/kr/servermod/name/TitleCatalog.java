@@ -69,6 +69,11 @@ public final class TitleCatalog {
             new Title(CABBAGE, "양배추", 0x9CCC65, Items.AIR, 0, "상점에 양배추 " + CABBAGE_SOLD + "개 팔기 (모두 합쳐)")
     );
 
+    /** 설산 원정 보상 — 장 끝 보상으로만 받는다(장 파일 end_reward 의 title). 칭호 창에서 업적 뒤에 놓인다. */
+    public static final List<Title> STORY = List.of(
+            new Title("explorer", "탐험가", 0x81D4FA, Items.COMPASS, 0, "설산 원정 1장 끝내기")
+    );
+
     /**
      * 다른 모드 아이템 아이콘 — 칭호 id → 아이템 id. 이 목록은 모드 초기화 중에 읽힐 때가 있어서(대결장 상점 목록이 칭호를 들고 있다)
      * 그때 찾으면 농부의 기쁨 등록 전이라 공기가 된다(11-03 시험에서 켤 때마다 달랐다). 그래서 쓸 때 찾는다({@link Title#icon()}).
@@ -135,6 +140,7 @@ public final class TitleCatalog {
     static {
         List<Title> all = new ArrayList<>(SHOP);
         all.addAll(ACHIEVEMENTS);
+        all.addAll(STORY);
         all.addAll(PASS);
         all.addAll(EVENT);
         all.addAll(EVENT_TOP);

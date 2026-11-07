@@ -1,0 +1,1069 @@
+{
+  "_설명": "1장 「빨간 깃발」 — 대사는 docs/story/1장_초안.md 그대로(사용자 확인 전 초안). 설산 원본 땅은 고치지 않고 소품(props)으로만 꾸몄다. 한겨울 본 월드 자리는 임시(사용자가 건물 좌표를 주면 바꿀 것).",
+  "chapter": 1,
+  "title": "빨간 깃발",
+  "summary": "별지기 박사의 소개로 만난 원정대장 한겨울은 지도의 눈송이 봉우리를 보자마자 말이 없어졌다. 지도에 없는 그 산을, 그는 알고 있었다.\n\n수십 년 전 북극성호의 선발대가 올랐다가 돌아오지 못한 설산. [닉네임]은 한겨울과 함께 그들이 남긴 마지막 표식, 빨간 깃발을 찾아 나선다.",
+  "opens": "2026-11-09",
+  "start_npc": "captain",
+  "camp": {
+    "world": "expedition",
+    "pos": [
+      -1690.5,
+      93,
+      1978.5
+    ],
+    "yaw": 180
+  },
+  "npcs": [
+    {
+      "id": "captain",
+      "name": "원정대장 한겨울",
+      "profession": "cartographer",
+      "world": "overworld",
+      "pos": [
+        -56.5,
+        71.0,
+        132.5
+      ],
+      "yaw": -7.5,
+      "role": "gate"
+    },
+    {
+      "id": "sled_camp",
+      "name": "썰매꾼",
+      "profession": "leatherworker",
+      "world": "expedition",
+      "pos": [
+        -1692.5,
+        92,
+        1979.5
+      ],
+      "yaw": -90,
+      "role": "exit"
+    },
+    {
+      "id": "hw_camp",
+      "name": "원정대장 한겨울",
+      "profession": "cartographer",
+      "world": "expedition",
+      "pos": [
+        -1688.5,
+        94,
+        1977.5
+      ],
+      "yaw": 90,
+      "to_step": 4
+    },
+    {
+      "id": "hw_ridge",
+      "name": "원정대장 한겨울",
+      "profession": "cartographer",
+      "world": "expedition",
+      "pos": [
+        -1628.5,
+        137,
+        1921.5
+      ],
+      "yaw": 45,
+      "from_step": 4,
+      "to_step": 7
+    },
+    {
+      "id": "hw_last",
+      "name": "원정대장 한겨울",
+      "profession": "cartographer",
+      "world": "expedition",
+      "pos": [
+        -1620.5,
+        164,
+        1788.5
+      ],
+      "yaw": 0,
+      "from_step": 7
+    }
+  ],
+  "places": [
+    {
+      "id": "ridge_mid",
+      "name": "능선 중턱",
+      "world": "expedition",
+      "pos": [
+        -1629,
+        137,
+        1921
+      ],
+      "radius": 9
+    },
+    {
+      "id": "storm",
+      "name": "눈보라 능선",
+      "world": "expedition",
+      "pos": [
+        -1622,
+        167,
+        1848
+      ],
+      "radius": 10
+    },
+    {
+      "id": "last_camp",
+      "name": "마지막 캠프",
+      "world": "expedition",
+      "pos": [
+        -1620,
+        164,
+        1790
+      ],
+      "radius": 9
+    }
+  ],
+  "props": [
+    {
+      "world": "expedition",
+      "pos": [
+        -1687,
+        94,
+        1974
+      ],
+      "block": "spruce_log[axis=x]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1686,
+        94,
+        1974
+      ],
+      "block": "spruce_log[axis=x]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1687,
+        95,
+        1974
+      ],
+      "block": "spruce_log[axis=x]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1685,
+        94,
+        1977
+      ],
+      "block": "hay_block"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1684,
+        94,
+        1975
+      ],
+      "block": "chest[facing=west]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1690,
+        95,
+        1964
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1690,
+        96,
+        1964
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1685,
+        106,
+        1953
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1685,
+        107,
+        1953
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1681,
+        116,
+        1943
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1681,
+        117,
+        1943
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1667,
+        117,
+        1941
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1667,
+        118,
+        1941
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1655,
+        126,
+        1937
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1655,
+        127,
+        1937
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1640,
+        127,
+        1936
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1640,
+        128,
+        1936
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1631,
+        130,
+        1929
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1631,
+        131,
+        1929
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1626,
+        141,
+        1918
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1626,
+        142,
+        1918
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1622,
+        147,
+        1906
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1622,
+        148,
+        1906
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1618,
+        145,
+        1894
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1618,
+        146,
+        1894
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1615,
+        155,
+        1881
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1615,
+        156,
+        1881
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1615,
+        161,
+        1865
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1615,
+        162,
+        1865
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        166,
+        1854
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        167,
+        1854
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        168,
+        1838
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        169,
+        1838
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        159,
+        1822
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        160,
+        1822
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        162,
+        1806
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        163,
+        1806
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        164,
+        1786
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        165,
+        1786
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        166,
+        1786
+      ],
+      "block": "red_banner[rotation=8]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1616,
+        162,
+        1787
+      ],
+      "block": "light_gray_wool"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1616,
+        162,
+        1788
+      ],
+      "block": "white_wool"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1616,
+        162,
+        1789
+      ],
+      "block": "white_wool"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1615,
+        162,
+        1787
+      ],
+      "block": "white_wool"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1615,
+        162,
+        1788
+      ],
+      "block": "white_wool"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1615,
+        162,
+        1789
+      ],
+      "block": "light_gray_wool"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1614,
+        162,
+        1787
+      ],
+      "block": "white_wool"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1614,
+        162,
+        1788
+      ],
+      "block": "light_gray_wool"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1614,
+        162,
+        1789
+      ],
+      "block": "white_wool"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1613,
+        162,
+        1787
+      ],
+      "block": "light_gray_wool"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1613,
+        161,
+        1788
+      ],
+      "block": "white_wool"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1613,
+        162,
+        1789
+      ],
+      "block": "white_wool"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1612,
+        161,
+        1787
+      ],
+      "block": "white_wool"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1612,
+        161,
+        1788
+      ],
+      "block": "white_wool"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1612,
+        162,
+        1789
+      ],
+      "block": "light_gray_wool"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1616,
+        163,
+        1787
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1616,
+        164,
+        1787
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1612,
+        163,
+        1789
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1619,
+        164,
+        1791
+      ],
+      "block": "campfire[lit=false]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1618,
+        163,
+        1791
+      ],
+      "block": "black_carpet"
+    }
+  ],
+  "steps": [
+    {
+      "home": true,
+      "objective": {
+        "type": "talk",
+        "npc": "captain",
+        "text": "원정대장 한겨울에게 지도 보여 주기",
+        "ask": {
+          "dialog": [
+            [
+              "원정대장 한겨울",
+              "별지기 영감이 보낸 사람인가. 지도 줘 봐."
+            ],
+            [
+              "",
+              "지도를 건네자, 한겨울은 한참 동안 말없이 들여다보았다."
+            ],
+            [
+              "원정대장 한겨울",
+              "…이 눈송이 봉우리. 내가 아는 산이다."
+            ],
+            [
+              "원정대장 한겨울",
+              "지도에는 없는 산이지. 수십 년 전에 올라간 사람들이 있었다. 돌아온 사람은 없고."
+            ],
+            [
+              "원정대장 한겨울",
+              "썰매는 준비돼 있다. 같이 가겠나?"
+            ]
+          ],
+          "yes": "간다",
+          "no": "아직",
+          "refuse": [
+            [
+              "원정대장 한겨울",
+              "…그래. 마음 바뀌면 와라."
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "warp": {
+        "world": "expedition",
+        "pos": [
+          -1690.5,
+          93,
+          1978.5
+        ],
+        "yaw": 180,
+        "first": true
+      },
+      "clue": 2,
+      "dialog": [
+        [
+          "",
+          "썰매가 멈췄다. 숨을 들이쉬자 코끝이 얼어붙는다."
+        ],
+        [
+          "썰매꾼",
+          "여기까지야. 개들도 더는 못 올라가. 돌아갈 땐 나한테 말해."
+        ],
+        [
+          "원정대장 한겨울",
+          "짐부터 확인한다. 하나라도 빠지면 산에서 죽어."
+        ]
+      ],
+      "objective": {
+        "type": "inspect",
+        "world": "expedition",
+        "pos": [
+          -1687,
+          94,
+          1974
+        ],
+        "also": [
+          [
+            -1686,
+            94,
+            1974
+          ],
+          [
+            -1687,
+            95,
+            1974
+          ]
+        ],
+        "text": "장작 묶음 확인하기"
+      }
+    },
+    {
+      "dialog": [
+        [
+          "",
+          "장작은 마른 채로 잘 묶여 있다."
+        ]
+      ],
+      "objective": {
+        "type": "inspect",
+        "world": "expedition",
+        "pos": [
+          -1685,
+          94,
+          1977
+        ],
+        "text": "밧줄 확인하기"
+      }
+    },
+    {
+      "dialog": [
+        [
+          "",
+          "매듭이 야무지다. 한겨울이 직접 묶은 모양이다."
+        ]
+      ],
+      "objective": {
+        "type": "inspect",
+        "world": "expedition",
+        "pos": [
+          -1684,
+          94,
+          1975
+        ],
+        "text": "식량 상자 확인하기"
+      }
+    },
+    {
+      "dialog": [
+        [
+          "",
+          "상자 안에 등불 기름과 쪽지가 들어 있다. 「불 꺼뜨리지 말게. — 별지기」"
+        ],
+        [
+          "원정대장 한겨울",
+          "다 됐으면 간다. 능선까지 먼저 올라가 있으마. 말뚝을 따라 와라."
+        ]
+      ],
+      "objective": {
+        "type": "go",
+        "place": "ridge_mid",
+        "text": "말뚝을 따라 능선 중턱까지 오르기"
+      }
+    },
+    {
+      "clue": 3,
+      "dialog": [
+        [
+          "",
+          "바람이 갑자기 잦아들었다."
+        ],
+        [
+          "원정대장 한겨울",
+          "멈춰. 이것 봐라."
+        ],
+        [
+          "",
+          "한겨울의 나침반 바늘이 제멋대로 돌고 있다."
+        ],
+        [
+          "원정대장 한겨울",
+          "여기부터는 나침반이 듣지 않는다. 지도에 있던 그 기호다."
+        ],
+        [
+          "원정대장 한겨울",
+          "선발대가 표식을 남겼을 거야. 빨간 깃발을 찾아라."
+        ]
+      ],
+      "objective": {
+        "type": "go",
+        "place": "storm",
+        "text": "눈 덮인 능선을 따라 오르기"
+      }
+    },
+    {
+      "dialog": [
+        [
+          "",
+          "하늘이 순식간에 하얗게 닫혔다. 눈보라다."
+        ],
+        [
+          "",
+          "흰 눈 사이로 화살이 날아온다."
+        ]
+      ],
+      "spawn": {
+        "entity": "stray",
+        "pos": [
+          -1624,
+          167,
+          1844
+        ],
+        "radius": 9
+      },
+      "objective": {
+        "type": "kill",
+        "entity": "stray",
+        "count": 5,
+        "text": "스트레이 잡기"
+      }
+    },
+    {
+      "dialog": [
+        [
+          "",
+          "눈보라가 걷히자, 능선 끝에서 빨간 천 조각 하나가 펄럭인다."
+        ]
+      ],
+      "objective": {
+        "type": "go",
+        "place": "last_camp",
+        "text": "빨간 깃발까지 가기"
+      }
+    },
+    {
+      "dialog": [
+        [
+          "원정대장 한겨울",
+          "찾았군. 깃발부터 봐라."
+        ]
+      ],
+      "objective": {
+        "type": "inspect",
+        "world": "expedition",
+        "pos": [
+          -1620,
+          166,
+          1786
+        ],
+        "also": [
+          [
+            -1620,
+            164,
+            1786
+          ],
+          [
+            -1620,
+            165,
+            1786
+          ]
+        ],
+        "text": "빨간 깃발 살펴보기"
+      }
+    },
+    {
+      "clue": 4,
+      "dialog": [
+        [
+          "",
+          "다 해진 깃발에 별 하나와 글씨가 남아 있다. 「북극성호 선발대」"
+        ],
+        [
+          "원정대장 한겨울",
+          "배가 얼음에 갇히기 전에 사람을 내려보낸 거다."
+        ]
+      ],
+      "objective": {
+        "type": "inspect",
+        "world": "expedition",
+        "pos": [
+          -1614,
+          162,
+          1788
+        ],
+        "also": [
+          [
+            -1616,
+            162,
+            1787
+          ],
+          [
+            -1616,
+            162,
+            1788
+          ],
+          [
+            -1616,
+            162,
+            1789
+          ],
+          [
+            -1615,
+            162,
+            1787
+          ],
+          [
+            -1615,
+            162,
+            1788
+          ],
+          [
+            -1615,
+            162,
+            1789
+          ],
+          [
+            -1614,
+            162,
+            1787
+          ],
+          [
+            -1614,
+            162,
+            1789
+          ],
+          [
+            -1613,
+            162,
+            1787
+          ],
+          [
+            -1613,
+            161,
+            1788
+          ],
+          [
+            -1613,
+            162,
+            1789
+          ],
+          [
+            -1612,
+            161,
+            1787
+          ],
+          [
+            -1612,
+            161,
+            1788
+          ],
+          [
+            -1612,
+            162,
+            1789
+          ]
+        ],
+        "text": "무너진 텐트 안 살펴보기"
+      }
+    },
+    {
+      "dialog": [
+        [
+          "",
+          "눈에 파묻힌 일지가 있다. 몇 줄은 아직 읽을 수 있다."
+        ],
+        [
+          "",
+          "「선장은 배에 남았다. 지도도 배에 두고 왔다. 그들 손에 넘어가면 안 되니까.」"
+        ],
+        [
+          "",
+          "「나침반은 이제 쓸모없다. 눈보라가 사흘째 그치지 않는다.」"
+        ],
+        [
+          "",
+          "「밤마다 아래쪽에서 불빛이 따라온다.」"
+        ],
+        [
+          "",
+          "일지는 여기서 끊겼다."
+        ],
+        [
+          "원정대장 한겨울",
+          "…잠깐. 저 모닥불 자리, 뭔가 이상하다."
+        ]
+      ],
+      "objective": {
+        "type": "inspect",
+        "world": "expedition",
+        "pos": [
+          -1619,
+          164,
+          1791
+        ],
+        "text": "모닥불 자리 살펴보기"
+      }
+    }
+  ],
+  "end_dialog": [
+    [
+      "",
+      "재에 손을 대 보았다. 아직 미지근하다."
+    ],
+    [
+      "",
+      "재 옆에 검은 깃털 하나가 떨어져 있다."
+    ],
+    [
+      "원정대장 한겨울",
+      "수십 년 묵은 캠프다. 그런데 이 불은 오늘 피운 불이야."
+    ],
+    [
+      "원정대장 한겨울",
+      "우리가 처음이 아니군."
+    ],
+    [
+      "",
+      "박사의 집 창문 너머에서 느꼈던 그 시선이, 다시 등 뒤에 닿는 것 같다."
+    ],
+    [
+      "원정대장 한겨울",
+      "오늘은 내려간다. 지도와 일기장은 내가 맡아 두마. 다음에 올 때 돌려주지."
+    ]
+  ],
+  "end_reward": {
+    "leaves": 3000,
+    "title": "explorer"
+  }
+}

@@ -4,6 +4,7 @@ import com.google.gson.JsonParser;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.database.Database;
@@ -20,7 +21,12 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.commands.arguments.blocks.BlockStateParser;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
+import net.minecraft.tags.EntityTypeTags;
+import net.minecraft.util.Unit;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -38,15 +44,21 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.entity.Interaction;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.DyedItemColor;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.entity.EntityTypeTest;
@@ -95,6 +107,12 @@ public final class StoryManager {
     private static final String TAG_PREFIX = ServerMod.MOD_ID + "_story_";
     private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
     private static final double KILL_SHARE_RADIUS = 16;
+
+    /** 장 파일 "spawn" 으로 불러낸 몹의 표시. */
+    private static final String TAG_SPAWN = ServerMod.MOD_ID + "_story_spawned";
+
+    /** 이만큼 가까이 와야 몹을 불러낸다. */
+    private static final double SPAWN_RANGE = 32;
     /** 원정을 떠나려면 이 도전 과제(「다이아몬드로 날 감싸줘」 — 다이아몬드 갑옷 아무거나)를 해야 한다(10-31 사용자). */
     public static final Identifier UNLOCK = Identifier.withDefaultNamespace("story/shiny_gear");
     public static final String LOCKED_TEXT = "도전 과제 [다이아몬드로 날 감싸줘]를 달성해야 원정을 떠날 수 있어요";
@@ -116,6 +134,8 @@ public final class StoryManager {
     private final NameStyleManager styles;
 
     private final Map<Integer, StoryChapter> chapters = new LinkedHashMap<>();
+    private final Map<String, BlockState> propStates = new HashMap<>();
+    private final Set<UUID> blizzard = new HashSet<>();
     private final Set<Integer> forcedOpen = new HashSet<>();
     private final Map<UUID, Map<Integer, Progress>> progress = new HashMap<>();
 
@@ -731,7 +751,7 @@ public final class StoryManager {
     private void showStep(ServerPlayer player, StoryChapter chapter, Progress p) {
         StoryChapter.Step original = chapter.steps().get(p.step);
         StoryChapter.Step step = new StoryChapter.Step(said(player, chapter, original.dialog()), original.objective(), original.reward(),
-                original.warp(), original.clue(), original.home());
+                original.warp(), original.clue(), original.home(), original.spawn());
         StoryChapter.Warp to = step.warp();
         if (to != null && to.first()) {
             // 먼저 옮기고 그곳 대사(썰매꾼이 얼음 바다에 내려 줌) — 대사는 불러오기 화면이 끝나면 뜬다
@@ -746,6 +766,10 @@ public final class StoryManager {
             })) {
                 warp(player, to);
             }
+        } else if (step.spawn() != null) {
+            // 다 읽을 때까지 기다린다(keepSpawns 가 StoryDialog.waiting 을 본다) — 대사를 읽는 동안 화살을 맞지 않게
+            StoryDialog.showThen(player, step.dialog(), looks(step.dialog()), () -> {
+            });
         } else if (!showWatched(player, chapter, step.dialog())) {
             StoryDialog.show(player, step.dialog(), looks(step.dialog()));
         }
@@ -832,6 +856,109 @@ public final class StoryManager {
         if (ticks % 40 == 0) {
             keepNpcsAndProps();
             soloLevers();
+            keepSpawns();
+        }
+    }
+
+    /**
+     * 잡기 단계의 몹(장 파일 "spawn") — 그 자리 가까이 온 사람이 대사를 다 읽었으면 남은 수만큼 채워 둔다. 쓰러졌다 돌아와도, 끊겼다 와도
+     * 모자라면 다시 채운다. 그 단계가 아무에게도 안 남았으면 지운다. 시험이 바로 부른다.
+     */
+    public void keepSpawns() {
+        for (StoryMode.Run run : mode.runs()) {
+            StoryChapter chapter = chapters.get(run.chapter);
+            ServerLevel level = run.level();
+            if (chapter == null || level == null) {
+                continue;
+            }
+            StoryChapter.Spawn spawn = null;
+            int left = 0;
+            boolean ready = false;
+            for (UUID id : run.members()) {
+                Progress p = progressOf(id, chapter.number());
+                if (p.done || p.step < 0 || p.step >= chapter.steps().size()) {
+                    continue;
+                }
+                StoryChapter.Step step = chapter.steps().get(p.step);
+                if (step.spawn() == null) {
+                    continue;
+                }
+                spawn = step.spawn();
+                left = Math.max(left, step.objective().count() - p.count);
+                ServerPlayer player = server.getPlayerList().getPlayer(id);
+                ready |= player != null && player.level() == level && !StoryDialog.waiting(player)
+                        && player.position().distanceToSqr(Vec3.atCenterOf(spawn.pos())) <= SPAWN_RANGE * SPAWN_RANGE;
+            }
+            keepBlizzard(run, chapter, level);
+            List<Mob> alive = new ArrayList<>(level.getEntities(EntityTypeTest.forClass(Mob.class), m -> m.isAlive() && m.entityTags().contains(TAG_SPAWN)));
+            if (spawn == null) {
+                alive.forEach(Mob::discard);
+            } else if (ready) {
+                for (int i = alive.size(); i < left; i++) {
+                    spawnMob(level, spawn);
+                }
+            }
+        }
+    }
+
+    /**
+     * 몹을 부르는 단계 동안 그 사람 화면에만 눈이 내린다 — 판 월드는 본 월드 날씨를 따라서 날씨를 바꿀 수 없다. 다른 월드로 가면
+     * 클라이언트 월드가 새로 생겨 저절로 그친다.
+     */
+    private void keepBlizzard(StoryMode.Run run, StoryChapter chapter, ServerLevel level) {
+        for (UUID id : run.members()) {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null) {
+                blizzard.remove(id);
+                continue;
+            }
+            Progress p = progressOf(id, chapter.number());
+            boolean now = player.level() == level && !p.done && p.step >= 0 && p.step < chapter.steps().size()
+                    && chapter.steps().get(p.step).spawn() != null;
+            if (now && blizzard.add(id)) {
+                player.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.START_RAINING, 0F));
+                player.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.RAIN_LEVEL_CHANGE, 1F));
+                player.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.THUNDER_LEVEL_CHANGE, 1F));
+            } else if (!now && blizzard.remove(id)) {
+                player.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.STOP_RAINING, 0F));
+                player.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.RAIN_LEVEL_CHANGE, 0F));
+                player.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.THUNDER_LEVEL_CHANGE, 0F));
+            }
+        }
+    }
+
+    /** 주민 표시 태그 — 시험이 본다. */
+    public static String npcTag(String id) {
+        return TAG_PREFIX + id;
+    }
+
+    private static void spawnMob(ServerLevel level, StoryChapter.Spawn spawn) {
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(full(spawn.entity())));
+        for (int tries = 0; tries < 8; tries++) {
+            double angle = level.getRandom().nextDouble() * Math.PI * 2;
+            double reach = spawn.radius() * (0.5 + level.getRandom().nextDouble() * 0.5);
+            int x = spawn.pos().getX() + (int) Math.round(Math.cos(angle) * reach);
+            int z = spawn.pos().getZ() + (int) Math.round(Math.sin(angle) * reach);
+            if (!level.hasChunk(x >> 4, z >> 4)) {
+                continue;
+            }
+            BlockPos at = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+            if (level.getBlockState(at.below()).is(Blocks.POWDER_SNOW) || !level.getFluidState(at.below()).isEmpty()) {
+                continue;
+            }
+            if (type.spawn(level, at, EntitySpawnReason.EVENT) instanceof Mob mob) {
+                mob.setPersistenceRequired();
+                mob.addTag(TAG_SPAWN);
+                if (mob.typeHolder().is(EntityTypeTags.BURN_IN_DAYLIGHT)) {
+                    // 낮에 불러낸 언데드는 플레이어가 잡기 전에 타 죽는다 — 머리에 뭔가 쓰면 안 탄다(안 닳게, 안 떨어뜨리게)
+                    ItemStack hood = new ItemStack(Items.LEATHER_HELMET);
+                    hood.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+                    hood.set(DataComponents.DYED_COLOR, new DyedItemColor(0xE3EEF4));
+                    mob.setItemSlot(EquipmentSlot.HEAD, hood);
+                    mob.setDropChance(EquipmentSlot.HEAD, 0F);
+                }
+                return;
+            }
         }
     }
 
@@ -911,7 +1038,8 @@ public final class StoryManager {
                 == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER) {
             pos = pos.below(); // 문은 아래쪽 칸으로 적는다 — 위쪽을 눌러도 같다
         }
-        if (!goal.type().equals("inspect") || !pos.equals(goal.pos()) || !Expedition.matches(goal.world(), player.level().dimension())) {
+        if (!goal.type().equals("inspect") || !(pos.equals(goal.pos()) || goal.also().contains(pos))
+                || !Expedition.matches(goal.world(), player.level().dimension())) {
             return false;
         }
         if (goal.item() != null) {
@@ -1284,10 +1412,10 @@ public final class StoryManager {
                 continue;
             }
             for (StoryChapter.Prop prop : chapter.props()) {
-                Block block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(full(prop.block())));
+                BlockState state = propState(prop.block());
                 for (ServerLevel level : levelsOf(prop.world())) {
-                    if (level.isLoaded(prop.pos()) && !level.getBlockState(prop.pos()).is(block)) {
-                        level.setBlockAndUpdate(prop.pos(), block.defaultBlockState());
+                    if (level.isLoaded(prop.pos()) && !level.getBlockState(prop.pos()).is(state.getBlock())) {
+                        level.setBlockAndUpdate(prop.pos(), state);
                     }
                 }
             }
@@ -1297,7 +1425,7 @@ public final class StoryManager {
             for (Villager villager : level.getEntities(EntityTypeTest.forClass(Villager.class), v -> npcIdOf(v) != null)) {
                 StoryChapter.Npc npc = wanted.get(npcIdOf(villager));
                 if (npc == null || !Expedition.matches(npc.world(), level.dimension())
-                        || (npc.world() == Expedition.KEY && runChapter(level) != chapterOf.get(npc.id()))) {
+                        || (npc.world() == Expedition.KEY && (runChapter(level) != chapterOf.get(npc.id()) || !onStage(level, npc)))) {
                     villager.discard();
                 }
             }
@@ -1306,7 +1434,7 @@ public final class StoryManager {
         for (StoryChapter.Npc npc : wanted.values()) {
             for (ServerLevel level : levelsOf(npc.world())) {
                 if (!level.isLoaded(npc.blockPos())
-                        || (npc.world() == Expedition.KEY && runChapter(level) != chapterOf.get(npc.id()))) {
+                        || (npc.world() == Expedition.KEY && (runChapter(level) != chapterOf.get(npc.id()) || !onStage(level, npc)))) {
                     continue;
                 }
                 List<Villager> found = new ArrayList<>(level.getEntities(EntityTypeTest.forClass(Villager.class),
@@ -1332,6 +1460,38 @@ public final class StoryManager {
                 }
             }
         }
+    }
+
+    /** "campfire[lit=false]" 같은 소품 글 → 블록 상태. 못 읽으면 기본 상태. */
+    private BlockState propState(String text) {
+        return propStates.computeIfAbsent(text, key -> {
+            try {
+                return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, full(key), false).blockState();
+            } catch (CommandSyntaxException e) {
+                ServerMod.LOGGER.error("장 소품 블록을 읽지 못했습니다: {}", key);
+                return BuiltInRegistries.BLOCK.getValue(Identifier.parse(full(key.split("\\[")[0]))).defaultBlockState();
+            }
+        });
+    }
+
+    /** 이 판에서 지금 이 주민이 나올 단계인지(from_step · to_step, 끝낸 사람은 마지막 단계로 친다). */
+    private boolean onStage(ServerLevel level, StoryChapter.Npc npc) {
+        if (npc.fromStep() < 0 && npc.toStep() < 0) {
+            return true;
+        }
+        StoryMode.Run run = mode.run(Expedition.runOf(level.dimension()));
+        StoryChapter chapter = run == null ? null : chapters.get(run.chapter);
+        if (chapter == null) {
+            return false;
+        }
+        for (UUID id : run.members()) {
+            Progress p = progressOf(id, chapter.number());
+            int step = p.done ? chapter.steps().size() - 1 : p.step;
+            if (step >= npc.fromStep() && (npc.toStep() < 0 || step <= npc.toStep())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** 판 월드의 장 번호 — 판이 아니면 -1. */

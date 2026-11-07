@@ -1,0 +1,262 @@
+package kr.servermod.dev;
+
+import kr.servermod.coin.CoinManager;
+import kr.servermod.dev.SelfTest.Bot;
+import kr.servermod.dev.SelfTest.Report;
+import kr.servermod.story.Difficulty;
+import kr.servermod.story.Expedition;
+import kr.servermod.story.StoryChapter;
+import kr.servermod.story.StoryManager;
+import kr.servermod.story.StoryMode;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.skeleton.Stray;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * /selftest chapter1 — 진짜 1장 장 파일 한 바퀴(11-08, 아직 배포 안 함). 설산 판을 열어 소품 · 주민이 정말 땅 위에 서는지, 단계를
+ * 처음부터 끝까지 지나는지, 낮에 스트레이가 나와서 안 타 죽고 잡히는지, 잡다 나가면 다시 채워지는지 본다.
+ * /selftest chapter1trial — 접속한 사람이 직접 해 보기(tools/story/chapter1_test.bat).
+ */
+final class ChapterOneTest {
+
+    private static final int[][] CHUNK_AREAS = {{-1690, 1976}, {-1629, 1921}, {-1624, 1844}, {-1620, 1790}};
+
+    private ChapterOneTest() {
+    }
+
+    static int run(CommandSourceStack source, StoryManager story, CoinManager coins) {
+
+        StoryFixture.realChapterOne(story);
+        Report report = new Report(source);
+        StoryMode mode = story.mode();
+        StoryChapter chapter = story.chapter(1);
+        report.check("진짜 1장 읽음 — 빨간 깃발 · 11단계 · 11-09 · 설산 땅",
+                chapter != null && chapter.title().equals("빨간 깃발") && chapter.steps().size() == 11
+                        && chapter.opens().toString().equals("2026-11-09") && chapter.land() == Expedition.SNOW);
+        if (chapter == null || !Expedition.hasTemplate(source.getServer())) {
+            return report.finish("1장 한 바퀴");
+        }
+        story.forceOpen(1);
+        mode.standIn(null);
+        source.getServer().getCommands().performPrefixedCommand(source.getServer().createCommandSourceStack(), "time set noon"); // 낮 — 스트레이가 햇빛에 타는지 봐야 한다
+
+        UUID id = UUID.randomUUID();
+        Bot outside = new Bot(source.getServer().overworld(), id, "ChapterBot");
+        coins.createPlayer(id, "ChapterBot");
+        StoryFixture.fresh(story, id);
+        outside.setGameMode(GameType.SURVIVAL);
+        StoryChapter.Npc captain = chapter.npcs().get("captain");
+        outside.snapTo(captain.x(), captain.y(), captain.z() + 2, 0, 0);
+
+        StoryMode.Run run = mode.enter(List.of(outside), 1, Difficulty.NORMAL, false);
+        report.check("시작 → 판이 열리고 본 월드 단계부터", run != null && run.level() != null && story.step(id, 1) == 0);
+        if (run == null || run.level() == null) {
+            return report.finish("1장 한 바퀴");
+        }
+        ServerLevel snow = run.level();
+        for (int[] at : CHUNK_AREAS) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    snow.setChunkForced((at[0] >> 4) + dx, (at[1] >> 4) + dz, true);
+                }
+            }
+        }
+        SelfTest.later(40, () -> flow(report, source, story, coins, chapter, run, snow, outside, id));
+        return report.finish("1장 한 바퀴(준비)");
+    }
+
+    private static void flow(Report report, CommandSourceStack source, StoryManager story, CoinManager coins, StoryChapter chapter,
+                             StoryMode.Run run, ServerLevel snow, Bot outside, UUID id) {
+
+        StoryMode mode = story.mode();
+        long before = coins.getCoins(id);
+
+        // ---- 본 월드 — 말 걸기 · 묻기
+        story.talk(outside, "captain");
+        report.check("한겨울에게 말 걸고 묻기가 뜸(아직 1단계)", story.step(id, 1) == 0);
+        story.answer(outside, 0);
+        report.check("「간다」 → 설산 캠프로 · 장작 단계", story.step(id, 1) == 1 && !outside.teleports.isEmpty()
+                && outside.teleports.getLast().newLevel() == snow);
+
+        Bot climber = new Bot(snow, id, "ChapterBot");
+        mode.standIn(climber);
+        climber.snapTo(-1690.5, 93, 1978.5, 180, 0);
+
+        // ---- 소품 · 주민 · 땅
+        story.keepNpcsAndProps();
+        int props = 0;
+        List<String> wrong = new ArrayList<>();
+        for (StoryChapter.Prop prop : chapter.props()) {
+            BlockState state = snow.getBlockState(prop.pos());
+            BlockState under = snow.getBlockState(prop.pos().below());
+            if (state.isAir()) {
+                wrong.add("빈칸 " + prop.pos().toShortString());
+            } else if (!under.isSolid() && under.isAir()) {
+                wrong.add("공중 " + prop.pos().toShortString() + " " + prop.block());
+            } else {
+                props++;
+            }
+        }
+        report.check("소품 " + props + "/" + chapter.props().size() + " 이 땅 위에 놓임 " + wrong, wrong.isEmpty());
+        report.check("소품 상태가 그대로 — 꺼진 모닥불",
+                snow.getBlockState(new BlockPos(-1619, 164, 1791)).is(Blocks.CAMPFIRE)
+                        && !snow.getBlockState(new BlockPos(-1619, 164, 1791)).getValue(net.minecraft.world.level.block.CampfireBlock.LIT));
+        for (StoryChapter.Npc npc : chapter.npcs().values()) {
+            if (npc.world() != Expedition.KEY) {
+                continue;
+            }
+            BlockPos feet = npc.blockPos();
+            report.check("주민 " + npc.id() + " 발밑이 단단하고 머리 위가 비어 있음 (" + feet.toShortString() + ")",
+                    snow.getBlockState(feet.below()).isSolid() && !snow.getBlockState(feet).isSolid()
+                            && !snow.getBlockState(feet.above()).isSolid());
+        }
+        report.check("처음엔 캠프의 한겨울만 서 있음", count(snow, "hw_camp") == 1 && count(snow, "hw_ridge") == 0 && count(snow, "hw_last") == 0);
+
+        // ---- 설산 캠프 — 짐 확인
+        inspect(climber, snow, chapter, 1);
+        report.check("장작 → 밧줄", story.step(id, 1) == 2);
+        inspect(climber, snow, chapter, 2);
+        report.check("밧줄 → 식량 상자", story.step(id, 1) == 3);
+        inspect(climber, snow, chapter, 3);
+        report.check("식량 상자 → 능선까지 가기", story.step(id, 1) == 4);
+
+        // ---- 능선 · 전투
+        go(climber, story, chapter, "ridge_mid");
+        report.check("능선 중턱 → 눈 덮인 능선 · 단서 3", story.step(id, 1) == 5);
+        story.keepNpcsAndProps();
+        report.check("능선에 오면 캠프의 한겨울은 사라지고 능선의 한겨울이 섬", count(snow, "hw_camp") == 0 && count(snow, "hw_ridge") == 1);
+
+        go(climber, story, chapter, "storm");
+        report.check("눈보라 능선 → 잡기 단계", story.step(id, 1) == 6);
+        climber.snapTo(-1622, 167, 1848, 0, 0);
+        story.keepSpawns();
+        report.check("멀리 있으면(접속 목록에 없으면) 아직 안 나옴", strays(snow).isEmpty());
+        SelfTest.online(climber, true);
+        story.keepSpawns();
+        List<Stray> strays = strays(snow);
+        report.check("스트레이 5 마리가 땅 위에 나옴(낮)", strays.size() == 5 && strays.stream().allMatch(mob -> mob.onGround() || !snow.getBlockState(mob.blockPosition().below()).isAir()));
+
+        SelfTest.later(100, () -> {
+            List<Stray> alive = strays(snow);
+            report.check("낮에 5초 지나도 안 타 죽음(남은 " + alive.size() + " · 불 붙은 수 "
+                    + alive.stream().filter(Mob::isOnFire).count() + ")", alive.size() == 5 && alive.stream().noneMatch(Mob::isOnFire));
+            for (int i = 0; i < 2 && i < alive.size(); i++) {
+                alive.get(i).hurtServer(snow, climber.damageSources().playerAttack(climber), 1000F);
+            }
+            report.check("2 마리 잡음 — 아직 잡기 단계", story.step(id, 1) == 6);
+            story.keepSpawns();
+            report.check("남은 수만큼만 있음(3 마리, 더 안 불러냄)", strays(snow).size() == 3);
+            strays(snow).getFirst().discard();
+            story.keepSpawns();
+            report.check("도중에 사라지면 다시 채움(3 마리)", strays(snow).size() == 3);
+
+            List<Stray> rest = strays(snow);
+            for (Stray each : rest) {
+                each.hurtServer(snow, climber.damageSources().playerAttack(climber), 1000F);
+            }
+            report.check("5 마리 다 잡음 → 빨간 깃발까지 가기", story.step(id, 1) == 7);
+            story.keepSpawns();
+            report.check("단계가 지나면 더 안 나옴", strays(snow).isEmpty());
+
+            // ---- 마지막 캠프
+            go(climber, story, chapter, "last_camp");
+            story.keepNpcsAndProps();
+            report.check("마지막 캠프 → 깃발 살펴보기 · 한겨울이 먼저 와 있음", story.step(id, 1) == 8
+                    && count(snow, "hw_last") == 1 && count(snow, "hw_ridge") == 0);
+            inspect(climber, snow, chapter, 8);
+            report.check("깃발 → 텐트 · 단서 4", story.step(id, 1) == 9);
+            inspectAlso(climber, snow, chapter, 9);
+            report.check("텐트 천 아무 데나 눌러도 → 모닥불", story.step(id, 1) == 10);
+            inspect(climber, snow, chapter, 10);
+            report.check("모닥불 → 1장 끝 · 잎 3,000", story.done(id, 1) && coins.getCoins(id) == before + 3000);
+
+            mode.standIn(null);
+            for (int[] at : CHUNK_AREAS) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        snow.setChunkForced((at[0] >> 4) + dx, (at[1] >> 4) + dz, false);
+                    }
+                }
+            }
+            mode.exit(climber, StoryMode.Reason.LEFT);
+            SelfTest.online(climber, false);
+            report.finish("1장 한 바퀴(5초 뒤 확인)");
+        });
+    }
+
+    private static void go(Bot bot, StoryManager story, StoryChapter chapter, String place) {
+        StoryChapter.Place to = chapter.places().get(place);
+        bot.snapTo(to.x(), to.y(), to.z(), 0, 0);
+        story.checkGo(bot);
+    }
+
+    private static void inspect(Bot bot, ServerLevel level, StoryChapter chapter, int step) {
+        click(bot, level, chapter.steps().get(step).objective().pos());
+    }
+
+    private static void inspectAlso(Bot bot, ServerLevel level, StoryChapter chapter, int step) {
+        click(bot, level, chapter.steps().get(step).objective().also().getFirst());
+    }
+
+    private static void click(Bot bot, ServerLevel level, BlockPos pos) {
+        UseBlockCallback.EVENT.invoker().interact(bot, level, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+    }
+
+    private static List<Stray> strays(ServerLevel level) {
+        return new ArrayList<>(level.getEntities(EntityTypeTest.forClass(Stray.class), Mob::isAlive));
+    }
+
+    private static long count(ServerLevel level, String npc) {
+        return level.getEntities(EntityTypeTest.forClass(net.minecraft.world.entity.npc.villager.Villager.class),
+                v -> v.entityTags().contains(StoryManager.npcTag(npc))).size();
+    }
+
+    /** 사람이 직접 해 보기 — 진행을 지우고(프롤로그는 끝낸 것으로) 1장을 열어 한겨울 앞으로 보낸다. */
+    static void trial(ServerPlayer who, StoryManager story) {
+
+        StoryFixture.realChapterOne(story);
+        StoryChapter chapter = story.chapter(1);
+        StoryChapter.Npc captain = chapter == null ? null : chapter.npcs().get("captain");
+        if (captain == null) {
+            who.sendSystemMessage(Component.literal("1장 파일을 못 읽었어요").withStyle(ChatFormatting.RED));
+            return;
+        }
+        StoryFixture.fresh(story, who.getUUID());
+        story.forceOpen(1);
+
+        ServerLevel overworld = who.level().getServer().overworld();
+        // 개발 월드에는 원정 기지가 없다 — 한겨울과 서 있을 자리만 판자로 깐다
+        BlockPos under = captain.blockPos().below();
+        for (BlockPos each : BlockPos.betweenClosed(under.offset(-2, 0, -4), under.offset(2, 0, 1))) {
+            if (overworld.getBlockState(each).isAir()) {
+                overworld.setBlockAndUpdate(each, Blocks.SPRUCE_PLANKS.defaultBlockState());
+            }
+        }
+        story.keepNpcsAndProps();
+        who.setGameMode(GameType.SURVIVAL);
+        who.teleport(new TeleportTransition(overworld, new Vec3(captain.x(), captain.y(), captain.z() - 3), Vec3.ZERO, 0F, 0F,
+                TeleportTransition.DO_NOTHING));
+        who.sendSystemMessage(Component.literal("1장 시험: 진행을 지우고 1장을 열어 뒀어요. 앞의 원정대장 한겨울을 우클릭하세요.")
+                .withStyle(ChatFormatting.GRAY));
+    }
+}

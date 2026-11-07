@@ -68,9 +68,11 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * role — "gate": 원정 창을 여는 주민(우클릭 = 원정 창 — 싱글/멀티 · 난이도 · 시작, 스토리 모드인데 목표면 이야기),
      * "exit": 판 안의 돌아가기 주민(이야기 목표가 아니면 우클릭 = 본 월드로 돌아가기 확인). 없으면 이야기 주민.
      * pitch = 고개 위아래(아래가 +). lookAtPlayer = 말 걸면 그 사람을 본다(10-31 밤 사용자 — 별지기 박사).
+     * fromStep · toStep(장 파일 "from_step" · "to_step", 단계 번호 0부터, 없으면 -1) = 판 월드에서 이 단계 사이에만 서 있다 — 주민은
+     * 따라 걷지 못해서, 한겨울이 자리마다 한 명씩 서고 앞 자리의 한겨울은 사라진다(1장).
      */
     public record Npc(String id, String name, String profession, ResourceKey<Level> world, double x, double y, double z, float yaw,
-                      String role, float pitch, boolean lookAtPlayer) {
+                      String role, float pitch, boolean lookAtPlayer, int fromStep, int toStep) {
 
         public boolean gate() {
             return "gate".equals(role);
@@ -92,17 +94,20 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         }
     }
 
-    /** 장이 열려 있는 동안 늘 그 자리에 있어야 하는 블록(조사할 깃발 등). */
+    /**
+     * 장이 열려 있는 동안 늘 그 자리에 있어야 하는 블록(조사할 깃발 등). block 에 상태를 붙일 수 있다 — {@code campfire[lit=false]}.
+     * 블록 종류만 지키므로 상태는 처음 놓을 때 한 번 쓰인다. 설산 원본 땅을 고치지 않고 판 월드에만 꾸밀 수 있다(1장 마지막 캠프).
+     */
     public record Prop(ResourceKey<Level> world, BlockPos pos, String block) {
     }
 
     /**
      * 목표 — type: talk(npc) · go(place) · deliver(item, count, npc) · kill(entity, count, place 선택) · inspect(pos 의 블록 우클릭 —
      * 그 자리에 선 갑옷 거치대도 된다. item 이 있으면 그걸 가지고 있어야 하고 쓴다 · 그 블록이 문이면 열린다) · read(item 의 창 열기 —
-     * 지도 · 일기장). text 는 플레이어에게 보일 설명.
+     * 지도 · 일기장). text 는 플레이어에게 보일 설명. also = inspect 에서 pos 와 같이 쳐 주는 자리(장작더미처럼 여러 칸인 것).
      */
     public record Objective(String type, String text, String npc, String place, String item, String entity, int count,
-                            ResourceKey<Level> world, BlockPos pos, Ask ask) {
+                            ResourceKey<Level> world, BlockPos pos, Ask ask, List<BlockPos> also) {
     }
 
     /**
@@ -131,8 +136,13 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * clue(1~12, 없으면 0) = 이 단계에 닿으면 지도의 그 단서가 풀린다({@code clues.json}).
      * home = 본 월드(원정 기지)에서 하는 단계 — 스토리 모드로 바뀌어도 판 월드로 보내지 않는다. 판으로 가는 건 다음 단계의 warp(10-31 사용자 —
      * 시작하면 "어부와 대화하기" → 썰매꾼 → 얼음 바다).
+     * spawn = 잡기 목표의 몹을 정해진 자리에 불러낸다 — 대사를 다 읽은 뒤부터 남은 수만큼.
      */
-    public record Step(List<Line> dialog, Objective objective, Reward reward, Warp warp, int clue, boolean home) {
+    public record Step(List<Line> dialog, Objective objective, Reward reward, Warp warp, int clue, boolean home, Spawn spawn) {
+    }
+
+    /** 잡기 단계의 몹 — 자연 스폰은 밤에만이라 낮에 막히지 않게(1장). pos 둘레 radius 칸 안의 땅 위. */
+    public record Spawn(String entity, BlockPos pos, int radius) {
     }
 
     /**
@@ -174,7 +184,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             npcs.put(o.get("id").getAsString(), new Npc(o.get("id").getAsString(), o.get("name").getAsString(),
                     str(o, "profession", "minecraft:cartographer"), world(str(o, "world", "overworld")), at[0], at[1], at[2],
                     o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, str(o, "role", null),
-                    o.has("pitch") ? o.get("pitch").getAsFloat() : 0F, o.has("look_at_player") && o.get("look_at_player").getAsBoolean()));
+                    o.has("pitch") ? o.get("pitch").getAsFloat() : 0F, o.has("look_at_player") && o.get("look_at_player").getAsBoolean(),
+                    o.has("from_step") ? o.get("from_step").getAsInt() : -1, o.has("to_step") ? o.get("to_step").getAsInt() : -1));
         }
 
         Map<String, Place> places = new LinkedHashMap<>();
@@ -196,7 +207,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             JsonObject o = each.getAsJsonObject();
             steps.add(new Step(lines(o, "dialog"), objective(o.getAsJsonObject("objective")), reward(o.getAsJsonObject("reward")),
                     warp(o.getAsJsonObject("warp")), o.has("clue") ? o.get("clue").getAsInt() : 0,
-                    o.has("home") && o.get("home").getAsBoolean()));
+                    o.has("home") && o.get("home").getAsBoolean(), spawn(o.getAsJsonObject("spawn"))));
         }
 
         List<BreakRule> breaks = new ArrayList<>();
@@ -254,9 +265,18 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     }
 
     private static Objective objective(JsonObject o) {
+        List<BlockPos> also = new ArrayList<>();
+        for (JsonElement each : array(o, "also")) {
+            also.add(pos(each.getAsJsonArray()));
+        }
         return new Objective(o.get("type").getAsString(), str(o, "text", ""), str(o, "npc", null), str(o, "place", null),
                 str(o, "item", null), str(o, "entity", null), o.has("count") ? o.get("count").getAsInt() : 1,
-                world(str(o, "world", "overworld")), o.has("pos") ? pos(o.getAsJsonArray("pos")) : null, ask(o.getAsJsonObject("ask")));
+                world(str(o, "world", "overworld")), o.has("pos") ? pos(o.getAsJsonArray("pos")) : null, ask(o.getAsJsonObject("ask")), also);
+    }
+
+    private static Spawn spawn(JsonObject o) {
+        return o == null ? null : new Spawn(o.get("entity").getAsString(), pos(o.getAsJsonArray("pos")),
+                o.has("radius") ? o.get("radius").getAsInt() : 8);
     }
 
     private static Ask ask(JsonObject o) {

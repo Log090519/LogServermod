@@ -36,6 +36,16 @@ final class StoryFixture {
         story.reload();
     }
 
+    /** 시험용 1장을 치우고 모드 안 진짜 1장을 읽는다 — 1장 시험(11-08). config 에 있는 장이 먼저라 그대로 두면 시험용이 나온다. */
+    static void realChapterOne(StoryManager story) {
+        try {
+            Files.deleteIfExists(FabricLoader.getInstance().getConfigDir().resolve(ServerMod.MOD_ID + "-story").resolve("chapter_01.json"));
+        } catch (IOException e) {
+            throw new UncheckedIOException("시험용 1장을 치우지 못했습니다", e);
+        }
+        story.reload();
+    }
+
     /** 진행을 지우고 프롤로그(0장)는 끝낸 것으로 — 프롤로그가 모드 안에 있으면 그걸 끝내야 창 「시작」이 1장을 연다. */
     static void fresh(StoryManager story, UUID uuid) {
         story.reset(uuid);
