@@ -2,10 +2,12 @@ package kr.servermod.pass;
 
 import kr.servermod.ServerMod;
 import kr.servermod.coin.CoinManager;
+import kr.servermod.cosmetic.FootstepManager;
 import kr.servermod.database.Database;
 import kr.servermod.gui.Sounds;
 import kr.servermod.name.NameStyleManager;
 import kr.servermod.quest.Difficulty;
+import kr.servermod.tutorial.TutorialRun;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.ChatFormatting;
@@ -25,12 +27,13 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.LongSupplier;
 
 /**
  * 시즌패스 — 점수 쌓기, 단계 보상 받기, 유료 줄 열기. 표는 {@link SeasonPass}.
  *
- * <p>유료 줄은 운영자가 명령어로 연다({@code /시즌패스 지급}). 후원을 어떻게 받을지는 사용자가
- * 아직 정하는 중이라(10-04), 확인 후 명령으로 열든 후원 사이트와 잇든 이 한 곳을 부르면 된다.
+ * <p>유료 줄은 운영자가 명령어로 연다({@code /시즌패스 지급}). 판매 방법은 사용자가 정하는 것이라,
+ * 구매를 확인한 뒤 명령으로 열든 결제 사이트와 잇든 이 한 곳을 부르면 된다. 전용 보상이 있으니 후원이 아니라 판매로 표기한다(11-08).
  *
  * <p>접속한 사람 것만 메모리에 들고, 바뀔 때마다 바로 DB 에 쓴다(1초마다 바뀌는 플레이 시간만 1분마다·
  * 나갈 때·서버를 끌 때 모아 쓴다). 받은 기록은 DB 의 기본 키가
@@ -66,6 +69,8 @@ public class SeasonPassManager {
     private static final class State {
         int points;
         boolean premium;
+        /** 구매 혜택(발자국 또는 그 값의 잎)을 받았는지 — {@link #deliverGift}. */
+        boolean gifted;
         String attended;
         final Set<String> claims = new HashSet<>();
 
@@ -84,6 +89,7 @@ public class SeasonPassManager {
     private final CoinManager coinManager;
     private final NameStyleManager nameStyles;
     private final WinterCosmetics cosmetics;
+    private final LongSupplier footstepPrice;
 
     private final Map<UUID, State> cache = new HashMap<>();
 
@@ -96,11 +102,12 @@ public class SeasonPassManager {
     private int sincePlaySave;
 
     public SeasonPassManager(Database database, CoinManager coinManager, NameStyleManager nameStyles,
-                             WinterCosmetics cosmetics) {
+                             WinterCosmetics cosmetics, LongSupplier footstepPrice) {
         this.database = database;
         this.coinManager = coinManager;
         this.nameStyles = nameStyles;
         this.cosmetics = cosmetics;
+        this.footstepPrice = footstepPrice;
         instance = this;
     }
 
@@ -147,6 +154,7 @@ public class SeasonPassManager {
             sincePlayTick = 0;
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 playSecond(player);
+                deliverGift(player);
             }
         }
 
@@ -361,11 +369,56 @@ public class SeasonPassManager {
 
         if (player != null && premium) {
             player.sendSystemMessage(Component.literal("[시즌패스] ").withStyle(ChatFormatting.GOLD)
-                    .append(Component.literal("유료 줄이 열렸습니다. 후원 감사합니다!").withStyle(ChatFormatting.YELLOW)));
+                    .append(Component.literal("유료 줄이 열렸습니다. 구매 감사합니다!").withStyle(ChatFormatting.YELLOW)));
             Sounds.achievement(player);
         }
 
         return true;
+    }
+
+    /**
+     * 구매 혜택(11-08 사용자) — 발자국을 준다. 이미 샀으면 그 값만큼 잎을 돌려준다: 안 산 구매자는 그 값을 아끼는 셈이라 둘이 같아진다.
+     * 패스로 받는 발도장은 발자국이 있어야 쓴다. 회수해도 되찾지 않는다.
+     *
+     * <p>{@link #tick} 이 1초마다 부르는 한 길뿐이다 — 오프라인 지급 · 이미 산 사람 소급 · 튜토리얼이 끝난 뒤가 다 여기서 잡힌다.
+     * 기록을 먼저 넣고, 넣어졌을 때만 준다. 맡긴 기록이 남은 동안(튜토리얼 중 · 끊겼다 돌아와 돌려받기 전)은 미룬다 — 그때 준 잎은
+     * 돌려받을 때 맡긴 값으로 덮여 사라진다. 시험에서도 직접 부른다.
+     */
+    public void deliverGift(ServerPlayer player) {
+
+        State state = onlineState(player);
+
+        if (!state.premium || state.gifted) {
+            return;
+        }
+
+        UUID uuid = player.getUUID();
+        TutorialRun tutorial = TutorialRun.instance();
+
+        if (tutorial != null && tutorial.hasStash(uuid)) {
+            return;
+        }
+
+        // 실패해도 매초 다시 하지 않는다 — 다음 접속 때 다시
+        state.gifted = true;
+
+        if (!recordGift(uuid)) {
+            return;
+        }
+
+        boolean owned = FootstepManager.owns(player);
+        long price = footstepPrice.getAsLong();
+
+        if (!(owned ? coinManager.addCoins(uuid, price) : FootstepManager.unlock(player))) {
+            forgetGift(uuid);
+            return;
+        }
+
+        ServerMod.LOGGER.info("시즌패스 구매 혜택: {} — {}", player.getName().getString(), owned ? price + " 잎" : "발자국");
+        player.sendSystemMessage(Component.literal("[시즌패스] ").withStyle(ChatFormatting.GOLD)
+                .append(Component.literal(owned
+                        ? "이미 발자국이 있어 구매 혜택으로 " + String.format("%,d", price) + " 잎을 돌려드렸습니다."
+                        : "구매 혜택으로 발자국을 받았습니다.").withStyle(ChatFormatting.YELLOW)));
     }
 
     // =========================
@@ -514,6 +567,16 @@ public class SeasonPassManager {
                 )
                 """;
 
+        // 구매 혜택을 받은 사람 — 한 사람 한 번(deliverGift)
+        String gift = """
+                CREATE TABLE IF NOT EXISTS season_pass_gift (
+                    uuid TEXT NOT NULL,
+                    season INTEGER NOT NULL,
+                    given_at INTEGER NOT NULL,
+                    PRIMARY KEY (uuid, season)
+                )
+                """;
+
         // 따로 둔 이유: 이미 있는 season_pass 표에 칸을 더하려면 ALTER 가 필요해서(10-06 에 더함)
         String play = """
                 CREATE TABLE IF NOT EXISTS season_pass_play (
@@ -528,11 +591,13 @@ public class SeasonPassManager {
 
         try (PreparedStatement first = database.getConnection().prepareStatement(progress);
              PreparedStatement second = database.getConnection().prepareStatement(claims);
-             PreparedStatement third = database.getConnection().prepareStatement(play)) {
+             PreparedStatement third = database.getConnection().prepareStatement(play);
+             PreparedStatement fourth = database.getConnection().prepareStatement(gift)) {
 
             first.executeUpdate();
             second.executeUpdate();
             third.executeUpdate();
+            fourth.executeUpdate();
 
         } catch (SQLException e) {
             ServerMod.LOGGER.error("시즌패스 표 생성에 실패했습니다.", e);
@@ -576,6 +641,22 @@ public class SeasonPassManager {
 
         } catch (SQLException e) {
             ServerMod.LOGGER.error("시즌패스 받은 기록을 읽지 못했습니다: {}", uuid, e);
+        }
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "SELECT 1 FROM season_pass_gift WHERE uuid = ? AND season = ?")) {
+
+            statement.setString(1, uuid.toString());
+            statement.setInt(2, SeasonPass.SEASON);
+
+            try (ResultSet result = statement.executeQuery()) {
+                state.gifted = result.next();
+            }
+
+        } catch (SQLException e) {
+            // 못 읽었으면 받은 것으로 친다 — 두 번 주는 것보다 다음 접속으로 미루는 게 낫다
+            state.gifted = true;
+            ServerMod.LOGGER.error("시즌패스 구매 혜택 기록을 읽지 못했습니다: {}", uuid, e);
         }
 
         try (PreparedStatement statement = database.getConnection().prepareStatement(
@@ -654,6 +735,36 @@ public class SeasonPassManager {
         } catch (SQLException e) {
             ServerMod.LOGGER.error("시즌패스 받은 기록 실패: {} / {}단계 {}", uuid, tier, track.key, e);
             return false;
+        }
+    }
+
+    private boolean recordGift(UUID uuid) {
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "INSERT INTO season_pass_gift (uuid, season, given_at) VALUES (?, ?, ?)")) {
+            statement.setString(1, uuid.toString());
+            statement.setInt(2, SeasonPass.SEASON);
+            statement.setLong(3, System.currentTimeMillis());
+            statement.executeUpdate();
+            return true;
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("시즌패스 구매 혜택 기록 실패: {}", uuid, e);
+            return false;
+        }
+    }
+
+    /** 기록은 넣었는데 주지 못했을 때 — 다음 접속 때 다시 준다. */
+    private void forgetGift(UUID uuid) {
+
+        ServerMod.LOGGER.error("시즌패스 구매 혜택을 주지 못했습니다: {}", uuid);
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "DELETE FROM season_pass_gift WHERE uuid = ? AND season = ?")) {
+            statement.setString(1, uuid.toString());
+            statement.setInt(2, SeasonPass.SEASON);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("시즌패스 구매 혜택 기록을 지우지 못했습니다: {}", uuid, e);
         }
     }
 }

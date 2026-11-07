@@ -140,7 +140,7 @@ public final class SeasonPassGui implements GuiPage {
 
         lore.add(GuiItems.gray("유료 줄: ").copy().append(pass.premium(player)
                 ? GuiItems.text("열림", ChatFormatting.GREEN)
-                : GuiItems.text("잠김 — 후원하면 열립니다", ChatFormatting.RED)));
+                : GuiItems.text("잠김 — 구매하면 열립니다", ChatFormatting.RED)));
         lore.add(GuiItems.blank());
         lore.add(GuiItems.gray("점수 획득 방법"));
         lore.add(GuiItems.gray(" 출석(하루 첫 접속) +" + SeasonPass.ATTENDANCE_POINTS));
@@ -190,7 +190,7 @@ public final class SeasonPassGui implements GuiPage {
             case SUCCESS -> GuiItems.text("클릭해서 받기", ChatFormatting.GREEN);
             case ALREADY -> GuiItems.gray("✔ 받음");
             case NOT_REACHED -> GuiItems.gray(tier + "단계에 닿으면 받을 수 있습니다");
-            case NEED_PREMIUM -> GuiItems.text("유료 줄 — 후원하면 열립니다", ChatFormatting.RED);
+            case NEED_PREMIUM -> GuiItems.text("유료 줄 — 구매하면 열립니다", ChatFormatting.RED);
             case NOT_READY -> GuiItems.text("다음 패치에서 받을 수 있습니다", ChatFormatting.LIGHT_PURPLE);
             case NO_REWARD, FAILED -> GuiItems.blank();
         });
@@ -265,7 +265,7 @@ public final class SeasonPassGui implements GuiPage {
                 player.sendSystemMessage(GuiItems.text("[시즌패스] " + tier + "단계 보상: ", ChatFormatting.GREEN)
                         .copy().append(SeasonPassManager.reward(tier, track).label()));
             }
-            case NEED_PREMIUM -> deny(player, "유료 줄은 후원하면 열립니다.");
+            case NEED_PREMIUM -> deny(player, "유료 줄은 구매하면 열립니다.");
             case NOT_REACHED -> deny(player, tier + "단계에 아직 닿지 않았습니다.");
             case NOT_READY -> deny(player, "아직 준비 중인 보상입니다. 다음 패치에서 받을 수 있습니다.");
             case FAILED -> deny(player, "보상을 받지 못했습니다. 잠시 뒤 다시 눌러 주세요.");

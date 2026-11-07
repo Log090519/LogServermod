@@ -227,7 +227,8 @@ public class ServerMod implements ModInitializer {
         InventoryViewCommand.registerTicks();
         questManager = new QuestManager(database, coinManager, shopManager::buyPrice);
         winterCosmetics = new WinterCosmetics(database);
-        seasonPass = new SeasonPassManager(database, coinManager, nameStyles, winterCosmetics);
+        seasonPass = new SeasonPassManager(database, coinManager, nameStyles, winterCosmetics,
+                () -> shopManager.buyPrice(ModItems.FOOTSTEP_CHARM));
         traderEvent = new TraderEvent(database, coinManager, seasonPass);
         voyage = new VoyageEvent();
         christmasTree = new ChristmasTree(database, coinManager, nameStyles);

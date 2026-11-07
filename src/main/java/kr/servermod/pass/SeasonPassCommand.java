@@ -21,7 +21,7 @@ import net.minecraft.server.players.NameAndId;
  * /시즌패스 점수 &lt;플레이어&gt; &lt;점수&gt;        점수 더하기·빼기 (관리자, 보상·시험용)
  * </pre>
  *
- * <p>후원을 확인한 뒤 {@code 지급} 을 치면 된다. 접속하지 않은 사람에게도 된다.
+ * <p>구매를 확인한 뒤 {@code 지급} 을 치면 된다. 접속하지 않은 사람에게도 된다.
  */
 public final class SeasonPassCommand {
 

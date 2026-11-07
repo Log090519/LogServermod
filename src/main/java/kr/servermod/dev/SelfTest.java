@@ -138,6 +138,7 @@ import java.util.function.IntSupplier;
  * /selftest smallwindows   귀환 주문서 · 떠돌이 상인 · 크리스마스 트리 창(10-12) — 고르기 · 기부 · 거절 · 신호
  * /selftest smallopen      접속한 사람에게 트리 → 8초 뒤 상인 → 16초 뒤 귀환 주문서 창(smalllive 용, 진짜 서버에선 안 함)
  * /selftest passwindow     시즌패스 창(10-11) — 창 내용·신호, 받기·모두 받기·겨울 꾸미기 켜기·끄기·꺼내기, 잠긴 줄·지난 창 거절
+ * /selftest passgift       시즌패스 구매 혜택(11-08) — 발자국 또는 그 값의 잎, 한 번만, 오프라인 지급, 튜토리얼 중엔 미룸
  * /selftest passopen       접속한 사람에게 1,240점·유료 줄(passlive 용 — 창은 클라이언트가 인벤토리 단추로 연다, 진짜 서버에선 안 함)
  * </pre>
  *
@@ -304,6 +305,9 @@ public final class SelfTest {
                 .then(Commands.literal("passwindow")
                         .executes(ctx -> windowGuarded(ctx.getSource(), "시즌패스 창",
                                 () -> PassWindowTest.run(ctx.getSource(), m.pass(), m.coins()))))
+                .then(Commands.literal("passgift")
+                        .executes(ctx -> guarded(ctx.getSource(), "시즌패스 구매 혜택",
+                                () -> PassGiftTest.run(ctx.getSource(), m.pass(), m.coins()))))
                 .then(Commands.literal("passopen")
                         .executes(ctx -> guarded(ctx.getSource(), "시즌패스 점수 주기(진짜 접속)",
                                 () -> PassWindowTest.openForPlayers(ctx.getSource(), m.pass()))))
