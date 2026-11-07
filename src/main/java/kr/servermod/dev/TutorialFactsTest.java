@@ -47,22 +47,22 @@ final class TutorialFactsTest {
 
         // ---- 4. 상점 ----
         Map<Item, Long> sell = ShopCatalog.defaultSellPrices();
-        report.check("판매가: 밀 · 당근 · 감자 32 · 양배추 72 · 토마토 60 · 벼 60 · 양파 48",
-                sell.get(Items.WHEAT) == 32 && sell.get(Items.CARROT) == 32 && sell.get(Items.POTATO) == 32
-                        && sell.get(ShopCatalog.CABBAGE) == 72 && sell.get(ShopCatalog.TOMATO) == 60
-                        && sell.get(ShopCatalog.RICE_PANICLE) == 60 && sell.get(ShopCatalog.ONION) == 48);
-        report.check("판매가: 야생 작물 7종 각 200", ShopCatalog.WILD.size() == 7
-                && ShopCatalog.WILD.stream().allMatch(item -> sell.get(item) == 200));
-        report.check("판매가: 대구 · 연어 · 열대어 120 · 복어 240 · 철 72 · 금 100 · 에메랄드 140 · 다이아 240",
-                sell.get(Items.COD) == 120 && sell.get(Items.SALMON) == 120 && sell.get(Items.TROPICAL_FISH) == 120
-                        && sell.get(Items.PUFFERFISH) == 240 && sell.get(Items.IRON_INGOT) == 72
-                        && sell.get(Items.GOLD_INGOT) == 100 && sell.get(Items.EMERALD) == 140 && sell.get(Items.DIAMOND) == 240);
+        report.check("판매가: 밀 · 당근 · 감자 128 · 양배추 288 · 토마토 240 · 벼 240 · 양파 192",
+                sell.get(Items.WHEAT) == 128 && sell.get(Items.CARROT) == 128 && sell.get(Items.POTATO) == 128
+                        && sell.get(ShopCatalog.CABBAGE) == 288 && sell.get(ShopCatalog.TOMATO) == 240
+                        && sell.get(ShopCatalog.RICE_PANICLE) == 240 && sell.get(ShopCatalog.ONION) == 192);
+        report.check("판매가: 야생 작물 7종 각 800", ShopCatalog.WILD.size() == 7
+                && ShopCatalog.WILD.stream().allMatch(item -> sell.get(item) == 800));
+        report.check("판매가: 대구 · 연어 · 열대어 480 · 복어 960 · 철 288 · 금 400 · 에메랄드 560 · 다이아 960",
+                sell.get(Items.COD) == 480 && sell.get(Items.SALMON) == 480 && sell.get(Items.TROPICAL_FISH) == 480
+                        && sell.get(Items.PUFFERFISH) == 960 && sell.get(Items.IRON_INGOT) == 288
+                        && sell.get(Items.GOLD_INGOT) == 400 && sell.get(Items.EMERALD) == 560 && sell.get(Items.DIAMOND) == 960);
         List<Item> dishes = ShopCatalog.MEALS.size() + ShopCatalog.TREATS.size() > 0
                 ? java.util.stream.Stream.concat(ShopCatalog.MEALS.stream(), ShopCatalog.TREATS.stream()).toList() : List.of();
         long dishMin = dishes.stream().mapToLong(sell::get).min().orElse(-1);
         long dishMax = dishes.stream().mapToLong(sell::get).max().orElse(-1);
-        report.check("요리 " + dishes.size() + "종 · " + dishMin + "~" + dishMax + " (튜토리얼: 22종 · 60~600)",
-                dishes.size() == 22 && dishMin == 60 && dishMax == 600);
+        report.check("요리 " + dishes.size() + "종 · " + dishMin + "~" + dishMax + " (튜토리얼: 22종 · 240~2,400)",
+                dishes.size() == 22 && dishMin == 240 && dishMax == 2400);
 
         Map<Item, Integer> quota = ShopCatalog.defaultQuotas();
         report.check("제값 개수: 밀 · 당근 · 감자 128 · 양배추 · 토마토 · 양파 · 벼 64 · 철 64 · 금 · 에메랄드 32 · 다이아 16",
@@ -110,10 +110,10 @@ final class TutorialFactsTest {
                         && (int) field("kr.servermod.quest.QuestManager", "GRACE_END_HOUR") == 1);
 
         // ---- 8 · 9. 마법 ----
-        report.check("특별 마법 부여: 경험치 10레벨 · 수선 2% / 5%",
+        report.check("특별 마법 부여: 경험치 10레벨 · 수선 4% / 10%",
                 EnchantManager.LEVEL_COST == 10
-                        && (int) field("kr.servermod.enchant.EnchantManager", "MENDING_CHANCE_RAW") == 2
-                        && (int) field("kr.servermod.enchant.EnchantManager", "MENDING_CHANCE_PROCESSED") == 5);
+                        && (int) field("kr.servermod.enchant.EnchantManager", "MENDING_CHANCE_RAW") == 4
+                        && (int) field("kr.servermod.enchant.EnchantManager", "MENDING_CHANCE_PROCESSED") == 10);
         ReinforceConfig config = reinforce.config();
         report.check("추가 강화 단계: 망치 1 · 3 · 8 · 레벨 30 · 35 · 40 · 성공률 60 · 35 · 15%",
                 config.step(0).equals(new ReinforceConfig.Step(1, 30, 60)) && config.step(1).equals(new ReinforceConfig.Step(3, 35, 35))

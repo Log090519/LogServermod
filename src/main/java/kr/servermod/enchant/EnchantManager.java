@@ -25,9 +25,9 @@ public class EnchantManager {
     /** 한 번 부여할 때 드는 경험치 레벨. */
     public static final int LEVEL_COST = 10;
 
-    /** 공용 인챈트(수선)가 나올 확률(%). 가공된 강화석이면 더 높다. */
-    private static final int MENDING_CHANCE_PROCESSED = 5;
-    private static final int MENDING_CHANCE_RAW = 2;
+    /** 공용 인챈트(수선)가 나올 확률(%). 가공된 강화석이면 더 높다. 11-08 사용자 "수선 확률 2배"(2 · 5 → 4 · 10). */
+    private static final int MENDING_CHANCE_PROCESSED = 10;
+    private static final int MENDING_CHANCE_RAW = 4;
 
     private final Random random = new Random();
 

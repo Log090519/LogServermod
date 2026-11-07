@@ -47,7 +47,7 @@ public class WinterCosmetics {
         FOOTSTEP("footstep", "발도장", WinterFootstep.values()),
         AURA("aura", "오라", WinterAura.values()),
         ENTRANCE("entrance", "입장 연출", WinterEntrance.values()),
-        WINGS("wings", "등 날개", WinterWings.values()),
+        WINGS("wings", "겉날개 스킨", WinterWings.values()),
         HELD("held", "손에 드는 것", WinterHeld.values()),
         HEAD("head", "머리 장식", WinterHead.values());
 

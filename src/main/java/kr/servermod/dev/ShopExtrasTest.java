@@ -110,7 +110,7 @@ final class ShopExtrasTest {
                 !ShopCatalog.BUYABLE.contains(ShopCatalog.ONION) && shop.buyPrice(ShopCatalog.ONION) == 0
                         && shop.buy(farmer, ShopCatalog.ONION, 1) < 0 && coins.getCoins(farmer.getUUID()) == before
                         && entry(ShopWindow.payload(farmer, session, true), ShopCatalog.ONION) == null
-                        && shop.basePrice(ShopCatalog.ONION) == 48);
+                        && shop.basePrice(ShopCatalog.ONION) == 192);
     }
 
     private static Bot backpack(Report report, ServerLevel level, BlockPos spot, ShopManager shop, CoinManager coins) {

@@ -629,7 +629,7 @@ public final class SeasonPassScreen extends Screen {
         int[] c = cosmeticsButton();
         if (inside(mouseX, mouseY, c[0], c[1], c[2], c[3])) {
             g.setComponentTooltipForNextFrame(font, List.of(Component.literal("겨울 꾸미기").withStyle(ChatFormatting.AQUA),
-                    gray("유료 줄에서 받은 오라 · 입장 연출 · 날개를 켜고 끄거나"),
+                    gray("유료 줄에서 받은 오라 · 입장 연출 · 겉날개 스킨을 켜고 끄거나"),
                     gray("손에 드는 것 · 머리 장식을 다시 꺼내요 (발도장은 발자국 창에서)")), mouseX, mouseY);
         }
     }
@@ -704,7 +704,7 @@ public final class SeasonPassScreen extends Screen {
             case FOOTSTEP -> "발자국 창의 \"시즌패스\" 줄에서 골라요";
             case AURA -> "늘 몸 주위에 떠 있어요";
             case ENTRANCE -> "접속하면 모두에게 전용 문구가 떠요";
-            case WINGS -> "등 뒤에 펼쳐져 천천히 퍼덕여요";
+            case WINGS -> "겉날개를 입으면 겉날개가 이 모습으로 바뀌어요";
             case HELD -> "받은 사람 전용 아이템 · 잃어버려도 여기서 다시 꺼내요";
             case HEAD -> "머리 칸에 쓰는 받은 사람 전용 아이템 · 잃어버려도 여기서 다시 꺼내요";
         };

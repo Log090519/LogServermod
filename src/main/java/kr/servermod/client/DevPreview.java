@@ -72,6 +72,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.Blocks;
 
 import java.util.ArrayList;
@@ -88,7 +89,8 @@ import java.util.function.Consumer;
  * </pre>
  *
  * <ul>
- *   <li>{@code wings} — 날개 넷을 차례로 달고 3인칭 뒷모습·앞모습({@code wings_<id>_back/front.png})</li>
+ *   <li>{@code wings} — 겉날개를 입고 스킨 넷을 차례로 — 뒷모습 · 앞모습 · 활공({@code wings_<id>_back/front/glide.png}), 맨 앞은
+ *       스킨 없는 바닐라({@code wings_plain.png}), 맨 뒤는 벗은 모습({@code wings_off.png} — 등에 아무것도 없어야 한다)</li>
  *   <li>{@code held} — 하늘 위 눈 발판으로 옮겨 손에 드는 것 셋을 앞·뒤·1인칭·왼손으로, 눈사람 지팡이로 돌 위에
  *       눈사람을 세워 솟은 모습·녹는 모습, 눈 위에 세워 안 녹는 모습, 마지막에 가방 화면
  *       ({@code held_*.png}, {@code snowman_*.png}), 생존 인벤토리의 시즌패스 단추와 레시피북을 연 모습({@code pass_button*.png})</li>
@@ -347,12 +349,40 @@ final class DevPreview {
     // =========================
 
     private static void wingSteps() {
+
+        // 활공하면 앞으로 밀려 나므로 끝날 때마다 처음 자리로 — 벽에 카메라가 끼면 뒷모습이 안 찍힌다
+        double[] home = new double[3];
+
+        // 겉날개는 서버 쪽 플레이어에게 입혀야 장비로 보인다 — 활공도 서버가 켠다
+        STEPS.add(new Step(40, CameraType.THIRD_PERSON_BACK, 0, "wings_plain.png", minecraft -> onServer(minecraft, player -> {
+            command(player, "gamemode survival " + player.getName().getString());
+            player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA));
+            home[0] = player.getX();
+            home[1] = player.getY();
+            home[2] = player.getZ();
+        })));
+
         for (WinterWings each : WinterWings.values()) {
-            // 시선은 수평으로 — 내려다보면 날개가 판 옆면만 보인다
-            STEPS.add(new Step(40, CameraType.THIRD_PERSON_BACK, 0, "wings_" + each.id() + "_back.png",
+            STEPS.add(new Step(30, CameraType.THIRD_PERSON_BACK, 0, "wings_" + each.id() + "_back.png",
                     minecraft -> wings = each.id()));
-            STEPS.add(new Step(40, CameraType.THIRD_PERSON_FRONT, 0, "wings_" + each.id() + "_front.png", null));
+            STEPS.add(new Step(30, CameraType.THIRD_PERSON_FRONT, 0, "wings_" + each.id() + "_front.png", null));
+            // 높이 띄워 활공 — 땅에 닿으면 풀린다
+            STEPS.add(new Step(30, CameraType.THIRD_PERSON_BACK, 0, "wings_" + each.id() + "_glide.png", 20,
+                    minecraft -> onServer(minecraft, player -> {
+                        player.teleportTo(player.getX(), player.getY() + 40, player.getZ());
+                        player.startFallFlying();
+                    })));
+            STEPS.add(new Step(30, CameraType.THIRD_PERSON_BACK, 0, null, minecraft -> onServer(minecraft, player -> {
+                player.stopFallFlying();
+                player.teleportTo(home[0], home[1], home[2]);
+                player.setDeltaMovement(Vec3.ZERO);
+                player.resetFallDistance();
+            })));
         }
+
+        // 벗으면 고른 날개가 있어도 등에 아무것도 없어야 한다
+        STEPS.add(new Step(30, CameraType.THIRD_PERSON_BACK, 0, "wings_off.png", minecraft -> onServer(minecraft, player ->
+                player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY))));
     }
 
     // =========================

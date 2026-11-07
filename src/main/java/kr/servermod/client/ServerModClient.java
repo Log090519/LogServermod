@@ -8,8 +8,6 @@ import kr.servermod.name.NameStyles;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
 import net.fabricmc.loader.api.FabricLoader;
@@ -17,7 +15,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -47,13 +44,7 @@ public class ServerModClient implements ClientModInitializer {
         ParticleProviderRegistry.getInstance().register(ModParticles.FOOTPRINT_REINDEER,
                 sprites -> new FootprintParticle.Provider(sprites, 0.16f));
 
-        // 시즌패스 등 날개 — 플레이어를 그릴 때 등에 얹는다. 누가 무슨 날개인지는 서버가 알려 준다
-        ModelLayerRegistry.registerModelLayer(WingsModel.LAYER, WingsModel::createLayer);
-        LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
-            if (renderer instanceof AvatarRenderer<?> avatar) {
-                helper.register(new WingsLayer(avatar, context.getModelSet()));
-            }
-        });
+        // 시즌패스 겉날개 스킨 — 누가 무슨 날개인지는 서버가 알려 주고, 그림은 mixin/ElytraSkinMixin 이 바꾼다
         WingsClient.register();
         DevPreview.register();
 

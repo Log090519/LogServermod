@@ -25,7 +25,7 @@ import static kr.servermod.dev.ShopTest.fresh;
 
 /**
  * /selftest enchantodds — 특별 마법 부여 확률을 실제로 수천 번 붙여 재 본다(10-22 "테스트를 최대한 엄격하게"). 튜토리얼에 내건
- * 값: 강화석 I 80 · II 17 · III 3%, 가공된 강화석 65 · 30 · 5%, 수선 2% · 5%. 곡괭이엔 곡괭이 힘 셋(+수선)만, 셋이 고르게.
+ * 값: 강화석 I 80 · II 17 · III 3%, 가공된 강화석 65 · 30 · 5%, 수선 4% · 10%. 곡괭이엔 곡괭이 힘 셋(+수선)만, 셋이 고르게.
  *
  * <p>허용 폭은 이항분포 표준편차의 4배 — 맞는 코드가 우연히 떨어질 확률은 만에 하나도 안 되고, 확률을 몇 %p 만 바꿔도 걸린다.
  */
@@ -48,7 +48,7 @@ final class EnchantOddsTest {
 
         report.check("강화석 " + N + "번: 다 붙음(" + raw.success + ") · 곡괭이 힘(+수선)만(" + raw.wrong + "번 어긋남)",
                 raw.success == N && raw.wrong == 0);
-        report.check("강화석 수선 " + pct(raw.mending, N) + " (2% ± " + pct(tol(0.02, N), 1) + ")", near(raw.mending, N, 0.02));
+        report.check("강화석 수선 " + pct(raw.mending, N) + " (4% ± " + pct(tol(0.04, N), 1) + ")", near(raw.mending, N, 0.04));
         int rawRest = N - raw.mending;
         report.check("강화석 레벨 I " + pct(raw.levels[1], rawRest) + " · II " + pct(raw.levels[2], rawRest) + " · III "
                         + pct(raw.levels[3], rawRest) + " (80 · 17 · 3%)",
@@ -56,7 +56,7 @@ final class EnchantOddsTest {
 
         report.check("가공된 강화석 " + N + "번: 다 붙음(" + processed.success + ") · 곡괭이 힘(+수선)만(" + processed.wrong + "번 어긋남)",
                 processed.success == N && processed.wrong == 0);
-        report.check("가공된 강화석 수선 " + pct(processed.mending, N) + " (5%)", near(processed.mending, N, 0.05));
+        report.check("가공된 강화석 수선 " + pct(processed.mending, N) + " (10%)", near(processed.mending, N, 0.10));
         int procRest = N - processed.mending;
         report.check("가공된 강화석 레벨 I " + pct(processed.levels[1], procRest) + " · II " + pct(processed.levels[2], procRest)
                         + " · III " + pct(processed.levels[3], procRest) + " (65 · 30 · 5%)",

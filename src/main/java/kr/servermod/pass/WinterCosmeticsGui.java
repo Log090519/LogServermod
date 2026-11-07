@@ -109,7 +109,7 @@ final class WinterCosmeticsGui implements GuiPage {
             case FOOTSTEP -> "발자국 창의 \"시즌패스\" 줄에서 고릅니다";
             case AURA -> "늘 몸 주위에 떠 있습니다";
             case ENTRANCE -> "접속하면 모두에게 전용 문구가 뜹니다";
-            case WINGS -> "등 뒤에 펼쳐져 천천히 퍼덕입니다";
+            case WINGS -> "겉날개를 입으면 겉날개가 이 모습으로 바뀝니다";
             case HELD -> "받은 사람 전용 아이템 · 잃어버려도 여기서 다시 꺼냅니다";
             case HEAD -> "머리 칸에 쓰는 받은 사람 전용 아이템 · 잃어버려도 여기서 다시 꺼냅니다";
         };
