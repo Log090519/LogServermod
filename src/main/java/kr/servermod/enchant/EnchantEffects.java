@@ -54,6 +54,11 @@ public final class EnchantEffects {
             hoe.onBlockBroken(enchants(), serverLevel, serverPlayer, tool, pos, state);
         });
 
+        // 농사기계 — 왼쪽 버튼을 누른 채 있어도 방금 심은 새싹이 안 깨지게
+        PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) ->
+                !(player instanceof ServerPlayer serverPlayer) || enchants() == null
+                        || !hoe.keepsUnripe(enchants(), serverPlayer, state));
+
         // 도를 넘은 행운만 주기 처리가 필요하다 (1초에 한 번)
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (enchants() != null) {

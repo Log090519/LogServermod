@@ -227,6 +227,11 @@ final class EnchantTest {
                         + farmer.getOffhandItem().getCount() + ")",
                 replanted.is(Blocks.WHEAT) && ((CropBlock) Blocks.WHEAT).getAge(replanted) == 0
                         && farmer.getOffhandItem().getCount() == 4);
+        farmer.gameMode.destroyBlock(farm);
+        report.check("농사기계 — 방금 심은 새싹은 왼쪽 버튼을 누르고 있어도 안 깨짐", level.getBlockState(farm).is(Blocks.WHEAT));
+        farmer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_HOE));
+        farmer.gameMode.destroyBlock(farm);
+        report.check("농사기계가 없는 괭이로는 새싹이 그대로 깨짐", level.getBlockState(farm).isAir());
 
         report.note("풍작(5% 확률)·도를 넘은 행운(접속한 사람이 3초 가만히)·지식 광맥(경험치 양이 무작위)은 정확히 잴 수 없어 건너뜀");
 

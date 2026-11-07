@@ -155,13 +155,10 @@ final class HoeEffects {
     private void autoFarmer(SpecialEnchants enchants, ServerLevel level, ServerPlayer player,
                             ItemStack tool, BlockPos pos, Block crop) {
 
-        if (enchants.level(tool, SpecialEnchant.AUTO_FARMER) <= 0) {
-            return;
-        }
-
         ItemStack offHand = player.getOffhandItem();
+        BlockItem seed = seedFor(enchants, tool, offHand, crop);
 
-        if (!(offHand.getItem() instanceof BlockItem seed) || seed.getBlock() != crop) {
+        if (seed == null) {
             return;
         }
 
@@ -174,6 +171,25 @@ final class HoeEffects {
                 Vec3.atCenterOf(pos), Direction.UP, pos.below(), false);
 
         seed.place(new BlockPlaceContext(player, InteractionHand.OFF_HAND, offHand, hit));
+    }
+
+    /** 다시 심을 씨앗 — 농사기계 괭이를 들고 보조 손에 이 작물의 씨앗이 있을 때만, 아니면 null. */
+    private static BlockItem seedFor(SpecialEnchants enchants, ItemStack tool, ItemStack offHand, Block crop) {
+        if (enchants.level(tool, SpecialEnchant.AUTO_FARMER) <= 0) {
+            return null;
+        }
+        return offHand.getItem() instanceof BlockItem seed && seed.getBlock() == crop ? seed : null;
+    }
+
+    /**
+     * 다시 심어 줄 작물이 덜 자랐는데 깨려는가 — 막는다(11-07 "몇 번은 심어지고 몇 번은 안 심어진대"). 작물은 바로 깨지는 블록이라
+     * 생존 모드에서도 깨는 사이 기다림이 없어서, 왼쪽 버튼을 누른 채 있으면 방금 심은 새싹이 곧바로 다시 깨졌고, 덜 자란 작물은
+     * 다시 심지 않아 빈 땅이 됐다. 씨앗을 안 든 블록(사탕수수처럼 age 만 있는 것)은 그대로 깬다.
+     */
+    boolean keepsUnripe(SpecialEnchants enchants, ServerPlayer player, BlockState state) {
+        IntegerProperty age = ageProperty(state);
+        return age != null && state.getValue(age) < maxValue(age)
+                && seedFor(enchants, player.getMainHandItem(), player.getOffhandItem(), state.getBlock()) != null;
     }
 
     // =========================
