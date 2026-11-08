@@ -100,6 +100,13 @@ public final class StoryDialog {
         AFTER.values().removeIf(List::isEmpty);
     }
 
+    /** 시험용 — 상자를 띄워 두고 다 읽기를 기다리는 상태로 둔다(시험 봇은 상자를 못 받는다). {@link #forget} 으로 푼다. */
+    public static void holdForTest(ServerPlayer player) {
+        AFTER.computeIfAbsent(player.getUUID(), id -> new ArrayList<>())
+                .add(new After(nextToken++, () -> {
+                }, System.currentTimeMillis() + AFTER_MS));
+    }
+
     /** 나감 — 할 일은 버린다(다시 들어오면 지금 단계 자리로 보내 준다). */
     public static void forget(ServerPlayer player) {
         AFTER.remove(player.getUUID());
