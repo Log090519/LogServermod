@@ -507,7 +507,12 @@ public final class StoryMode {
             boolean inRun = Expedition.isRun(player.level().dimension());
             Run run = runOf.get(player.getUUID());
             State state = states.get(player.getUUID());
-            if (state != null && !StoryDialog.waiting(player)) {
+            if (state != null) {
+                // 대사를 다 읽기를 기다리는 동안(읽은 뒤 옮기기 · 장면 · 끝 대사)은 자리를 따지지 않는다. 예전엔 이때 아래
+                // "스토리 모드가 아닌 사람" 쪽으로 빠져 판 밖 스폰으로 보냈고, 다 읽은 뒤엔 판 밖이라고 끝냈다(11-08 1장 전투 대사)
+                if (StoryDialog.waiting(player)) {
+                    continue;
+                }
                 // 본 월드 단계(원정 기지의 어부 · 썰매꾼)는 본 월드에 있어야, 그 뒤는 자기 판 월드에 있어야 한다
                 boolean home = story.atHome(player.getUUID(), state.chapter());
                 if (home ? player.level().dimension() != Level.OVERWORLD : !inRun || run == null || run.level() != player.level()) {

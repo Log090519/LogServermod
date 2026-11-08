@@ -7,6 +7,7 @@ import kr.servermod.story.Difficulty;
 import kr.servermod.story.Expedition;
 import kr.servermod.story.StoryChapter;
 import kr.servermod.story.StoryManager;
+import kr.servermod.story.StoryDialog;
 import kr.servermod.story.StoryMode;
 import kr.servermod.story.StoryWindow;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -104,6 +105,23 @@ final class StoryTest {
         climber.snapTo(foot.x(), foot.y(), foot.z(), 0, 0);
         story.checkGo(climber);
         report.check("설산 기슭 → 2단계 · 잎 +500", story.step(id, 1) == 1 && coins.getCoins(id) == before + 500);
+
+        // 대사를 다 읽기를 기다리는 동안 판 안에 있어도 내보내지 않는다(11-08 사용자 "첫 전투 때 집으로 돌아가 버린다" —
+        // 기다리는 동안은 스토리 모드가 아닌 사람처럼 판 밖 스폰으로 보냈고, 다 읽은 뒤엔 판 밖이라고 스토리 모드를 끝냈다)
+        int moved = climber.teleports.size();
+        SelfTest.online(climber, true);
+        StoryDialog.holdForTest(climber);
+        for (int i = 0; i < 40; i++) {
+            story.tick();
+        }
+        boolean held = StoryMode.active(climber) && climber.teleports.size() == moved;
+        StoryDialog.forget(climber);
+        for (int i = 0; i < 40; i++) {
+            story.tick();
+        }
+        SelfTest.online(climber, false);
+        report.check("대사를 기다리는 동안 판 밖으로 안 내보냄 · 다 읽은 뒤에도 판 그대로",
+                held && StoryMode.active(climber) && climber.teleports.size() == moved);
 
         BlockPos flag = new BlockPos(-1687, 94, 1977);
         InteractionResult inspected = UseBlockCallback.EVENT.invoker().interact(climber, snow, InteractionHand.MAIN_HAND,
