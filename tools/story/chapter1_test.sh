@@ -34,6 +34,9 @@ echo "서버 켜짐 — 게임을 켜는 중"
 for i in $(seq 1 120); do grep -q "joined the game" run.log && break; sleep 2; done
 sleep 4
 echo "selftest chapter1trial" >> cmds.txt
+# 관리자 권한(11-10 사용자) — 장면만 다시 보기 /원정 장면 1 <단계> 등을 쓸 수 있게. 개발 서버에서만
+NAME=$(sed 's/\[[0-9;]*m//g' run.log | grep -o "[A-Za-z0-9_]* joined the game" | tail -1 | cut -d' ' -f1)
+[ -n "$NAME" ] && echo "op $NAME" >> cmds.txt
 echo "한겨울 앞으로 보냈습니다 — 우클릭해서 시작하세요. 다 보셨으면 게임 창을 닫으세요."
 
 # 게임 창을 닫을 때까지(최대 2시간)
