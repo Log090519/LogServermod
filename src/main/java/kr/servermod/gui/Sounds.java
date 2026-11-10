@@ -142,6 +142,11 @@ public final class Sounds {
         }
     }
 
+    /** 그 사람에게만 머리 위에서 — 이야기 단계 넘김 소리 등(11-10 사용자 "띵 소리가 한쪽에서만"). */
+    public static void toPlayer(ServerPlayer player, SoundEvent sound, float volume, float pitch) {
+        play(player, sound, volume, pitch);
+    }
+
     private static void play(ServerPlayer player, SoundEvent sound, float volume, float pitch) {
         play(player, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), volume, pitch);
     }

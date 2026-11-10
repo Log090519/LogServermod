@@ -88,11 +88,11 @@
       "name": "능선 중턱",
       "world": "expedition",
       "pos": [
-        -1629,
+        -1628.5,
         137,
-        1921
+        1921.5
       ],
-      "radius": 9
+      "radius": 4.5
     },
     {
       "id": "storm",
@@ -110,11 +110,11 @@
       "name": "마지막 캠프",
       "world": "expedition",
       "pos": [
-        -1620,
+        -1620.5,
         164,
-        1790
+        1788.5
       ],
-      "radius": 9
+      "radius": 4.5
     }
   ],
   "props": [

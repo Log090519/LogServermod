@@ -692,7 +692,7 @@ public final class StoryManager {
     private static void teleport(ServerPlayer player, ServerLevel level, StoryChapter.Warp warp) {
         player.teleport(new TeleportTransition(level, new Vec3(warp.x(), warp.y(), warp.z()), Vec3.ZERO, warp.yaw(), 0F,
                 TeleportTransition.DO_NOTHING));
-        level.playSound(null, warp.x(), warp.y(), warp.z(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.6f, 1.2f);
+        kr.servermod.gui.Sounds.toPlayer(player, SoundEvents.ENDERMAN_TELEPORT, 0.6f, 1.2f);
     }
 
     /** 목표를 함 — 멀티 판이면 같은 단계에 있는 판 사람 모두 같이 다음 단계로. */
@@ -714,26 +714,35 @@ public final class StoryManager {
         this.onChapterDone = listener;
     }
 
+    /** 끝 대사를 읽는 중인 사람 — 그동안 마지막 목표를 또 해도 다시 끝내지 않는다. */
+    private final java.util.Set<UUID> ending = new HashSet<>();
+
     private void advance(ServerPlayer player, StoryChapter chapter, Progress p) {
 
-        give(player, chapter.steps().get(p.step).reward());
-        p.step++;
-        p.count = 0;
-
-        if (p.step >= chapter.steps().size()) {
-            p.done = true;
-            save(player.getUUID(), chapter.number(), p);
-            // 보상은 바로(끝 대사 중에 끊겨도 받게), 끝 줄 · 끝 소리 · 본 월드로는 끝 대사를 다 읽은 뒤에 — 지도를 펴자마자 끝 소리가 났고(10-31 밤
-            // 사용자 "대화가 다 종료된 이후에"), 읽는 중에 옮기면 불러오기 화면이 상자를 밀어내 돌아간 뒤에 대사가 다시 떴다
-            give(player, chapter.endReward());
-            onChapterDone.accept(player, chapter.label());
-            items.ensure(player);
-            bar(player, chapter, p);
+        if (p.step + 1 >= chapter.steps().size()) {
+            // 마지막 단계 — 끝 대사(장면)를 다 읽은 뒤에야 장을 끝낸다(11-10 사용자 "모닥불을 누르자마자 1장이 끝나지 말고 대화가 끝나야").
+            // 그동안은 마지막 단계 그대로라 끊겨 나가면 다시 와서 한 번 더 누르면 된다. 읽는 동안 또 눌러도 한 번만(ending)
+            if (!ending.add(player.getUUID())) {
+                return;
+            }
+            give(player, chapter.steps().get(p.step).reward());
             // 끝 장면이 어두운 채로 끝나면(hold) 그 어둠 속에서 바로 본 월드로 — 아니면 예전처럼 잠시 뒤에
             boolean dark = StoryScene.holds(chapter.endScenes()) && StoryDialog.canScene(player);
             Runnable finish = () -> {
+                ending.remove(player.getUUID());
+                if (player.hasDisconnected() || p.done) {
+                    return;
+                }
+                p.step = chapter.steps().size();
+                p.count = 0;
+                p.done = true;
+                save(player.getUUID(), chapter.number(), p);
+                give(player, chapter.endReward());
+                onChapterDone.accept(player, chapter.label());
+                items.ensure(player);
+                bar(player, chapter, p);
                 player.sendSystemMessage(Component.literal("━━ " + chapter.label() + " 끝 ━━").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
-                player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7f, 1.0f);
+                kr.servermod.gui.Sounds.toPlayer(player, SoundEvents.PLAYER_LEVELUP, 0.7f, 1.0f);
                 if (StoryMode.active(player)) {
                     if (dark) {
                         mode.finishSoon(player);
@@ -749,8 +758,11 @@ public final class StoryManager {
             return;
         }
 
+        give(player, chapter.steps().get(p.step).reward());
+        p.step++;
+        p.count = 0;
         save(player.getUUID(), chapter.number(), p);
-        player.level().playSound(null, player.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.6f, 1.2f);
+        kr.servermod.gui.Sounds.toPlayer(player, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.6f, 1.2f);
         showStep(player, chapter, p);
     }
 
@@ -789,7 +801,7 @@ public final class StoryManager {
         }
         if (step.clue() > 0) {
             // 지도에 단서가 풀림 — 글로 따로 알리지 않고(대사가 알린다) 종이 넘기는 소리만
-            player.level().playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0f, 0.9f);
+            kr.servermod.gui.Sounds.toPlayer(player, SoundEvents.BOOK_PAGE_TURN, 1.0f, 0.9f);
         }
         objective(player, chapter, p);
     }
@@ -1848,6 +1860,7 @@ public final class StoryManager {
         lastTalk.remove(player.getUUID());
         asking.remove(player.getUUID());
         waiting.remove(player.getUUID());
+        ending.remove(player.getUUID());
         StoryDialog.forget(player);
         rooms.leave(player.getUUID());
         StoryWindow.forget(player);
