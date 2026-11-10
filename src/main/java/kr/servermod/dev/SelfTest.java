@@ -405,6 +405,16 @@ public final class SelfTest {
                             ChapterOneTest.trial(online.getFirst(), m.story());
                             return 1;
                         }))
+                .then(Commands.literal("chapter1scene").then(Commands.argument("step", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 11))
+                        .executes(ctx -> {
+                            List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();
+                            if (online.isEmpty()) {
+                                ctx.getSource().sendFailure(Component.literal("접속한 사람이 없어요"));
+                                return 0;
+                            }
+                            ChapterOneTest.scene(online.getFirst(), m.story(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "step"));
+                            return 1;
+                        })))
                 .then(Commands.literal("prologuetrial")
                         .executes(ctx -> {
                             List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();

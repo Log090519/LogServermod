@@ -343,7 +343,12 @@ public final class StorySceneScreen extends Screen {
         int cx = width / 2;
         if (!s.title().isEmpty()) {
             float scale = 2.5F;
-            int top = Math.round(height * 0.58F);
+            int top = Math.round(height * 0.66F);
+            // 눈밭 위 흰 글씨가 묻히지 않게 글씨 뒤를 살짝 어둡게(위아래로 스며들게)
+            int shade = (Math.round(alpha * 0.45F) << 24);
+            int mid = top + Math.round(font.lineHeight * scale / 2F) - 4;
+            g.fillGradient(0, mid - 46, width, mid, 0x00000000, shade);
+            g.fillGradient(0, mid, width, mid + 46, shade, 0x00000000);
             g.pose().pushMatrix();
             g.pose().translate(cx, top);
             g.pose().scale(scale, scale);

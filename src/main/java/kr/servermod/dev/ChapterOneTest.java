@@ -241,6 +241,29 @@ final class ChapterOneTest {
                 v -> v.entityTags().contains(StoryManager.npcTag(npc))).size();
     }
 
+    /**
+     * /selftest chapter1scene <단계> — 접속한 사람에게 그 단계의 장면만 보여 준다(11-10 연출 확인용). 판에 없으면 1장 판을 열어 캠프로
+     * (그때 도착 장면이 저절로 나온다), 있으면 그 단계 자리로 옮기고 대사 + 장면을 다시 튼다. 단계 11 = 장 끝.
+     */
+    static void scene(ServerPlayer who, StoryManager story, int step) {
+        StoryMode mode = story.mode();
+        StoryMode.Run run = mode.runOf(who);
+        if (run == null) {
+            trial(who, story);
+            story.skipHomeForTest(who.getUUID(), 1);
+            mode.enter(List.of(who), 1, Difficulty.NORMAL, false);
+            return;
+        }
+        double[] at = switch (step) {
+            case 5 -> new double[]{-1628.5, 138, 1921.5};
+            case 6, 7 -> new double[]{-1621.5, 168, 1848.5};
+            case 11 -> new double[]{-1619.5, 165, 1793.5};
+            default -> new double[]{-1690.5, 93, 1978.5};
+        };
+        who.teleport(new TeleportTransition(run.level(), new Vec3(at[0], at[1], at[2]), Vec3.ZERO, 180F, 0F, TeleportTransition.DO_NOTHING));
+        story.previewScene(who, 1, step, false);
+    }
+
     /** 사람이 직접 해 보기 — 진행을 지우고(프롤로그는 끝낸 것으로) 1장을 열어 한겨울 앞으로 보낸다. */
     static void trial(ServerPlayer who, StoryManager story) {
 

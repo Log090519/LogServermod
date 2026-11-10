@@ -838,6 +838,18 @@ public final class StoryManager {
         }
     }
 
+    /** 그 단계(단계 수와 같으면 장 끝)의 대사 + 장면만 다시 보여 준다(withDialog 가 아니면 장면만 이어서) — 진행은 안 바뀐다. 장면 수(없는 장 · 단계면 -1). */
+    public int previewScene(ServerPlayer player, int chapterNumber, int step, boolean withDialog) {
+        StoryChapter chapter = chapters.get(chapterNumber);
+        if (chapter == null || step < 0 || step > chapter.steps().size()) {
+            return -1;
+        }
+        boolean end = step == chapter.steps().size();
+        List<StoryScene.Scene> scenes = end ? chapter.endScenes() : chapter.steps().get(step).scenes();
+        play(player, !withDialog ? List.of() : end ? chapter.endDialog() : chapter.steps().get(step).dialog(), scenes, null);
+        return scenes.size();
+    }
+
     /** 지금 목표를 알림 — 위쪽 막대로만(11-01 사용자 "채팅도 빼둬"). 채팅 줄은 {@code /원정}으로 물었을 때만({@link #goalLine}). */
     private void objective(ServerPlayer player, StoryChapter chapter, Progress p) {
         bar(player, chapter, p);
@@ -1955,17 +1967,12 @@ public final class StoryManager {
                             // 그 단계의 대사 + 장면만 다시 본다(진행은 안 바뀜) — 단계 번호는 0부터, 단계 수와 같으면 장 끝.
                             // 카메라 자리가 판 월드 좌표라 그 판 안에서 쳐야 한다
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            StoryChapter chapter = chapter(IntegerArgumentType.getInteger(ctx, "장"));
-                            int step = IntegerArgumentType.getInteger(ctx, "단계");
-                            if (chapter == null || step > chapter.steps().size()) {
+                            int count = previewScene(player, IntegerArgumentType.getInteger(ctx, "장"), IntegerArgumentType.getInteger(ctx, "단계"), true);
+                            if (count < 0) {
                                 ctx.getSource().sendSystemMessage(Component.literal("[원정] 그런 장 · 단계가 없습니다"));
                                 return 0;
                             }
-                            boolean end = step == chapter.steps().size();
-                            List<StoryScene.Scene> scenes = end ? chapter.endScenes() : chapter.steps().get(step).scenes();
-                            play(player, end ? chapter.endDialog() : chapter.steps().get(step).dialog(), scenes, null);
-                            ctx.getSource().sendSystemMessage(Component.literal("[원정] " + chapter.label() + " " + (end ? "끝" : step + "단계")
-                                    + " — 장면 " + scenes.size() + "개"));
+                            ctx.getSource().sendSystemMessage(Component.literal("[원정] 장면 " + count + "개"));
                             return 1;
                         }))))
                 .then(PlaceCommands.admin("열기").then(Commands.argument("장", IntegerArgumentType.integer(0, CHAPTERS))
