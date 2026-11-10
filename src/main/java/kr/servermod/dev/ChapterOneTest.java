@@ -38,7 +38,7 @@ import java.util.UUID;
  */
 final class ChapterOneTest {
 
-    private static final int[][] CHUNK_AREAS = {{-1690, 1976}, {-1629, 1921}, {-1624, 1844}, {-1620, 1790}};
+    private static final int[][] CHUNK_AREAS = {{-1690, 1976}, {-1661, 1941}, {-1629, 1921}, {-1624, 1844}, {-1620, 1790}, {-1588, 1790}};
 
     private ChapterOneTest() {
     }
@@ -49,17 +49,18 @@ final class ChapterOneTest {
         Report report = new Report(source);
         StoryMode mode = story.mode();
         StoryChapter chapter = story.chapter(1);
-        report.check("진짜 1장 읽음 — 빨간 깃발 · 11단계 · 11-09 · 설산 땅",
-                chapter != null && chapter.title().equals("빨간 깃발") && chapter.steps().size() == 11
+        report.check("진짜 1장 읽음 — 빨간 깃발 · 15단계 · 11-09 · 설산 땅",
+                chapter != null && chapter.title().equals("빨간 깃발") && chapter.steps().size() == 15
                         && chapter.opens().toString().equals("2026-11-09") && chapter.land() == Expedition.SNOW);
         // 장면(11-10) — 시험 봇은 모드가 없어 장면을 못 받는다. 그래도 아래 한 바퀴가 예전 그대로 지나가야 한다
         report.check("장면 읽음 — 캠프 도착 · 능선 · 눈보라(하얗게) · 깃발, 끝 둘(마지막은 어두운 채로), 떠날 때 어두워짐",
                 chapter != null && chapter.steps().get(1).scenes().size() == 1 && chapter.steps().get(1).warp().fade() > 0
                         && chapter.steps().get(1).scenes().getFirst().shots().getFirst().title().equals("빨간 깃발")
-                        && chapter.steps().get(5).scenes().size() == 1 && chapter.steps().get(5).scenes().getFirst().at() == Integer.MAX_VALUE
-                        && chapter.steps().get(6).scenes().getFirst().shots().getFirst().color() == 0xFFFFFF
-                        && !chapter.steps().get(6).scenes().getFirst().shots().getFirst().camera()
-                        && chapter.steps().get(7).scenes().getFirst().shots().getLast().camera()
+                        && chapter.steps().get(7).scenes().size() == 1 && chapter.steps().get(7).scenes().getFirst().at() == Integer.MAX_VALUE
+                        && chapter.steps().get(8).scenes().getFirst().shots().getFirst().color() == 0xFFFFFF
+                        && !chapter.steps().get(8).scenes().getFirst().shots().getFirst().camera()
+                        && chapter.steps().get(9).scenes().getFirst().shots().getLast().camera()
+                        && chapter.steps().get(13).scenes().getFirst().shots().getLast().camera()
                         && chapter.endScenes().size() == 2 && chapter.endScenes().getFirst().at() == 4
                         && kr.servermod.story.StoryScene.holds(chapter.endScenes()));
         if (chapter == null || !Expedition.hasTemplate(source.getServer())) {
@@ -147,16 +148,26 @@ final class ChapterOneTest {
         inspect(climber, snow, chapter, 2);
         report.check("밧줄 → 식량 상자", story.step(id, 1) == 3);
         inspect(climber, snow, chapter, 3);
-        report.check("식량 상자 → 능선까지 가기", story.step(id, 1) == 4);
+        report.check("식량 상자 → 한겨울에게 말 걸기", story.step(id, 1) == 4);
+        story.talk(climber, "hw_camp");
+        report.check("한겨울 → 길가의 낡은 통", story.step(id, 1) == 5);
+        story.keepNpcsAndProps();
+        report.check("통 단계엔 두 한겨울이 다 있음(캠프 · 먼저 올라간 능선)", count(snow, "hw_camp") == 1 && count(snow, "hw_ridge") == 1);
+        inspect(climber, snow, chapter, 5);
+        report.check("통 → 능선까지 가기", story.step(id, 1) == 6);
 
         // ---- 능선 · 전투
+        StoryChapter.Place ridge = chapter.places().get("ridge_mid");
+        climber.snapTo(ridge.x(), ridge.y(), ridge.z() + 6, 0, 0);
+        story.checkGo(climber);
+        report.check("한겨울에게서 6칸 떨어진 데선 아직 아님", story.step(id, 1) == 6);
         go(climber, story, chapter, "ridge_mid");
-        report.check("능선 중턱 → 눈 덮인 능선 · 단서 3", story.step(id, 1) == 5);
+        report.check("능선 중턱 → 눈 덮인 능선 · 단서 3", story.step(id, 1) == 7);
         story.keepNpcsAndProps();
         report.check("능선에 오면 캠프의 한겨울은 사라지고 능선의 한겨울이 섬", count(snow, "hw_camp") == 0 && count(snow, "hw_ridge") == 1);
 
         go(climber, story, chapter, "storm");
-        report.check("눈보라 능선 → 잡기 단계", story.step(id, 1) == 6);
+        report.check("눈보라 능선 → 잡기 단계", story.step(id, 1) == 8);
         climber.snapTo(-1622, 167, 1848, 0, 0);
         story.keepSpawns();
         report.check("멀리 있으면(접속 목록에 없으면) 아직 안 나옴", strays(snow).isEmpty());
@@ -172,7 +183,7 @@ final class ChapterOneTest {
             for (int i = 0; i < 2 && i < alive.size(); i++) {
                 alive.get(i).hurtServer(snow, climber.damageSources().playerAttack(climber), 1000F);
             }
-            report.check("2 마리 잡음 — 아직 잡기 단계", story.step(id, 1) == 6);
+            report.check("2 마리 잡음 — 아직 잡기 단계", story.step(id, 1) == 8);
             story.keepSpawns();
             report.check("남은 수만큼만 있음(3 마리, 더 안 불러냄)", strays(snow).size() == 3);
             strays(snow).getFirst().discard();
@@ -183,21 +194,34 @@ final class ChapterOneTest {
             for (Stray each : rest) {
                 each.hurtServer(snow, climber.damageSources().playerAttack(climber), 1000F);
             }
-            report.check("5 마리 다 잡음 → 빨간 깃발까지 가기", story.step(id, 1) == 7);
+            report.check("5 마리 다 잡음 → 빨간 깃발까지 가기", story.step(id, 1) == 9);
             story.keepSpawns();
             report.check("단계가 지나면 더 안 나옴", strays(snow).isEmpty());
 
             // ---- 마지막 캠프
             go(climber, story, chapter, "last_camp");
             story.keepNpcsAndProps();
-            report.check("마지막 캠프 → 깃발 살펴보기 · 한겨울이 먼저 와 있음", story.step(id, 1) == 8
+            report.check("마지막 캠프 → 깃발 살펴보기 · 한겨울이 먼저 와 있음", story.step(id, 1) == 10
                     && count(snow, "hw_last") == 1 && count(snow, "hw_ridge") == 0);
-            inspect(climber, snow, chapter, 8);
-            report.check("깃발 → 텐트 · 단서 4", story.step(id, 1) == 9);
-            inspectAlso(climber, snow, chapter, 9);
-            report.check("텐트 천 아무 데나 눌러도 → 모닥불", story.step(id, 1) == 10);
             inspect(climber, snow, chapter, 10);
+            report.check("깃발 → 텐트 · 단서 4", story.step(id, 1) == 11);
+            inspectAlso(climber, snow, chapter, 11);
+            report.check("텐트 천 아무 데나 눌러도 → 캠프 동쪽 끝으로", story.step(id, 1) == 12);
+            go(climber, story, chapter, "lookout");
+            report.check("동쪽 끝 → 올라오는 스트레이 잡기", story.step(id, 1) == 13);
+            story.keepSpawns();
+            List<Stray> second = strays(snow);
+            report.check("비탈 아래에 스트레이 3 마리(" + second.size() + ")", second.size() == 3);
+            for (Stray each : second) {
+                each.hurtServer(snow, climber.damageSources().playerAttack(climber), 1000F);
+            }
+            report.check("3 마리 잡음 → 모닥불", story.step(id, 1) == 14);
+            report.check("아래쪽 모닥불은 켜져 있음", snow.getBlockState(new BlockPos(-1582, 152, 1790)).is(Blocks.CAMPFIRE)
+                    && snow.getBlockState(new BlockPos(-1582, 152, 1790)).getValue(net.minecraft.world.level.block.CampfireBlock.LIT));
+            inspect(climber, snow, chapter, 14);
             report.check("모닥불 → 1장 끝 · 잎 3,000", story.done(id, 1) && coins.getCoins(id) == before + 3000);
+            inspect(climber, snow, chapter, 14);
+            report.check("끝난 뒤 또 눌러도 잎을 또 주지 않음", coins.getCoins(id) == before + 3000);
 
             mode.standIn(null);
             for (int[] at : CHUNK_AREAS) {
@@ -243,7 +267,7 @@ final class ChapterOneTest {
 
     /**
      * /selftest chapter1scene <단계> — 접속한 사람에게 그 단계의 장면만 보여 준다(11-10 연출 확인용). 판에 없으면 1장 판을 열어 캠프로
-     * (그때 도착 장면이 저절로 나온다), 있으면 그 단계 자리로 옮기고 대사 + 장면을 다시 튼다. 단계 11 = 장 끝.
+     * (그때 도착 장면이 저절로 나온다), 있으면 그 단계 자리로 옮기고 대사 + 장면을 다시 튼다. 단계 15 = 장 끝.
      */
     static void scene(ServerPlayer who, StoryManager story, int step) {
         StoryMode mode = story.mode();
@@ -255,9 +279,10 @@ final class ChapterOneTest {
             return;
         }
         double[] at = switch (step) {
-            case 5 -> new double[]{-1628.5, 138, 1921.5};
-            case 6, 7 -> new double[]{-1621.5, 168, 1848.5};
-            case 11 -> new double[]{-1619.5, 165, 1793.5};
+            case 7 -> new double[]{-1628.5, 138, 1921.5};
+            case 8, 9 -> new double[]{-1621.5, 168, 1848.5};
+            case 13 -> new double[]{-1607.5, 162, 1790.5};
+            case 15 -> new double[]{-1619.5, 165, 1793.5};
             default -> new double[]{-1690.5, 93, 1978.5};
         };
         who.teleport(new TeleportTransition(run.level(), new Vec3(at[0], at[1], at[2]), Vec3.ZERO, 180F, 0F, TeleportTransition.DO_NOTHING));
