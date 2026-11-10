@@ -26,7 +26,8 @@ import java.util.Map;
 public record StoryChapter(int number, String title, LocalDate opens, String startNpc, Map<String, Npc> npcs,
                            Map<String, Place> places, List<Prop> props, List<Step> steps, List<Line> endDialog,
                            Reward endReward, Warp camp, boolean difficulty, List<BreakRule> breaks, Expedition.Land land,
-                           List<LeverPair> leverPairs, List<Bonus> bonuses, String summary, Watcher watcher) {
+                           List<LeverPair> leverPairs, List<Bonus> bonuses, String summary, Watcher watcher,
+                           List<StoryScene.Scene> endScenes) {
 
     /** 보이는 이름 — 0장은 프롤로그(10-29 사용자: 오픈 뒤 첫 주 11-08 까지는 프롤로그만). */
     public static String label(int number) {
@@ -38,7 +39,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     }
 
     /** 장 파일에 camp 가 없을 때 — 설산 캠프(사용자가 고른 자리 바로 아래 기슭 남쪽, 10-28). */
-    static final Warp DEFAULT_CAMP = new Warp(Expedition.KEY, -1690.5, 93, 1978.5, 180F, null, false);
+    static final Warp DEFAULT_CAMP = new Warp(Expedition.KEY, -1690.5, 93, 1978.5, 180F, null, false, 0);
 
     /** 대사 한 줄. 화자가 비면 해설. */
     /**
@@ -56,8 +57,9 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     /**
      * 데려다줄 자리 — 단계가 시작될 때(단계의 warp), 장에 들어올 때 · 쓰러졌을 때(장의 camp). "expedition" 이면 그 사람의 판 월드.
      * border(없으면 null) = 여기로 오면 판 월드 경계를 옮긴다 — 한 판 땅에 떨어진 두 곳(프롤로그: 얼음 바다 → 마을, 10-30 사용자)을 둘 때.
+     * fade(ms, 장 파일 "fade", first 일 때만) = 옮기기 전에 화면이 어두워진다 — 도착해서는 그 단계의 장면이 밝히며 시작하면 된다(11-10).
      */
-    public record Warp(ResourceKey<Level> world, double x, double y, double z, float yaw, Border border, boolean first) {
+    public record Warp(ResourceKey<Level> world, double x, double y, double z, float yaw, Border border, boolean first, int fade) {
     }
 
     /** 월드 경계 — 가운데 · 크기(정사각형). */
@@ -137,8 +139,10 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * home = 본 월드(원정 기지)에서 하는 단계 — 스토리 모드로 바뀌어도 판 월드로 보내지 않는다. 판으로 가는 건 다음 단계의 warp(10-31 사용자 —
      * 시작하면 "어부와 대화하기" → 썰매꾼 → 얼음 바다).
      * spawn = 잡기 목표의 몹을 정해진 자리에 불러낸다 — 대사를 다 읽은 뒤부터 남은 수만큼.
+     * scenes = 대사 사이사이의 장면(카메라 이동 · 어두워지기, {@link StoryScene}).
      */
-    public record Step(List<Line> dialog, Objective objective, Reward reward, Warp warp, int clue, boolean home, Spawn spawn) {
+    public record Step(List<Line> dialog, Objective objective, Reward reward, Warp warp, int clue, boolean home, Spawn spawn,
+                       List<StoryScene.Scene> scenes) {
     }
 
     /** 잡기 단계의 몹 — 자연 스폰은 밤에만이라 낮에 막히지 않게(1장). pos 둘레 radius 칸 안의 땅 위. */
@@ -207,7 +211,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             JsonObject o = each.getAsJsonObject();
             steps.add(new Step(lines(o, "dialog"), objective(o.getAsJsonObject("objective")), reward(o.getAsJsonObject("reward")),
                     warp(o.getAsJsonObject("warp")), o.has("clue") ? o.get("clue").getAsInt() : 0,
-                    o.has("home") && o.get("home").getAsBoolean(), spawn(o.getAsJsonObject("spawn"))));
+                    o.has("home") && o.get("home").getAsBoolean(), spawn(o.getAsJsonObject("spawn")), StoryScene.list(o, "scene")));
         }
 
         List<BreakRule> breaks = new ArrayList<>();
@@ -240,7 +244,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                 lines(json, "end_dialog"), reward(json.getAsJsonObject("end_reward")),
                 json.has("camp") ? warp(json.getAsJsonObject("camp")) : DEFAULT_CAMP,
                 !json.has("difficulty") || json.get("difficulty").getAsBoolean(), breaks, land(json.getAsJsonObject("land")),
-                leverPairs, bonuses, str(json, "summary", ""), watcher(json.getAsJsonObject("watcher")));
+                leverPairs, bonuses, str(json, "summary", ""), watcher(json.getAsJsonObject("watcher")),
+                StoryScene.list(json, "end_scene"));
     }
 
     /** {@code "land": {"template": "prologue", "border": [x, z, 크기], "biome": "plains", "monsters": false}} — 없으면 설산. monsters 기본 true. */
@@ -295,7 +300,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         JsonArray b = o.getAsJsonArray("border");
         return new Warp(world(str(o, "world", "expedition")), at[0], at[1], at[2], o.has("yaw") ? o.get("yaw").getAsFloat() : 0F,
                 b == null ? null : new Border(b.get(0).getAsDouble(), b.get(1).getAsDouble(), b.get(2).getAsDouble()),
-                o.has("first") && o.get("first").getAsBoolean());
+                o.has("first") && o.get("first").getAsBoolean(), o.has("fade") ? Math.max(0, o.get("fade").getAsInt()) : 0);
     }
 
     private static Reward reward(JsonObject o) {

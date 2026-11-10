@@ -66,6 +66,25 @@ public final class StoryDialog {
         return true;
     }
 
+    /** 장면을 보여 줄 수 있는 클라이언트인가(우리 모드가 있나 — 시험 봇은 아니다). */
+    public static boolean canScene(ServerPlayer player) {
+        return ServerPlayNetworking.canSend(player, StoryScene.Payload.TYPE);
+    }
+
+    /**
+     * 장면({@link StoryScene} — 카메라 이동 · 어두워지기)을 보여 주고 끝난 뒤에 action. 못 보내면 아무것도 안 하고 false — 그때 action 은
+     * 부른 쪽이 바로.
+     */
+    public static boolean sceneThen(ServerPlayer player, StoryScene.Scene scene, Runnable action) {
+        if (!canScene(player)) {
+            return false;
+        }
+        int token = nextToken++;
+        AFTER.computeIfAbsent(player.getUUID(), id -> new ArrayList<>()).add(new After(token, action, System.currentTimeMillis() + AFTER_MS));
+        ServerPlayNetworking.send(player, new StoryScene.Payload(scene, token));
+        return true;
+    }
+
     /** 다 읽은 뒤 할 일이 남았나 — 그동안은 판 밖이라고 스토리 모드를 끝내지 않는다. */
     public static boolean waiting(ServerPlayer player) {
         List<After> list = AFTER.get(player.getUUID());

@@ -67,6 +67,7 @@ public class ServerModClient implements ClientModInitializer {
         // 이야기 대사 상자 — DDLC 같은 아래쪽 대화창(10-31)
         StoryDialogScreen.register();
         CutsceneScreen.register();
+        StorySceneScreen.register();
         // 채팅의 움직이는 시간 줄(10-24 — /선장 정보의 승선 마감)
         LiveChat.register();
         // 처음 들어오면 뜨는 튜토리얼 창(10-22)

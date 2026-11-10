@@ -52,6 +52,16 @@ final class ChapterOneTest {
         report.check("진짜 1장 읽음 — 빨간 깃발 · 11단계 · 11-09 · 설산 땅",
                 chapter != null && chapter.title().equals("빨간 깃발") && chapter.steps().size() == 11
                         && chapter.opens().toString().equals("2026-11-09") && chapter.land() == Expedition.SNOW);
+        // 장면(11-10) — 시험 봇은 모드가 없어 장면을 못 받는다. 그래도 아래 한 바퀴가 예전 그대로 지나가야 한다
+        report.check("장면 읽음 — 캠프 도착 · 능선 · 눈보라(하얗게) · 깃발, 끝 둘(마지막은 어두운 채로), 떠날 때 어두워짐",
+                chapter != null && chapter.steps().get(1).scenes().size() == 1 && chapter.steps().get(1).warp().fade() > 0
+                        && chapter.steps().get(1).scenes().getFirst().shots().getFirst().title().equals("빨간 깃발")
+                        && chapter.steps().get(5).scenes().size() == 1 && chapter.steps().get(5).scenes().getFirst().at() == Integer.MAX_VALUE
+                        && chapter.steps().get(6).scenes().getFirst().shots().getFirst().color() == 0xFFFFFF
+                        && !chapter.steps().get(6).scenes().getFirst().shots().getFirst().camera()
+                        && chapter.steps().get(7).scenes().getFirst().shots().getLast().camera()
+                        && chapter.endScenes().size() == 2 && chapter.endScenes().getFirst().at() == 4
+                        && kr.servermod.story.StoryScene.holds(chapter.endScenes()));
         if (chapter == null || !Expedition.hasTemplate(source.getServer())) {
             return report.finish("1장 한 바퀴");
         }

@@ -729,15 +729,21 @@ public final class StoryManager {
             onChapterDone.accept(player, chapter.label());
             items.ensure(player);
             bar(player, chapter, p);
+            // 끝 장면이 어두운 채로 끝나면(hold) 그 어둠 속에서 바로 본 월드로 — 아니면 예전처럼 잠시 뒤에
+            boolean dark = StoryScene.holds(chapter.endScenes()) && StoryDialog.canScene(player);
             Runnable finish = () -> {
                 player.sendSystemMessage(Component.literal("━━ " + chapter.label() + " 끝 ━━").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
                 player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7f, 1.0f);
                 if (StoryMode.active(player)) {
-                    mode.finishLater(player);
+                    if (dark) {
+                        mode.finishSoon(player);
+                    } else {
+                        mode.finishLater(player);
+                    }
                 }
             };
             List<StoryChapter.Line> end = said(player, chapter, chapter.endDialog());
-            if (!StoryDialog.showThen(player, end, looks(end), finish)) {
+            if (!play(player, end, chapter.endScenes(), finish)) {
                 finish.run();
             }
             return;
@@ -751,15 +757,23 @@ public final class StoryManager {
     private void showStep(ServerPlayer player, StoryChapter chapter, Progress p) {
         StoryChapter.Step original = chapter.steps().get(p.step);
         StoryChapter.Step step = new StoryChapter.Step(said(player, chapter, original.dialog()), original.objective(), original.reward(),
-                original.warp(), original.clue(), original.home(), original.spawn());
+                original.warp(), original.clue(), original.home(), original.spawn(), original.scenes());
         StoryChapter.Warp to = step.warp();
         if (to != null && to.first()) {
-            // 먼저 옮기고 그곳 대사(썰매꾼이 얼음 바다에 내려 줌) — 대사는 불러오기 화면이 끝나면 뜬다
-            warp(player, to);
-            StoryDialog.show(player, step.dialog(), looks(step.dialog()));
+            // 먼저 옮기고 그곳 대사(썰매꾼이 얼음 바다에 내려 줌) — 대사는 불러오기 화면이 끝나면 뜬다.
+            // fade 가 있으면 화면이 어두워진 뒤에 옮긴다(도착해서는 그 단계 장면이 밝히며 시작)
+            Runnable arrive = () -> {
+                if (!player.hasDisconnected()) {
+                    warp(player, to);
+                    play(player, step.dialog(), step.scenes(), null);
+                }
+            };
+            if (to.fade() <= 0 || !StoryDialog.sceneThen(player, StoryScene.fadeOut(to.fade()), arrive)) {
+                arrive.run();
+            }
         } else if (to != null) {
             // 대사를 다 읽은 뒤에 옮긴다(10-31 밤 사용자 "지도를 펼치면 바로 순간이동 — 대화가 끝난 뒤에")
-            if (!StoryDialog.showThen(player, step.dialog(), looks(step.dialog()), () -> {
+            if (!play(player, step.dialog(), step.scenes(), () -> {
                 if (!player.hasDisconnected()) {
                     warp(player, to);
                 }
@@ -768,16 +782,60 @@ public final class StoryManager {
             }
         } else if (step.spawn() != null) {
             // 다 읽을 때까지 기다린다(keepSpawns 가 StoryDialog.waiting 을 본다) — 대사를 읽는 동안 화살을 맞지 않게
-            StoryDialog.showThen(player, step.dialog(), looks(step.dialog()), () -> {
+            play(player, step.dialog(), step.scenes(), () -> {
             });
         } else if (!showWatched(player, chapter, step.dialog())) {
-            StoryDialog.show(player, step.dialog(), looks(step.dialog()));
+            play(player, step.dialog(), step.scenes(), null);
         }
         if (step.clue() > 0) {
             // 지도에 단서가 풀림 — 글로 따로 알리지 않고(대사가 알린다) 종이 넘기는 소리만
             player.level().playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0f, 0.9f);
         }
         objective(player, chapter, p);
+    }
+
+    /**
+     * 대사와 장면({@link StoryScene})을 차례로 — 장면은 그 at 번째 줄 앞에서. done(없으면 null)은 전부 끝난 뒤에 한 번.
+     * 장면이 없거나 못 보여 주는 클라이언트(모드 없음 · 시험 봇)면 예전 그대로 대사만 — done 을 기다릴 수 없었으면 false(부른 쪽이 바로 한다).
+     */
+    private boolean play(ServerPlayer player, List<StoryChapter.Line> lines, List<StoryScene.Scene> scenes, Runnable done) {
+        if (scenes.isEmpty() || !StoryDialog.canScene(player)) {
+            if (done == null) {
+                StoryDialog.show(player, lines, looks(lines));
+                return true;
+            }
+            return StoryDialog.showThen(player, lines, looks(lines), done);
+        }
+        playFrom(player, lines, scenes, 0, 0, done);
+        return true;
+    }
+
+    /** from 번째 줄 · index 번째 장면부터 이어서. 중간에 끊겨 나가면 그만둔다(다시 들어오면 지금 단계 자리로 보내 준다). */
+    private void playFrom(ServerPlayer player, List<StoryChapter.Line> lines, List<StoryScene.Scene> scenes, int from, int index, Runnable done) {
+        if (player.hasDisconnected()) {
+            return;
+        }
+        if (index >= scenes.size()) {
+            List<StoryChapter.Line> rest = List.copyOf(lines.subList(from, lines.size()));
+            if (done == null) {
+                StoryDialog.show(player, rest, looks(rest));
+            } else if (!StoryDialog.showThen(player, rest, looks(rest), done)) {
+                done.run();
+            }
+            return;
+        }
+        StoryScene.Scene scene = scenes.get(index);
+        int at = Math.max(from, Math.min(scene.at(), lines.size()));
+        List<StoryChapter.Line> before = List.copyOf(lines.subList(from, at));
+        Runnable next = () -> playFrom(player, lines, scenes, at, index + 1, done);
+        Runnable shot = () -> {
+            if (!player.hasDisconnected() && !StoryDialog.sceneThen(player, scene, next)) {
+                next.run();
+            }
+        };
+        if (before.isEmpty() || !StoryDialog.showThen(player, before, looks(before), shot)) {
+            shot.run();
+        }
     }
 
     /** 지금 목표를 알림 — 위쪽 막대로만(11-01 사용자 "채팅도 빼둬"). 채팅 줄은 {@code /원정}으로 물었을 때만({@link #goalLine}). */
@@ -1892,6 +1950,24 @@ public final class StoryManager {
                     ctx.getSource().sendSystemMessage(Component.literal("[원정] " + n + "장 읽음"));
                     return 1;
                 }))
+                .then(PlaceCommands.admin("장면").then(Commands.argument("장", IntegerArgumentType.integer(0, CHAPTERS))
+                        .then(Commands.argument("단계", IntegerArgumentType.integer(0, 99)).executes(ctx -> {
+                            // 그 단계의 대사 + 장면만 다시 본다(진행은 안 바뀜) — 단계 번호는 0부터, 단계 수와 같으면 장 끝.
+                            // 카메라 자리가 판 월드 좌표라 그 판 안에서 쳐야 한다
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            StoryChapter chapter = chapter(IntegerArgumentType.getInteger(ctx, "장"));
+                            int step = IntegerArgumentType.getInteger(ctx, "단계");
+                            if (chapter == null || step > chapter.steps().size()) {
+                                ctx.getSource().sendSystemMessage(Component.literal("[원정] 그런 장 · 단계가 없습니다"));
+                                return 0;
+                            }
+                            boolean end = step == chapter.steps().size();
+                            List<StoryScene.Scene> scenes = end ? chapter.endScenes() : chapter.steps().get(step).scenes();
+                            play(player, end ? chapter.endDialog() : chapter.steps().get(step).dialog(), scenes, null);
+                            ctx.getSource().sendSystemMessage(Component.literal("[원정] " + chapter.label() + " " + (end ? "끝" : step + "단계")
+                                    + " — 장면 " + scenes.size() + "개"));
+                            return 1;
+                        }))))
                 .then(PlaceCommands.admin("열기").then(Commands.argument("장", IntegerArgumentType.integer(0, CHAPTERS))
                         .executes(ctx -> {
                             forceOpen(IntegerArgumentType.getInteger(ctx, "장"));

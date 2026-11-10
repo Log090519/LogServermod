@@ -36,6 +36,7 @@
   "client": [
     "AbstractContainerScreenAccessor",
     "AbstractRecipeBookScreenMixin",
+    "CameraSceneMixin",
     "CameraZoomMixin",
     "ChatComponentAccessor",
     "ChatHideMixin",

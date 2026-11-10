@@ -351,6 +351,11 @@ public final class StoryMode {
         player.sendSystemMessage(Component.literal("잠시 뒤 본 월드로 돌아가요.").withStyle(ChatFormatting.GRAY));
     }
 
+    /** 장 끝 장면이 어두운 채로 끝났을 때 — 화면이 어두운 동안 바로 본 월드로(11-10). */
+    void finishSoon(ServerPlayer player) {
+        leaving.put(player.getUUID(), ticks + 6);
+    }
+
     private void closeRun(Run run) {
         runs.remove(run.id);
         Expedition.close(run.id);
