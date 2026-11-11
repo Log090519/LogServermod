@@ -415,6 +415,20 @@ public final class SelfTest {
                             ChapterOneTest.scene(online.getFirst(), m.story(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "step"));
                             return 1;
                         })))
+                .then(Commands.literal("chapter1end").executes(ctx -> {
+                    List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();
+                    if (!online.isEmpty()) {
+                        ChapterOneTest.end(online.getFirst(), m.story());
+                    }
+                    return 1;
+                }))
+                .then(Commands.literal("chapter1state").executes(ctx -> {
+                    List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();
+                    if (!online.isEmpty()) {
+                        ChapterOneTest.state(online.getFirst(), m.story(), "물어봄");
+                    }
+                    return 1;
+                }))
                 .then(Commands.literal("prologuetrial")
                         .executes(ctx -> {
                             List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();

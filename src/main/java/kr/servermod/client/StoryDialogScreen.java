@@ -261,8 +261,28 @@ public final class StoryDialogScreen extends Screen {
         }
     }
 
+    /**
+     * 개발 확인용 — {@code -Dservermod.autodialog=<ms>} 면 그 간격으로 저절로 넘기고(묻는 줄은 첫 단추) 키를 누르지 않아도 된다(11-11).
+     * 운영체제 키 입력 흉내는 앞에 있는 아무 창에 들어가서 쓰지 않는다. 진짜 플레이에선 0(꺼짐). 쓰는 중인 줄은 한 번에 다 보이고 다음 번에 넘어간다.
+     */
+    private static final long AUTO_MS = Long.getLong("servermod.autodialog", 0L);
+    private long autoAt;
+
     @Override
     public void tick() {
+        if (AUTO_MS > 0) {
+            long now = System.currentTimeMillis();
+            if (autoAt == 0) {
+                autoAt = now + AUTO_MS;
+            } else if (now >= autoAt) {
+                autoAt = now + AUTO_MS;
+                if (choosing()) {
+                    choose(0);
+                } else {
+                    advance();
+                }
+            }
+        }
         LocalPlayer player = minecraft.player;
         if (player == null || player.isDeadOrDying() || player.hurtTime > 0
                 || (player.isUnderWater() && player.getAirSupply() < LOW_AIR)

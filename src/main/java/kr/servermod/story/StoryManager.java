@@ -562,6 +562,16 @@ public final class StoryManager {
         return !p.done && step < chapter.steps().size() && chapter.steps().get(step).home();
     }
 
+    /** 시험용 — 그 단계로(끝내지 않은 채). */
+    public void stepForTest(UUID uuid, int chapterNumber, int step) {
+        Progress p = progressOf(uuid, chapterNumber);
+        p.step = step;
+        p.count = 0;
+        p.done = false;
+        save(uuid, chapterNumber, p);
+        ending.remove(uuid);
+    }
+
     /** 시험용 — 본 월드 단계를 건너뛰고 판에서 하는 첫 단계로(레버 시험처럼 판 안에서 바로 시작할 때). */
     public void skipHomeForTest(UUID uuid, int chapterNumber) {
         StoryChapter chapter = chapters.get(chapterNumber);

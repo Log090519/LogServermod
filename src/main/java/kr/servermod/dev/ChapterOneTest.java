@@ -278,15 +278,46 @@ final class ChapterOneTest {
             mode.enter(List.of(who), 1, Difficulty.NORMAL, false);
             return;
         }
+        // 자리 x · y · z · 바라보는 방향
         double[] at = switch (step) {
-            case 7 -> new double[]{-1628.5, 138, 1921.5};
-            case 8, 9 -> new double[]{-1621.5, 168, 1848.5};
-            case 13 -> new double[]{-1607.5, 162, 1790.5};
-            case 15 -> new double[]{-1619.5, 165, 1793.5};
-            default -> new double[]{-1690.5, 93, 1978.5};
+            case 4 -> new double[]{-1686.5, 94, 1978.5, 90};
+            case 5 -> new double[]{-1664.5, 121, 1944.5, -135};
+            case 7 -> new double[]{-1628.5, 138, 1921.5, 180};
+            case 8, 9 -> new double[]{-1621.5, 168, 1848.5, 180};
+            case 13 -> new double[]{-1607.5, 162, 1790.5, -90};
+            case 15 -> new double[]{-1619.5, 165, 1793.5, 180};
+            default -> new double[]{-1690.5, 93, 1978.5, 180};
         };
-        who.teleport(new TeleportTransition(run.level(), new Vec3(at[0], at[1], at[2]), Vec3.ZERO, 180F, 0F, TeleportTransition.DO_NOTHING));
+        who.teleport(new TeleportTransition(run.level(), new Vec3(at[0], at[1], at[2]), Vec3.ZERO, (float) at[3], 0F, TeleportTransition.DO_NOTHING));
         story.previewScene(who, 1, step, false);
+    }
+
+    /**
+     * /selftest chapter1end — 접속한 사람(판 안)을 마지막 단계(모닥불)로 두고 모닥불을 대신 눌러 준다. 끝 대사를 읽는 동안엔 아직 안 끝나야 하고
+     * 다 읽은 뒤에 끝나야 한다(11-10 사용자) — 진짜 게임 창에서만 볼 수 있다(시험 봇은 대사 상자를 못 받아 바로 끝난다).
+     */
+    static void end(ServerPlayer who, StoryManager story) {
+        StoryMode.Run run = story.mode().runOf(who);
+        if (run == null) {
+            who.sendSystemMessage(Component.literal("판 안에서만"));
+            return;
+        }
+        StoryChapter chapter = story.chapter(1);
+        int last = chapter.steps().size() - 1;
+        story.stepForTest(who.getUUID(), 1, last);
+        who.teleport(new TeleportTransition(run.level(), new Vec3(-1619.5, 165, 1793.5), Vec3.ZERO, 180F, 30F, TeleportTransition.DO_NOTHING));
+        BlockPos fire = chapter.steps().get(last).objective().pos();
+        UseBlockCallback.EVENT.invoker().interact(who, run.level(), InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(fire), Direction.UP, fire, false));
+        UseBlockCallback.EVENT.invoker().interact(who, run.level(), InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(fire), Direction.UP, fire, false));
+        SelfTest.later(40, () -> state(who, story, "모닥불 누르고 2초 — 대사 읽는 중"));
+    }
+
+    /** /selftest chapter1state — 접속한 사람의 1장 진행을 기록에 남긴다. */
+    static void state(ServerPlayer who, StoryManager story, String when) {
+        kr.servermod.ServerMod.LOGGER.info("[selftest] 1장 상태({}): 단계 {} · 끝 {} · 스토리 모드 {} · 월드 {}", when, story.step(who.getUUID(), 1),
+                story.done(who.getUUID(), 1), StoryMode.active(who), who.level().dimension().identifier());
     }
 
     /** 사람이 직접 해 보기 — 진행을 지우고(프롤로그는 끝낸 것으로) 1장을 열어 한겨울 앞으로 보낸다. */
