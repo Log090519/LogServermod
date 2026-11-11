@@ -67,6 +67,10 @@ final class LeafUi {
     /** 나무 틀(0 이면 없음) 위 · 아래 색. */
     static int C_FRAME = 0;
     static int C_FRAME_BOTTOM = 0;
+    /** 창 바깥 얇은 나무 테두리(11-11 사용자 "C안으로, B안 테두리를 조금 더 바깥쪽에 얇게") — 테두리 · 나무 위 · 아래(0 이면 없음). */
+    static int C_RING_EDGE = 0;
+    static int C_RING_TOP = 0;
+    static int C_RING_BOTTOM = 0;
     /** 머리 줄(탭 · 제목 줄) 위 · 아래 색(0 이면 없음). */
     static int C_HEAD_TOP = 0;
     static int C_HEAD_BOTTOM = 0;
@@ -98,6 +102,7 @@ final class LeafUi {
             C_BUTTON = 0xFF3B8529; C_BUTTON_HOVER = 0xFF52A23C; C_BUTTON_EDGE = 0xFF1F4F14; C_BUTTON_SHADE = 0xFF2E6C1F;
             C_BUTTON_OFF = 0xFFC9BC9E; C_BUTTON_OFF_EDGE = 0xFF9C8E70; C_OFF_TEXT = 0xFF5F543F;
             C_TRACK = 0xFFE3D6B4; C_THUMB = 0xFF2F6B1F; C_THUMB_HOVER = 0xFF1F4F14; C_FADE = 0xA0E9DCBC;
+            C_RING_EDGE = 0xFF5A3F20; C_RING_TOP = 0xFFD2A86C; C_RING_BOTTOM = 0xFFA87C47;
         }
     }
 
@@ -152,9 +157,21 @@ final class LeafUi {
         }
     }
 
+    /** 창 바깥 얇은 나무 테두리 — 창 테두리에서 한 칸 띄우지 않고 바로 바깥에 나무 두 칸 + 짙은 갈색 한 칸. 정해 둔 색이 없으면 안 그림. */
+    static void ring(GuiGraphicsExtractor g, int left, int top, int w, int h) {
+        if (C_RING_EDGE == 0) {
+            return;
+        }
+        round(g, left - 3, top - 3, w + 6, h + 6, 3, C_RING_EDGE);
+        round(g, left - 2, top - 2, w + 4, h + 4, 3, C_RING_TOP);
+        g.fillGradient(left - 2, top + 1, left + w + 2, top + h - 1, C_RING_TOP, C_RING_BOTTOM);
+        round(g, left - 2, top + h - 2, w + 4, 4, 2, C_RING_BOTTOM);
+    }
+
     /** 창 바탕 — 그림자 · 잎 색 판 · 위아래 밝고 어두운 줄 · 머리 아래 구분선. */
     static void panel(GuiGraphicsExtractor g, int left, int top, int w, int h, int header, int pad) {
         round(g, left + 2, top + 3, w, h, 3, C_SHADOW);
+        ring(g, left, top, w, h);
         box(g, left, top, w, h, 3, C_PANEL, C_OUTLINE);
         if (C_FRAME != 0) {
             // 나무 틀 — 바깥 세 칸, 안쪽은 바탕 그라데이션

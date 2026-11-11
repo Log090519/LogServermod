@@ -36,11 +36,11 @@ public final class QuestHud {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve(ServerMod.MOD_ID + "-client.properties");
     private static final String KEY = "quest_hud_folded";
 
-    static final int WIDTH = 136;
-    private static final int HEAD = 13;
-    private static final int LINE = 23;
+    static final int WIDTH = 152;
+    private static final int HEAD = 14;
+    private static final int LINE = 26;
     private static final int PAD = 4;
-    private static final int MARGIN = 4;
+    private static final int MARGIN = 6;
 
     /** 난이도 표 색 — 쉬움 · 보통 · 어려움(퀘스트 창과 같은 초록 · 노랑 · 빨강). */
     private static final int[] LEVEL = {0xFF4F9A3A, 0xFFC0901D, 0xFFC2443A};
@@ -98,6 +98,7 @@ public final class QuestHud {
 
         // 바탕 · 머리 줄
         LeafUi.round(g, left + 1, top + 2, WIDTH, height, 2, LeafUi.C_SHADOW);
+        LeafUi.ring(g, left, top, WIDTH, height);
         LeafUi.box(g, left, top, WIDTH, height, 2, LeafUi.C_PANEL, LeafUi.C_OUTLINE);
         LeafUi.round(g, left + 1, top + 1, WIDTH - 2, HEAD - 1, 1, LeafUi.C_BUTTON);
 
@@ -149,7 +150,7 @@ public final class QuestHud {
             String title = fit(font, line.title(), left + WIDTH - PAD - titleX);
             g.text(font, title, titleX, y + 4, finished ? LeafUi.C_SUB : LeafUi.C_TEXT, false);
 
-            int row = y + 14;
+            int row = y + 16;
 
             switch (line.state()) {
                 case 0 -> g.text(font, "수락 전 · 퀘스트 주민에게서", left + PAD, row, LeafUi.C_SUB, false);
