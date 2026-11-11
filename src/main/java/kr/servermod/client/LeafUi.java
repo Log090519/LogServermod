@@ -78,7 +78,13 @@ final class LeafUi {
     /** 지금 입힌 색 이름("b" · "c", 기본은 null). */
     static String theme;
 
-    /** 시안 색을 입힌다 — 미리보기({@code -Dservermod.theme=b|c})가 부른다. 정해지면 이 값이 기본값이 된다. */
+    // 11-11 사용자 "C안으로 … 이대로 정해" — C안(초록 바탕 → 노란 갈색, 갈색 카드) + 바깥 얇은 나무 테두리가 기본(1.5.0).
+    // 위 필드의 처음 값은 예전(1.4.x) 연한 잎 색 — 미리보기에서 -Dservermod.theme=old 로 볼 수 있다.
+    static {
+        theme(System.getProperty("servermod.theme", "c"));
+    }
+
+    /** 색을 입힌다 — 기본은 "c"(1.5.0). 미리보기는 {@code -Dservermod.theme=b|c|old} 로 바꿔 본다("old" = 예전 그대로). */
     static void theme(String name) {
         theme = name;
         if ("b".equals(name)) {

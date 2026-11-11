@@ -2130,8 +2130,7 @@ final class DevPreview {
      */
     private static void themeSteps() {
 
-        String name = System.getProperty("servermod.theme", "now");
-        LeafUi.theme(name);
+        String name = System.getProperty("servermod.theme", "c");
         String p = "theme_" + name + "_";
         kr.servermod.quest.QuestHudPayload hud = new kr.servermod.quest.QuestHudPayload(true, List.of(
                 new kr.servermod.quest.QuestHudPayload.Line(0, "밀 납품", 32, 64, 10, 1),

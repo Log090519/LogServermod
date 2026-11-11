@@ -233,14 +233,15 @@ public final class InventoryLayout {
 
         box(g, left, top, ARMOR_PANEL_W, HEIGHT, 3, C_PANEL, C_OUTLINE);
         box(g, left + CHARACTER_PANEL_X, top, CHARACTER_PANEL_W, HEIGHT, 3, C_PANEL, C_OUTLINE);
-        box(g, left + BAG_PANEL_X, top, BAG_PANEL_W, HEIGHT, 3, C_PANEL_LIGHT, C_OUTLINE);
+        box(g, left + BAG_PANEL_X, top, BAG_PANEL_W, HEIGHT, 3, C_PANEL, C_OUTLINE);
 
         for (Slot slot : menu.slots) {
             if (!slot.isActive()) {
                 continue;
             }
             boolean cosmetic = slot instanceof CosmeticSlots.CosmeticSlot;
-            box(g, left + slot.x - 1, top + slot.y - 1, 18, 18, 2, cosmetic ? C_CARD : C_PANEL_LIGHT,
+            // 칸은 바닐라 창(창 꾸미기 팩)과 같은 카드 색(1.5.0 C안 — 연한 갈색), 장식품 칸은 초록 테두리로 구분
+            box(g, left + slot.x - 1, top + slot.y - 1, 18, 18, 2, C_CARD,
                     cosmetic ? C_BUTTON : C_CARD_EDGE);
         }
 
