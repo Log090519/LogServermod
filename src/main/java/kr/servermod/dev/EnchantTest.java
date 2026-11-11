@@ -339,6 +339,26 @@ final class EnchantTest {
         int kept = EnchantmentHelper.getItemEnchantmentLevel(efficiency, combined);
         report.check("모루에서 효율 VII 곡괭이 + 효율 V 책 → VII 그대로(바닐라는 V 로 깎음, 지금 " + kept + ")",
                 !combined.isEmpty() && kept == 7);
+
+        // 강화한 도구를 오른쪽 칸에 놓아도 깎이지 않는다(11-11 제보) — 올려 주지는 않는다(VI + VI 는 VI)
+        ItemStack plain = new ItemStack(Items.DIAMOND_PICKAXE);
+        plain.enchant(efficiency, 3);
+        int moved = anvilLevel(menu, plain, strong.copy(), efficiency);
+        report.check("모루에서 효율 III 곡괭이 + 효율 VII 곡괭이(오른쪽) → VII(지금 " + moved + ")", moved == 7);
+        ItemStack six = new ItemStack(Items.DIAMOND_PICKAXE);
+        six.enchant(efficiency, 6);
+        int same = anvilLevel(menu, six.copy(), six.copy(), efficiency);
+        report.check("모루에서 효율 VI + VI → VI 그대로(VII 로 올려 주지 않음, 지금 " + same + ")", same == 6);
+        int normal = anvilLevel(menu, plain.copy(), plain.copy(), efficiency);
+        report.check("모루에서 효율 III + III → IV(바닐라 그대로, 지금 " + normal + ")", normal == 4);
+    }
+
+    private static int anvilLevel(AnvilMenu menu, ItemStack left, ItemStack right,
+                                  net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> enchantment) {
+        menu.getSlot(AnvilMenu.INPUT_SLOT).set(left);
+        menu.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(right);
+        menu.createResult();
+        return EnchantmentHelper.getItemEnchantmentLevel(enchantment, menu.getSlot(AnvilMenu.RESULT_SLOT).getItem());
     }
 
     // =========================
