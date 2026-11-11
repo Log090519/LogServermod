@@ -395,6 +395,8 @@ public final class SelfTest {
                 .then(Commands.literal("chapter1")
                         .executes(ctx -> guarded(ctx.getSource(), "1장 한 바퀴",
                                 () -> ChapterOneTest.run(ctx.getSource(), m.story(), m.coins()))))
+                .then(Commands.literal("chapter1land")
+                        .executes(ctx -> ChapterOneTest.land(ctx.getSource(), m.story(), m.coins())))
                 .then(Commands.literal("chapter1trial")
                         .executes(ctx -> {
                             List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();
@@ -405,7 +407,7 @@ public final class SelfTest {
                             ChapterOneTest.trial(online.getFirst(), m.story());
                             return 1;
                         }))
-                .then(Commands.literal("chapter1scene").then(Commands.argument("step", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 15))
+                .then(Commands.literal("chapter1scene").then(Commands.argument("step", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 19))
                         .executes(ctx -> {
                             List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();
                             if (online.isEmpty()) {
