@@ -82,8 +82,10 @@ public final class SeasonPassWindow {
 
         // 튜토리얼 무대에선 구경만 — 받은 보상이 맡긴 가방과 함께 사라진다
         if ((action.action() == SeasonPassActionPayload.CLAIM || action.action() == SeasonPassActionPayload.CLAIM_ALL)
-                && kr.servermod.tutorial.TutorialRun.inStage(player)) {
-            player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("튜토리얼에서는 보상을 받을 수 없어요")
+                && (kr.servermod.tutorial.TutorialRun.inStage(player) || kr.servermod.plot.PlotManager.busy(player))) {
+            // 시즌패스 부지(1.5.0)도 — 받은 물건이 부지 가방에 남아 본 월드로 못 나온다
+            player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(kr.servermod.plot.PlotManager.busy(player)
+                    ? "부지에서는 보상을 받을 수 없어요 — 본 월드에서 받아 주세요" : "튜토리얼에서는 보상을 받을 수 없어요")
                     .withStyle(net.minecraft.ChatFormatting.RED));
             Sounds.deny(player);
             return;

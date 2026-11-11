@@ -257,6 +257,13 @@ public final class SeasonPassGui implements GuiPage {
     /** 한 칸 받기 — 상자 창과 새 창({@link SeasonPassWindow})이 같이 쓴다(안내·소리까지 같게). */
     static void claim(ServerPlayer player, SeasonPassManager pass, int tier, SeasonPassManager.Track track) {
 
+        // 시즌패스 부지(1.5.0) — 받은 물건이 부지 가방에 남는다
+        if (kr.servermod.plot.PlotManager.busy(player)) {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("부지에서는 보상을 받을 수 없어요 — 본 월드에서 받아 주세요")
+                    .withStyle(net.minecraft.ChatFormatting.RED));
+            return;
+        }
+
         SeasonPassManager.ClaimResult result = pass.claim(player, tier, track);
 
         switch (result) {
@@ -276,6 +283,13 @@ public final class SeasonPassGui implements GuiPage {
 
     /** 모두 받기 — 상자 창과 새 창이 같이 쓴다. */
     static void claimAll(ServerPlayer player, SeasonPassManager pass) {
+
+        // 시즌패스 부지(1.5.0) — 받은 물건이 부지 가방에 남는다
+        if (kr.servermod.plot.PlotManager.busy(player)) {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("부지에서는 보상을 받을 수 없어요 — 본 월드에서 받아 주세요")
+                    .withStyle(net.minecraft.ChatFormatting.RED));
+            return;
+        }
 
         int count = pass.claimAll(player);
 

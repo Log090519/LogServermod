@@ -32,8 +32,9 @@ import java.util.function.LongSupplier;
 /**
  * 시즌패스 — 점수 쌓기, 단계 보상 받기, 유료 줄 열기. 표는 {@link SeasonPass}.
  *
- * <p>유료 줄은 운영자가 명령어로 연다({@code /시즌패스 지급}). 판매 방법은 사용자가 정하는 것이라,
- * 구매를 확인한 뒤 명령으로 열든 결제 사이트와 잇든 이 한 곳을 부르면 된다. 전용 보상이 있으니 후원이 아니라 판매로 표기한다(11-08).
+ * <p>유료 줄은 운영자가 명령어로 연다({@code /시즌패스 지급}). 값을 어떻게 받을지는 사용자가
+ * 정한다(10-04) — 확인 후 명령으로 열든 결제 사이트와 잇든 이 한 곳을 부르면 된다. 받는 게 있으니 "후원"이 아니라 "구매"(1.5.0).
+ * 유료 줄이 있으면 전용 부지도 쓴다({@code plot.PlotManager}) — 거두면 부지는 잠긴다.
  *
  * <p>접속한 사람 것만 메모리에 들고, 바뀔 때마다 바로 DB 에 쓴다(1초마다 바뀌는 플레이 시간만 1분마다·
  * 나갈 때·서버를 끌 때 모아 쓴다). 받은 기록은 DB 의 기본 키가
@@ -280,6 +281,11 @@ public class SeasonPassManager {
      */
     public void playSecond(ServerPlayer player) {
 
+        // 시즌패스 부지(1.5.0)에서 짓는 시간은 플레이 시간 점수에 안 친다 — 부지가 점수 · 무료 줄 잎이 되는 길
+        if (kr.servermod.plot.PlotManager.busy(player)) {
+            return;
+        }
+
         State state = onlineState(player);
 
         boolean active = Math.abs(player.getYRot() - state.lastYaw) + Math.abs(player.getXRot() - state.lastPitch) > 0.01f
@@ -369,7 +375,7 @@ public class SeasonPassManager {
 
         if (player != null && premium) {
             player.sendSystemMessage(Component.literal("[시즌패스] ").withStyle(ChatFormatting.GOLD)
-                    .append(Component.literal("유료 줄이 열렸습니다. 구매 감사합니다!").withStyle(ChatFormatting.YELLOW)));
+                    .append(Component.literal("유료 줄이 열렸습니다. 구매해 주셔서 감사합니다! /부지 로 전용 부지에 갈 수 있어요.").withStyle(ChatFormatting.YELLOW)));
             Sounds.achievement(player);
         }
 

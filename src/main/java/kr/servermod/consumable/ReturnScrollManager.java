@@ -89,6 +89,11 @@ public class ReturnScrollManager {
                 // 대결장(결투 · 난투) 안 — 싸우다 빠져나가는 길이 되고, 맡겨 둔 물건 · 체력이 안 돌아온다(11-02 사용자)
                 serverPlayer.sendOverlayMessage(Component.literal(ARENA_DENIED).withStyle(ChatFormatting.RED));
                 Sounds.deny(serverPlayer);
+            } else if (kr.servermod.plot.PlotManager.busy(serverPlayer)) {
+                // 시즌패스 부지(1.5.0) — 나가는 길은 /부지 나가기 · 주민(맡긴 물건을 그 자리에서 돌려준다)
+                serverPlayer.sendOverlayMessage(Component.literal("부지에서는 귀환 주문서를 쓸 수 없어요 — /부지 나가기 로 나가세요")
+                        .withStyle(ChatFormatting.RED));
+                Sounds.deny(serverPlayer);
             } else if (casts.containsKey(serverPlayer.getUUID())) {
                 serverPlayer.sendSystemMessage(GuiItems.text("이미 귀환하는 중입니다.", ChatFormatting.YELLOW));
             } else if (!hasBed(serverPlayer) || kr.servermod.tutorial.TutorialRun.inStage(serverPlayer)) {
