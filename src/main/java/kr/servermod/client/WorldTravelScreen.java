@@ -39,7 +39,8 @@ public final class WorldTravelScreen extends Screen {
     private static final int CARD_H = 66;
     private static final int GAP = 8;
 
-    private static final ItemStack[] ICONS = {
+    /** 창이 열릴 때 만든다 — 게임이 켜질 때(클래스를 읽을 때) 아이템을 만들면 아직 등록 전이라 게임이 안 켜진다. */
+    private final ItemStack[] icons = {
             new ItemStack(Items.GRASS_BLOCK), new ItemStack(Items.OAK_SAPLING), new ItemStack(Items.SPRUCE_SAPLING)};
 
     private final int session;
@@ -95,7 +96,7 @@ public final class WorldTravelScreen extends Screen {
             boolean on = usable(i);
             boolean hover = on && inside(mouseX, mouseY, c[0], c[1], c[2], c[3]);
             box(g, c[0], c[1], c[2], c[3], 3, hover ? C_CARD_HOVER : C_CARD, hover ? C_OUTLINE : C_CARD_EDGE);
-            drawBig(g, ICONS[i], c[0] + (c[2] - 32) / 2, c[1] + 6);
+            drawBig(g, icons[i], c[0] + (c[2] - 32) / 2, c[1] + 6);
             if (!on) {
                 g.fill(c[0] + 1, c[1] + 1, c[0] + c[2] - 1, c[1] + c[3] - 1, C_FADE);
             }
