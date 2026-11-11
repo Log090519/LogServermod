@@ -485,10 +485,18 @@ public final class SelfTest {
         report.check("밀 20개 내면 20/32, 가방 0", progress(quests, Difficulty.EASY) == 20
                 && count(bot, Items.WHEAT) == 0);
 
+        var hud = quests.hudPanelForTest(BOT_ID);
+        report.check("퀘스트 도우미 창: 셋 다 보이고 쉬움은 진행 중 20 / 32 (" + hud + ")", hud != null && hud.show()
+                && hud.lines().size() == 3 && hud.lines().get(0).state() == QuestState.ACTIVE.ordinal()
+                && hud.lines().get(0).progress() == 20 && hud.lines().get(0).amount() == 32 && hud.lines().get(0).inBag() == 0
+                && hud.lines().get(1).state() == QuestState.NONE.ordinal());
+
         bot.getInventory().add(new ItemStack(Items.WHEAT, 40));
         click(bot, 13);
         report.check("40개 중 12개만 가져감", count(bot, Items.WHEAT) == 28);
         report.check("다 채우면 바로 완료", state(quests, Difficulty.EASY) == QuestState.COMPLETED);
+        hud = quests.hudPanelForTest(BOT_ID);
+        report.check("퀘스트 도우미 창: 끝낸 쉬움은 「오늘 끝」", hud != null && hud.lines().get(0).state() == QuestState.COMPLETED.ordinal());
         report.check("보상 1,620 들어옴", coins.getCoins(BOT_ID) == before + 1_620);
         report.check("시즌패스 점수 +10 (가득 찼으면 그대로)", pass.points(bot) == Math.min(SeasonPass.MAX_POINTS,
                 passBefore + 10));

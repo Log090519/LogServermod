@@ -7,6 +7,7 @@ import kr.servermod.gui.Sounds;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.ClickEvent;
@@ -113,6 +114,9 @@ public class QuestManager {
 
     /** 플레이어별 진행도 표시줄. 접속 중인 사람만 들어 있다. */
     private final Map<UUID, ServerBossEvent> bossBars = new HashMap<>();
+
+    /** 마지막으로 보낸 퀘스트 도우미 내용 — 같으면 다시 안 보낸다. 끊기면 버린다. */
+    private final Map<UUID, QuestHudPayload> hudSent = new HashMap<>();
 
     /** 연장 여부를 아직 안 물어본 사람. 접속 중이 아니면 다음 접속 때 묻는다. */
     private final Set<UUID> gracePrompt = new HashSet<>();
@@ -1144,50 +1148,57 @@ public class QuestManager {
         return quest != null && quest.type() == Quest.Type.DELIVER && data.state(difficulty) == QuestState.ACTIVE;
     }
 
+    /**
+     * 퀘스트 도우미 창(화면 구석, {@link QuestHudPayload})을 지금 상태로 맞춘다. 1.5.0 전에는 위쪽 보스 막대에 진행 중인 하나만 띄웠다
+     * (11-11 사용자 "엔더 드래곤 잡을 때 뜨는 바처럼 말고 메이플처럼 작게 따로") — 이제 막대는 원정 목표만 쓴다({@link #showStoryGoal}).
+     */
     public void updateHud(ServerPlayer player) {
 
-        // 스토리 모드 동안은 원정 목표가 막대를 쓴다({@link #showStoryGoal}) — 자정 · 접속 때 불려도 덮지 않는다
+        // 스토리 모드 · 튜토리얼 동안은 원정 목표가 막대를 쓴다 — 자정 · 접속 때 불려도 덮지 않고, 도우미 창은 숨긴다
         if (kr.servermod.story.StoryMode.active(player) || kr.servermod.tutorial.TutorialRun.active(player)) {
+            sendHud(player, QuestHudPayload.HIDDEN);
             return;
         }
+
+        // 원정에서 돌아왔을 때 남은 원정 목표 막대를 치운다
+        hideHud(player);
 
         QuestData data = getData(player.getUUID());
+        List<QuestHudPayload.Line> lines = new ArrayList<>();
 
-        Difficulty difficulty = data.activeDifficulty();
-        Quest quest = difficulty == null ? null : getQuest(data, difficulty);
+        for (Difficulty difficulty : Difficulty.values()) {
 
-        if (quest == null) {
-            hideHud(player);
+            Quest quest = getQuest(data, difficulty);
+
+            if (quest == null) {
+                continue;
+            }
+
+            QuestState state = data.state(difficulty);
+            // 납품은 낸 개수만 진행도라 모으는 동안 안 움직인다 — 가방에 든 수를 옆에 보여 준다
+            int inBag = state == QuestState.ACTIVE && quest.type() == Quest.Type.DELIVER ? countInBag(player, quest) : -1;
+
+            lines.add(new QuestHudPayload.Line(difficulty.ordinal(), quest.title(), data.progress(difficulty), quest.amount(),
+                    inBag, state.ordinal()));
+        }
+
+        sendHud(player, new QuestHudPayload(true, lines));
+    }
+
+    private void sendHud(ServerPlayer player, QuestHudPayload payload) {
+
+        if (payload.equals(hudSent.put(player.getUUID(), payload))) {
             return;
         }
 
-        int progress = data.progress(difficulty);
-
-        // 목표를 채운 뒤에도 보상을 받기 전까진 활성 상태라 막대가 그대로 떠 있다.
-        // 그 상태를 진행 중과 구분해서 보여준다.
-        boolean done = data.state(difficulty) == QuestState.COMPLETABLE;
-
-        ServerBossEvent bar = bar(player);
-
-        bar.setColor(done ? BossEvent.BossBarColor.GREEN : difficulty.barColor());
-
-        Component name = Component.literal(quest.title() + " ")
-                .withStyle(ChatFormatting.WHITE)
-                .append(done
-                        ? Component.literal("✔ 완료").withStyle(ChatFormatting.GREEN)
-                        : Component.literal(progress + " / " + quest.amount())
-                                .withStyle(ChatFormatting.YELLOW));
-
-        // 납품은 낸 개수만 진행도라, 모으는 동안 막대가 안 움직인다. 가방에 든 수를 옆에 보여준다
-        if (!done && quest.type() == Quest.Type.DELIVER) {
-            name = name.copy().append(Component.literal("  가방 " + countInBag(player, quest) + "개")
-                    .withStyle(ChatFormatting.GRAY));
+        if (ServerPlayNetworking.canSend(player, QuestHudPayload.TYPE)) {
+            ServerPlayNetworking.send(player, payload);
         }
+    }
 
-        bar.setName(name);
-
-        bar.setProgress(done ? 1.0F : Math.min(1.0F, (float) progress / quest.amount()));
-        bar.setVisible(true);
+    /** 시험용 — 이 사람에게 마지막으로 보낸 퀘스트 도우미 내용(보낸 적 없으면 null). */
+    public QuestHudPayload hudPanelForTest(UUID uuid) {
+        return hudSent.get(uuid);
     }
 
     /**
@@ -1201,6 +1212,8 @@ public class QuestManager {
             return;
         }
 
+        sendHud(player, QuestHudPayload.HIDDEN);
+
         ServerBossEvent bar = bar(player);
 
         bar.setColor(BossEvent.BossBarColor.BLUE);
@@ -1213,6 +1226,7 @@ public class QuestManager {
     public void dropHud(UUID uuid) {
 
         ServerBossEvent bar = bossBars.remove(uuid);
+        hudSent.remove(uuid);
 
         if (bar != null) {
             bar.removeAllPlayers();

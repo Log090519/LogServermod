@@ -2,6 +2,7 @@
   "item.log_servermod.enchant_stone": "강화석",
   "item.log_servermod.enchant_stone_fragment": "강화석 파편",
   "item.log_servermod.processed_enchant_stone": "가공된 강화석",
+  "key.log_servermod.quest_hud": "퀘스트 도우미 접기/펴기",
   "key.log_servermod.winter_hotbar": "핫바 겨울 꾸미기 켜기/끄기",
   "key.category.log_servermod.main": "Log Server",
   "block.log_servermod.trophy_bronze": "동 트로피",

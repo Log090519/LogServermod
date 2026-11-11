@@ -159,6 +159,9 @@ public class ServerMod implements ModInitializer {
                 kr.servermod.backpack.OpenBackpackPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(kr.servermod.backpack.BackpackOwnedPayload.TYPE,
                 kr.servermod.backpack.BackpackOwnedPayload.CODEC);
+        // 퀘스트 도우미 창(1.5.0) — 화면 구석에 오늘의 퀘스트
+        PayloadTypeRegistry.clientboundPlay().register(kr.servermod.quest.QuestHudPayload.TYPE,
+                kr.servermod.quest.QuestHudPayload.CODEC);
         // 발자국 창(10-11) — 다른 새 창과 같은 틀
         PayloadTypeRegistry.clientboundPlay().register(FootstepWindowPayload.TYPE, FootstepWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(FootstepActionPayload.TYPE, FootstepActionPayload.CODEC);
