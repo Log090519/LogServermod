@@ -57,7 +57,7 @@ public final class QuestHud {
 
         folded = load();
         toggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.log_servermod.quest_hud",
-                InputConstants.KEY_K, KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "main"))));
+                InputConstants.KEY_K, WinterHotbar.CATEGORY));
 
         ClientPlayNetworking.registerGlobalReceiver(QuestHudPayload.TYPE, (payload, context) -> shown = payload);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> shown = null);

@@ -99,6 +99,15 @@ final class TravelTest {
         WorldTravel.handle(bot, new WorldTravel.Action(session - 1, 3));
         report.check("지난 창의 누름은 무시", bot.chat.stream().noneMatch(line -> line.contains("월드 3")));
 
+        // 돌아오는 길 — 월드 2 에서 귀환 주문서를 쓰면(침대 없음 → 창 없이 3초 뒤) 본 월드 스폰으로, 도착할 때 한 장
+        Bot home = new Bot(two, UUID.randomUUID(), "TravelHome");
+        BlockPos land = new BlockPos(5000, 150, 5000);
+        two.setBlockAndUpdate(land.below(), Blocks.STONE.defaultBlockState());
+        home.snapTo(land.getX() + 0.5, land.getY(), land.getZ() + 0.5, 0F, 0F);
+        home.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(ModItems.RETURN_SCROLL, 2));
+        SelfTest.online(home, true);
+        home.gameMode.useItem(home, two, home.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
+
         report.finish("월드 이동");
 
         SelfTest.later(200, () -> {
@@ -115,6 +124,11 @@ final class TravelTest {
                                 && two.getBlockState(at).getCollisionShape(two, at).isEmpty());
             }
             later.check("주문서는 그대로 한 장", bot.getInventory().countItem(ModItems.RETURN_SCROLL) == 1);
+            TeleportTransition back = home.teleports.isEmpty() ? null : home.teleports.getLast();
+            later.check("월드 2 에서 귀환 주문서 → 본 월드 스폰, 주문서 한 장 씀 (" + (back == null ? "안 감" : back.newLevel().dimension().identifier()) + ")",
+                    back != null && back.newLevel() == overworld && home.getInventory().countItem(ModItems.RETURN_SCROLL) == 1);
+            SelfTest.online(home, false);
+            two.setBlockAndUpdate(land.below(), Blocks.AIR.defaultBlockState());
             later.finish("월드 이동(10초 뒤 확인)");
         });
 

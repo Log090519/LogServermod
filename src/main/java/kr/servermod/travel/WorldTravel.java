@@ -134,11 +134,11 @@ public final class WorldTravel {
         MinecraftServer server = player.level().getServer();
         ServerLevel level = ExtraWorlds.level(server, number);
         player.sendSystemMessage(Component.literal(ExtraWorlds.name(number) + "에서 내릴 자리를 찾는 중이에요…").withStyle(ChatFormatting.GRAY));
-        attempt(player, level, number, 1);
+        attempt(player, player.level(), level, number, 1);
         return null;
     }
 
-    private static void attempt(ServerPlayer player, ServerLevel level, int number, int tries) {
+    private static void attempt(ServerPlayer player, net.minecraft.world.level.Level from, ServerLevel level, int number, int tries) {
 
         ThreadLocalRandom random = ThreadLocalRandom.current();
         int x = random.nextInt(-RANGE, RANGE + 1);
@@ -157,7 +157,7 @@ public final class WorldTravel {
 
             if (spot == null) {
                 if (tries < TRIES) {
-                    attempt(player, level, number, tries + 1);
+                    attempt(player, from, level, number, tries + 1);
                 } else {
                     SEARCHING.remove(player.getUUID());
                     player.sendSystemMessage(Component.literal("내릴 만한 땅을 찾지 못했어요. 다시 해 주세요.").withStyle(ChatFormatting.RED));
@@ -167,9 +167,14 @@ public final class WorldTravel {
             }
 
             SEARCHING.remove(player.getUUID());
-            // 찾는 사이에 주문서를 버렸으면 안 보낸다
+            // 찾는 몇 초 사이에 주문서를 버렸거나, 다른 곳으로 옮겨졌으면(원정 · 튜토리얼 · 부지 · 결투 등) 안 보낸다
             if (!hasScroll(player)) {
                 player.sendSystemMessage(Component.literal("귀환 주문서가 없어 이동하지 않았어요.").withStyle(ChatFormatting.RED));
+                return;
+            }
+            if (player.level() != from || kr.servermod.story.StoryMode.active(player) || kr.servermod.tutorial.TutorialRun.active(player)
+                    || kr.servermod.tutorial.TutorialRun.inStage(player)) {
+                player.sendSystemMessage(Component.literal("자리를 찾는 사이에 다른 곳으로 옮겨져서 이동하지 않았어요.").withStyle(ChatFormatting.GRAY));
                 return;
             }
 
