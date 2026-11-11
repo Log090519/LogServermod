@@ -23,7 +23,8 @@ import java.util.Map;
  * 파일이 없으면 {@link ShopCatalog} 기본값으로 새로 쓴다. 가격만 건드리면 되므로
  * 서버 운영 중 조정할 때 재빌드가 필요 없다.
  *
- * <p>{@code quota} 섹션은 누진 하락의 제값 구간이다({@link SellLedger} 참고).
+ * <p>{@code quota} 섹션은 누진 하락의 제값 구간이다({@link SellLedger} 참고) — 11-11 부터 기본값은 비어 있다(누진 없음).
+ * 품목을 적어 넣으면 그 품목만 다시 내려간다.
  * 경제를 손볼 때 가격보다 이쪽을 먼저 건드리는 편이 낫다 — 가격은 "한 번에 얼마"를
  * 정하고 구간은 "하루에 얼마"를 정하는데, 문제가 생기는 쪽은 대개 후자다.
  */
@@ -35,9 +36,9 @@ public final class ShopConfig {
      * {@link ShopCatalog} 기본값 판 — 기본 가격·구간을 바꾸면 올린다. 서버가 켜질 때 파일의 판이 낮으면 옛 파일을 남기고
      * 새 기본값으로 다시 쓴다({@link ConfigDefaults}). 1 = 10-07(판매가 20~30% 인상·2의 거듭제곱 구간이 들어간 값),
      * 2 = 10-08(판매가 전부 두 배), 3 = 10-22(판매가 · 요리 또 두 배), 4 = 11-03(귀환 주문서 5천 → 2,500),
-     * 5 = 11-08(판매가 · 요리 네 배).
+     * 5 = 11-08(판매가 · 요리 네 배), 6 = 11-11(누진 구간 비움 · 판매가 · 요리 30% 내림).
      */
-    public static final int DEFAULTS_VERSION = 5;
+    public static final int DEFAULTS_VERSION = 6;
 
     private final Map<Item, Long> buyPrices;
     private final Map<Item, Long> sellPrices;

@@ -47,41 +47,28 @@ final class TutorialFactsTest {
 
         // ---- 4. 상점 ----
         Map<Item, Long> sell = ShopCatalog.defaultSellPrices();
-        report.check("판매가: 밀 · 당근 · 감자 128 · 양배추 288 · 토마토 240 · 벼 240 · 양파 192",
-                sell.get(Items.WHEAT) == 128 && sell.get(Items.CARROT) == 128 && sell.get(Items.POTATO) == 128
-                        && sell.get(ShopCatalog.CABBAGE) == 288 && sell.get(ShopCatalog.TOMATO) == 240
-                        && sell.get(ShopCatalog.RICE_PANICLE) == 240 && sell.get(ShopCatalog.ONION) == 192);
-        report.check("판매가: 야생 작물 7종 각 800", ShopCatalog.WILD.size() == 7
-                && ShopCatalog.WILD.stream().allMatch(item -> sell.get(item) == 800));
-        report.check("판매가: 대구 · 연어 · 열대어 480 · 복어 960 · 철 288 · 금 400 · 에메랄드 560 · 다이아 960",
-                sell.get(Items.COD) == 480 && sell.get(Items.SALMON) == 480 && sell.get(Items.TROPICAL_FISH) == 480
-                        && sell.get(Items.PUFFERFISH) == 960 && sell.get(Items.IRON_INGOT) == 288
-                        && sell.get(Items.GOLD_INGOT) == 400 && sell.get(Items.EMERALD) == 560 && sell.get(Items.DIAMOND) == 960);
+        report.check("판매가: 밀 · 당근 · 감자 90 · 양배추 202 · 토마토 168 · 벼 168 · 양파 134",
+                sell.get(Items.WHEAT) == 90 && sell.get(Items.CARROT) == 90 && sell.get(Items.POTATO) == 90
+                        && sell.get(ShopCatalog.CABBAGE) == 202 && sell.get(ShopCatalog.TOMATO) == 168
+                        && sell.get(ShopCatalog.RICE_PANICLE) == 168 && sell.get(ShopCatalog.ONION) == 134);
+        report.check("판매가: 야생 작물 7종 각 560", ShopCatalog.WILD.size() == 7
+                && ShopCatalog.WILD.stream().allMatch(item -> sell.get(item) == 560));
+        report.check("판매가: 대구 · 연어 · 열대어 336 · 복어 672 · 철 202 · 금 280 · 에메랄드 392 · 다이아 672",
+                sell.get(Items.COD) == 336 && sell.get(Items.SALMON) == 336 && sell.get(Items.TROPICAL_FISH) == 336
+                        && sell.get(Items.PUFFERFISH) == 672 && sell.get(Items.IRON_INGOT) == 202
+                        && sell.get(Items.GOLD_INGOT) == 280 && sell.get(Items.EMERALD) == 392 && sell.get(Items.DIAMOND) == 672);
         List<Item> dishes = ShopCatalog.MEALS.size() + ShopCatalog.TREATS.size() > 0
                 ? java.util.stream.Stream.concat(ShopCatalog.MEALS.stream(), ShopCatalog.TREATS.stream()).toList() : List.of();
         long dishMin = dishes.stream().mapToLong(sell::get).min().orElse(-1);
         long dishMax = dishes.stream().mapToLong(sell::get).max().orElse(-1);
-        report.check("요리 " + dishes.size() + "종 · " + dishMin + "~" + dishMax + " (튜토리얼: 22종 · 240~2,400)",
-                dishes.size() == 22 && dishMin == 240 && dishMax == 2400);
+        report.check("요리 " + dishes.size() + "종 · " + dishMin + "~" + dishMax + " (튜토리얼: 22종 · 168~1,680)",
+                dishes.size() == 22 && dishMin == 168 && dishMax == 1680);
 
-        Map<Item, Integer> quota = ShopCatalog.defaultQuotas();
-        report.check("제값 개수: 밀 · 당근 · 감자 128 · 양배추 · 토마토 · 양파 · 벼 64 · 철 64 · 금 · 에메랄드 32 · 다이아 16",
-                quota.get(Items.WHEAT) == 128 && quota.get(Items.CARROT) == 128 && quota.get(Items.POTATO) == 128
-                        && quota.get(ShopCatalog.CABBAGE) == 64 && quota.get(ShopCatalog.TOMATO) == 64
-                        && quota.get(ShopCatalog.ONION) == 64 && quota.get(ShopCatalog.RICE_PANICLE) == 64
-                        && quota.get(Items.IRON_INGOT) == 64 && quota.get(Items.GOLD_INGOT) == 32
-                        && quota.get(Items.EMERALD) == 32 && quota.get(Items.DIAMOND) == 16);
-        report.check("제값 개수: 야생 작물 7종 합쳐 32 · 물고기 4종 종류마다 32(11-01)",
-                ShopCatalog.WILD.stream().allMatch(item -> quota.get(item) == 32)
-                        && ShopCatalog.FISH.size() == 4 && ShopCatalog.FISH.stream().allMatch(item -> quota.get(item) == 32)
-                        && ShopCatalog.quotaKey(ShopCatalog.WILD.get(0)).equals(ShopCatalog.quotaKey(ShopCatalog.WILD.get(6)))
+        // 11-11 부터 많이 팔아도 값이 안 내려간다(튜토리얼에서도 그 표를 뺐다) — 기본 구간 표가 비어 있다
+        report.check("많이 팔아도 값 그대로(11-11): 기본 구간 표가 비어 있음 · 물고기는 여전히 종류마다 따로 셈",
+                ShopCatalog.defaultQuotas().isEmpty() && ShopCatalog.FISH.size() == 4
                         && ShopCatalog.FISH.stream().map(ShopCatalog::quotaKey).distinct().count() == 4
                         && ShopCatalog.groupName(Items.COD) == null);
-        int[] tierMul = (int[]) field("kr.servermod.shop.SellLedger", "TIER_MULTIPLIER");
-        int[] tierPct = (int[]) field("kr.servermod.shop.SellLedger", "TIER_PERCENT");
-        report.check("많이 팔면: 제값 · 2배 · 4배 · 8배 · 16배까지 100 · 80 · 50 · 20 · 10%, 그 위 5% ("
-                        + Arrays.toString(tierMul) + " " + Arrays.toString(tierPct) + ")",
-                Arrays.equals(tierMul, new int[]{1, 2, 4, 8, 16}) && Arrays.equals(tierPct, new int[]{100, 80, 50, 20, 10, 5}));
 
         Map<Item, Long> buy = ShopCatalog.defaultBuyPrices();
         report.check("가공 5,000 잎 · 강화 망치 10,000 · 귀환 주문서 2,500 · 경험치 병 3,000 · 폭죽 지팡이 20,000 · 비눗방울 막대 10,000",

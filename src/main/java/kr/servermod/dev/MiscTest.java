@@ -156,8 +156,8 @@ final class MiscTest {
     }
 
     /**
-     * 전리품에서 수선 금지(11-02 사용자 "낚시, 광산, 엔드 등등에서 나오는 수선 템에서 수선 인챈트만 제거") — 무작위 전리품 마법 목록에 수선 없음 ·
-     * 수선만 떼고 나머지는 그대로 · 진짜 전리품 표를 굴려 봐도 수선이 안 나옴.
+     * 전리품에서 수선 금지(11-02 사용자 "낚시, 광산, 엔드 등등에서 나오는 수선 템에서 수선 인챈트만 제거") — 수선만 떼고 나머지는 그대로 ·
+     * 진짜 전리품 표를 굴려 봐도 수선이 안 나옴. 11-11 부터 갑옷만은 수선이 붙은 채로 나온다(사용자) — 목록은 바닐라 그대로.
      */
     private static void mendingLoot(Report report, ServerLevel level, BlockPos at,
                                     net.minecraft.core.Registry<net.minecraft.world.item.enchantment.Enchantment> enchantments,
@@ -167,8 +167,8 @@ final class MiscTest {
         boolean tagKept = enchantments.listElements().allMatch(each ->
                 !each.is(net.minecraft.tags.EnchantmentTags.NON_TREASURE) || each.is(onRandomLoot))
                 && enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.FROST_WALKER).is(onRandomLoot);
-        report.check("수선 금지: 낚시 · 상자 마법 목록(on_random_loot)에 수선 없음 · 다른 마법(농사 모드 것 포함)은 그대로",
-                !mending.is(onRandomLoot) && tagKept);
+        report.check("전리품 마법 목록(on_random_loot)은 바닐라 그대로 — 수선 있음(갑옷용, 11-11) · 다른 마법(농사 모드 것 포함)도 그대로",
+                mending.is(onRandomLoot) && tagKept);
 
         ItemStack onlyBook = net.minecraft.world.item.enchantment.EnchantmentHelper.createBook(
                 new net.minecraft.world.item.enchantment.EnchantmentInstance(mending, 1));
@@ -190,6 +190,34 @@ final class MiscTest {
                         && mixedAfter.is(Items.ENCHANTED_BOOK) && stored != null && stored.size() == 1 && stored.getLevel(efficiency) == 3
                         && rodAfter.is(Items.FISHING_ROD) && rodAfter.getEnchantments().size() == 1 && rodAfter.getEnchantments().getLevel(efficiency) == 2
                         && kr.servermod.enchant.NoMending.strip(plain) == plain);
+
+        // 갑옷은 수선 그대로(11-11) · 수선 하나뿐이던 책 · 곡괭이는 다른 마법 하나로
+        var random = level.getRandom();
+        ItemStack chestplate = new ItemStack(Items.DIAMOND_CHESTPLATE);
+        chestplate.enchant(mending, 1);
+        ItemStack boots = new ItemStack(Items.IRON_BOOTS);
+        boots.enchant(mending, 1);
+        boolean armorKept = kr.servermod.enchant.NoMending.swap(chestplate, level.registryAccess(), random) == chestplate
+                && kr.servermod.enchant.NoMending.hasMending(chestplate)
+                && kr.servermod.enchant.NoMending.hasMending(kr.servermod.enchant.NoMending.swap(boots, level.registryAccess(), random));
+        int swapped = 0;
+        for (int i = 0; i < 200; i++) {
+            ItemStack book = net.minecraft.world.item.enchantment.EnchantmentHelper.createBook(
+                    new net.minecraft.world.item.enchantment.EnchantmentInstance(mending, 1));
+            ItemStack bookAfter = kr.servermod.enchant.NoMending.swap(book, level.registryAccess(), random);
+            ItemStack pick = new ItemStack(Items.DIAMOND_PICKAXE);
+            pick.enchant(mending, 1);
+            ItemStack pickAfter = kr.servermod.enchant.NoMending.swap(pick, level.registryAccess(), random);
+            var bookStored = bookAfter.get(DataComponents.STORED_ENCHANTMENTS);
+            if (bookAfter.is(Items.ENCHANTED_BOOK) && bookStored != null && bookStored.size() == 1
+                    && !kr.servermod.enchant.NoMending.hasMending(bookAfter)
+                    && pickAfter.is(Items.DIAMOND_PICKAXE) && pickAfter.getEnchantments().size() == 1
+                    && !kr.servermod.enchant.NoMending.hasMending(pickAfter)) {
+                swapped++;
+            }
+        }
+        report.check("갑옷(흉갑 · 부츠)은 수선 그대로 · 수선 하나뿐이던 책 · 곡괭이는 다른 마법 하나로 바뀜(200번 중 " + swapped + ")",
+                armorKept && swapped == 200);
 
         // 진짜 전리품 표 — 시련의 금고 희귀 보상은 목록을 안 거치고 책 마법 다섯(그중 수선) 중 하나를 집는다: 3000번이면 수선 책이 50번쯤
         var tables = level.getServer().reloadableRegistries();
@@ -221,9 +249,32 @@ final class MiscTest {
                 fishEnchanted += net.minecraft.world.item.enchantment.EnchantmentHelper.hasAnyEnchantments(each) ? 1 : 0;
             }
         }
-        report.check("진짜 전리품 3000번씩: 시련의 금고 희귀 보상 수선 " + vaultMending + "(수선 책 → 그냥 책 " + vaultPlainBooks + " · 마법 책 "
+        report.check("진짜 전리품 3000번씩: 시련의 금고 희귀 보상 수선 " + vaultMending + "(그냥 책 " + vaultPlainBooks + " · 마법 책 "
                         + vaultEnchantedBooks + ") · 낚시 보물 수선 " + fishMending + "(마법 붙은 것 " + fishEnchanted + ")",
-                vaultMending == 0 && vaultPlainBooks > 0 && vaultEnchantedBooks > 0 && fishMending == 0 && fishEnchanted > 100);
+                vaultMending == 0 && vaultPlainBooks == 0 && vaultEnchantedBooks > 0 && fishMending == 0 && fishEnchanted > 100);
+
+        // 엔드 도시 상자 — 갑옷엔 수선이 나오고, 갑옷이 아닌 것(검 · 곡괭이 · 삽)엔 안 나온다(11-11)
+        var endCity = tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.END_CITY_TREASURE);
+        int armorMending = 0;
+        int armorEnchanted = 0;
+        int otherMending = 0;
+        int otherEnchanted = 0;
+        for (int i = 0; i < 3000; i++) {
+            for (ItemStack each : endCity.getRandomItems(chest)) {
+                if (!net.minecraft.world.item.enchantment.EnchantmentHelper.hasAnyEnchantments(each)) {
+                    continue;
+                }
+                boolean armor = kr.servermod.enchant.NoMending.keeps(each);
+                boolean has = kr.servermod.enchant.NoMending.hasMending(each);
+                armorEnchanted += armor ? 1 : 0;
+                armorMending += armor && has ? 1 : 0;
+                otherEnchanted += armor ? 0 : 1;
+                otherMending += !armor && has ? 1 : 0;
+            }
+        }
+        report.check("엔드 도시 상자 3000번: 갑옷 수선 " + armorMending + " / 마법 갑옷 " + armorEnchanted + " · 갑옷 아닌 것 수선 " + otherMending
+                        + " / " + otherEnchanted,
+                armorMending > 0 && armorEnchanted > 100 && otherMending == 0 && otherEnchanted > 100);
     }
 
     // =========================

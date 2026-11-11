@@ -96,7 +96,6 @@ public final class TutorialRun {
             new Step(Goal.TALK, Station.SHOP, "상점 주민에게 말 걸기", List.of(
                     "이 서버의 돈은 \"잎\"이에요. 인벤토리(E)를 열면 위쪽에 내 잎이 보여요.",
                     "농작물 · 광물 · 요리를 저에게 팔아 잎을 벌어요. 물고기는 낚시터의 낚시꾼에게 팔아요.",
-                    "같은 걸 하루에 많이 팔면 값이 점점 내려가요. 여러 가지를 조금씩 파는 게 이득이에요. 매일 밤 12시에 다시 제값이 돼요.",
                     "가방에 당근을 넣어 드렸어요. 창이 열리면 \"판매\"에서 당근을 팔아 보세요."), List.of()),
             new Step(Goal.SELL, Station.SHOP, "상점에서 당근 팔기", List.of(), List.of()),
             new Step(Goal.BUY, Station.SHOP, "상점에서 아무거나 하나 사기", List.of(), List.of(

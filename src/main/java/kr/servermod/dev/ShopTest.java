@@ -73,6 +73,10 @@ final class ShopTest {
         report.check("상점 가격·구간이 코드 기본값과 같음(밀 " + shop.basePrice(Items.WHEAT) + "잎·구간 "
                 + shop.quota(Items.WHEAT) + ")" + (differ.isEmpty() ? "" : " — 다른 것 " + differ.size() + "개: "
                 + differ.subList(0, Math.min(5, differ.size()))), differ.isEmpty());
+        // 11-11 사용자 "제값 삭제, 대신 기존 판매가 30% 하락" — 구간 표가 비어 있고 어느 품목도 구간이 없다
+        report.check("누진 하락 없음(11-11): 기본 구간 표가 비어 있고 파는 품목 모두 구간 0 · 밀 90잎(128 의 70%)",
+                quotas.isEmpty() && ShopCatalog.defaultSellPrices().keySet().stream().allMatch(item -> shop.quota(item) == 0)
+                        && shop.basePrice(Items.WHEAT) == 90);
 
         // ---- 첫 화면 ----
         Bot seller = fresh(level, coins, 0, spot);
@@ -104,9 +108,11 @@ final class ShopTest {
         rightClick(seller, slotOf(seller, Items.WHEAT));
         click(seller, QTY_ALL);
         cents += expectedCents(base, quota, 65, 235);
-        report.check("전부 판매 — 구간을 넘은 몫부터 80%·50% (합계 " + cents / 100 + ")",
-                count(seller, Items.WHEAT) == 0 && coins.getCoins(seller.getUUID()) == cents / 100);
-        report.check("판 뒤 시세 50%(제값 구간 " + quota + "의 2배 넘음)", shop.pricePercent(seller, Items.WHEAT) == 50);
+        report.check("전부 판매 — 300개를 다 팔아도 값 그대로(합계 " + cents / 100 + " = 300 × " + base + ")",
+                count(seller, Items.WHEAT) == 0 && coins.getCoins(seller.getUUID()) == cents / 100
+                        && cents / 100 == 300 * base);
+        report.check("판 뒤에도 시세 100%(누진 없음, 11-11) · 오늘 판 수는 300 으로 적힘",
+                shop.pricePercent(seller, Items.WHEAT) == 100 && shop.soldToday(seller, Items.WHEAT) == 300);
         seller.closeContainer();
 
         // ---- 한 개씩 40번 = 한 번에 40개, 어류는 종류마다 따로 센다(11-01) ----
@@ -125,7 +131,7 @@ final class ShopTest {
                 shop.soldToday(oneByOne, Items.COD) == 40 && shop.soldToday(oneByOne, Items.SALMON) == 0
                         && shop.pricePercent(oneByOne, Items.SALMON) == 100);
 
-        // ---- 잔돈: 80% 구간 밀은 개당 12.8 잎 — 한 개씩 팔면 12·25·38·51·64 ----
+        // ---- 한 개씩 팔아도 값 그대로(누진이 있던 때는 80% 구간의 1잎 아래 잔돈이 다음 판매로 넘어가는지 봤다) ----
         Bot change = fresh(level, coins, 0, spot);
         change.getInventory().add(new ItemStack(Items.WHEAT, quota + 5));
         shop.sell(change, Items.WHEAT, quota);
@@ -140,7 +146,15 @@ final class ShopTest {
             steps.append(i == 0 ? "" : "·").append(got);
             exact &= got == changeCents / 100;
         }
-        report.check("1잎 아래 잔돈은 다음 판매로 넘어감(" + steps + ")", exact);
+        report.check("한 개씩 다섯 번 팔면 한 개 값의 1~5배(" + steps + ")", exact && changeCents == 5 * base * 100);
+
+        // ---- 장치는 남아 있다 — 구간을 적으면 예전처럼(128개까지 100%, 2 · 4 · 8 · 16배까지 80 · 50 · 20 · 10%, 그 위 5%)
+        report.check("구간 계산은 그대로(설정에 적으면 되살아남): 구간 128 → 127개째 100 · 128개째 80 · 256개째 50 · 2048개째 5%, 구간 0 은 늘 100%",
+                kr.servermod.shop.SellLedger.percentAt(128, 127) == 100 && kr.servermod.shop.SellLedger.percentAt(128, 128) == 80
+                        && kr.servermod.shop.SellLedger.percentAt(128, 256) == 50 && kr.servermod.shop.SellLedger.percentAt(128, 2048) == 5
+                        && kr.servermod.shop.SellLedger.percentAt(0, 100_000) == 100
+                        && kr.servermod.shop.SellLedger.revenueCents(100, 128, 120, 16) == expectedCents(100, 128, 120, 16)
+                        && expectedCents(100, 128, 120, 16) == 100L * (8 * 100 + 8 * 80));
 
         // ---- 구매: 기본 자재 유리 ----
         Bot buyer = fresh(level, coins, 1_000_000, spot);

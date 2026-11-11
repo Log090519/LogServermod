@@ -54,7 +54,7 @@ final class ConfigRobustnessTest {
                             + loaded.sellPrice(Items.WHEAT) + " · 밀 제값 " + loaded.quota(Items.WHEAT) + ")",
                     loaded.buyPrice(ModItems.REINFORCE_HAMMER) == ShopCatalog.defaultBuyPrices().get(ModItems.REINFORCE_HAMMER)
                             && loaded.sellPrice(Items.WHEAT) == ShopCatalog.defaultSellPrices().get(Items.WHEAT)
-                            && loaded.quota(Items.WHEAT) == ShopCatalog.defaultQuotas().get(Items.WHEAT));
+                            && loaded.quota(Items.WHEAT) == 0 && ShopCatalog.defaultQuotas().isEmpty());
             report.check("깨진 상점 설정 파일은 덮어쓰지 않는다(고치던 것을 잃지 않게)", read(shop).equals(BROKEN));
             return null;
         });
