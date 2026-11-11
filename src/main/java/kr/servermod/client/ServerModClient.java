@@ -58,6 +58,8 @@ public class ServerModClient implements ClientModInitializer {
         SeasonPassScreen.register();
         // 귀환 주문서 · 떠돌이 상인 · 크리스마스 트리 창(10-12)
         ReturnScrollScreen.register();
+        // 월드 이동 창(1.5.0) — 로비 입구 주민
+        WorldTravelScreen.register();
         TraderScreen.register();
         // 선장 창 — 승선 · 하선(10-24)
         VoyageScreen.register();

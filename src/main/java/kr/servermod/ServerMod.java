@@ -176,6 +176,9 @@ public class ServerMod implements ModInitializer {
         // 귀환 주문서 · 떠돌이 상인 · 크리스마스 트리 창(10-12)
         PayloadTypeRegistry.clientboundPlay().register(ReturnScrollWindow.Payload.TYPE, ReturnScrollWindow.Payload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ReturnScrollWindow.Action.TYPE, ReturnScrollWindow.Action.CODEC);
+        // 월드 이동 창(1.5.0)
+        PayloadTypeRegistry.clientboundPlay().register(kr.servermod.travel.WorldTravel.Payload.TYPE, kr.servermod.travel.WorldTravel.Payload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(kr.servermod.travel.WorldTravel.Action.TYPE, kr.servermod.travel.WorldTravel.Action.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TraderWindow.Payload.TYPE, TraderWindow.Payload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TreeWindow.Payload.TYPE, TreeWindow.Payload.CODEC);
         // 선장 창(10-24)
@@ -390,6 +393,11 @@ public class ServerMod implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(ReturnScrollWindow.Action.TYPE,
                 (payload, context) -> Sounds.duringAction(() -> ReturnScrollWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ReturnScrollWindow.forget(handler.getPlayer()));
+        ServerPlayNetworking.registerGlobalReceiver(kr.servermod.travel.WorldTravel.Action.TYPE,
+                (payload, context) -> Sounds.duringAction(() -> kr.servermod.travel.WorldTravel.handle(context.player(), payload)));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> kr.servermod.travel.WorldTravel.forget(handler.getPlayer()));
+        // 월드 2 · 3(1.5.0) — 접속보다 먼저 열려 있어야 거기서 나간 사람이 그 자리로 돌아온다
+        ServerLifecycleEvents.SERVER_STARTED.register(kr.servermod.travel.ExtraWorlds::open);
         VoyageWindow.init(voyage);
         ServerPlayNetworking.registerGlobalReceiver(VoyageWindow.Action.TYPE,
                 (payload, context) -> Sounds.duringAction(() -> VoyageWindow.handle(context.player(), payload)));

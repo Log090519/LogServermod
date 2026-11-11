@@ -29,6 +29,7 @@
     "PlotCreativeSlotMixin",
     "PlotEntityMixin",
     "PlotPortalMixin",
+    "ExtraWorldPortalMixin",
     "PlayerAdvancementsPassMixin",
     "PlayerDestroySpeedMixin",
     "PlayerDisplayNameMixin",

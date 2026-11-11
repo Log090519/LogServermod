@@ -330,6 +330,11 @@ final class MiscTest {
                     what = "대결장(새 창만 — 가짜 플레이어엔 안내만)";
                     ok = bot.containerMenu == bot.inventoryMenu && bot.teleports.isEmpty();
                 }
+                case WORLD -> {
+                    // 월드 이동(1.5.0)도 새 창뿐 — 가짜 플레이어엔 안내만, 이동 없음
+                    what = "월드 이동(새 창만 — 가짜 플레이어엔 안내만)";
+                    ok = bot.containerMenu == bot.inventoryMenu && bot.teleports.isEmpty();
+                }
                 case FISHING -> {
                     // 낚시꾼(10-24)도 새 창뿐(상점 창의 낚시 모드)
                     what = "낚시꾼(새 창만 — 가짜 플레이어엔 안내만)";

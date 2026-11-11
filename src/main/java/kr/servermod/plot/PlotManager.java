@@ -723,7 +723,8 @@ public final class PlotManager {
         if (kr.servermod.pvp.PvpArena.inWorld(level)) {
             return "대결장에서는 부지에 갈 수 없어요.";
         }
-        if (level.dimension() != Level.OVERWORLD && level.dimension() != Level.NETHER && level.dimension() != Level.END) {
+        if (level.dimension() != Level.OVERWORLD && level.dimension() != Level.NETHER && level.dimension() != Level.END
+                && !kr.servermod.travel.ExtraWorlds.isExtra(level)) {
             return "여기서는 부지에 갈 수 없어요.";
         }
         return null;

@@ -195,6 +195,12 @@ public class NpcManager {
                             .withStyle(ChatFormatting.RED));
                 }
             }
+            case WORLD -> {
+                if (!kr.servermod.travel.WorldTravel.open(player)) {
+                    player.sendSystemMessage(Component.literal("월드 이동은 서버 모드팩으로 접속해야 쓸 수 있어요.")
+                            .withStyle(ChatFormatting.GRAY));
+                }
+            }
             case PVP -> {
                 // 대결장(10-14) — 상자 창이 없어서 새 창을 못 열면 안내만
                 if (!PvpWindow.open(player)) {

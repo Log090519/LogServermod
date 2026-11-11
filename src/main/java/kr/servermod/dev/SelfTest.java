@@ -374,6 +374,8 @@ public final class SelfTest {
                 .then(Commands.literal("plot")
                         .executes(ctx -> guarded(ctx.getSource(), "시즌패스 부지",
                                 () -> PlotTest.run(ctx.getSource(), m.coins()))))
+                .then(Commands.literal("travel")
+                        .executes(ctx -> guarded(ctx.getSource(), "월드 이동", () -> TravelTest.run(ctx.getSource()))))
                 .then(Commands.literal("lobby")
                         .executes(ctx -> guarded(ctx.getSource(), "로비 보호",
                                 () -> LobbyTest.run(ctx.getSource(), m.coins()))))
