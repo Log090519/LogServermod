@@ -192,6 +192,13 @@ final class ChapterOneTest {
         SelfTest.online(climber, true);
         story.keepSpawns();
         List<Stray> strays = strays(snow);
+        // 싸움터 밖으로 나간 몹은 다시 안으로(11-12 사용자 "일부 몬스터가 밖으로 이탈")
+        Stray runaway = strays.getFirst();
+        runaway.snapTo(-1624 + 40.5, 167, 1844.5, 0, 0);
+        story.keepSpawns();
+        double away = Math.sqrt(runaway.distanceToSqr(-1623.5, runaway.getY(), 1844.5));
+        report.check("40칸 밖으로 나간 스트레이를 싸움터 안으로 데려옴(" + Math.round(away) + "칸) · 더 불러내지 않음",
+                away <= 9.5 && strays(snow).size() == 5 && runaway.hasHome());
         report.check("스트레이 5 마리가 땅 위에 나옴(낮)", strays.size() == 5 && strays.stream().allMatch(mob -> mob.onGround() || !snow.getBlockState(mob.blockPosition().below()).isAir()));
 
         SelfTest.later(100, () -> {

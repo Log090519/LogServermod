@@ -932,6 +932,7 @@ public final class StoryManager {
         mode.tick();
         items.tick(server);
         models.tick(ticks);
+        turnNpcs();
         StoryDialog.tick();
         if (++ticks % 10 != 0) {
             return;
@@ -991,6 +992,22 @@ public final class StoryManager {
                         m -> m instanceof net.minecraft.world.entity.monster.Enemy && !m.entityTags().contains(TAG_SPAWN)).forEach(Mob::discard);
             }
             List<Mob> alive = new ArrayList<>(level.getEntities(EntityTypeTest.forClass(Mob.class), m -> m.isAlive() && m.entityTags().contains(TAG_SPAWN)));
+            if (spawn != null) {
+                // 싸움터 밖으로 나간 몹(활 쏘며 뒷걸음치다 비탈 아래로 · 멀리 떠돎, 11-12 사용자 "일부 몬스터가 밖으로 이탈")은 안으로 데려온다
+                for (Mob mob : alive) {
+                    double dx = mob.getX() - (spawn.pos().getX() + 0.5);
+                    double dz = mob.getZ() - (spawn.pos().getZ() + 0.5);
+                    double out = spawn.radius() + LEASH_EXTRA;
+                    if (dx * dx + dz * dz > out * out || Math.abs(mob.getY() - spawn.pos().getY()) > LEASH_HEIGHT
+                            || !level.getWorldBorder().isWithinBounds(mob.blockPosition())) {
+                        BlockPos back = spotNear(level, spawn);
+                        if (back != null) {
+                            mob.getNavigation().stop();
+                            mob.snapTo(back.getX() + 0.5, back.getY(), back.getZ() + 0.5, mob.getYRot(), 0F);
+                        }
+                    }
+                }
+            }
             if (spawn == null) {
                 alive.forEach(Mob::discard);
             } else if (ready) {
@@ -1085,6 +1102,29 @@ public final class StoryManager {
         return TAG_PREFIX + id;
     }
 
+    /** 불러낸 몹이 불러낸 자리에서 이만큼(칸, 반지름에 더해) 넘게 벗어나거나 위아래로 이만큼 넘게 벗어나면 안으로 데려온다. */
+    private static final int LEASH_EXTRA = 8;
+    private static final int LEASH_HEIGHT = 14;
+
+    /** 불러낼 자리 둘레의 설 수 있는 한 칸 — 못 찾으면 null. */
+    private static BlockPos spotNear(ServerLevel level, StoryChapter.Spawn spawn) {
+        for (int tries = 0; tries < 8; tries++) {
+            double angle = level.getRandom().nextDouble() * Math.PI * 2;
+            double reach = spawn.radius() * (0.5 + level.getRandom().nextDouble() * 0.5);
+            int x = spawn.pos().getX() + (int) Math.round(Math.cos(angle) * reach);
+            int z = spawn.pos().getZ() + (int) Math.round(Math.sin(angle) * reach);
+            if (!level.hasChunk(x >> 4, z >> 4)) {
+                continue;
+            }
+            BlockPos at = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+            if (level.getBlockState(at.below()).is(Blocks.POWDER_SNOW) || !level.getFluidState(at.below()).isEmpty()) {
+                continue;
+            }
+            return at;
+        }
+        return null;
+    }
+
     private static void spawnMob(ServerLevel level, StoryChapter.Spawn spawn) {
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse(full(spawn.entity())));
         for (int tries = 0; tries < 8; tries++) {
@@ -1102,6 +1142,8 @@ public final class StoryManager {
             if (type.spawn(level, at, EntitySpawnReason.EVENT) instanceof Mob mob) {
                 mob.setPersistenceRequired();
                 mob.addTag(TAG_SPAWN);
+                // 떠돌아다닐 때 이 둘레를 안 벗어난다(쫓거나 뒷걸음칠 땐 벗어날 수 있어 keepSpawns 가 다시 데려온다)
+                mob.setHomeTo(spawn.pos(), spawn.radius() + LEASH_EXTRA);
                 if (mob.typeHolder().is(EntityTypeTags.BURN_IN_DAYLIGHT)) {
                     // 낮에 불러낸 언데드는 플레이어가 잡기 전에 타 죽는다 — 머리에 뭔가 쓰면 안 탄다(안 닳게, 안 떨어뜨리게)
                     ItemStack hood = new ItemStack(Items.LEATHER_HELMET);
@@ -1608,11 +1650,7 @@ public final class StoryManager {
                     continue;
                 }
                 Villager standing = found.getFirst();
-                Integer until = facing.get(standing.getUUID());
-                boolean looking = until != null && ticks < until;
-                if (!looking) {
-                    facing.remove(standing.getUUID());
-                }
+                boolean looking = facing.containsKey(standing.getUUID());
                 if (standing.distanceToSqr(npc.x(), npc.y(), npc.z()) > 1
                         || (!looking && (standing.getYHeadRot() != npc.yaw() || standing.getXRot() != npc.pitch()))) {
                     standing.snapTo(npc.x(), npc.y(), npc.z(), npc.yaw(), npc.pitch());
@@ -1885,21 +1923,76 @@ public final class StoryManager {
         return false;
     }
 
-    /** 주민이 이 사람을 보게(말 걸 때 — look_at_player). 잠시 뒤 keepNpcsAndProps 가 원래 방향으로 돌린다. */
-    private final Map<UUID, Integer> facing = new HashMap<>();
-    private static final int FACE_TICKS = 200;
+    /**
+     * 주민이 이 사람을 보게(말 걸 때 — look_at_player). 한 번에 휙 돌지 않고 매 틱 조금씩 돌아본다(11-12 사용자 "자연스럽게 유저 쪽을
+     * 바라보면서 대화"). 대사를 읽는 동안은 계속 그 사람을 따라 보고, 다 읽고 {@link #FACE_TICKS} 뒤에 제자리 방향으로 천천히 돌아간다.
+     */
+    private record Face(Villager villager, UUID player, int[] until) {
+    }
+
+    private final Map<UUID, Face> facing = new HashMap<>();
+    private static final int FACE_TICKS = 60;
+    /** 한 틱에 도는 각도(도) — 고개 좌우 · 위아래. 반 바퀴에 0.6초쯤. */
+    private static final float TURN_YAW = 15F;
+    private static final float TURN_PITCH = 6F;
 
     private void lookAt(Villager villager, ServerPlayer player) {
-        double dx = player.getX() - villager.getX();
-        double dz = player.getZ() - villager.getZ();
-        double dy = player.getEyeY() - villager.getEyeY();
-        float yaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90F;
-        float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
-        villager.setYRot(yaw);
-        villager.setYBodyRot(yaw);
-        villager.setYHeadRot(yaw);
-        villager.setXRot(pitch);
-        facing.put(villager.getUUID(), ticks + FACE_TICKS);
+        facing.put(villager.getUUID(), new Face(villager, player.getUUID(), new int[]{ticks + FACE_TICKS}));
+    }
+
+    /** 지금 이 주민이 누군가를 돌아보는 중인지(시험이 본다). */
+    public boolean facingSomeone(Villager villager) {
+        return facing.containsKey(villager.getUUID());
+    }
+
+    /** 매 틱 — 돌아보는 주민의 고개를 목표 방향으로 조금씩. 시험이 바로 부른다. */
+    public void turnNpcs() {
+        for (java.util.Iterator<Face> it = facing.values().iterator(); it.hasNext(); ) {
+            Face face = it.next();
+            Villager villager = face.villager();
+            if (villager.isRemoved()) {
+                it.remove();
+                continue;
+            }
+            ServerPlayer player = server.getPlayerList().getPlayer(face.player());
+            boolean near = player != null && player.level() == villager.level() && player.distanceToSqr(villager) < 10 * 10;
+            if (near && StoryDialog.waiting(player)) {
+                face.until()[0] = ticks + FACE_TICKS;
+            }
+            float yaw;
+            float pitch;
+            boolean back = !near || ticks >= face.until()[0];
+            if (back) {
+                StoryChapter.Npc npc = findNpc(npcIdOf(villager));
+                if (npc == null) {
+                    it.remove();
+                    continue;
+                }
+                yaw = npc.yaw();
+                pitch = npc.pitch();
+            } else {
+                double dx = player.getX() - villager.getX();
+                double dz = player.getZ() - villager.getZ();
+                double dy = player.getEyeY() - villager.getEyeY();
+                yaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90F;
+                pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+            }
+            float turn = net.minecraft.util.Mth.wrapDegrees(yaw - villager.getYHeadRot());
+            float nod = pitch - villager.getXRot();
+            boolean there = Math.abs(turn) <= TURN_YAW && Math.abs(nod) <= TURN_PITCH;
+            float nextYaw = there ? yaw : villager.getYHeadRot() + Math.copySign(TURN_YAW, turn);
+            float nextPitch = there ? pitch : villager.getXRot() + Math.max(-TURN_PITCH, Math.min(TURN_PITCH, nod));
+            if (!there && Math.abs(turn) <= TURN_YAW) {
+                nextYaw = yaw;
+            }
+            villager.setYRot(nextYaw);
+            villager.setYBodyRot(nextYaw);
+            villager.setYHeadRot(nextYaw);
+            villager.setXRot(nextPitch);
+            if (back && there) {
+                it.remove();
+            }
+        }
     }
 
     /** 줄마다 말하는 주민의 직업 id — 이름이 같은 장 주민을 찾는다(대사 상자 얼굴). 해설 · 모르는 이름은 "". */

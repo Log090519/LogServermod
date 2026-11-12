@@ -19,6 +19,7 @@
     {
       "id": "captain",
       "name": "원정대장 한겨울",
+      "look_at_player": true,
       "profession": "cartographer",
       "world": "overworld",
       "pos": [
@@ -45,6 +46,7 @@
     {
       "id": "hw_camp",
       "name": "원정대장 한겨울",
+      "look_at_player": true,
       "profession": "cartographer",
       "world": "expedition",
       "pos": [
@@ -58,6 +60,7 @@
     {
       "id": "hw_ridge",
       "name": "원정대장 한겨울",
+      "look_at_player": true,
       "profession": "cartographer",
       "world": "expedition",
       "pos": [
@@ -72,6 +75,7 @@
     {
       "id": "hw_last",
       "name": "원정대장 한겨울",
+      "look_at_player": true,
       "profession": "cartographer",
       "world": "expedition",
       "pos": [
