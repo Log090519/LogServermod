@@ -166,6 +166,7 @@ public class NpcManager {
             // 양손 모두 들어오므로 한쪽만 처리한다. 그래도 둘 다 막아야
             // 바닐라 거래 화면이나 이름표가 끼어들지 않는다.
             if (hand == InteractionHand.MAIN_HAND) {
+                NpcLook.face(villager, serverPlayer); // 말 건 사람 쪽을 보고 연다(11-13)
                 open(serverPlayer, type);
             }
 

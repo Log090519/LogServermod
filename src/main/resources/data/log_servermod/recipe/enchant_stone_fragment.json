@@ -10,7 +10,7 @@
     "minecraft:copper_ingot",
     "minecraft:lapis_lazuli",
     "minecraft:emerald",
-    "minecraft:netherite_scrap"
+    "minecraft:coal"
   ],
   "result": {
     "id": "log_servermod:enchant_stone_fragment",

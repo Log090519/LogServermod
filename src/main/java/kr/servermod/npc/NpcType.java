@@ -42,10 +42,11 @@ public enum NpcType {
 
     /**
      * 월드 이동 — 월드 2 · 3 으로(11-11 사용자 "로비 월드 입구 근처에 있는 주민에게 우클릭을 하면 월드 어디로 이동하겠냐 묻기",
-     * {@link kr.servermod.travel.WorldTravel}). 기본 자리는 옛 부지 이동 주민 자리(스폰 옆) — 입구로 옮길 땐 {@code /주민 월드이동 설치}.
+     * {@link kr.servermod.travel.WorldTravel}). 자리는 사용자 지정(11-13 "월드이동 주민을 -114.5 70.0 181.5 에 배치" — 방향은 안 줘서
+     * 처음 자리의 -142.5 그대로, 말 걸면 어차피 그 사람을 본다). 옮길 땐 {@code /주민 월드이동 설치}.
      */
     WORLD("world", "월드 이동", ChatFormatting.GREEN,
-            VillagerProfession.CARTOGRAPHER, -111.5, 72.0, 158.5, -142.5F);
+            VillagerProfession.CARTOGRAPHER, -114.5, 70.0, 181.5, -142.5F);
 
     private final String id;
     private final String displayName;
