@@ -217,6 +217,10 @@ public class ServerMod implements ModInitializer {
         CosmeticSlots.init();
         CosmeticSlots.registerReceiver();
 
+        // 눈사람 당근 코(11-12 이스터에그) — 월드를 건드리지 않으니 혼자 하는 월드에서도 켠다. 클라이언트 쪽에서 당근을 먹는 동작을
+        // 막아야 해서 클라이언트에도 등록돼 있어야 한다
+        kr.servermod.event.SnowmanNose.register();
+
         // 나머지는 전용 서버에서만 켠다.
         //
         // 클라이언트에도 같은 jar 을 넣어야 하는데, 여기서 멈추지 않으면 플레이어가
@@ -231,8 +235,6 @@ public class ServerMod implements ModInitializer {
         shopManager = new ShopManager(coinManager, sellLedger, nameStyles, dailyFood);
         // 배낭(11-03) — 플레이어 데이터에 붙는 칸이라 월드를 읽기 전에 등록
         kr.servermod.backpack.Backpack.register();
-        // 눈사람 당근 코(11-12 이스터에그)
-        kr.servermod.event.SnowmanNose.register();
         // 관리자 인벤토리 보기(/인벤) — 열어 둔 창을 반 초마다 다시 그린다
         InventoryViewCommand.registerTicks();
         questManager = new QuestManager(database, coinManager, shopManager::buyPrice);

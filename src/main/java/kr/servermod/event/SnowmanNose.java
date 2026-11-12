@@ -38,11 +38,19 @@ public final class SnowmanNose {
     public static void register() {
 
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-            if (level.isClientSide() || !(player instanceof ServerPlayer who) || !(entity instanceof SnowGolem golem)
-                    || !(level instanceof ServerLevel world) || player.isSpectator()) {
+            if (!(entity instanceof SnowGolem golem) || player.isSpectator() || golem.hasPumpkin()) {
                 return InteractionResult.PASS;
             }
             ItemStack held = player.getItemInHand(hand);
+            boolean put = held.is(Items.CARROT) && !hasNose(golem);
+            boolean pull = held.is(Items.SHEARS) && hasNose(golem);
+            if (!put && !pull) {
+                return InteractionResult.PASS;
+            }
+            if (!(player instanceof ServerPlayer who) || !(level instanceof ServerLevel world)) {
+                // 클라이언트 — 여기서 받아 줘야 당근을 먹기 시작하지 않고 서버로 눌렀다는 것만 간다(11-12 사용자 "꽂히지 않고 먹어진다")
+                return InteractionResult.SUCCESS;
+            }
             if (held.is(Items.CARROT) && !golem.hasPumpkin() && !hasNose(golem)) {
                 putNose(golem);
                 if (!who.getAbilities().instabuild) {
@@ -55,7 +63,7 @@ public final class SnowmanNose {
             }
             if (held.is(Items.SHEARS) && !golem.hasPumpkin() && hasNose(golem)) {
                 golem.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
-                golem.spawnAtLocation(world, new ItemStack(Items.CARROT), golem.getEyeHeight());
+                dropCarrot(world, golem);
                 world.playSound(null, golem.getX(), golem.getY(), golem.getZ(), SoundEvents.SNOW_GOLEM_SHEAR, SoundSource.NEUTRAL, 1.0F, 1.2F);
                 held.hurtAndBreak(1, who, hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
                 return InteractionResult.SUCCESS;
@@ -67,10 +75,21 @@ public final class SnowmanNose {
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof SnowGolem golem && hasNose(golem) && golem.level() instanceof ServerLevel world) {
                 golem.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
-                golem.spawnAtLocation(world, new ItemStack(Items.CARROT));
+                dropCarrot(world, golem);
             }
         });
     }
+
+    private static void dropCarrot(ServerLevel world, SnowGolem golem) {
+        net.minecraft.world.entity.item.ItemEntity drop = new net.minecraft.world.entity.item.ItemEntity(world,
+                golem.getX(), golem.getEyeY(), golem.getZ(), new ItemStack(Items.CARROT));
+        drop.setDefaultPickUpDelay();
+        world.addFreshEntity(drop);
+        lastDrop = drop;
+    }
+
+    /** 마지막으로 떨어뜨린 당근 — 자체 시험이 본다. */
+    public static net.minecraft.world.entity.item.ItemEntity lastDrop;
 
     public static boolean hasNose(SnowGolem golem) {
         return MODEL.equals(golem.getItemBySlot(EquipmentSlot.HEAD).get(DataComponents.ITEM_MODEL));
