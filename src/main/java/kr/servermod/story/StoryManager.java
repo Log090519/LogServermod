@@ -142,6 +142,7 @@ public final class StoryManager {
     private final StoryMode mode;
     private final StoryRooms rooms = new StoryRooms(this);
     private final StoryItems items = new StoryItems(this);
+    private final StoryModels models = new StoryModels();
 
     /** 지도 단서 한 개 — {@code clues.json} 의 n번째 = 단서 n+1. */
     public record ClueText(String shape, String meaning) {
@@ -930,6 +931,7 @@ public final class StoryManager {
         }
         mode.tick();
         items.tick(server);
+        models.tick(ticks);
         StoryDialog.tick();
         if (++ticks % 10 != 0) {
             return;
@@ -943,6 +945,7 @@ public final class StoryManager {
 
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             checkGo(player);
+            keepTarget(player, ticks % 40 == 0);
         }
 
         if (ticks % 40 == 0) {
@@ -982,6 +985,11 @@ public final class StoryManager {
                         && player.position().distanceToSqr(Vec3.atCenterOf(spawn.pos())) <= SPAWN_RANGE * SPAWN_RANGE;
             }
             keepBlizzard(run, chapter, level);
+            if (chapter.night()) {
+                // 늘 밤인 판 — 어두워서 저절로 생기는 몬스터는 이야기에 없는 것이라 치운다(불러낸 것만 남긴다)
+                level.getEntities(EntityTypeTest.forClass(Mob.class),
+                        m -> m instanceof net.minecraft.world.entity.monster.Enemy && !m.entityTags().contains(TAG_SPAWN)).forEach(Mob::discard);
+            }
             List<Mob> alive = new ArrayList<>(level.getEntities(EntityTypeTest.forClass(Mob.class), m -> m.isAlive() && m.entityTags().contains(TAG_SPAWN)));
             if (spawn == null) {
                 alive.forEach(Mob::discard);
@@ -1017,6 +1025,59 @@ public final class StoryManager {
                 player.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.THUNDER_LEVEL_CHANGE, 0F));
             }
         }
+    }
+
+    private final Map<UUID, StoryTarget.Payload> targets = new HashMap<>();
+
+    /** 목표 화살표 — 바뀌었을 때(또는 again 이면 다시) 그 사람에게 지금 목표 자리를 보낸다. */
+    private void keepTarget(ServerPlayer player, boolean again) {
+        StoryTarget.Payload now = targetOf(player);
+        StoryTarget.Payload before = targets.put(player.getUUID(), now);
+        if ((again || !now.equals(before))
+                && net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(player, StoryTarget.Payload.TYPE)) {
+            net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(player, now);
+        }
+    }
+
+    /** 지금 목표가 있는 자리 — 스토리 모드가 아니거나 그 자리가 다른 월드면 없음. 시험이 바로 부른다. */
+    public StoryTarget.Payload targetOf(ServerPlayer player) {
+        StoryMode.Run run = mode.runOf(player);
+        StoryChapter chapter = run == null ? null : chapters.get(run.chapter);
+        if (chapter == null || !StoryMode.active(player)) {
+            return StoryTarget.Payload.NONE;
+        }
+        Progress p = progressOf(player.getUUID(), chapter.number());
+        if (p.done || p.step < 0 || p.step >= chapter.steps().size()) {
+            return StoryTarget.Payload.NONE;
+        }
+        StoryChapter.Step step = chapter.steps().get(p.step);
+        StoryChapter.Objective goal = step.objective();
+        ResourceKey<Level> here = player.level().dimension();
+        switch (goal.type()) {
+            case "go" -> {
+                StoryChapter.Place place = chapter.places().get(goal.place());
+                if (place != null && Expedition.matches(place.world(), here)) {
+                    return new StoryTarget.Payload(true, place.x(), place.y(), place.z());
+                }
+            }
+            case "inspect" -> {
+                if (goal.pos() != null && (goal.world() == null || Expedition.matches(goal.world(), here))) {
+                    return new StoryTarget.Payload(true, goal.pos().getX() + 0.5, goal.pos().getY(), goal.pos().getZ() + 0.5);
+                }
+            }
+            case "kill" -> {
+                if (step.spawn() != null) {
+                    return new StoryTarget.Payload(true, step.spawn().pos().getX() + 0.5, step.spawn().pos().getY(), step.spawn().pos().getZ() + 0.5);
+                }
+            }
+            default -> {
+                StoryChapter.Npc npc = goal.npc() == null ? null : chapter.npcs().get(goal.npc());
+                if (npc != null && Expedition.matches(npc.world(), here)) {
+                    return new StoryTarget.Payload(true, npc.x(), npc.y(), npc.z());
+                }
+            }
+        }
+        return StoryTarget.Payload.NONE;
     }
 
     /** 주민 표시 태그 — 시험이 본다. */
@@ -1490,6 +1551,14 @@ public final class StoryManager {
      * 날을 알려 준다). 판 월드 주민은 열린 장만, 그 장의 판에만.
      */
     public void keepNpcsAndProps() {
+
+        // 직접 만든 3D 구조물 — 그 장의 판에만
+        for (StoryMode.Run run : mode.runs()) {
+            StoryChapter chapter = chapters.get(run.chapter);
+            if (chapter != null && run.level() != null && !chapter.models().isEmpty()) {
+                models.keep(run.level(), chapter);
+            }
+        }
 
         Map<String, StoryChapter.Npc> wanted = new LinkedHashMap<>();
         Map<String, Integer> chapterOf = new HashMap<>();

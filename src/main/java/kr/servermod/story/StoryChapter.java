@@ -27,7 +27,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                            Map<String, Place> places, List<Prop> props, List<Step> steps, List<Line> endDialog,
                            Reward endReward, Warp camp, boolean difficulty, List<BreakRule> breaks, Expedition.Land land,
                            List<LeverPair> leverPairs, List<Bonus> bonuses, String summary, Watcher watcher,
-                           List<StoryScene.Scene> endScenes) {
+                           List<StoryScene.Scene> endScenes, boolean night, List<Model> models) {
 
     /** 보이는 이름 — 0장은 프롤로그(10-29 사용자: 오픈 뒤 첫 주 11-08 까지는 프롤로그만). */
     public static String label(int number) {
@@ -101,6 +101,10 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * 블록 종류만 지키므로 상태는 처음 놓을 때 한 번 쓰인다. 설산 원본 땅을 고치지 않고 판 월드에만 꾸밀 수 있다(1장 마지막 캠프).
      */
     public record Prop(ResourceKey<Level> world, BlockPos pos, String block) {
+    }
+
+    /** 직접 만든 3D 구조물({@link StoryModels}) — pos 는 바닥 가운데, yaw 는 도(위에서 봐 시계 반대 방향), model 은 story_ 뒤 이름 또는 "flag". */
+    public record Model(ResourceKey<Level> world, double x, double y, double z, String model, float yaw, float scale) {
     }
 
     /**
@@ -206,6 +210,14 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             props.add(new Prop(world(str(o, "world", "overworld")), pos(o.getAsJsonArray("pos")), o.get("block").getAsString()));
         }
 
+        List<Model> models = new ArrayList<>();
+        for (JsonElement each : array(json, "models")) {
+            JsonObject o = each.getAsJsonObject();
+            double[] at = xyz(o.getAsJsonArray("pos"));
+            models.add(new Model(world(str(o, "world", "expedition")), at[0], at[1], at[2], o.get("model").getAsString(),
+                    o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, o.has("scale") ? o.get("scale").getAsFloat() : 1F));
+        }
+
         List<Step> steps = new ArrayList<>();
         for (JsonElement each : array(json, "steps")) {
             JsonObject o = each.getAsJsonObject();
@@ -245,7 +257,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                 json.has("camp") ? warp(json.getAsJsonObject("camp")) : DEFAULT_CAMP,
                 !json.has("difficulty") || json.get("difficulty").getAsBoolean(), breaks, land(json.getAsJsonObject("land")),
                 leverPairs, bonuses, str(json, "summary", ""), watcher(json.getAsJsonObject("watcher")),
-                StoryScene.list(json, "end_scene"));
+                StoryScene.list(json, "end_scene"), json.has("night") && json.get("night").getAsBoolean(), models);
     }
 
     /** {@code "land": {"template": "prologue", "border": [x, z, 크기], "biome": "plains", "monsters": false}} — 없으면 설산. monsters 기본 true. */

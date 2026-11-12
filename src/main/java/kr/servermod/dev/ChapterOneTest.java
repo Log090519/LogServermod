@@ -135,9 +135,15 @@ final class ChapterOneTest {
                 snow.getBlockState(new BlockPos(-1689, 94, 1974)).is(Blocks.CAMPFIRE)
                         && snow.getBlockState(new BlockPos(-1689, 94, 1974)).getValue(net.minecraft.world.level.block.CampfireBlock.LIT)
                         && snow.getBlockState(new BlockPos(-1618, 163, 1792)).is(Blocks.POWDER_SNOW_CAULDRON)
-                        && net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(snow.getBlockState(new BlockPos(-1618, 158, 1820)).getBlock()).getPath().equals("lightning_rod")
-                        && snow.getBlockState(new BlockPos(-1632, 139, 1921)).is(Blocks.COBBLESTONE_WALL)
-                        && snow.getBlockState(new BlockPos(-1642, 128, 1935)).is(Blocks.SPRUCE_STAIRS));
+                        && snow.getBlockState(new BlockPos(-1618, 158, 1820)).is(Blocks.BARRIER)
+                        && snow.getBlockState(new BlockPos(-1632, 139, 1921)).is(Blocks.BARRIER)
+                        && snow.getBlockState(new BlockPos(-1642, 128, 1935)).is(Blocks.BARRIER));
+        // 3D 구조물 — 여섯(썰매 둘 · 돌무더기 · 쇠말뚝 · 텐트 · 깃발), 깃발은 깃대 하나 + 천 여섯 조각. 두 번 맞춰도 수가 그대로
+        story.keepNpcsAndProps();
+        long shown = snow.getEntities(EntityTypeTest.forClass(net.minecraft.world.entity.Display.ItemDisplay.class),
+                d -> d.entityTags().contains(kr.servermod.ServerMod.MOD_ID + "_story_model")).size();
+        report.check("3D 구조물 6개 = 표시 엔티티 12개(" + shown + ") · 밤 고정", chapter.models().size() == 6 && shown == 12 && chapter.night()
+                && snow.isDarkOutside());
         for (StoryChapter.Npc npc : chapter.npcs().values()) {
             if (npc.world() != Expedition.KEY) {
                 continue;

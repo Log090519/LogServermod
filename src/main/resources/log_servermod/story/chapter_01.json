@@ -2,6 +2,7 @@
   "_설명": "1장 「빨간 깃발」 — 대사는 docs/story/1장_초안.md 에서 시작해 11-10 · 11-11 에 늘렸다(사용자 확인 전 초안, 19단계). 설산 원본 땅은 고치지 않고 소품(props)으로만 꾸몄다. 한겨울 본 월드 자리는 임시(사용자가 건물 좌표를 주면 바꿀 것).",
   "chapter": 1,
   "title": "빨간 깃발",
+  "night": true,
   "summary": "별지기 박사의 소개로 만난 원정대장 한겨울은 지도의 눈송이 봉우리를 보자마자 말이 없어졌다. 지도에 없는 그 산을, 그는 알고 있었다.\n\n수십 년 전 북극성호의 선발대가 올랐다가 돌아오지 못한 설산. [닉네임]은 한겨울과 함께 그들이 남긴 마지막 표식, 빨간 깃발을 찾아 나선다.",
   "opens": "2026-11-09",
   "start_npc": "captain",
@@ -127,6 +128,14 @@
       ],
       "radius": 3.5
     }
+  ],
+  "models": [
+    {"world": "expedition", "pos": [-1694.5, 91, 1981.5], "model": "sled", "yaw": 0, "scale": 1.1},
+    {"world": "expedition", "pos": [-1641.5, 128, 1935.5], "model": "sled_broken", "yaw": 12, "scale": 1.1},
+    {"world": "expedition", "pos": [-1632.0, 138, 1921.5], "model": "cairn", "yaw": 0, "scale": 1.5},
+    {"world": "expedition", "pos": [-1617.5, 158, 1820.5], "model": "stake", "yaw": 0, "scale": 1.8},
+    {"world": "expedition", "pos": [-1613.5, 162, 1788.5], "model": "tent", "yaw": 0, "scale": 2.0},
+    {"world": "expedition", "pos": [-1619.5, 164, 1786.5], "model": "flag", "yaw": 0, "scale": 1.0}
   ],
   "props": [
     {
@@ -469,7 +478,7 @@
         164,
         1786
       ],
-      "block": "spruce_fence"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -478,7 +487,7 @@
         165,
         1786
       ],
-      "block": "spruce_fence"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -487,7 +496,7 @@
         166,
         1786
       ],
-      "block": "red_banner[rotation=8]"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -496,7 +505,7 @@
         162,
         1787
       ],
-      "block": "light_gray_wool"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -505,7 +514,7 @@
         162,
         1788
       ],
-      "block": "white_wool"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -514,7 +523,7 @@
         162,
         1789
       ],
-      "block": "white_wool"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -523,7 +532,7 @@
         162,
         1787
       ],
-      "block": "white_wool"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -532,7 +541,7 @@
         162,
         1788
       ],
-      "block": "white_wool"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -541,7 +550,7 @@
         162,
         1789
       ],
-      "block": "light_gray_wool"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -550,7 +559,7 @@
         162,
         1787
       ],
-      "block": "white_wool"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -559,7 +568,7 @@
         162,
         1788
       ],
-      "block": "light_gray_wool"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -568,7 +577,7 @@
         162,
         1789
       ],
-      "block": "white_wool"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -577,7 +586,7 @@
         162,
         1787
       ],
-      "block": "light_gray_wool"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -586,7 +595,7 @@
         161,
         1788
       ],
-      "block": "white_wool"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -595,7 +604,7 @@
         162,
         1789
       ],
-      "block": "white_wool"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -604,7 +613,7 @@
         161,
         1787
       ],
-      "block": "white_wool"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -613,7 +622,7 @@
         161,
         1788
       ],
-      "block": "white_wool"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -622,7 +631,7 @@
         162,
         1789
       ],
-      "block": "light_gray_wool"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -703,7 +712,7 @@
         91,
         1981
       ],
-      "block": "spruce_slab"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -712,7 +721,7 @@
         91,
         1981
       ],
-      "block": "spruce_slab"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -721,7 +730,7 @@
         91,
         1981
       ],
-      "block": "spruce_fence"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -730,7 +739,7 @@
         128,
         1935
       ],
-      "block": "spruce_slab"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -739,7 +748,7 @@
         128,
         1935
       ],
-      "block": "spruce_stairs[facing=east]"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -748,7 +757,7 @@
         128,
         1935
       ],
-      "block": "spruce_fence"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -757,7 +766,7 @@
         138,
         1921
       ],
-      "block": "cobblestone"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -766,7 +775,7 @@
         139,
         1921
       ],
-      "block": "cobblestone_wall"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -775,7 +784,7 @@
         138,
         1921
       ],
-      "block": "mossy_cobblestone"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -784,7 +793,7 @@
         158,
         1820
       ],
-      "block": "lightning_rod"
+      "block": "barrier"
     },
     {
       "world": "expedition",
@@ -867,7 +876,7 @@
             ],
             [
               "원정대장 한겨울",
-              "산은 한낮에도 얼어 있다. 옷 단단히 여며라."
+              "산은 밤이면 더 얼어붙는다. 옷 단단히 여며라."
             ],
             [
               "원정대장 한겨울",
@@ -1692,11 +1701,11 @@
         ],
         [
           "원정대장 한겨울",
-          "아래 불은 놔둬라. 지금 내려가면 해 지기 전에 못 올라온다."
+          "아래 불은 놔둬라. 지금 내려가면 날 밝기 전에 못 올라온다."
         ],
         [
           "원정대장 한겨울",
-          "…잠깐. 저 모닥불 자리, 뭔가 이상하다."
+          "…잠깐. 뒤를 봐라. 우리 캠프, 텐트 옆의 꺼진 모닥불 자리. 뭔가 이상하다."
         ]
       ],
       "objective": {
@@ -1707,7 +1716,7 @@
           164,
           1791
         ],
-        "text": "모닥불 자리 살펴보기"
+        "text": "마지막 캠프로 돌아가 꺼진 모닥불 자리 살펴보기"
       }
     }
   ],
