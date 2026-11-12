@@ -89,6 +89,7 @@ public class ServerModClient implements ClientModInitializer {
         QuestScreen.register();
         // 퀘스트 도우미 창 — 화면 오른쪽 작은 창, K 로 접고 펴기(1.5.0, 11-11 사용자)
         QuestHud.register();
+        SnowmanNoseLayer.register();
         // 추가 강화 창 — 보조 손 망치로 모루를 누르면 서버가 연다(10-10)
         ReinforceScreen.register();
 

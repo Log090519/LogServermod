@@ -231,6 +231,8 @@ public class ServerMod implements ModInitializer {
         shopManager = new ShopManager(coinManager, sellLedger, nameStyles, dailyFood);
         // 배낭(11-03) — 플레이어 데이터에 붙는 칸이라 월드를 읽기 전에 등록
         kr.servermod.backpack.Backpack.register();
+        // 눈사람 당근 코(11-12 이스터에그)
+        kr.servermod.event.SnowmanNose.register();
         // 관리자 인벤토리 보기(/인벤) — 열어 둔 창을 반 초마다 다시 그린다
         InventoryViewCommand.registerTicks();
         questManager = new QuestManager(database, coinManager, shopManager::buyPrice);
