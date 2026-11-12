@@ -113,7 +113,14 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * 지도 · 일기장). text 는 플레이어에게 보일 설명. also = inspect 에서 pos 와 같이 쳐 주는 자리(장작더미처럼 여러 칸인 것).
      */
     public record Objective(String type, String text, String npc, String place, String item, String entity, int count,
-                            ResourceKey<Level> world, BlockPos pos, Ask ask, List<BlockPos> also) {
+                            ResourceKey<Level> world, BlockPos pos, Ask ask, List<BlockPos> also, List<Spot> spots) {
+    }
+
+    /**
+     * inspect_all 목표의 한 곳(11-12 사용자 검토안 "짐 확인을 한 목표로") — at 의 아무 칸이나 누르면 본 것으로 치고 dialog 를 보여 준다.
+     * 순서는 상관없고, 다 보면 다음 단계로. 본 곳은 진행의 count 에 비트로 남는다(그래서 32곳까지).
+     */
+    public record Spot(List<BlockPos> at, List<Line> dialog) {
     }
 
     /**
@@ -286,9 +293,19 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         for (JsonElement each : array(o, "also")) {
             also.add(pos(each.getAsJsonArray()));
         }
+        List<Spot> spots = new ArrayList<>();
+        for (JsonElement each : array(o, "spots")) {
+            JsonObject spot = each.getAsJsonObject();
+            List<BlockPos> at = new ArrayList<>();
+            at.add(pos(spot.getAsJsonArray("pos")));
+            for (JsonElement more : array(spot, "also")) {
+                at.add(pos(more.getAsJsonArray()));
+            }
+            spots.add(new Spot(at, lines(spot, "dialog")));
+        }
         return new Objective(o.get("type").getAsString(), str(o, "text", ""), str(o, "npc", null), str(o, "place", null),
                 str(o, "item", null), str(o, "entity", null), o.has("count") ? o.get("count").getAsInt() : 1,
-                world(str(o, "world", "overworld")), o.has("pos") ? pos(o.getAsJsonArray("pos")) : null, ask(o.getAsJsonObject("ask")), also);
+                world(str(o, "world", "overworld")), o.has("pos") ? pos(o.getAsJsonArray("pos")) : null, ask(o.getAsJsonObject("ask")), also, spots);
     }
 
     private static Spawn spawn(JsonObject o) {

@@ -407,7 +407,7 @@ public final class SelfTest {
                             ChapterOneTest.trial(online.getFirst(), m.story());
                             return 1;
                         }))
-                .then(Commands.literal("chapter1scene").then(Commands.argument("step", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 19))
+                .then(Commands.literal("chapter1scene").then(Commands.argument("step", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 17))
                         .executes(ctx -> {
                             List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();
                             if (online.isEmpty()) {

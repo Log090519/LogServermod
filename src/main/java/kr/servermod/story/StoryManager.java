@@ -880,7 +880,8 @@ public final class StoryManager {
 
     private static Component goalLine(StoryChapter chapter, Progress p) {
         StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
-        String counted = goal.type().equals("kill") ? " (" + p.count + "/" + goal.count() + ")" : "";
+        String counted = goal.type().equals("kill") ? " (" + p.count + "/" + goal.count() + ")"
+                : goal.type().equals("inspect_all") ? " (" + Integer.bitCount(p.count) + "/" + goal.spots().size() + ")" : "";
         return Component.literal("▶ 목표: " + goal.text() + counted).withStyle(ChatFormatting.AQUA);
     }
 
@@ -916,6 +917,8 @@ public final class StoryManager {
         name.append(Component.literal(goal.text()).withStyle(ChatFormatting.WHITE));
         if (goal.type().equals("kill")) {
             name.append(Component.literal(" " + p.count + " / " + goal.count()).withStyle(ChatFormatting.YELLOW));
+        } else if (goal.type().equals("inspect_all")) {
+            name.append(Component.literal(" " + Integer.bitCount(p.count) + " / " + goal.spots().size()).withStyle(ChatFormatting.YELLOW));
         }
         quests.showStoryGoal(player, name, (float) p.step / steps);
     }
@@ -1082,6 +1085,15 @@ public final class StoryManager {
                     return new StoryTarget.Payload(true, goal.pos().getX() + 0.5, goal.pos().getY(), goal.pos().getZ() + 0.5);
                 }
             }
+            case "inspect_all" -> {
+                // 아직 안 본 곳 가운데 첫째
+                for (int i = 0; i < goal.spots().size(); i++) {
+                    if ((p.count & (1 << i)) == 0 && Expedition.matches(goal.world(), here)) {
+                        BlockPos at = goal.spots().get(i).at().getFirst();
+                        return new StoryTarget.Payload(true, at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+                    }
+                }
+            }
             case "kill" -> {
                 if (step.spawn() != null) {
                     return new StoryTarget.Payload(true, step.spawn().pos().getX() + 0.5, step.spawn().pos().getY(), step.spawn().pos().getZ() + 0.5);
@@ -1232,6 +1244,30 @@ public final class StoryManager {
                 && clicked.getValue(net.minecraft.world.level.block.DoorBlock.HALF)
                 == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER) {
             pos = pos.below(); // 문은 아래쪽 칸으로 적는다 — 위쪽을 눌러도 같다
+        }
+        if (goal.type().equals("inspect_all") && Expedition.matches(goal.world(), player.level().dimension())) {
+            for (int i = 0; i < goal.spots().size(); i++) {
+                StoryChapter.Spot spot = goal.spots().get(i);
+                if (!spot.at().contains(pos)) {
+                    continue;
+                }
+                if ((p.count & (1 << i)) != 0) {
+                    return true; // 이미 본 곳
+                }
+                p.count |= 1 << i;
+                kr.servermod.gui.Sounds.toPlayer(player, SoundEvents.ENDERMAN_TELEPORT, 0.6f, 1.2f);
+                if (!spot.dialog().isEmpty()) {
+                    StoryDialog.show(player, spot.dialog(), looks(spot.dialog()));
+                }
+                if (Integer.bitCount(p.count) >= goal.spots().size()) {
+                    complete(player, chapter, p);
+                } else {
+                    save(player.getUUID(), chapter.number(), p);
+                    bar(player, chapter, p);
+                }
+                return true;
+            }
+            return false;
         }
         if (!goal.type().equals("inspect") || !(pos.equals(goal.pos()) || goal.also().contains(pos))
                 || !Expedition.matches(goal.world(), player.level().dimension())) {
