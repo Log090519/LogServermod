@@ -182,13 +182,24 @@ final class TutorialRunTest {
             // ---- 도중에 나갔다 들어오면 돌려받음
             Bot leaver = ShopTest.fresh(overworld, m.coins(), 50, spot);
             leaver.getInventory().setItem(5, new ItemStack(Items.EMERALD, 3));
-            run.start(leaver);
+            leaver.setHealth(7F);
+            leaver.getFoodData().setFoodLevel(5);
+            leaver.setOnGround(true);
+            // /튜토리얼 로 연다(11-12) — 불이 붙어 있으면 안 열림(비상 탈출 막기), 끄면 열림 · 체력 · 배고픔을 가득 채움
+            leaver.setRemainingFireTicks(100);
+            boolean burning = kr.servermod.tutorial.WelcomeTutorial.stage(leaver);
+            leaver.setRemainingFireTicks(0);
+            boolean opened = kr.servermod.tutorial.WelcomeTutorial.stage(leaver);
+            report.check("/튜토리얼 — 불붙은 채로는 안 열림 · 꺼지면 무대로 · 체력 · 배고픔 가득",
+                    !burning && opened && run.hasStash(leaver.getUUID()) && leaver.getHealth() == leaver.getMaxHealth()
+                            && leaver.getFoodData().getFoodLevel() == 20);
             m.coins().addCoins(leaver.getUUID(), 999);
             run.forget(leaver.getUUID());
             run.onJoin(leaver);
-            report.check("도중에 끊기고 다시 들어오면 맡긴 것을 돌려받음(에메랄드 3 · 잎 50)", !run.hasStash(leaver.getUUID())
+            report.check("도중에 끊기고 다시 들어오면 맡긴 것을 돌려받음(에메랄드 3 · 잎 50 · 체력 7 · 배고픔 5)", !run.hasStash(leaver.getUUID())
                     && count(leaver, Items.EMERALD) == 3 && count(leaver, Items.CARROT) == 0
-                    && m.coins().getCoins(leaver.getUUID()) == 50 && run.step(leaver) == -1);
+                    && m.coins().getCoins(leaver.getUUID()) == 50 && run.step(leaver) == -1
+                    && leaver.getHealth() == 7F && leaver.getFoodData().getFoodLevel() == 5);
             for (Station station : Station.values()) {
                 BlockPos chunk = BlockPos.containing(TutorialStage.stationSpot(station));
                 stage.setChunkForced(chunk.getX() >> 4, 0, false);

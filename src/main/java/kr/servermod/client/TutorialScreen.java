@@ -47,7 +47,7 @@ public final class TutorialScreen extends Screen {
             new Page("어서 오세요!", "Log Server 시즌 1 · 겨울", Items.OAK_SAPLING, List.of(
                     "농사짓고, 요리하고, 잎을 모아 꾸미기와 칭호를 사는 서버예요.",
                     "꼭 알아야 할 것만 일곱 장으로 짧게 알려 드릴게요.",
-                    "나중에 다시 보려면 채팅에 /튜토리얼 을 치세요.")),
+                    "이 설명은 /튜토리얼 설명, 직접 해 보는 튜토리얼은 /튜토리얼 이에요.")),
             new Page("안내 주민", "스폰 마을", Items.EMERALD, List.of(
                     "마을의 안내 주민을 우클릭하면 창이 열려요. 명령어는 거의 칠 일이 없어요.",
                     "상점 · 퀘스트 · 낚시꾼 · 대결장 관리인이 있어요.",

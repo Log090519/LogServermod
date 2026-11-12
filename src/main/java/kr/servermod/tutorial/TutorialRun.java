@@ -520,6 +520,10 @@ public final class TutorialRun {
         root.putFloat("XpProgress", player.experienceProgress);
         root.putInt("XpTotal", player.totalExperience);
         root.putString("GameMode", player.gameMode().getName());
+        // 들어가면 체력 · 배고픔을 가득 채운다 — 나올 때 원래대로(11-12, /튜토리얼 로 아무 때나 열리게 되면서 공짜 회복이 되지 않게)
+        root.putFloat("Health", player.getHealth());
+        root.putInt("Food", player.getFoodData().getFoodLevel());
+        root.putFloat("Saturation", player.getFoodData().getSaturationLevel());
         root.putString("World", player.level().dimension().identifier().toString());
         root.putDouble("X", player.getX());
         root.putDouble("Y", player.getY());
@@ -625,6 +629,10 @@ public final class TutorialRun {
 
         GameType mode = GameType.byName(root.getStringOr("GameMode", "survival"), GameType.SURVIVAL);
         player.setGameMode(mode);
+        // 옛 기록(11-12 전에 맡긴 것)엔 없다 — 그땐 지금 값 그대로
+        player.setHealth(Math.max(1.0F, Math.min(player.getMaxHealth(), root.getFloatOr("Health", player.getHealth()))));
+        player.getFoodData().setFoodLevel(root.getIntOr("Food", player.getFoodData().getFoodLevel()));
+        player.getFoodData().setSaturation(root.getFloatOr("Saturation", player.getFoodData().getSaturationLevel()));
 
         ResourceKey<Level> world = ResourceKey.create(Registries.DIMENSION,
                 Identifier.parse(root.getStringOr("World", "minecraft:overworld")));

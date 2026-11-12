@@ -399,6 +399,19 @@ public final class PlotManager {
         if (hurt != null && server != null && server.getTickCount() - hurt < HURT_TICKS) {
             return "피해를 입은 지 얼마 안 돼서 지금은 갈 수 없어요.";
         }
+        return surroundings(player);
+    }
+
+    /**
+     * 밖에서 쓰는 위험 검사 — {@code /튜토리얼} 로 무대를 열 때도 같은 조건(11-12 사용자 "/튜토리얼 하면 무대까지"). 아무 때나 열리면
+     * 용암 · 몬스터 곁에서 빠져나가는 비상 탈출이 된다. 부지 기능이 꺼져 있으면 피해 기록 없이 나머지만 본다.
+     */
+    public static String dangerOf(ServerPlayer player) {
+        return instance != null ? instance.danger(player) : surroundings(player);
+    }
+
+    /** 피해 기록을 뺀 나머지 — 불 · 공중 · 몬스터 곁. */
+    private static String surroundings(ServerPlayer player) {
         if (player.isOnFire() || player.isInLava()) {
             return "불이 붙어 있으면 갈 수 없어요.";
         }

@@ -25,13 +25,13 @@ import java.util.UUID;
 /**
  * <b>11-04 부터 처음 들어오면 이 창 대신 "튜토리얼 시작 / 건너뛰기"를 묻는다</b>({@link Offer} → 클라이언트 {@code TutorialOfferScreen}
  * → {@link Choice}, DB {@code tutorial_offer} — 사용자 "모두에게 한 번씩"이라 예전에 이 창을 본 사람도 한 번 묻는다). 시작하면
- * {@link TutorialRun}. 아래 설명 창(7장)은 {@code /튜토리얼} 다시 보기로만 남았다.
+ * {@link TutorialRun}. 아래 설명 창(7장)은 {@code /튜토리얼 설명} 다시 보기로만 남았다({@code /튜토리얼} 은 11-12 부터 무대를 연다).
  *
  * <p>(옛 설명) 서버에 처음 들어온 사람에게 튜토리얼 창을 한 번 띄운다(10-22 사용자 "멀티서버 처음 들어왔을 때 튜토리얼을 띄우게" — 초안).
  *
  * <p>글은 클라이언트 창({@code client/TutorialScreen})에 있고 서버는 "열어라"({@link Open})만 보낸다. 끝까지 보거나
  * 건너뛰면 클라이언트가 "봤음"({@link Done})을 보내고, 그때 DB {@code tutorial_seen} 에 적는다 — 보다가 끊기면 다음 접속
- * 때 다시 뜬다. 다시 보기는 {@code /튜토리얼}. DB 에 적으니 11-01 오픈 초기화 때 모두 한 번 더 보게 된다.
+ * 때 다시 뜬다. 다시 보기는 {@code /튜토리얼 설명}. DB 에 적으니 11-01 오픈 초기화 때 모두 한 번 더 보게 된다.
  *
  * <p>우리 모드가 없는 클라이언트(가짜 플레이어 포함)는 받을 수 없으니 건너뛴다.
  */
@@ -176,14 +176,38 @@ public final class WelcomeTutorial {
                                             + " 님에게 다음 접속 때 다시 묻습니다.").withStyle(ChatFormatting.GREEN), true);
                                     return 1;
                                 }))));
-        dispatcher.register(Commands.literal("튜토리얼").executes(ctx -> {
-            ServerPlayer player = ctx.getSource().getPlayerOrException();
-            if (!open(player, false)) {
-                ctx.getSource().sendFailure(Component.literal("서버 모드팩으로 들어와야 볼 수 있어요.").withStyle(ChatFormatting.RED));
-                return 0;
-            }
-            return 1;
-        }));
+        // /튜토리얼 — 튜토리얼 무대를 다시 연다(11-12 사용자 "/튜토리얼 하면 무대까지 다시 여는 거로"). 예전 설명 창은 /튜토리얼 설명
+        dispatcher.register(Commands.literal("튜토리얼")
+                .executes(ctx -> stage(ctx.getSource().getPlayerOrException()) ? 1 : 0)
+                .then(Commands.literal("설명").executes(ctx -> {
+                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                    if (!open(player, false)) {
+                        ctx.getSource().sendFailure(Component.literal("서버 모드팩으로 들어와야 볼 수 있어요.").withStyle(ChatFormatting.RED));
+                        return 0;
+                    }
+                    return 1;
+                })));
+    }
+
+    /**
+     * {@code /튜토리얼} — 무대로. 위험한 순간(피해 직후 · 불 · 공중 · 몬스터 곁)엔 안 연다 — 아무 때나 열리면 비상 탈출이 된다
+     * ({@link kr.servermod.plot.PlotManager#dangerOf}, 부지 들어가기와 같은 조건). 나머지 막는 조건(원정 · 대결장 · 부지 · 이미 무대)은
+     * {@link TutorialRun#start} 가 본다. 시험이 바로 부른다.
+     */
+    public static boolean stage(ServerPlayer player) {
+        TutorialRun run = TutorialRun.instance();
+        if (run == null) {
+            player.sendSystemMessage(Component.literal("튜토리얼 무대를 찾지 못했어요.").withStyle(ChatFormatting.RED));
+            return false;
+        }
+        String danger = kr.servermod.plot.PlotManager.dangerOf(player);
+        if (danger != null) {
+            player.sendSystemMessage(Component.literal(danger.replace("갈 수", "튜토리얼을 열 수"))
+                    .withStyle(ChatFormatting.RED));
+            kr.servermod.gui.Sounds.deny(player);
+            return false;
+        }
+        return run.start(player);
     }
 
     /** 창을 열라고 보낸다. 받을 수 없는 클라이언트면 false. */
