@@ -22,6 +22,8 @@ public record QuestActionPayload(int session, int action, int difficulty) implem
     public static final int CLAIM = 2;
     // 3 은 비워 둔다 — 시즌패스 열기 단추였다(10-11 사용자: 퀘스트 창이 아니라 인벤토리 단추로 연다)
     public static final int CLOSE = 4;
+    /** 모두 수락(11-13) — difficulty 는 보지 않는다. */
+    public static final int ACCEPT_ALL = 5;
 
     public static QuestActionPayload of(int session, int action, Difficulty difficulty) {
         return new QuestActionPayload(session, action, difficulty.ordinal());

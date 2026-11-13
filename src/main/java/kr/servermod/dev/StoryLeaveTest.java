@@ -48,7 +48,7 @@ final class StoryLeaveTest {
             }
             report.check("들어가며 진행 중이던 퀘스트 취소 — 오늘 받은 횟수 돌려받음 (" + taken + ", " + acceptedBefore + " → "
                     + quests.getData(id).acceptedCount() + ")", taken == QuestManager.AcceptResult.SUCCESS
-                    && quests.getData(id).activeDifficulty() == null && quests.getData(id).acceptedCount() == acceptedBefore - 1);
+                    && quests.getData(id).working().isEmpty() && quests.getData(id).acceptedCount() == acceptedBefore - 1);
 
             Bot bot = new Bot(run.level(), id, "LeaveBot");
             mode.standIn(bot);

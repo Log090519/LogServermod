@@ -31,7 +31,7 @@ import static kr.servermod.dev.ShopTest.fresh;
  * 진짜 접속 시험({@code questlive} + {@code /selftest questopen})으로 본다.
  *
  * <p>가짜 플레이어에겐 새 창을 안 여는지, 창 내용(오늘 퀘스트 이름·목표·보상·가방 수·패스 점수)이 맞는지, 신호를 쓰고 읽어도
- * 같은지, 수락·납품(일부 → 다 채우면 보상까지)·보상 받기가 되는지, 그리고 받지 말아야 할 것 — 한 번에 둘 수락·상태가 안 맞는
+ * 같은지, 수락·납품(일부 → 다 채우면 보상까지)·보상 받기 · 모두 수락(11-13)이 되는지, 그리고 받지 말아야 할 것 — 상태가 안 맞는
  * 누름·멀리서·지난 창·닫은 뒤 — 을 거절하는지 본다. 퀘스트는 정해 둔다(쉬움 밀 납품 · 보통 좀비 처치 · 어려움 다이아몬드).
  */
 final class QuestWindowTest {
@@ -78,18 +78,32 @@ final class QuestWindowTest {
         QuestWindowPayload.CODEC.encode(buf, payload);
         report.check("신호를 쓰고 읽어도 같음", QuestWindowPayload.CODEC.decode(buf).equals(payload));
 
-        // ---- 수락 · 한 번에 하나 · 상태가 안 맞는 누름 ----
+        // ---- 수락 · 상태가 안 맞는 누름 ----
         QuestWindow.handle(bot, QuestActionPayload.of(session, QuestActionPayload.ACCEPT, Difficulty.EASY));
         report.check("수락 → 쉬움 진행 중 · 창에도 오늘 수락 1", state(quests, uuid, Difficulty.EASY) == QuestState.ACTIVE
                 && QuestWindow.payload(bot, session, false).accepted() == 1);
 
-        QuestWindow.handle(bot, QuestActionPayload.of(session, QuestActionPayload.ACCEPT, Difficulty.NORMAL));
         QuestWindow.handle(bot, QuestActionPayload.of(session, QuestActionPayload.CLAIM, Difficulty.EASY));
         QuestWindow.handle(bot, QuestActionPayload.of(session, QuestActionPayload.DELIVER, Difficulty.HARD));
-        report.check("거절: 진행 중일 때 다른 난이도 수락 · 진행 중에 보상 받기 · 수락 전 납품",
-                state(quests, uuid, Difficulty.NORMAL) == QuestState.NONE
-                        && state(quests, uuid, Difficulty.EASY) == QuestState.ACTIVE
+        report.check("거절: 진행 중에 보상 받기 · 수락 전 납품",
+                state(quests, uuid, Difficulty.EASY) == QuestState.ACTIVE
                         && state(quests, uuid, Difficulty.HARD) == QuestState.NONE && coins.getCoins(uuid) == 0);
+
+        // ---- 모두 수락(11-13 사용자 "퀘스트 한 번에 받을 수 있게") — 쉬움이 진행 중이어도 나머지 둘을 함께 ----
+        QuestWindow.handle(bot, new QuestActionPayload(session, QuestActionPayload.ACCEPT_ALL, -1));
+        QuestWindowPayload all = QuestWindow.payload(bot, session, false);
+        boolean three = state(quests, uuid, Difficulty.NORMAL) == QuestState.ACTIVE
+                && state(quests, uuid, Difficulty.HARD) == QuestState.ACTIVE
+                && state(quests, uuid, Difficulty.EASY) == QuestState.ACTIVE && all.accepted() == 3;
+        QuestWindow.handle(bot, new QuestActionPayload(session, QuestActionPayload.ACCEPT_ALL, -1));
+        report.check("모두 수락 → 보통 · 어려움도 진행 중(셋 함께) · 오늘 수락 3 · 또 눌러도 그대로",
+                three && QuestWindow.payload(bot, session, false).accepted() == 3);
+        // 아래 처치 시험은 보통을 다시 받는 데서 시작한다 — 보통 · 어려움은 받기 전으로 되돌린다
+        QuestData reset = quests.getData(uuid);
+        reset.setState(Difficulty.NORMAL, QuestState.NONE);
+        reset.setState(Difficulty.HARD, QuestState.NONE);
+        reset.setAcceptedCount(1);
+        quests.saveData(uuid, reset);
 
         // ---- 납품: 일부 → 멀리서 막힘 → 나머지를 내면 보상까지 ----
         QuestWindow.handle(bot, QuestActionPayload.of(session, QuestActionPayload.DELIVER, Difficulty.EASY));
@@ -129,6 +143,38 @@ final class QuestWindowTest {
         QuestWindow.handle(bot, QuestActionPayload.of(again, QuestActionPayload.ACCEPT, Difficulty.HARD));
         report.check("지난 창 번호·닫은 뒤의 신호는 무시", state(quests, uuid, Difficulty.HARD) == QuestState.NONE);
 
+        // ---- 자정 넘김 — 셋을 함께 진행하게 되면서(11-13) 어제 것 여럿을 함께 넘겨받는다 ----
+        QuestData code = new QuestData();
+        code.setCarriedCode(1); // 1.5.0 전 DB 값 = "진행 중인 칸" 하나(보통)
+        boolean old = code.carried().equals(java.util.EnumSet.of(Difficulty.NORMAL));
+        code.carried().add(Difficulty.HARD);
+        QuestData back = new QuestData();
+        back.setCarriedCode(code.carriedCode());
+        QuestData none = new QuestData();
+        none.setCarriedCode(none.carriedCode());
+        boolean roundTrip = back.carried().equals(java.util.EnumSet.of(Difficulty.NORMAL, Difficulty.HARD))
+                && none.carried().isEmpty() && none.carriedCode() == -1;
+
+        assign(quests, uuid);
+        QuestData grace = quests.getData(uuid);
+        grace.setState(Difficulty.EASY, QuestState.COMPLETABLE);
+        grace.setProgress(Difficulty.EASY, wheat.amount());
+        grace.setState(Difficulty.NORMAL, QuestState.ACTIVE);
+        grace.setProgress(Difficulty.NORMAL, 3);
+        grace.carried().add(Difficulty.EASY);
+        grace.carried().add(Difficulty.NORMAL);
+        grace.setGraceUntil(System.currentTimeMillis() + 3_600_000L);
+        quests.saveData(uuid, grace);
+        quests.claimQuest(bot, Difficulty.EASY);
+        QuestData after = quests.getData(uuid);
+        boolean claimed = after.state(Difficulty.EASY) == QuestState.NONE && after.state(Difficulty.NORMAL) == QuestState.ACTIVE
+                && after.carried().equals(java.util.EnumSet.of(Difficulty.NORMAL)) && after.graceUntil() > 0;
+        QuestManager.GraceResult dropped = quests.answerGrace(bot, false);
+        QuestData end = quests.getData(uuid);
+        report.check("자정 넘김: 옛 DB 값은 그 칸 하나 · 여럿 저장했다 읽어도 같음 · 넘어온 쉬움 보상 → 오늘 것으로, 보통은 계속 · 포기하면 보통도 정리",
+                old && roundTrip && claimed && dropped == QuestManager.GraceResult.ABANDONED
+                        && end.state(Difficulty.NORMAL) == QuestState.NONE && end.carried().isEmpty() && end.graceUntil() == 0);
+
         return report.finish("퀘스트 창");
     }
 
@@ -167,7 +213,8 @@ final class QuestWindowTest {
             data.setProgress(difficulty, 0);
         }
         data.setAcceptedCount(0);
-        data.setActiveDifficulty(null);
+        data.carried().clear();
+        data.setGraceUntil(0);
         quests.saveData(uuid, data);
     }
 

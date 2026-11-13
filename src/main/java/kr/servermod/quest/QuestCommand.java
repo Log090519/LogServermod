@@ -120,12 +120,13 @@ public final class QuestCommand {
                 .append(Component.literal(data.resetDate()).withStyle(ChatFormatting.WHITE)),
                 false);
 
-        Difficulty active = data.activeDifficulty();
+        java.util.List<Difficulty> working = data.working();
 
         source.sendSuccess(() -> GuiItems.gray("진행 중: ").copy()
-                .append(active == null
+                .append(working.isEmpty()
                         ? GuiItems.text("없음 (수락한 퀘스트가 없습니다)", ChatFormatting.RED)
-                        : GuiItems.text(active.displayName(), ChatFormatting.GREEN))
+                        : GuiItems.text(working.stream().map(Difficulty::displayName)
+                                .collect(java.util.stream.Collectors.joining(" · ")), ChatFormatting.GREEN))
                 .append(GuiItems.gray("  /  오늘 수락 "))
                 .append(Component.literal(data.acceptedCount() + "회")
                         .withStyle(ChatFormatting.WHITE)), false);

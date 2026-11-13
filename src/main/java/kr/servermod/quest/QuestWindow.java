@@ -105,6 +105,20 @@ public final class QuestWindow {
             return;
         }
 
+        // 모두 수락(11-13 사용자 "퀘스트 한 번에 받을 수 있게") — 안 받은 것이 하나라도 있을 때만
+        if (action.action() == QuestActionPayload.ACCEPT_ALL) {
+            QuestData data = quests.getData(uuid);
+            boolean any = false;
+            for (Difficulty difficulty : Difficulty.values()) {
+                any |= data.state(difficulty) == QuestState.NONE && quests.getQuest(data, difficulty) != null;
+            }
+            if (!near(player, session) || !any || !QuestGui.acceptAll(player, quests)) {
+                Sounds.deny(player);
+            }
+            ServerPlayNetworking.send(player, payload(player, session.id(), false));
+            return;
+        }
+
         Difficulty[] difficulties = Difficulty.values();
         boolean valid = near(player, session) && action.difficulty() >= 0 && action.difficulty() < difficulties.length;
 

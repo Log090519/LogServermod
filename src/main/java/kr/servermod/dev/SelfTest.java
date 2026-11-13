@@ -463,7 +463,7 @@ public final class SelfTest {
             data.setProgress(difficulty, 0);
         }
 
-        data.setActiveDifficulty(null);
+        data.carried().clear();
         data.setAcceptedCount(0);
         data.setGraceUntil(0);
         data.setQuestId(Difficulty.EASY, "easy.wheat");
