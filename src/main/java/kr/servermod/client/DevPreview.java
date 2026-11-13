@@ -2629,6 +2629,9 @@ final class DevPreview {
             quest(minecraft).update(sampleQuests(1));
             hover(quest(minecraft).previewButton(1));
         }));
+        // 모두 수락(11-13) — 쉬움이 진행 중이어도 켜져 있고, 말풍선
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "quest_accept_all.png",
+                minecraft -> hover(quest(minecraft).previewAllButton())));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "quest_mixed.png", 6, minecraft -> {
             quest(minecraft).update(sampleQuests(2));
             hover(quest(minecraft).previewButton(2));
@@ -3972,6 +3975,15 @@ final class DevPreview {
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_howto.png",
                 minecraft -> hover(passScreen(minecraft).previewHowTo())));
+        // 내 부지로(11-13) — 유료 줄 열림: 켜진 단추 말풍선 · 잠김: 꺼진 단추 말풍선
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_plot.png",
+                minecraft -> hover(passScreen(minecraft).previewPlotButton())));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_plot_locked.png", minecraft -> {
+            passScreen(minecraft).update(samplePass(1_240, false, tiers(2, 4, 6, 8), 0, false));
+            hover(passScreen(minecraft).previewPlotButton());
+        }));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft ->
+                passScreen(minecraft).update(samplePass(1_240, true, tiers(2, 4, 6, 8, 10), tiers(1, 2, 3, 4, 5), true))));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_complete.png", minecraft -> {
             SeasonPassScreen screen = passScreen(minecraft);
             screen.update(samplePass(SeasonPass.MAX_POINTS, true, all, all, true));

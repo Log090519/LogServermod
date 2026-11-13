@@ -902,6 +902,11 @@ public final class SeasonPassScreen extends Screen {
         return middle(claimAllButton());
     }
 
+    int[] previewPlotButton() {
+        int[] b = plotButton();
+        return new int[]{b[0] + b[2] / 2, b[1] + b[3] / 2};
+    }
+
     int[] previewCosmeticsButton() {
         return middle(cosmeticsButton());
     }
