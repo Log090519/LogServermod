@@ -451,6 +451,32 @@ public final class SelfTest {
     // 퀘스트
     // =========================
 
+    /**
+     * 잎 보상이 안 들어가면 받은 기록을 되돌린다(11-13 — 전엔 기록만 남았다). 잎 지갑이 없는 사람(있을 수 없는 일이지만 잎 넣기가
+     * 실패하는 유일하게 만들 수 있는 경우)으로 본다: 받기 실패 · 안 받은 것으로 남음 → 지갑이 생기면 다시 받아짐.
+     */
+    private static void claimRollback(CommandSourceStack source, SeasonPassManager pass, CoinManager coins, Report report) {
+
+        Bot bot = new Bot(source.getServer().overworld(), UUID.randomUUID(), "NoWallet");
+        UUID id = bot.getUUID();
+        int tier = 0;
+        for (int t = 1; t <= SeasonPass.TIERS && tier == 0; t++) {
+            if (SeasonPassManager.reward(t, SeasonPassManager.Track.FREE) instanceof kr.servermod.pass.PassReward.Coins) {
+                tier = t;
+            }
+        }
+        pass.adjustPoints(id, tier * SeasonPass.POINTS_PER_TIER);
+        SeasonPassManager.ClaimResult failed = pass.claim(bot, tier, SeasonPassManager.Track.FREE);
+        boolean kept = !pass.claimed(bot, tier, SeasonPassManager.Track.FREE);
+        coins.createPlayer(id, "NoWallet");
+        long before = coins.getCoins(id);
+        SeasonPassManager.ClaimResult again = pass.claim(bot, tier, SeasonPassManager.Track.FREE);
+        report.check("잎 보상(" + tier + "단계)이 안 들어가면 받기 실패 · 받은 기록 되돌림 → 다시 누르면 받아짐 (" + failed + " → " + again + ")",
+                tier > 0 && failed == SeasonPassManager.ClaimResult.FAILED && kept && again == SeasonPassManager.ClaimResult.SUCCESS
+                        && coins.getCoins(id) > before && pass.claimed(bot, tier, SeasonPassManager.Track.FREE));
+        bot.discard();
+    }
+
     private static int quest(CommandSourceStack source, QuestManager quests, CoinManager coins,
                              SeasonPassManager pass, NameStyleManager styles) {
 
@@ -870,6 +896,7 @@ public final class SelfTest {
 
         playTime(source, pass, report);
         passPoints(source, pass, report);
+        claimRollback(source, pass, coins, report);
         return report.finish("시즌패스");
     }
 

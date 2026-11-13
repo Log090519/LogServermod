@@ -473,7 +473,15 @@ public class SeasonPassManager {
         }
 
         onlineState(player).claims.add(claimKey(tier, track));
-        give(player, reward(tier, track));
+
+        // 받은 기록을 먼저 남기고 준다(거꾸로면 기록이 실패했을 때 몇 번이고 받는다). 잎이 안 들어갔으면 기록을 되돌려 다시 받을 수 있게
+        // (11-13 — 전엔 기록만 남고 잎은 못 받은 채 끝났다). 물건은 가방이 차도 발밑에 떨어지고, 칭호 · 꾸미기는 이미 가진 것도
+        // "안 줌"이라 실패로 보지 않는다.
+        if (!give(player, reward(tier, track))) {
+            onlineState(player).claims.remove(claimKey(tier, track));
+            forgetClaim(uuid, tier, track);
+            return ClaimResult.FAILED;
+        }
 
         ServerMod.LOGGER.info("시즌패스 보상: {} / {}단계 {}", player.getName().getString(), tier, track.key);
         return ClaimResult.SUCCESS;
@@ -495,11 +503,14 @@ public class SeasonPassManager {
         return count;
     }
 
-    private void give(ServerPlayer player, PassReward reward) {
+    /** 준다. 잎이 안 들어갔을 때만 false(받은 기록을 되돌린다). */
+    private boolean give(ServerPlayer player, PassReward reward) {
 
         switch (reward) {
 
-            case PassReward.Coins coins -> coinManager.addCoins(player.getUUID(), coins.amount());
+            case PassReward.Coins coins -> {
+                return coinManager.addCoins(player.getUUID(), coins.amount());
+            }
 
             case PassReward.Give give -> {
                 ItemStack stack = new ItemStack(give.item(), give.count());
@@ -525,6 +536,8 @@ public class SeasonPassManager {
 
             case PassReward.Soon soon -> ServerMod.LOGGER.warn("준비 중인 보상을 주려 했습니다: {}", soon.name());
         }
+
+        return true;
     }
 
     // =========================
@@ -741,6 +754,23 @@ public class SeasonPassManager {
         } catch (SQLException e) {
             ServerMod.LOGGER.error("시즌패스 받은 기록 실패: {} / {}단계 {}", uuid, tier, track.key, e);
             return false;
+        }
+    }
+
+    /** 받은 기록을 되돌린다 — 잎이 안 들어갔을 때({@link #claim}). */
+    private void forgetClaim(UUID uuid, int tier, Track track) {
+
+        ServerMod.LOGGER.error("시즌패스 보상을 주지 못해 받은 기록을 되돌립니다: {} / {}단계 {}", uuid, tier, track.key);
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "DELETE FROM season_pass_claims WHERE uuid = ? AND season = ? AND tier = ? AND track = ?")) {
+            statement.setString(1, uuid.toString());
+            statement.setInt(2, SeasonPass.SEASON);
+            statement.setInt(3, tier);
+            statement.setString(4, track.key);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("시즌패스 받은 기록을 되돌리지 못했습니다: {} / {}단계 {}", uuid, tier, track.key, e);
         }
     }
 
