@@ -80,6 +80,19 @@ public final class SeasonPassWindow {
             return;
         }
 
+        // 내 부지로(11-13 사용자 "부지 들어가는걸 시즌패스 창에 두자") — /부지 와 같은 함수(유료 줄 · 위험한 순간 · 갈 수 없는 곳을
+        // 거기서 다시 보고 까닭을 채팅으로 알린다). 창은 클라이언트가 닫으니 새 값을 안 보낸다
+        if (action.action() == SeasonPassActionPayload.PLOT) {
+            SESSIONS.remove(uuid);
+            kr.servermod.plot.PlotManager plots = kr.servermod.plot.PlotManager.instance();
+            if (plots == null) {
+                Sounds.deny(player);
+            } else {
+                plots.requestEnter(player);
+            }
+            return;
+        }
+
         // 튜토리얼 무대에선 구경만 — 받은 보상이 맡긴 가방과 함께 사라진다
         if ((action.action() == SeasonPassActionPayload.CLAIM || action.action() == SeasonPassActionPayload.CLAIM_ALL)
                 && (kr.servermod.tutorial.TutorialRun.inStage(player) || kr.servermod.plot.PlotManager.busy(player))) {

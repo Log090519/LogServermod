@@ -24,6 +24,8 @@ public record SeasonPassActionPayload(int session, int action, int a, int b) imp
     public static final int PRESS = 2;
     public static final int OFF = 3;
     public static final int CLOSE = 4;
+    /** 내 부지로(11-13 사용자 "부지 들어가는걸 시즌패스 창에 두자") — a · b 는 보지 않는다. */
+    public static final int PLOT = 5;
 
     public static SeasonPassActionPayload of(int session, int action, int a, int b) {
         return new SeasonPassActionPayload(session, action, a, b);

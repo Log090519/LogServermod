@@ -1159,6 +1159,11 @@ public final class PlotManager {
     }
 
     /** 시험 — 이 사람의 부지 · 맡긴 것 · 부지 가방을 지운다. */
+    /** 시험용 — 부지로 가려고 3초 기다리는 중인지. */
+    public boolean waitingForTest(UUID uuid) {
+        return waits.containsKey(uuid);
+    }
+
     public void deleteForTest(UUID uuid) {
         visits.remove(uuid);
         waits.remove(uuid);
