@@ -220,6 +220,7 @@ public class ServerMod implements ModInitializer {
         // 눈사람 당근 코(11-12 이스터에그) — 월드를 건드리지 않으니 혼자 하는 월드에서도 켠다. 클라이언트 쪽에서 당근을 먹는 동작을
         // 막아야 해서 클라이언트에도 등록돼 있어야 한다
         kr.servermod.event.SnowmanNose.register();
+        kr.servermod.admin.AdminLog.register(); // 운영자 기록(11-13) — 명령 · 창작 칸 · 창작 모루를 logs/admin 에
 
         // 나머지는 전용 서버에서만 켠다.
         //

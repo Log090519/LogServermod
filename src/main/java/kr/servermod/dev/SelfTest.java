@@ -441,7 +441,10 @@ public final class SelfTest {
                                 () -> DiscordTest.run(ctx.getSource()))))
                 .then(Commands.literal("misc")
                         .executes(ctx -> guarded(ctx.getSource(), "주민·지팡이·부적·귀환 주문서",
-                                () -> MiscTest.run(ctx.getSource(), m)))));
+                                () -> MiscTest.run(ctx.getSource(), m))))
+                .then(Commands.literal("adminlog")
+                        .executes(ctx -> guarded(ctx.getSource(), "운영자 기록",
+                                () -> AdminLogTest.run(ctx.getSource())))));
     }
 
     // =========================
