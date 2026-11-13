@@ -73,7 +73,7 @@ import java.util.UUID;
 /**
  * 시즌패스 전용 부지(1.5.0, 11-05 사용자). 시즌패스 유료 줄을 산 사람만 — 이미 산 사람도 받는다. 패스를 거두면 부지는 그대로 두고 잠근다.
  *
- * <p><b>들어가기 · 나가기</b> — {@code /부지} 로 내 부지에(3초 가만히, 위험한 순간엔 못 간다). {@code /부지 나가기} 또는 부지 북서쪽
+ * <p><b>들어가기 · 나가기</b> — {@code /부지} 로 내 부지에(3초 가만히, 위험한 순간엔 못 간다). (11-13 사용자 "/부지 나가기 삭제" — 이제 주민뿐) 부지 북서쪽
  * 모서리의 「부지 나가기」 주민을 우클릭하면 바로 원래 자리로.
  * 들어갈 때 본 월드의 가방(갑옷 · 왼손) · 경험치 · 게임 모드 · 체력 · 배고픔 · 효과 · 자리를 DB({@code plot_stash})에 맡기고, 나갈 때
  * 그대로 돌려준다. 잎은 건드리지 않는다(부지 안에서 잎이 바뀔 일이 없다 — 튜토리얼처럼 되돌리면 그게 오히려 구멍).
@@ -87,7 +87,7 @@ import java.util.UUID;
  * <ul>
  *   <li>{@code /부지} · [수락]은 3초 가만히 있어야 하고, 피해 직후 · 불 · 공중 · 몬스터 곁에선 안 된다 — 돈 낸 사람만 쓰는 비상 탈출이
  *       되지 않게({@link #danger})</li>
- *   <li>나가는 길은 {@code /부지 나가기} · 주민. 그래도 다른 길로 월드가 바뀌면(관리자 이동 등) 그 순간 한곳({@link #exit})에서 돌려준다.
+ *   <li>나가는 길은 「부지 나가기」 주민(11-13 부터 명령은 없다). 그래도 다른 길로 월드가 바뀌면(관리자 이동 등) 그 순간 한곳({@link #exit})에서 돌려준다.
  *       돌려줄 기록 없이 부지 것을 들고 있으면 빈 가방 · 서바이벌로({@link #strip}) — 창작 모드가 본 월드로 나가지 않게</li>
  *   <li>엔더 상자 · 침대 · 리스폰 정박기는 못 쓴다(침대는 본 월드 리스폰을 덮어쓴다). 차원문은 안 탄다({@code mixin/PlotPortalMixin}). 배낭 · 귀환 주문서 · 결투 · 난투 · 튜토리얼은
  *       부지에서 못 쓴다(각 시스템에서 {@link #busy} 로 본다). 장식품 칸은 잠근다. 창작 탭의 우리 모드 아이템은 못 꺼낸다
@@ -511,7 +511,7 @@ public final class PlotManager {
         PlotWorld.ensureNpc(level, index);
 
         player.sendSystemMessage(text("내 부지예요(100 × 100). /부지 창작 · /부지 서바이벌 로 모드를 바꾸고, /부지 초대 <이름> 으로 구경시킬 수 있어요."
-                + " 나갈 땐 /부지 나가기 를 치거나 북서쪽 모서리의 「부지 나가기」 주민을 우클릭하세요.", ChatFormatting.GREEN));
+                + " 나갈 땐 북서쪽 모서리의 「부지 나가기」 주민을 우클릭하세요.", ChatFormatting.GREEN));
         ServerMod.LOGGER.info("{} 님이 부지 {}번에 들어갔습니다.", player.getName().getString(), index);
         saveNow();
         return true;
@@ -653,7 +653,7 @@ public final class PlotManager {
         }
     }
 
-    /** {@code /부지 나가기} — 주민과 같다. 주민이 막혔거나 못 찾아도 나갈 수 있게(손님은 벽을 못 부수고, 갇히면 맡긴 물건도 못 돌려받는다). */
+    /** 나가기 — 「부지 나가기」 주민이 부른다. 명령({@code /부지 나가기})은 11-13 사용자 요청으로 뺐다. */
     public boolean leave(ServerPlayer player) {
 
         if (!PlotWorld.inWorld(player.level())) {
@@ -840,7 +840,7 @@ public final class PlotManager {
         teleport(target, level, PlotWorld.safeSpawn(level, index), 0.0F);
         PlotWorld.ensureNpc(level, index);
 
-        target.sendSystemMessage(text(invite.fromName() + "님의 부지에 왔어요(구경만). 나갈 땐 /부지 나가기 를 치거나 북서쪽 모서리의 「부지 나가기」 주민을 우클릭하세요.",
+        target.sendSystemMessage(text(invite.fromName() + "님의 부지에 왔어요(구경만). 나갈 땐 북서쪽 모서리의 「부지 나가기」 주민을 우클릭하세요.",
                 ChatFormatting.GREEN));
         ServerPlayer owner = server.getPlayerList().getPlayer(invite.from());
         if (owner != null) {
@@ -1078,7 +1078,6 @@ public final class PlotManager {
 
         dispatcher.register(Commands.literal("부지")
                 .executes(ctx -> requestEnter(ctx.getSource().getPlayerOrException()) ? 1 : 0)
-                .then(Commands.literal("나가기").executes(ctx -> leave(ctx.getSource().getPlayerOrException()) ? 1 : 0))
                 .then(Commands.literal("창작").executes(ctx -> setMode(ctx.getSource().getPlayerOrException(), GameType.CREATIVE) ? 1 : 0))
                 .then(Commands.literal("서바이벌").executes(ctx -> setMode(ctx.getSource().getPlayerOrException(), GameType.SURVIVAL) ? 1 : 0))
                 .then(Commands.literal("초대").then(Commands.argument("이름", StringArgumentType.word()).executes(ctx -> {

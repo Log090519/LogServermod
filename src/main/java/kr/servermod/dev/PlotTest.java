@@ -367,7 +367,7 @@ final class PlotTest {
                 && manager.visit(guest.getUUID()).guest());
         manager.exit(guest, true);
 
-        report.check("부지 밖에서 /부지 나가기 는 거절됨", !manager.leave(owner));
+        report.check("부지 밖에서 나가기는 거절됨", !manager.leave(owner));
     }
 
     private static void hurt(Bot bot) {
@@ -444,7 +444,7 @@ final class PlotTest {
             lost.getInventory().setItem(0, new ItemStack(Items.NETHERITE_BLOCK, 64));
             manager.putVisitForTest(lost.getUUID(), new PlotManager.Visit(lost.getUUID(), index, false));
             boolean left = manager.leave(lost);
-            report.check("/부지 나가기 — 돌려줄 기록을 못 읽어도 나가고, 창작 · 부지 물건은 안 나감",
+            report.check("나가기 — 돌려줄 기록을 못 읽어도 나가고, 창작 · 부지 물건은 안 나감",
                     left && lost.gameMode() == GameType.SURVIVAL && lost.getInventory().isEmpty() && manager.visit(lost.getUUID()) == null
                             && !lost.teleports.isEmpty() && lost.teleports.getLast().newLevel() != plots);
         } finally {

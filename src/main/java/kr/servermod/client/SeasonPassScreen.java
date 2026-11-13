@@ -638,7 +638,7 @@ public final class SeasonPassScreen extends Screen {
             g.setComponentTooltipForNextFrame(font, premium
                     ? List.of(Component.literal("내 부지").withStyle(ChatFormatting.AQUA),
                     gray("누르고 3초 동안 가만히 있으면 내 부지(100 × 100)로 가요"),
-                    gray("나올 땐 /부지 나가기 · 부지 모서리의 「부지 나가기」 주민"))
+                    gray("나올 땐 부지 북서쪽 모서리의 「부지 나가기」 주민"))
                     : List.of(Component.literal("내 부지").withStyle(ChatFormatting.AQUA),
                     gray("유료 줄은 구매하면 열려요 — 구매하면 나만의 건축 부지가 생겨요")), mouseX, mouseY);
             return;
