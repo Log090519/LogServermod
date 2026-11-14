@@ -399,6 +399,45 @@ public final class SelfTest {
                             return 1;
                         }))
                 // 사람이 직접 해 보는 프롤로그 — 접속해 있는 첫 사람을 어부 앞에(tools/story/prologue_test.bat)
+                .then(Commands.literal("chapter1")
+                        .executes(ctx -> guarded(ctx.getSource(), "1장 한 바퀴",
+                                () -> ChapterOneTest.run(ctx.getSource(), m.story(), m.coins()))))
+                .then(Commands.literal("chapter1land")
+                        .executes(ctx -> ChapterOneTest.land(ctx.getSource(), m.story(), m.coins())))
+                .then(Commands.literal("chapter1trial")
+                        .executes(ctx -> {
+                            List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();
+                            if (online.isEmpty()) {
+                                ctx.getSource().sendFailure(Component.literal("접속한 사람이 없어요"));
+                                return 0;
+                            }
+                            ChapterOneTest.trial(online.getFirst(), m.story());
+                            return 1;
+                        }))
+                .then(Commands.literal("chapter1scene").then(Commands.argument("step", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 17))
+                        .executes(ctx -> {
+                            List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();
+                            if (online.isEmpty()) {
+                                ctx.getSource().sendFailure(Component.literal("접속한 사람이 없어요"));
+                                return 0;
+                            }
+                            ChapterOneTest.scene(online.getFirst(), m.story(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "step"));
+                            return 1;
+                        })))
+                .then(Commands.literal("chapter1end").executes(ctx -> {
+                    List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();
+                    if (!online.isEmpty()) {
+                        ChapterOneTest.end(online.getFirst(), m.story());
+                    }
+                    return 1;
+                }))
+                .then(Commands.literal("chapter1state").executes(ctx -> {
+                    List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();
+                    if (!online.isEmpty()) {
+                        ChapterOneTest.state(online.getFirst(), m.story(), "물어봄");
+                    }
+                    return 1;
+                }))
                 .then(Commands.literal("prologuetrial")
                         .executes(ctx -> {
                             List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();

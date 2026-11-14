@@ -26,7 +26,8 @@ import java.util.Map;
 public record StoryChapter(int number, String title, LocalDate opens, String startNpc, Map<String, Npc> npcs,
                            Map<String, Place> places, List<Prop> props, List<Step> steps, List<Line> endDialog,
                            Reward endReward, Warp camp, boolean difficulty, List<BreakRule> breaks, Expedition.Land land,
-                           List<LeverPair> leverPairs, List<Bonus> bonuses, String summary, Watcher watcher) {
+                           List<LeverPair> leverPairs, List<Bonus> bonuses, String summary, Watcher watcher,
+                           List<StoryScene.Scene> endScenes, boolean night, List<Model> models) {
 
     /** 보이는 이름 — 0장은 프롤로그(10-29 사용자: 오픈 뒤 첫 주 11-08 까지는 프롤로그만). */
     public static String label(int number) {
@@ -38,7 +39,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     }
 
     /** 장 파일에 camp 가 없을 때 — 설산 캠프(사용자가 고른 자리 바로 아래 기슭 남쪽, 10-28). */
-    static final Warp DEFAULT_CAMP = new Warp(Expedition.KEY, -1690.5, 93, 1978.5, 180F, null, false);
+    static final Warp DEFAULT_CAMP = new Warp(Expedition.KEY, -1690.5, 93, 1978.5, 180F, null, false, 0);
 
     /** 대사 한 줄. 화자가 비면 해설. */
     /**
@@ -56,8 +57,9 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     /**
      * 데려다줄 자리 — 단계가 시작될 때(단계의 warp), 장에 들어올 때 · 쓰러졌을 때(장의 camp). "expedition" 이면 그 사람의 판 월드.
      * border(없으면 null) = 여기로 오면 판 월드 경계를 옮긴다 — 한 판 땅에 떨어진 두 곳(프롤로그: 얼음 바다 → 마을, 10-30 사용자)을 둘 때.
+     * fade(ms, 장 파일 "fade", first 일 때만) = 옮기기 전에 화면이 어두워진다 — 도착해서는 그 단계의 장면이 밝히며 시작하면 된다(11-10).
      */
-    public record Warp(ResourceKey<Level> world, double x, double y, double z, float yaw, Border border, boolean first) {
+    public record Warp(ResourceKey<Level> world, double x, double y, double z, float yaw, Border border, boolean first, int fade) {
     }
 
     /** 월드 경계 — 가운데 · 크기(정사각형). */
@@ -68,9 +70,11 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * role — "gate": 원정 창을 여는 주민(우클릭 = 원정 창 — 싱글/멀티 · 난이도 · 시작, 스토리 모드인데 목표면 이야기),
      * "exit": 판 안의 돌아가기 주민(이야기 목표가 아니면 우클릭 = 본 월드로 돌아가기 확인). 없으면 이야기 주민.
      * pitch = 고개 위아래(아래가 +). lookAtPlayer = 말 걸면 그 사람을 본다(10-31 밤 사용자 — 별지기 박사).
+     * fromStep · toStep(장 파일 "from_step" · "to_step", 단계 번호 0부터, 없으면 -1) = 판 월드에서 이 단계 사이에만 서 있다 — 주민은
+     * 따라 걷지 못해서, 한겨울이 자리마다 한 명씩 서고 앞 자리의 한겨울은 사라진다(1장).
      */
     public record Npc(String id, String name, String profession, ResourceKey<Level> world, double x, double y, double z, float yaw,
-                      String role, float pitch, boolean lookAtPlayer) {
+                      String role, float pitch, boolean lookAtPlayer, int fromStep, int toStep) {
 
         public boolean gate() {
             return "gate".equals(role);
@@ -92,17 +96,31 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         }
     }
 
-    /** 장이 열려 있는 동안 늘 그 자리에 있어야 하는 블록(조사할 깃발 등). */
+    /**
+     * 장이 열려 있는 동안 늘 그 자리에 있어야 하는 블록(조사할 깃발 등). block 에 상태를 붙일 수 있다 — {@code campfire[lit=false]}.
+     * 블록 종류만 지키므로 상태는 처음 놓을 때 한 번 쓰인다. 설산 원본 땅을 고치지 않고 판 월드에만 꾸밀 수 있다(1장 마지막 캠프).
+     */
     public record Prop(ResourceKey<Level> world, BlockPos pos, String block) {
+    }
+
+    /** 직접 만든 3D 구조물({@link StoryModels}) — pos 는 바닥 가운데, yaw 는 도(위에서 봐 시계 반대 방향), model 은 story_ 뒤 이름 또는 "flag". */
+    public record Model(ResourceKey<Level> world, double x, double y, double z, String model, float yaw, float scale) {
     }
 
     /**
      * 목표 — type: talk(npc) · go(place) · deliver(item, count, npc) · kill(entity, count, place 선택) · inspect(pos 의 블록 우클릭 —
      * 그 자리에 선 갑옷 거치대도 된다. item 이 있으면 그걸 가지고 있어야 하고 쓴다 · 그 블록이 문이면 열린다) · read(item 의 창 열기 —
-     * 지도 · 일기장). text 는 플레이어에게 보일 설명.
+     * 지도 · 일기장). text 는 플레이어에게 보일 설명. also = inspect 에서 pos 와 같이 쳐 주는 자리(장작더미처럼 여러 칸인 것).
      */
     public record Objective(String type, String text, String npc, String place, String item, String entity, int count,
-                            ResourceKey<Level> world, BlockPos pos, Ask ask) {
+                            ResourceKey<Level> world, BlockPos pos, Ask ask, List<BlockPos> also, List<Spot> spots) {
+    }
+
+    /**
+     * inspect_all 목표의 한 곳(11-12 사용자 검토안 "짐 확인을 한 목표로") — at 의 아무 칸이나 누르면 본 것으로 치고 dialog 를 보여 준다.
+     * 순서는 상관없고, 다 보면 다음 단계로. 본 곳은 진행의 count 에 비트로 남는다(그래서 32곳까지).
+     */
+    public record Spot(List<BlockPos> at, List<Line> dialog) {
     }
 
     /**
@@ -131,8 +149,15 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * clue(1~12, 없으면 0) = 이 단계에 닿으면 지도의 그 단서가 풀린다({@code clues.json}).
      * home = 본 월드(원정 기지)에서 하는 단계 — 스토리 모드로 바뀌어도 판 월드로 보내지 않는다. 판으로 가는 건 다음 단계의 warp(10-31 사용자 —
      * 시작하면 "어부와 대화하기" → 썰매꾼 → 얼음 바다).
+     * spawn = 잡기 목표의 몹을 정해진 자리에 불러낸다 — 대사를 다 읽은 뒤부터 남은 수만큼.
+     * scenes = 대사 사이사이의 장면(카메라 이동 · 어두워지기, {@link StoryScene}).
      */
-    public record Step(List<Line> dialog, Objective objective, Reward reward, Warp warp, int clue, boolean home) {
+    public record Step(List<Line> dialog, Objective objective, Reward reward, Warp warp, int clue, boolean home, Spawn spawn,
+                       List<StoryScene.Scene> scenes) {
+    }
+
+    /** 잡기 단계의 몹 — 자연 스폰은 밤에만이라 낮에 막히지 않게(1장). pos 둘레 radius 칸 안의 땅 위. */
+    public record Spawn(String entity, BlockPos pos, int radius) {
     }
 
     /**
@@ -174,7 +199,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             npcs.put(o.get("id").getAsString(), new Npc(o.get("id").getAsString(), o.get("name").getAsString(),
                     str(o, "profession", "minecraft:cartographer"), world(str(o, "world", "overworld")), at[0], at[1], at[2],
                     o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, str(o, "role", null),
-                    o.has("pitch") ? o.get("pitch").getAsFloat() : 0F, o.has("look_at_player") && o.get("look_at_player").getAsBoolean()));
+                    o.has("pitch") ? o.get("pitch").getAsFloat() : 0F, o.has("look_at_player") && o.get("look_at_player").getAsBoolean(),
+                    o.has("from_step") ? o.get("from_step").getAsInt() : -1, o.has("to_step") ? o.get("to_step").getAsInt() : -1));
         }
 
         Map<String, Place> places = new LinkedHashMap<>();
@@ -191,12 +217,20 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             props.add(new Prop(world(str(o, "world", "overworld")), pos(o.getAsJsonArray("pos")), o.get("block").getAsString()));
         }
 
+        List<Model> models = new ArrayList<>();
+        for (JsonElement each : array(json, "models")) {
+            JsonObject o = each.getAsJsonObject();
+            double[] at = xyz(o.getAsJsonArray("pos"));
+            models.add(new Model(world(str(o, "world", "expedition")), at[0], at[1], at[2], o.get("model").getAsString(),
+                    o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, o.has("scale") ? o.get("scale").getAsFloat() : 1F));
+        }
+
         List<Step> steps = new ArrayList<>();
         for (JsonElement each : array(json, "steps")) {
             JsonObject o = each.getAsJsonObject();
             steps.add(new Step(lines(o, "dialog"), objective(o.getAsJsonObject("objective")), reward(o.getAsJsonObject("reward")),
                     warp(o.getAsJsonObject("warp")), o.has("clue") ? o.get("clue").getAsInt() : 0,
-                    o.has("home") && o.get("home").getAsBoolean()));
+                    o.has("home") && o.get("home").getAsBoolean(), spawn(o.getAsJsonObject("spawn")), StoryScene.list(o, "scene")));
         }
 
         List<BreakRule> breaks = new ArrayList<>();
@@ -229,7 +263,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                 lines(json, "end_dialog"), reward(json.getAsJsonObject("end_reward")),
                 json.has("camp") ? warp(json.getAsJsonObject("camp")) : DEFAULT_CAMP,
                 !json.has("difficulty") || json.get("difficulty").getAsBoolean(), breaks, land(json.getAsJsonObject("land")),
-                leverPairs, bonuses, str(json, "summary", ""), watcher(json.getAsJsonObject("watcher")));
+                leverPairs, bonuses, str(json, "summary", ""), watcher(json.getAsJsonObject("watcher")),
+                StoryScene.list(json, "end_scene"), json.has("night") && json.get("night").getAsBoolean(), models);
     }
 
     /** {@code "land": {"template": "prologue", "border": [x, z, 크기], "biome": "plains", "monsters": false}} — 없으면 설산. monsters 기본 true. */
@@ -254,9 +289,28 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     }
 
     private static Objective objective(JsonObject o) {
+        List<BlockPos> also = new ArrayList<>();
+        for (JsonElement each : array(o, "also")) {
+            also.add(pos(each.getAsJsonArray()));
+        }
+        List<Spot> spots = new ArrayList<>();
+        for (JsonElement each : array(o, "spots")) {
+            JsonObject spot = each.getAsJsonObject();
+            List<BlockPos> at = new ArrayList<>();
+            at.add(pos(spot.getAsJsonArray("pos")));
+            for (JsonElement more : array(spot, "also")) {
+                at.add(pos(more.getAsJsonArray()));
+            }
+            spots.add(new Spot(at, lines(spot, "dialog")));
+        }
         return new Objective(o.get("type").getAsString(), str(o, "text", ""), str(o, "npc", null), str(o, "place", null),
                 str(o, "item", null), str(o, "entity", null), o.has("count") ? o.get("count").getAsInt() : 1,
-                world(str(o, "world", "overworld")), o.has("pos") ? pos(o.getAsJsonArray("pos")) : null, ask(o.getAsJsonObject("ask")));
+                world(str(o, "world", "overworld")), o.has("pos") ? pos(o.getAsJsonArray("pos")) : null, ask(o.getAsJsonObject("ask")), also, spots);
+    }
+
+    private static Spawn spawn(JsonObject o) {
+        return o == null ? null : new Spawn(o.get("entity").getAsString(), pos(o.getAsJsonArray("pos")),
+                o.has("radius") ? o.get("radius").getAsInt() : 8);
     }
 
     private static Ask ask(JsonObject o) {
@@ -275,7 +329,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         JsonArray b = o.getAsJsonArray("border");
         return new Warp(world(str(o, "world", "expedition")), at[0], at[1], at[2], o.has("yaw") ? o.get("yaw").getAsFloat() : 0F,
                 b == null ? null : new Border(b.get(0).getAsDouble(), b.get(1).getAsDouble(), b.get(2).getAsDouble()),
-                o.has("first") && o.get("first").getAsBoolean());
+                o.has("first") && o.get("first").getAsBoolean(), o.has("fade") ? Math.max(0, o.get("fade").getAsInt()) : 0);
     }
 
     private static Reward reward(JsonObject o) {
