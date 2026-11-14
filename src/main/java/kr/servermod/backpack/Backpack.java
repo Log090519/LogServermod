@@ -114,6 +114,13 @@ public final class Backpack {
             return;
         }
 
+        // 시즌패스 부지(1.5.0) — 배낭은 본 월드 보관함이라 부지 물건이 새는 길
+        if (kr.servermod.plot.PlotManager.busy(player)) {
+            player.sendOverlayMessage(Component.literal("부지에서는 배낭을 열 수 없어요").withStyle(ChatFormatting.RED));
+            Sounds.deny(player);
+            return;
+        }
+
         if (kr.servermod.story.StoryMode.active(player)) {
             kr.servermod.story.StoryMode.deny(player);
             Sounds.deny(player);

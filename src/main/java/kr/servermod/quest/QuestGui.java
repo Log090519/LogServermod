@@ -249,6 +249,23 @@ public final class QuestGui {
     // 수락 · 납품 · 보상 — 상자 창과 새 창({@link QuestWindow})이 같이 쓴다(안내·소리까지 같게)
     // =========================
 
+    /** 모두 수락(11-13 사용자 "퀘스트 한 번에 받을 수 있게") — 아직 안 받은 것을 한꺼번에. 하나라도 받았으면 true. */
+    static boolean acceptAll(ServerPlayer player, QuestManager quests) {
+
+        List<Difficulty> taken = quests.acceptAll(player);
+
+        if (taken.isEmpty()) {
+            tell(player, quests.getData(player.getUUID()).acceptedCount() >= QuestManager.DAILY_ACCEPT_LIMIT
+                    ? "오늘 수락할 수 있는 퀘스트를 모두 수락했습니다." : "새로 수락할 퀘스트가 없습니다.", ChatFormatting.RED);
+            return false;
+        }
+
+        Sounds.select(player);
+        tell(player, taken.stream().map(Difficulty::displayName).collect(java.util.stream.Collectors.joining(" · "))
+                + " 퀘스트를 한꺼번에 수락했습니다.", ChatFormatting.GREEN);
+        return true;
+    }
+
     /** 수락. 됐으면 true. */
     static boolean accept(ServerPlayer player, QuestManager quests, Difficulty difficulty) {
 
@@ -269,9 +286,6 @@ public final class QuestGui {
 
             case LIMIT_REACHED -> tell(player,
                     "오늘 수락할 수 있는 퀘스트를 모두 수락했습니다.", ChatFormatting.RED);
-
-            case OTHER_ACTIVE -> tell(player,
-                    "이미 진행 중인 퀘스트가 있습니다. 먼저 완료해주세요.", ChatFormatting.RED);
 
             case NO_QUEST -> tell(player,
                     "오늘 배정된 퀘스트가 없습니다.", ChatFormatting.RED);

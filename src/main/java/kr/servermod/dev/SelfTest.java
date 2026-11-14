@@ -371,6 +371,13 @@ public final class SelfTest {
                 .then(Commands.literal("voyage")
                         .executes(ctx -> guarded(ctx.getSource(), "선장",
                                 () -> VoyageTest.run(ctx.getSource(), m.coins()))))
+                .then(Commands.literal("plot")
+                        .executes(ctx -> guarded(ctx.getSource(), "시즌패스 부지",
+                                () -> PlotTest.run(ctx.getSource(), m.coins()))))
+                .then(Commands.literal("travel")
+                        .executes(ctx -> guarded(ctx.getSource(), "월드 이동", () -> TravelTest.run(ctx.getSource()))))
+                .then(Commands.literal("snowman")
+                        .executes(ctx -> guarded(ctx.getSource(), "눈사람 당근 코", () -> SnowmanNoseTest.run(ctx.getSource()))))
                 .then(Commands.literal("lobby")
                         .executes(ctx -> guarded(ctx.getSource(), "로비 보호",
                                 () -> LobbyTest.run(ctx.getSource(), m.coins()))))
@@ -392,6 +399,45 @@ public final class SelfTest {
                             return 1;
                         }))
                 // 사람이 직접 해 보는 프롤로그 — 접속해 있는 첫 사람을 어부 앞에(tools/story/prologue_test.bat)
+                .then(Commands.literal("chapter1")
+                        .executes(ctx -> guarded(ctx.getSource(), "1장 한 바퀴",
+                                () -> ChapterOneTest.run(ctx.getSource(), m.story(), m.coins()))))
+                .then(Commands.literal("chapter1land")
+                        .executes(ctx -> ChapterOneTest.land(ctx.getSource(), m.story(), m.coins())))
+                .then(Commands.literal("chapter1trial")
+                        .executes(ctx -> {
+                            List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();
+                            if (online.isEmpty()) {
+                                ctx.getSource().sendFailure(Component.literal("접속한 사람이 없어요"));
+                                return 0;
+                            }
+                            ChapterOneTest.trial(online.getFirst(), m.story());
+                            return 1;
+                        }))
+                .then(Commands.literal("chapter1scene").then(Commands.argument("step", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 17))
+                        .executes(ctx -> {
+                            List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();
+                            if (online.isEmpty()) {
+                                ctx.getSource().sendFailure(Component.literal("접속한 사람이 없어요"));
+                                return 0;
+                            }
+                            ChapterOneTest.scene(online.getFirst(), m.story(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "step"));
+                            return 1;
+                        })))
+                .then(Commands.literal("chapter1end").executes(ctx -> {
+                    List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();
+                    if (!online.isEmpty()) {
+                        ChapterOneTest.end(online.getFirst(), m.story());
+                    }
+                    return 1;
+                }))
+                .then(Commands.literal("chapter1state").executes(ctx -> {
+                    List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();
+                    if (!online.isEmpty()) {
+                        ChapterOneTest.state(online.getFirst(), m.story(), "물어봄");
+                    }
+                    return 1;
+                }))
                 .then(Commands.literal("prologuetrial")
                         .executes(ctx -> {
                             List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();
@@ -434,12 +480,41 @@ public final class SelfTest {
                                 () -> DiscordTest.run(ctx.getSource()))))
                 .then(Commands.literal("misc")
                         .executes(ctx -> guarded(ctx.getSource(), "주민·지팡이·부적·귀환 주문서",
-                                () -> MiscTest.run(ctx.getSource(), m)))));
+                                () -> MiscTest.run(ctx.getSource(), m))))
+                .then(Commands.literal("adminlog")
+                        .executes(ctx -> guarded(ctx.getSource(), "운영자 기록",
+                                () -> AdminLogTest.run(ctx.getSource())))));
     }
 
     // =========================
     // 퀘스트
     // =========================
+
+    /**
+     * 잎 보상이 안 들어가면 받은 기록을 되돌린다(11-13 — 전엔 기록만 남았다). 잎 지갑이 없는 사람(있을 수 없는 일이지만 잎 넣기가
+     * 실패하는 유일하게 만들 수 있는 경우)으로 본다: 받기 실패 · 안 받은 것으로 남음 → 지갑이 생기면 다시 받아짐.
+     */
+    private static void claimRollback(CommandSourceStack source, SeasonPassManager pass, CoinManager coins, Report report) {
+
+        Bot bot = new Bot(source.getServer().overworld(), UUID.randomUUID(), "NoWallet");
+        UUID id = bot.getUUID();
+        int tier = 0;
+        for (int t = 1; t <= SeasonPass.TIERS && tier == 0; t++) {
+            if (SeasonPassManager.reward(t, SeasonPassManager.Track.FREE) instanceof kr.servermod.pass.PassReward.Coins) {
+                tier = t;
+            }
+        }
+        pass.adjustPoints(id, tier * SeasonPass.POINTS_PER_TIER);
+        SeasonPassManager.ClaimResult failed = pass.claim(bot, tier, SeasonPassManager.Track.FREE);
+        boolean kept = !pass.claimed(bot, tier, SeasonPassManager.Track.FREE);
+        coins.createPlayer(id, "NoWallet");
+        long before = coins.getCoins(id);
+        SeasonPassManager.ClaimResult again = pass.claim(bot, tier, SeasonPassManager.Track.FREE);
+        report.check("잎 보상(" + tier + "단계)이 안 들어가면 받기 실패 · 받은 기록 되돌림 → 다시 누르면 받아짐 (" + failed + " → " + again + ")",
+                tier > 0 && failed == SeasonPassManager.ClaimResult.FAILED && kept && again == SeasonPassManager.ClaimResult.SUCCESS
+                        && coins.getCoins(id) > before && pass.claimed(bot, tier, SeasonPassManager.Track.FREE));
+        bot.discard();
+    }
 
     private static int quest(CommandSourceStack source, QuestManager quests, CoinManager coins,
                              SeasonPassManager pass, NameStyleManager styles) {
@@ -456,7 +531,7 @@ public final class SelfTest {
             data.setProgress(difficulty, 0);
         }
 
-        data.setActiveDifficulty(null);
+        data.carried().clear();
         data.setAcceptedCount(0);
         data.setGraceUntil(0);
         data.setQuestId(Difficulty.EASY, "easy.wheat");
@@ -482,10 +557,18 @@ public final class SelfTest {
         report.check("밀 20개 내면 20/32, 가방 0", progress(quests, Difficulty.EASY) == 20
                 && count(bot, Items.WHEAT) == 0);
 
+        var hud = quests.hudPanelForTest(BOT_ID);
+        report.check("퀘스트 도우미 창: 셋 다 보이고 쉬움은 진행 중 20 / 32 (" + hud + ")", hud != null && hud.show()
+                && hud.lines().size() == 3 && hud.lines().get(0).state() == QuestState.ACTIVE.ordinal()
+                && hud.lines().get(0).progress() == 20 && hud.lines().get(0).amount() == 32 && hud.lines().get(0).inBag() == 0
+                && hud.lines().get(1).state() == QuestState.NONE.ordinal());
+
         bot.getInventory().add(new ItemStack(Items.WHEAT, 40));
         click(bot, 13);
         report.check("40개 중 12개만 가져감", count(bot, Items.WHEAT) == 28);
         report.check("다 채우면 바로 완료", state(quests, Difficulty.EASY) == QuestState.COMPLETED);
+        hud = quests.hudPanelForTest(BOT_ID);
+        report.check("퀘스트 도우미 창: 끝낸 쉬움은 「오늘 끝」", hud != null && hud.lines().get(0).state() == QuestState.COMPLETED.ordinal());
         report.check("보상 1,620 들어옴", coins.getCoins(BOT_ID) == before + 1_620);
         report.check("시즌패스 점수 +10 (가득 찼으면 그대로)", pass.points(bot) == Math.min(SeasonPass.MAX_POINTS,
                 passBefore + 10));
@@ -852,6 +935,7 @@ public final class SelfTest {
 
         playTime(source, pass, report);
         passPoints(source, pass, report);
+        claimRollback(source, pass, coins, report);
         return report.finish("시즌패스");
     }
 

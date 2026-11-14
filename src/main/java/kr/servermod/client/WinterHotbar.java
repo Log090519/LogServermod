@@ -34,6 +34,9 @@ public final class WinterHotbar {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve(ServerMod.MOD_ID + "-client.properties");
     private static final String KEY = "winter_hotbar";
 
+    /** 우리 키 묶음(키 지정 화면의 한 칸). 같은 이름을 두 번 등록하면 바닐라가 예외를 던져 게임이 안 켜진다 — 키마다 이것을 같이 쓴다. */
+    static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "main"));
+
     private static boolean on = true;
     private static KeyMapping toggle;
 
@@ -44,7 +47,7 @@ public final class WinterHotbar {
 
         on = load();
         toggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.log_servermod.winter_hotbar",
-                InputConstants.UNKNOWN.getValue(), KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "main"))));
+                InputConstants.UNKNOWN.getValue(), CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
             while (toggle.consumeClick()) {

@@ -130,6 +130,26 @@ final class PassWindowTest {
         SeasonPassWindow.handle(bot, SeasonPassActionPayload.of(session, PRESS, held.ordinal(), 0));
         report.check("가방에 있으면 또 안 줌", WinterCosmetics.countItem(bot, WinterHeld.CANDY_CANE) == 1);
 
+        // ---- 내 부지로(11-13) — 유료 줄 없으면 거절, 있으면 /부지 처럼 3초 기다리기 시작 · 창은 닫힘 ----
+        kr.servermod.plot.PlotManager plots = kr.servermod.plot.PlotManager.instance();
+        if (plots != null) {
+            bot.setOnGround(true);
+            plots.clearHurtForTest(id);
+            pass.setPremium(id, false); // 위에서 유료 줄을 열어 두었다 — 먼저 닫힌 채로
+            int plotSession = SeasonPassWindow.begin(bot);
+            SeasonPassWindow.handle(bot, SeasonPassActionPayload.of(plotSession, SeasonPassActionPayload.PLOT, 0, 0));
+            boolean refused = !plots.waitingForTest(id);
+            pass.setPremium(id, true);
+            plotSession = SeasonPassWindow.begin(bot);
+            SeasonPassWindow.handle(bot, SeasonPassActionPayload.of(plotSession, SeasonPassActionPayload.PLOT, 0, 0));
+            boolean waiting = plots.waitingForTest(id);
+            SeasonPassWindow.handle(bot, SeasonPassActionPayload.of(plotSession, CLAIM, 1, 0));
+            report.check("내 부지로: 유료 줄 없으면 거절 · 있으면 /부지 처럼 3초 기다리기 시작 · 누른 뒤 그 창 번호는 끝남",
+                    refused && waiting && !pass.claimed(bot, 1, SeasonPassManager.Track.FREE));
+            plots.deleteForTest(id);
+            pass.setPremium(id, true); // 아래 시험은 유료 줄이 열린 채로 이어 간다
+        }
+
         // ---- 지난 창 · 닫은 뒤 ----
         pass.adjustPoints(id, 200);
         int fresh = SeasonPassWindow.begin(bot);

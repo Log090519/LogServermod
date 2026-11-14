@@ -13,7 +13,7 @@ public abstract class CameraZoomMixin {
 
     @Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true)
     private void servermod$cutsceneZoom(float partialTick, CallbackInfoReturnable<Float> cir) {
-        float zoom = CutsceneScreen.zoom();
+        float zoom = CutsceneScreen.zoom() * kr.servermod.client.StorySceneScreen.zoom();
         if (zoom != 1F) {
             cir.setReturnValue(cir.getReturnValue() * zoom);
         }

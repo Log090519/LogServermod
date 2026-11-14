@@ -80,10 +80,25 @@ public final class SeasonPassWindow {
             return;
         }
 
+        // 내 부지로(11-13 사용자 "부지 들어가는걸 시즌패스 창에 두자") — /부지 와 같은 함수(유료 줄 · 위험한 순간 · 갈 수 없는 곳을
+        // 거기서 다시 보고 까닭을 채팅으로 알린다). 창은 클라이언트가 닫으니 새 값을 안 보낸다
+        if (action.action() == SeasonPassActionPayload.PLOT) {
+            SESSIONS.remove(uuid);
+            kr.servermod.plot.PlotManager plots = kr.servermod.plot.PlotManager.instance();
+            if (plots == null) {
+                Sounds.deny(player);
+            } else {
+                plots.requestEnter(player);
+            }
+            return;
+        }
+
         // 튜토리얼 무대에선 구경만 — 받은 보상이 맡긴 가방과 함께 사라진다
         if ((action.action() == SeasonPassActionPayload.CLAIM || action.action() == SeasonPassActionPayload.CLAIM_ALL)
-                && kr.servermod.tutorial.TutorialRun.inStage(player)) {
-            player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("튜토리얼에서는 보상을 받을 수 없어요")
+                && (kr.servermod.tutorial.TutorialRun.inStage(player) || kr.servermod.plot.PlotManager.busy(player))) {
+            // 시즌패스 부지(1.5.0)도 — 받은 물건이 부지 가방에 남아 본 월드로 못 나온다
+            player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(kr.servermod.plot.PlotManager.busy(player)
+                    ? "부지에서는 보상을 받을 수 없어요 — 본 월드에서 받아 주세요" : "튜토리얼에서는 보상을 받을 수 없어요")
                     .withStyle(net.minecraft.ChatFormatting.RED));
             Sounds.deny(player);
             return;

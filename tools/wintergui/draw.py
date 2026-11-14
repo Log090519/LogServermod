@@ -52,18 +52,19 @@ VANILLA_OUTLINE = (0, 0, 0, 255)
 CLEAR = (0, 0, 0, 0)
 VANILLA_PANEL = (198, 198, 198)
 
-# 잎 색 — client/LeafUi 의 색 그대로
-OUTLINE = (59, 90, 43, 255)          # C_OUTLINE
-PANEL = (231, 239, 217, 255)         # C_PANEL
-PANEL_LIGHT = (244, 248, 236, 255)   # C_PANEL_LIGHT — 칸 바탕
-PANEL_SHADE = (204, 218, 182, 255)   # C_PANEL_SHADE
-CARD_EDGE = (188, 207, 162, 255)     # C_CARD_EDGE — 칸 테두리
-HIGHLIGHT = (250, 252, 245, 255)     # 바닐라 흰 빛 자리
-PROGRESS = (108, 192, 79, 255)       # C_BUTTON_HOVER — 진행 화살표 · 거품이 차오르는 색
-PROGRESS_SHADE = (78, 154, 55, 255)  # C_BUTTON
-HOVER = (78, 154, 55)                # 마우스를 올린 칸의 빛(바닐라는 흰색)
+# 잎 색 — client/LeafUi 의 C안 색(1.5.0, 11-11 사용자 "C안으로 … 이대로 정해"). 바닐라 그림은 한 장이라 그라데이션 대신
+# C안 바탕(짙은 초록 → 노란 갈색)의 가운데 색, 칸은 C안 카드(연한 갈색) + 갈색 테두리. 예전(1.4.x) 연한 잎 색은 git 기록에.
+OUTLINE = (47, 74, 34, 255)          # C_OUTLINE
+PANEL = (178, 199, 134, 255)         # C_PANEL(0x8FBC6B) ~ C_PANEL_BOTTOM(0xD9D2A4) 가운데
+PANEL_LIGHT = (246, 236, 213, 255)   # C_CARD — 칸 바탕
+PANEL_SHADE = (140, 172, 104, 255)   # 바탕보다 조금 어둡게
+CARD_EDGE = (156, 127, 82, 255)      # C_CARD_EDGE — 칸 테두리
+HIGHLIGHT = (232, 236, 204, 255)     # 바닐라 흰 빛 자리
+PROGRESS = (82, 162, 60, 255)        # C_BUTTON_HOVER — 진행 화살표 · 거품이 차오르는 색
+PROGRESS_SHADE = (59, 133, 41, 255)  # C_BUTTON
+HOVER = (59, 133, 41)                # 마우스를 올린 칸의 빛(바닐라는 흰색)
 
-PANEL_FLAKE = (242, 247, 233, 255)
+PANEL_FLAKE = (192, 211, 152, 255)
 
 SNOW = (255, 255, 255, 255)
 SNOW_SHADE = (222, 234, 247, 255)

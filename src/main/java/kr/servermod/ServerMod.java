@@ -126,6 +126,8 @@ public class ServerMod implements ModInitializer {
     /** 처음 들어오면 한 번 뜨는 튜토리얼 창(10-22) */
     private final WelcomeTutorial welcomeTutorial = new WelcomeTutorial(database);
     private kr.servermod.tutorial.TutorialRun tutorialRun;
+    /** 시즌패스 전용 부지(1.5.0) — 부지 월드는 dimension/plots.json */
+    private kr.servermod.plot.PlotManager plots;
     /** 디스코드 닉네임 연동(11-04) — 봇 설정은 config/log_servermod-discord-bot.json */
     private final kr.servermod.discord.DiscordLink discordLink = new kr.servermod.discord.DiscordLink(database);
 
@@ -157,6 +159,9 @@ public class ServerMod implements ModInitializer {
                 kr.servermod.backpack.OpenBackpackPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(kr.servermod.backpack.BackpackOwnedPayload.TYPE,
                 kr.servermod.backpack.BackpackOwnedPayload.CODEC);
+        // 퀘스트 도우미 창(1.5.0) — 화면 구석에 오늘의 퀘스트
+        PayloadTypeRegistry.clientboundPlay().register(kr.servermod.quest.QuestHudPayload.TYPE,
+                kr.servermod.quest.QuestHudPayload.CODEC);
         // 발자국 창(10-11) — 다른 새 창과 같은 틀
         PayloadTypeRegistry.clientboundPlay().register(FootstepWindowPayload.TYPE, FootstepWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(FootstepActionPayload.TYPE, FootstepActionPayload.CODEC);
@@ -171,6 +176,9 @@ public class ServerMod implements ModInitializer {
         // 귀환 주문서 · 떠돌이 상인 · 크리스마스 트리 창(10-12)
         PayloadTypeRegistry.clientboundPlay().register(ReturnScrollWindow.Payload.TYPE, ReturnScrollWindow.Payload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ReturnScrollWindow.Action.TYPE, ReturnScrollWindow.Action.CODEC);
+        // 월드 이동 창(1.5.0)
+        PayloadTypeRegistry.clientboundPlay().register(kr.servermod.travel.WorldTravel.Payload.TYPE, kr.servermod.travel.WorldTravel.Payload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(kr.servermod.travel.WorldTravel.Action.TYPE, kr.servermod.travel.WorldTravel.Action.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TraderWindow.Payload.TYPE, TraderWindow.Payload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TreeWindow.Payload.TYPE, TreeWindow.Payload.CODEC);
         // 선장 창(10-24)
@@ -182,6 +190,8 @@ public class ServerMod implements ModInitializer {
         // 이야기 대사 상자(10-31)
         PayloadTypeRegistry.clientboundPlay().register(kr.servermod.story.StoryDialog.Payload.TYPE, kr.servermod.story.StoryDialog.Payload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(kr.servermod.story.StoryDialog.Cutscene.TYPE, kr.servermod.story.StoryDialog.Cutscene.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(kr.servermod.story.StoryScene.Payload.TYPE, kr.servermod.story.StoryScene.Payload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(kr.servermod.story.StoryTarget.Payload.TYPE, kr.servermod.story.StoryTarget.Payload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(kr.servermod.story.StoryDialog.Answer.TYPE, kr.servermod.story.StoryDialog.Answer.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(kr.servermod.story.StoryDialog.Done.TYPE, kr.servermod.story.StoryDialog.Done.CODEC);
         // 채팅의 움직이는 시간 줄(10-24)
@@ -208,6 +218,11 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(CosmeticSlots.ShownPayload.TYPE, CosmeticSlots.ShownPayload.CODEC);
         CosmeticSlots.init();
         CosmeticSlots.registerReceiver();
+
+        // 눈사람 당근 코(11-12 이스터에그) — 월드를 건드리지 않으니 혼자 하는 월드에서도 켠다. 클라이언트 쪽에서 당근을 먹는 동작을
+        // 막아야 해서 클라이언트에도 등록돼 있어야 한다
+        kr.servermod.event.SnowmanNose.register();
+        kr.servermod.admin.AdminLog.register(); // 운영자 기록(11-13) — 명령 · 창작 칸 · 창작 모루를 logs/admin 에
 
         // 나머지는 전용 서버에서만 켠다.
         //
@@ -281,6 +296,7 @@ public class ServerMod implements ModInitializer {
             pvp.onServerStarted(server);
             welcomeTutorial.onServerStarted();
             tutorialRun.onServerStarted(server);
+            plots.onServerStarted(server);
             discordLink.onServerStarted(server);
             // 다 켜진 뒤 디스코드에 알림(주소는 config 에만)
             kr.servermod.discord.StartNotice.onServerStarted();
@@ -359,6 +375,9 @@ public class ServerMod implements ModInitializer {
         tutorialRun.register();
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> tutorialRun.onServerStopping());
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(tutorialRun::tick);
+        plots = new kr.servermod.plot.PlotManager(database, coinManager);
+        plots.register();
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(plots::tick);
 
         // 시즌패스 점수 — 퀘스트 보상을 받을 때마다(패스 창은 인벤토리 단추로만 연다, 10-11 사용자)
         questManager.onCompleted(seasonPass::onQuestCompleted);
@@ -381,6 +400,11 @@ public class ServerMod implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(ReturnScrollWindow.Action.TYPE,
                 (payload, context) -> Sounds.duringAction(() -> ReturnScrollWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ReturnScrollWindow.forget(handler.getPlayer()));
+        ServerPlayNetworking.registerGlobalReceiver(kr.servermod.travel.WorldTravel.Action.TYPE,
+                (payload, context) -> Sounds.duringAction(() -> kr.servermod.travel.WorldTravel.handle(context.player(), payload)));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> kr.servermod.travel.WorldTravel.forget(handler.getPlayer()));
+        // 월드 2 · 3(1.5.0) — 접속보다 먼저 열려 있어야 거기서 나간 사람이 그 자리로 돌아온다
+        ServerLifecycleEvents.SERVER_STARTED.register(kr.servermod.travel.ExtraWorlds::open);
         VoyageWindow.init(voyage);
         ServerPlayNetworking.registerGlobalReceiver(VoyageWindow.Action.TYPE,
                 (payload, context) -> Sounds.duringAction(() -> VoyageWindow.handle(context.player(), payload)));
@@ -476,6 +500,7 @@ public class ServerMod implements ModInitializer {
             PvpCommand.register(dispatcher, pvp);
             LobbyProtection.registerCommand(dispatcher);
             welcomeTutorial.registerCommand(dispatcher);
+            plots.registerCommand(dispatcher);
             story.registerCommand(dispatcher);
             discordLink.registerCommand(dispatcher);
 

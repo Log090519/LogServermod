@@ -291,6 +291,7 @@ public final class TutorialRun {
         String denied = active.containsKey(player.getUUID()) ? "이미 튜토리얼 중이에요."
                 : kr.servermod.story.StoryMode.active(player) ? "설산 원정 중에는 튜토리얼을 시작할 수 없어요."
                 : kr.servermod.pvp.PvpArena.inWorld(player.level()) ? "대결장에서는 튜토리얼을 시작할 수 없어요."
+                : kr.servermod.plot.PlotManager.busy(player) ? "부지에서는 튜토리얼을 시작할 수 없어요. 「부지 나가기」 주민으로 나간 뒤에 해 주세요."
                 : TutorialStage.inWorld(player.level()) ? "이미 튜토리얼 무대에 있어요."
                 : server == null || server.getLevel(TutorialStage.KEY) == null ? "튜토리얼 무대를 찾지 못했어요." : null;
 
@@ -519,6 +520,10 @@ public final class TutorialRun {
         root.putFloat("XpProgress", player.experienceProgress);
         root.putInt("XpTotal", player.totalExperience);
         root.putString("GameMode", player.gameMode().getName());
+        // 들어가면 체력 · 배고픔을 가득 채운다 — 나올 때 원래대로(11-12, /튜토리얼 로 아무 때나 열리게 되면서 공짜 회복이 되지 않게)
+        root.putFloat("Health", player.getHealth());
+        root.putInt("Food", player.getFoodData().getFoodLevel());
+        root.putFloat("Saturation", player.getFoodData().getSaturationLevel());
         root.putString("World", player.level().dimension().identifier().toString());
         root.putDouble("X", player.getX());
         root.putDouble("Y", player.getY());
@@ -624,6 +629,10 @@ public final class TutorialRun {
 
         GameType mode = GameType.byName(root.getStringOr("GameMode", "survival"), GameType.SURVIVAL);
         player.setGameMode(mode);
+        // 옛 기록(11-12 전에 맡긴 것)엔 없다 — 그땐 지금 값 그대로
+        player.setHealth(Math.max(1.0F, Math.min(player.getMaxHealth(), root.getFloatOr("Health", player.getHealth()))));
+        player.getFoodData().setFoodLevel(root.getIntOr("Food", player.getFoodData().getFoodLevel()));
+        player.getFoodData().setSaturation(root.getFloatOr("Saturation", player.getFoodData().getSaturationLevel()));
 
         ResourceKey<Level> world = ResourceKey.create(Registries.DIMENSION,
                 Identifier.parse(root.getStringOr("World", "minecraft:overworld")));

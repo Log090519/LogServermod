@@ -68,6 +68,13 @@ public final class StoryDialogScreen extends Screen {
     private static final int LOW_AIR = 100;
     /** 상자가 뜬 직후 · 한 줄을 다 보이게 한 직후 · 다음 줄로 넘긴 직후 이만큼(ms)은 누름을 안 받는다 — 두 번 누름이 한 줄을 건너뛰지 않게. */
     private static final int GUARD_MS = 150;
+    /** 상자가 처음 뜬 직후엔 더 길게 — 싸우다 누르던 단추 · 키가 첫 줄을 넘기지 않게(11-11 사용자 "전투 뒤 원하지 않아도 대화가 넘어간다"). */
+    private static final int OPEN_GUARD_MS = 600;
+    /** 같은 키가 떼지 않은 채 이 안에(ms) 또 오면 누르고 있는 것(운영체제의 키 반복) — 넘기지 않는다. */
+    private static final int REPEAT_MS = 700;
+    /** 맞아서 접은 뒤 이만큼(ms) 지나고 더 안 맞으면 남은 줄을 이어서 띄운다. */
+    private static final int HURT_PAUSE_MS = 1200;
+    private static long resumeAt;
     /** 고른 뒤 서버의 다음 대사를 기다리는 시간(ms) — 안 오면(거절 · 끝) 닫는다. */
     private static final int WAIT_MS = 1500;
     private static final int CHOICE_W = 150;
@@ -110,8 +117,11 @@ public final class StoryDialogScreen extends Screen {
         super(Component.literal("이야기"));
         this.lines.addAll(lines);
         lineStart = System.currentTimeMillis();
-        guardUntil = lineStart + GUARD_MS;
+        guardUntil = lineStart + OPEN_GUARD_MS;
     }
+
+    /** 넘기는 키마다 마지막으로 눌린 때 — 떼면 지운다. 누른 채 있으면 반복해서 와도 한 번만 친다. */
+    private final Map<Integer, Long> held = new HashMap<>();
 
     /** 지금 떠 있나 — 채팅 숨기기(ChatHideMixin)가 본다. 정적 표시가 아니라 지금 화면으로 봐서 꺼진 채 남을 일이 없다. */
     public static boolean isOpen() {
@@ -147,6 +157,10 @@ public final class StoryDialogScreen extends Screen {
 
     private static void tickPending(Minecraft minecraft) {
         if (PENDING.isEmpty() || minecraft.gui.screen() != null || minecraft.player == null || minecraft.level == null) {
+            return;
+        }
+        // 맞아서 접어 둔 대사 — 더 안 맞을 때까지 기다렸다 이어서
+        if (System.currentTimeMillis() < resumeAt || minecraft.player.hurtTime > 0) {
             return;
         }
         List<Said> next = new ArrayList<>(PENDING);
@@ -261,10 +275,37 @@ public final class StoryDialogScreen extends Screen {
         }
     }
 
+    /**
+     * 개발 확인용 — {@code -Dservermod.autodialog=<ms>} 면 그 간격으로 저절로 넘기고(묻는 줄은 첫 단추) 키를 누르지 않아도 된다(11-11).
+     * 운영체제 키 입력 흉내는 앞에 있는 아무 창에 들어가서 쓰지 않는다. 진짜 플레이에선 0(꺼짐). 쓰는 중인 줄은 한 번에 다 보이고 다음 번에 넘어간다.
+     */
+    private static final long AUTO_MS = Long.getLong("servermod.autodialog", 0L);
+    private long autoAt;
+
     @Override
     public void tick() {
+        if (AUTO_MS > 0) {
+            long now = System.currentTimeMillis();
+            if (autoAt == 0) {
+                autoAt = now + AUTO_MS;
+            } else if (now >= autoAt) {
+                autoAt = now + AUTO_MS;
+                if (choosing()) {
+                    choose(0);
+                } else {
+                    advance();
+                }
+            }
+        }
         LocalPlayer player = minecraft.player;
-        if (player == null || player.isDeadOrDying() || player.hurtTime > 0
+        if (player != null && !player.isDeadOrDying() && player.hurtTime > 0 && waitUntil == 0) {
+            // 맞음 — 예전엔 남은 대사를 다 읽은 것으로 치고 닫았다(전투 끝 대사가 날아오던 화살 한 발에 통째로 넘어감, 11-11 사용자).
+            // 이제는 접어만 두고(removed 가 남은 줄을 다시 줄 세운다) 더 안 맞으면 이어서 띄운다
+            resumeAt = System.currentTimeMillis() + HURT_PAUSE_MS;
+            onClose();
+            return;
+        }
+        if (player == null || player.isDeadOrDying()
                 || (player.isUnderWater() && player.getAirSupply() < LOW_AIR)
                 || (waitUntil > 0 && System.currentTimeMillis() > waitUntil)) {
             closeSafely();
@@ -306,7 +347,12 @@ public final class StoryDialogScreen extends Screen {
             return true;
         }
         if (key == GLFW.GLFW_KEY_SPACE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-            advance();
+            // 뛰느라 스페이스를 누른 채 상자가 뜨면 키 반복이 줄줄이 와서 대사가 다 넘어갔다 — 뗐다가 다시 눌러야 넘어간다
+            long now = System.currentTimeMillis();
+            Long last = held.put(key, now);
+            if (last == null || now - last >= REPEAT_MS) {
+                advance();
+            }
             return true;
         }
         if (key == GLFW.GLFW_KEY_ESCAPE) {
@@ -314,6 +360,12 @@ public final class StoryDialogScreen extends Screen {
             return true;
         }
         return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean keyReleased(KeyEvent event) {
+        held.remove(event.key());
+        return super.keyReleased(event);
     }
 
     @Override

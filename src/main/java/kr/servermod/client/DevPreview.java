@@ -229,6 +229,8 @@ final class DevPreview {
             pvpSteps();
         } else if (MODE.equals("pvpsite")) {
             pvpSiteSteps();
+        } else if (MODE.equals("themes")) {
+            themeSteps();
         } else if (MODE.equals("shop")) {
             shopSteps();
         } else if (MODE.equals("shoplive")) {
@@ -2122,6 +2124,46 @@ final class DevPreview {
      * 혼자 월드라 서버가 창 내용을 안 보내 준다 — 기본 값표로 예시를 만들어 창을 직접 연다.
      * 위 칸 단추·책갈피·줄·작은 칸은 진짜 {@code mouseClicked} 로 눌러서 누르기 처리도 같이 본다.
      */
+    /**
+     * 창 색감 시안(1.5.0) — {@code -Dservermod.theme=b|c} 로 색을 입히고 상점 · 퀘스트 · 월드 이동 · 귀환 주문서 창과 퀘스트 도우미
+     * (펼침 · 접음)를 찍는다({@code theme_<이름>_*.png}).
+     */
+    private static void themeSteps() {
+
+        String name = System.getProperty("servermod.theme", "c");
+        String p = "theme_" + name + "_";
+        kr.servermod.quest.QuestHudPayload hud = new kr.servermod.quest.QuestHudPayload(true, List.of(
+                new kr.servermod.quest.QuestHudPayload.Line(0, "밀 납품", 32, 64, 10, 1),
+                new kr.servermod.quest.QuestHudPayload.Line(1, "철광석 캐기", 40, 40, -1, 3),
+                new kr.servermod.quest.QuestHudPayload.Line(2, "좀비 처치", 0, 30, -1, 0)));
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, p + "shop.png", minecraft -> {
+            onServer(minecraft, player -> command(player, "time set noon"));
+            hover(new int[]{0, 0});
+            minecraft.gui.setScreen(new ShopScreen(samplePayload(true)));
+        }));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, p + "quest.png", minecraft -> {
+            hover(new int[]{0, 0});
+            minecraft.gui.setScreen(new QuestScreen(sampleQuests(1)));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, p + "world.png", minecraft -> {
+            hover(new int[]{0, 0});
+            minecraft.gui.setScreen(new WorldTravelScreen(new kr.servermod.travel.WorldTravel.Payload(1, true, 1)));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, p + "scroll.png", minecraft -> minecraft.gui.setScreen(
+                new ReturnScrollScreen(new ReturnScrollWindow.Payload(2, true)))));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, p + "hud.png", minecraft -> {
+            minecraft.gui.setScreen(null);
+            QuestHud.preview(hud, false);
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, p + "hud_folded.png", minecraft -> QuestHud.preview(hud, true)));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hover(new int[]{-1, -1});
+            QuestHud.preview(null, false);
+        }));
+    }
+
     private static void shopSteps() {
 
         // 낚시꾼(10-24) — 어류 판매 · 낚시 용품 구매만
@@ -2587,6 +2629,9 @@ final class DevPreview {
             quest(minecraft).update(sampleQuests(1));
             hover(quest(minecraft).previewButton(1));
         }));
+        // 모두 수락(11-13) — 쉬움이 진행 중이어도 켜져 있고, 말풍선
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "quest_accept_all.png",
+                minecraft -> hover(quest(minecraft).previewAllButton())));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "quest_mixed.png", 6, minecraft -> {
             quest(minecraft).update(sampleQuests(2));
             hover(quest(minecraft).previewButton(2));
@@ -3930,6 +3975,15 @@ final class DevPreview {
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_howto.png",
                 minecraft -> hover(passScreen(minecraft).previewHowTo())));
+        // 내 부지로(11-13) — 유료 줄 열림: 켜진 단추 말풍선 · 잠김: 꺼진 단추 말풍선
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_plot.png",
+                minecraft -> hover(passScreen(minecraft).previewPlotButton())));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_plot_locked.png", minecraft -> {
+            passScreen(minecraft).update(samplePass(1_240, false, tiers(2, 4, 6, 8), 0, false));
+            hover(passScreen(minecraft).previewPlotButton());
+        }));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft ->
+                passScreen(minecraft).update(samplePass(1_240, true, tiers(2, 4, 6, 8, 10), tiers(1, 2, 3, 4, 5), true))));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_complete.png", minecraft -> {
             SeasonPassScreen screen = passScreen(minecraft);
             screen.update(samplePass(SeasonPass.MAX_POINTS, true, all, all, true));

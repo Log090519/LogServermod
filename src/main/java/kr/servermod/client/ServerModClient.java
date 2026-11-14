@@ -58,6 +58,8 @@ public class ServerModClient implements ClientModInitializer {
         SeasonPassScreen.register();
         // 귀환 주문서 · 떠돌이 상인 · 크리스마스 트리 창(10-12)
         ReturnScrollScreen.register();
+        // 월드 이동 창(1.5.0) — 로비 입구 주민
+        WorldTravelScreen.register();
         TraderScreen.register();
         // 선장 창 — 승선 · 하선(10-24)
         VoyageScreen.register();
@@ -67,6 +69,9 @@ public class ServerModClient implements ClientModInitializer {
         // 이야기 대사 상자 — DDLC 같은 아래쪽 대화창(10-31)
         StoryDialogScreen.register();
         CutsceneScreen.register();
+        StorySceneScreen.register();
+        // 목표 화살표(11-11)
+        StoryTargetHud.register();
         // 채팅의 움직이는 시간 줄(10-24 — /선장 정보의 승선 마감)
         LiveChat.register();
         // 처음 들어오면 뜨는 튜토리얼 창(10-22)
@@ -85,6 +90,9 @@ public class ServerModClient implements ClientModInitializer {
         ShopScreen.register();
         // 퀘스트 창 — 퀘스트 주민을 누르면 서버가 연다(10-10)
         QuestScreen.register();
+        // 퀘스트 도우미 창 — 화면 오른쪽 작은 창, K 로 접고 펴기(1.5.0, 11-11 사용자)
+        QuestHud.register();
+        SnowmanNoseLayer.register();
         // 추가 강화 창 — 보조 손 망치로 모루를 누르면 서버가 연다(10-10)
         ReinforceScreen.register();
 

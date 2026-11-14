@@ -31,7 +31,7 @@ import static kr.servermod.client.LeafUi.*;
  *   [ ▬▬▬    ] [ ▬▬▬    ] [ ▬▬▬    ]   ← 진행 막대 · 12 / 30
  *   [ +1,620잎] …                       ← 보상
  *   [  수락  ] [  납품  ] [보상 받기]   ← 상태마다 단추
- *   [오늘 수락 1 / 3]
+ *   [오늘 수락 1 / 3]                 [모두 수락]   ← 11-13 셋을 한꺼번에
  * </pre>
  *
  * <p>값은 전부 서버가 보낸다({@link QuestWindowPayload}) — 누를 때마다 새 값이 오면 그 자리에서 바꿔 그린다.
@@ -171,8 +171,7 @@ public final class QuestScreen extends Screen {
 
         return switch (card.state()) {
             case NONE -> {
-                String reason = accepted >= limit ? "오늘 수락할 수 있는 퀘스트를 모두 수락했어요"
-                        : otherActive() ? "진행 중인 퀘스트를 먼저 끝내 주세요" : null;
+                String reason = accepted >= limit ? "오늘 수락할 수 있는 퀘스트를 모두 수락했어요" : null;
                 yield new Action("수락", reason == null ? BUTTON_ON : BUTTON_OFF, QuestActionPayload.ACCEPT, reason);
             }
             case ACTIVE -> card.type() == DELIVER
@@ -185,9 +184,18 @@ public final class QuestScreen extends Screen {
         };
     }
 
-    /** 진행 중이거나 보상을 기다리는 퀘스트가 있으면 다른 것을 수락할 수 없다(서버 규칙과 같다). */
-    private boolean otherActive() {
-        return cards.stream().anyMatch(card -> card.state() == ACTIVE || card.state() == COMPLETABLE);
+    /**
+     * 「모두 수락」 단추(11-13 사용자 "퀘스트 한 번에 받을 수 있게") — 셋을 함께 진행할 수 있게 되면서 생겼다. 아래 줄 오른쪽.
+     * 안 받은 퀘스트가 있고 오늘 수락할 수가 남았을 때만 켜진다.
+     */
+    private int[] allButton() {
+        int w = 62;
+        return new int[]{left + W - PAD - w, cardY() + CARD_H + 4, w, BTN_H};
+    }
+
+    private String allReason() {
+        boolean any = cards.stream().anyMatch(card -> card.assigned() && card.state() == NONE);
+        return !any ? "새로 받을 퀘스트가 없어요" : accepted >= limit ? "오늘 수락할 수 있는 퀘스트를 모두 수락했어요" : null;
     }
 
     // =========================
@@ -215,6 +223,11 @@ public final class QuestScreen extends Screen {
         // 아래 — 오늘 수락한 수. 시즌패스 단추는 10-11 에 뺐다(사용자: 인벤토리 단추로 연다, "한 번에 하나씩"도 삭제)
         g.text(font, String.format("오늘 수락 %d / %d", Math.min(accepted, limit), limit),
                 left + PAD + 2, bottomTextY(), C_SUB, false);
+
+        int[] all = allButton();
+        boolean allOn = allReason() == null;
+        drawButton(g, font, all[0], all[1], all[2], all[3], "모두 수락", allOn ? BUTTON_ON : BUTTON_OFF,
+                allOn && inside(mouseX, mouseY, all[0], all[1], all[2], all[3]));
 
         LeafUi.drawDelta(g, font, left + W - PAD, top + HEADER - 1, delta, deltaTicks);
 
@@ -280,6 +293,14 @@ public final class QuestScreen extends Screen {
 
     private void tooltips(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 
+        int[] all = allButton();
+        if (inside(mouseX, mouseY, all[0], all[1], all[2], all[3])) {
+            String reason = allReason();
+            g.setTooltipForNextFrame(font, Component.literal(reason != null ? reason : "아직 안 받은 퀘스트를 한꺼번에 받아요"),
+                    mouseX, mouseY);
+            return;
+        }
+
         int index = cardAt(mouseX, mouseY);
 
         if (index < 0) {
@@ -334,6 +355,13 @@ public final class QuestScreen extends Screen {
         double mx = event.x();
         double my = event.y();
 
+        int[] all = allButton();
+        if (allReason() == null && inside(mx, my, all[0], all[1], all[2], all[3])) {
+            send(new QuestActionPayload(session, QuestActionPayload.ACCEPT_ALL, -1));
+            click();
+            return true;
+        }
+
         for (int i = 0; i < cards.size() && i < Difficulty.values().length; i++) {
             Action action = action(cards.get(i));
             int[] b = button(i);
@@ -385,6 +413,11 @@ public final class QuestScreen extends Screen {
 
     int[] previewButton(int index) {
         int[] b = button(index);
+        return new int[]{b[0] + b[2] / 2, b[1] + b[3] / 2};
+    }
+
+    int[] previewAllButton() {
+        int[] b = allButton();
         return new int[]{b[0] + b[2] / 2, b[1] + b[3] / 2};
     }
 

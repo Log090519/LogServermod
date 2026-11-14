@@ -38,7 +38,17 @@ public enum NpcType {
      * 어류는 일반 상점에서 빠졌다({@link kr.servermod.shop.FishingCatalog}).
      */
     FISHING("fishing", "낚시꾼", ChatFormatting.DARK_AQUA,
-            VillagerProfession.FISHERMAN, -224.5, 51.0, 228.5, 172.5F);
+            VillagerProfession.FISHERMAN, -224.5, 51.0, 228.5, 172.5F),
+
+    /**
+     * 월드 이동 — 월드 2 · 3 으로(11-11 사용자 "로비 월드 입구 근처에 있는 주민에게 우클릭을 하면 월드 어디로 이동하겠냐 묻기",
+     * {@link kr.servermod.travel.WorldTravel}). 자리는 사용자 지정(11-13 "월드이동 주민을 -114.5 70.0 181.5 에 배치"). 방향은
+     * 사용자 "로비 월드파일로 잘 조정해서 기본 방향 잡아봐"(11-13) — 로비 사본(run/world)을 읽어 보니 주민은 광장 남쪽 끝,
+     * 남쪽 입구 통로(붉은 · 흰 콘크리트 바닥 · 맹그로브 기둥, x -115~-103) 서쪽 귀퉁이에 선다. 사람은 스폰(-109, 154)에서
+     * 광장 가운데 줄(x -109)을 따라 내려오니 스폰 쪽(-170, 북쪽에서 동쪽으로 조금)을 보게 했다. 옮길 땐 {@code /주민 월드이동 설치}.
+     */
+    WORLD("world", "월드 이동", ChatFormatting.GREEN,
+            VillagerProfession.CARTOGRAPHER, -114.5, 70.0, 181.5, -170.0F);
 
     private final String id;
     private final String displayName;

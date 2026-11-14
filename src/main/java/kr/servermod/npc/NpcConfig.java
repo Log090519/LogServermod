@@ -34,6 +34,9 @@ public final class NpcConfig {
     /** 0.8.6 에 잠깐 썼던 대결장 관리인 처음 자리. */
     private static final NpcPosition OLD_PVP_DEFAULT = new NpcPosition(-111.5, 70.0, 165.5, -90.0F);
 
+    /** 월드 이동 주민 처음 자리(11-11, 옛 부지 이동 주민 자리) — 11-13 사용자가 준 자리로 바꿨다. */
+    private static final NpcPosition OLD_WORLD_DEFAULT = new NpcPosition(-111.5, 72.0, 158.5, -142.5F);
+
     private NpcConfig() {
     }
 
@@ -82,6 +85,10 @@ public final class NpcConfig {
 
                 // 0.8.6 의 대결장 관리인 처음 자리가 적혀 있으면 사용자가 준 자리로(10-14) — 옮긴 적 없는 기본값이다
                 if (type == NpcType.PVP && stored.equals(OLD_PVP_DEFAULT)) {
+                    continue;
+                }
+                // 월드 이동 주민도 — 처음 자리가 적혀 있으면 11-13 사용자가 준 자리로
+                if (type == NpcType.WORLD && stored.equals(OLD_WORLD_DEFAULT)) {
                     continue;
                 }
 

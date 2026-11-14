@@ -7,6 +7,7 @@ import kr.servermod.gui.Sounds;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.ClickEvent;
@@ -43,9 +44,10 @@ import java.util.function.BiConsumer;
 import java.util.function.ToLongFunction;
 
 /**
- * 일일 퀘스트. 난이도별로 하루 한 개씩 무작위로 배정되고, 한 번에 하나만 진행할 수 있다.
+ * 일일 퀘스트. 난이도별로 하루 한 개씩 무작위로 배정되고, 셋을 한꺼번에 받아 함께 진행할 수 있다
+ * (11-13 사용자 "퀘스트 한 번에 받을 수 있게" — 1.5.0 전엔 한 번에 하나만이었다).
  *
- * 레거시 QuestManager 를 옮긴 것이고 규칙(하루 3회, 동시 1개, KST 자정 초기화)은 그대로다.
+ * 레거시 QuestManager 를 옮긴 것이고 규칙(하루 3회, KST 자정 초기화)은 그대로다.
  * Fabric 으로 넘어오면서 바뀐 부분은 클래스 주석보다 각 메서드 주석에 적어뒀다.
  */
 public class QuestManager {
@@ -113,6 +115,9 @@ public class QuestManager {
 
     /** 플레이어별 진행도 표시줄. 접속 중인 사람만 들어 있다. */
     private final Map<UUID, ServerBossEvent> bossBars = new HashMap<>();
+
+    /** 마지막으로 보낸 퀘스트 도우미 내용 — 같으면 다시 안 보낸다. 끊기면 버린다. */
+    private final Map<UUID, QuestHudPayload> hudSent = new HashMap<>();
 
     /** 연장 여부를 아직 안 물어본 사람. 접속 중이 아니면 다음 접속 때 묻는다. */
     private final Set<UUID> gracePrompt = new HashSet<>();
@@ -445,7 +450,7 @@ public class QuestManager {
                     data.setProgress(difficulty, result.getInt(prefix + "_progress"));
                 }
 
-                data.setActiveDifficulty(Difficulty.bySlot(result.getInt("active_slot")));
+                data.setCarriedCode(result.getInt("active_slot"));
                 data.setAcceptedCount(result.getInt("accepted_count"));
                 data.setResetDate(result.getString("reset_date"));
                 data.setGraceUntil(result.getLong("grace_until"));
@@ -462,21 +467,15 @@ public class QuestManager {
     /**
      * 날짜가 바뀌었을 때의 처리.
      *
-     * 어제 진행 중이던 퀘스트가 있으면 그 칸만 살려서 새벽 한 시까지 끌고 간다.
-     * 나머지 두 칸은 오늘 것으로 새로 뽑는다. 살릴 게 없으면 평소대로 전부 초기화한다.
+     * 어제 진행 중이던 퀘스트가 있으면 그 칸들만 살려서 새벽 한 시까지 끌고 간다(셋을 함께 진행하니 여럿일 수 있다).
+     * 나머지 칸은 오늘 것으로 새로 뽑는다. 살릴 게 없으면 평소대로 전부 초기화한다.
      */
     private QuestData rollOver(UUID uuid, QuestData yesterday) {
 
-        Difficulty active = yesterday.activeDifficulty();
+        // 이미 보상까지 받았거나 손도 안 댄 칸은 살릴 이유가 없다 — 받았고 보상 전인 칸만
+        List<Difficulty> working = yesterday.working();
 
-        if (active == null) {
-            return createDailyData(uuid);
-        }
-
-        QuestState state = yesterday.state(active);
-
-        // 이미 보상까지 받았거나 손도 안 댄 칸은 살릴 이유가 없다
-        if (state != QuestState.ACTIVE && state != QuestState.COMPLETABLE) {
+        if (working.isEmpty()) {
             return createDailyData(uuid);
         }
 
@@ -490,14 +489,16 @@ public class QuestManager {
         QuestData data = new QuestData();
 
         for (Difficulty difficulty : Difficulty.values()) {
-            data.setQuestId(difficulty, difficulty == active
-                    ? yesterday.questId(active)
-                    : randomQuestId(difficulty));
+            if (working.contains(difficulty)) {
+                data.setQuestId(difficulty, yesterday.questId(difficulty));
+                data.setState(difficulty, yesterday.state(difficulty));
+                data.setProgress(difficulty, yesterday.progress(difficulty));
+                data.carried().add(difficulty);
+            } else {
+                data.setQuestId(difficulty, randomQuestId(difficulty));
+            }
         }
 
-        data.setState(active, state);
-        data.setProgress(active, yesterday.progress(active));
-        data.setActiveDifficulty(active);
         data.setGraceUntil(deadline);
         data.setResetDate(today());
 
@@ -599,9 +600,7 @@ public class QuestManager {
                 statement.setInt(index++, data.progress(difficulty));
             }
 
-            Difficulty active = data.activeDifficulty();
-
-            statement.setInt(index++, active == null ? -1 : active.slot());
+            statement.setInt(index++, data.carriedCode());
             statement.setInt(index++, data.acceptedCount());
             statement.setString(index++, data.resetDate());
             statement.setLong(index, data.graceUntil());
@@ -638,7 +637,6 @@ public class QuestManager {
         ALREADY_COMPLETED,
         ALREADY_TAKEN,
         LIMIT_REACHED,
-        OTHER_ACTIVE,
         NO_QUEST
     }
 
@@ -660,16 +658,11 @@ public class QuestManager {
             return AcceptResult.LIMIT_REACHED;
         }
 
-        if (data.activeDifficulty() != null) {
-            return AcceptResult.OTHER_ACTIVE;
-        }
-
         if (getQuest(data, difficulty) == null) {
             return AcceptResult.NO_QUEST;
         }
 
         data.setState(difficulty, QuestState.ACTIVE);
-        data.setActiveDifficulty(difficulty);
         data.setAcceptedCount(data.acceptedCount() + 1);
 
         // 납품은 수락 전에 모아 둔 것도 낼 수 있다 — 진행도는 "낸 개수"라 0 에서 시작한다
@@ -679,6 +672,21 @@ public class QuestManager {
         updateHud(player);
 
         return AcceptResult.SUCCESS;
+    }
+
+    /**
+     * 아직 안 받은 오늘 퀘스트를 한꺼번에 받는다(11-13 사용자 "퀘스트 한 번에 받을 수 있게") — 쉬움 · 보통 · 어려움 순으로,
+     * 하루에 받을 수 있는 수까지. 받은 난이도들(없으면 빈 목록).
+     */
+    public List<Difficulty> acceptAll(ServerPlayer player) {
+        List<Difficulty> taken = new ArrayList<>();
+        for (Difficulty difficulty : Difficulty.values()) {
+            if (getData(player.getUUID()).state(difficulty) == QuestState.NONE
+                    && acceptQuest(player, difficulty) == AcceptResult.SUCCESS) {
+                taken.add(difficulty);
+            }
+        }
+        return taken;
     }
 
     // =========================
@@ -777,46 +785,52 @@ public class QuestManager {
     private void addProgress(ServerPlayer player, Quest.Type type,
                              Item item, EntityType<?> entityType, int amount) {
 
-        // 원정 스토리 모드(10-29)에서 한 일은 퀘스트에 안 친다
-        if (amount <= 0 || kr.servermod.story.StoryMode.active(player)) {
+        // 원정 스토리 모드(10-29) · 시즌패스 부지(1.5.0)에서 한 일은 퀘스트에 안 친다
+        if (amount <= 0 || kr.servermod.story.StoryMode.active(player) || kr.servermod.plot.PlotManager.busy(player)) {
             return;
         }
 
         QuestData data = getData(player.getUUID());
+        boolean changed = false;
 
-        Difficulty difficulty = data.activeDifficulty();
+        // 진행 중인 것 전부 — 같은 일이 두 퀘스트에 맞으면 둘 다 오른다
+        for (Difficulty difficulty : Difficulty.values()) {
 
-        if (difficulty == null || data.state(difficulty) != QuestState.ACTIVE) {
-            return;
+            if (data.state(difficulty) != QuestState.ACTIVE) {
+                continue;
+            }
+
+            Quest quest = getQuest(data, difficulty);
+
+            if (quest == null || !quest.matches(type, item, entityType)) {
+                continue;
+            }
+
+            int progress = Math.min(data.progress(difficulty) + amount, quest.amount());
+
+            if (progress == data.progress(difficulty)) {
+                continue;
+            }
+
+            data.setProgress(difficulty, progress);
+            changed = true;
+
+            if (progress >= quest.amount()) {
+
+                data.setState(difficulty, QuestState.COMPLETABLE);
+
+                player.sendSystemMessage(Component
+                        .literal("[퀘스트] ").withStyle(ChatFormatting.AQUA)
+                        .append(Component.literal(quest.title() + " 목표를 달성했습니다! 보상을 받아가세요.")
+                                .withStyle(ChatFormatting.GREEN)));
+                Sounds.ding(player);
+            }
         }
 
-        Quest quest = getQuest(data, difficulty);
-
-        if (quest == null || !quest.matches(type, item, entityType)) {
-            return;
+        if (changed) {
+            saveData(player.getUUID(), data);
+            updateHud(player);
         }
-
-        int progress = Math.min(data.progress(difficulty) + amount, quest.amount());
-
-        if (progress == data.progress(difficulty)) {
-            return;
-        }
-
-        data.setProgress(difficulty, progress);
-
-        if (progress >= quest.amount()) {
-
-            data.setState(difficulty, QuestState.COMPLETABLE);
-
-            player.sendSystemMessage(Component
-                    .literal("[퀘스트] ").withStyle(ChatFormatting.AQUA)
-                    .append(Component.literal(quest.title() + " 목표를 달성했습니다! 보상을 받아가세요.")
-                            .withStyle(ChatFormatting.GREEN)));
-            Sounds.ding(player);
-        }
-
-        saveData(player.getUUID(), data);
-        updateHud(player);
     }
 
     // =========================
@@ -843,17 +857,15 @@ public class QuestManager {
 
         data.setState(difficulty, QuestState.COMPLETED);
 
-        if (data.activeDifficulty() == difficulty) {
-            data.setActiveDifficulty(null);
-        }
-
         // 자정을 넘겨 이어받은 칸이면 오늘 것으로 되돌려준다.
         // 수락 한 번은 어제 이미 썼으므로, 이러지 않으면 이틀 합쳐 한 개를 손해 본다.
-        if (data.graceUntil() > 0) {
+        if (data.graceUntil() > 0 && data.carried().remove(difficulty)) {
             data.setQuestId(difficulty, randomQuestId(difficulty));
             data.setState(difficulty, QuestState.NONE);
             data.setProgress(difficulty, 0);
-            data.setGraceUntil(0);
+            if (data.carried().isEmpty()) {
+                data.setGraceUntil(0);
+            }
         }
 
         saveData(player.getUUID(), data);
@@ -994,10 +1006,7 @@ public class QuestManager {
 
         QuestData data = getData(uuid);
 
-        Difficulty difficulty = data.activeDifficulty();
-        Quest quest = difficulty == null ? null : getQuest(data, difficulty);
-
-        if (quest == null || data.graceUntil() <= 0) {
+        if (data.graceUntil() <= 0 || data.carried().isEmpty()) {
             return;
         }
 
@@ -1007,12 +1016,18 @@ public class QuestManager {
                 .literal("아직 끝내지 못한 퀘스트가 존재합니다.")
                 .withStyle(ChatFormatting.GOLD));
 
-        player.sendSystemMessage(Component
-                .literal(quest.title() + " ")
-                .withStyle(difficulty.color())
-                .append(Component
-                        .literal(data.progress(difficulty) + " / " + quest.amount())
-                        .withStyle(ChatFormatting.YELLOW)));
+        for (Difficulty difficulty : data.carried()) {
+            Quest quest = getQuest(data, difficulty);
+            if (quest == null) {
+                continue;
+            }
+            player.sendSystemMessage(Component
+                    .literal(quest.title() + " ")
+                    .withStyle(difficulty.color())
+                    .append(Component
+                            .literal(data.progress(difficulty) + " / " + quest.amount())
+                            .withStyle(ChatFormatting.YELLOW)));
+        }
 
         player.sendSystemMessage(Component.literal(String.format(
                 "%02d:00 까지 퀘스트를 연장 진행할 수 있습니다. 진행하시겠습니까?",
@@ -1042,29 +1057,29 @@ public class QuestManager {
             return;
         }
 
-        Difficulty difficulty = data.activeDifficulty();
-
         // 연장 중에 보상까지 받았으면 정리할 것이 없다
-        if (difficulty == null) {
+        if (data.carried().isEmpty()) {
             data.setGraceUntil(0);
             saveData(player.getUUID(), data);
             return;
         }
 
-        dropGrace(player, data, difficulty);
+        dropGrace(player, data);
 
         player.sendSystemMessage(Component
                 .literal("연장 시간이 끝나 어제 퀘스트를 접었습니다.")
                 .withStyle(ChatFormatting.GRAY));
     }
 
-    /** 이월분을 버리고 그 칸을 오늘 것으로 되돌린다. */
-    private void dropGrace(ServerPlayer player, QuestData data, Difficulty difficulty) {
+    /** 이월분을 버리고 그 칸들을 오늘 것으로 되돌린다. */
+    private void dropGrace(ServerPlayer player, QuestData data) {
 
-        data.setQuestId(difficulty, randomQuestId(difficulty));
-        data.setState(difficulty, QuestState.NONE);
-        data.setProgress(difficulty, 0);
-        data.setActiveDifficulty(null);
+        for (Difficulty difficulty : data.carried()) {
+            data.setQuestId(difficulty, randomQuestId(difficulty));
+            data.setState(difficulty, QuestState.NONE);
+            data.setProgress(difficulty, 0);
+        }
+        data.carried().clear();
         data.setGraceUntil(0);
 
         saveData(player.getUUID(), data);
@@ -1073,21 +1088,33 @@ public class QuestManager {
 
     /**
      * 진행 중인 퀘스트를 취소한다 — 스토리 모드에 들어갈 때(10-31 사용자). 같은 퀘스트를 다시 받을 수 있게 그대로 두고,
-     * 오늘 받은 횟수도 하나 돌려준다(원정 때문에 하루 세 번 중 하나를 잃지 않게). 취소했으면 true.
+     * 오늘 받은 횟수도 돌려준다(원정 때문에 하루 세 번을 잃지 않게). 셋을 함께 진행하니 진행 중인 것 전부(보상 대기는 그대로).
+     * 어제에서 넘어온 칸은 오늘 것으로 되돌린다(받은 횟수는 어제 쓴 것이라 안 돌려줌). 하나라도 취소했으면 true.
      */
     public boolean cancelActive(ServerPlayer player) {
 
         QuestData data = getData(player.getUUID());
-        Difficulty difficulty = data.activeDifficulty();
-        if (difficulty == null || data.state(difficulty) != QuestState.ACTIVE) {
+        boolean any = false;
+        for (Difficulty difficulty : Difficulty.values()) {
+            if (data.state(difficulty) != QuestState.ACTIVE) {
+                continue;
+            }
+            any = true;
+            if (data.carried().remove(difficulty)) {
+                data.setQuestId(difficulty, randomQuestId(difficulty));
+            } else {
+                data.setAcceptedCount(Math.max(0, data.acceptedCount() - 1));
+            }
+            data.setState(difficulty, QuestState.NONE);
+            data.setProgress(difficulty, 0);
+        }
+        if (!any) {
             return false;
         }
-        data.setState(difficulty, QuestState.NONE);
-        data.setProgress(difficulty, 0);
-        data.setActiveDifficulty(null);
-        data.setGraceUntil(0);
-        data.setAcceptedCount(Math.max(0, data.acceptedCount() - 1));
-        gracePrompt.remove(player.getUUID());
+        if (data.carried().isEmpty()) {
+            data.setGraceUntil(0);
+            gracePrompt.remove(player.getUUID());
+        }
 
         saveData(player.getUUID(), data);
         updateHud(player);
@@ -1105,9 +1132,7 @@ public class QuestManager {
 
         QuestData data = getData(player.getUUID());
 
-        Difficulty difficulty = data.activeDifficulty();
-
-        if (data.graceUntil() <= 0 || difficulty == null) {
+        if (data.graceUntil() <= 0 || data.carried().isEmpty()) {
             return GraceResult.NONE;
         }
 
@@ -1117,7 +1142,7 @@ public class QuestManager {
             return GraceResult.CONTINUED;
         }
 
-        dropGrace(player, data, difficulty);
+        dropGrace(player, data);
 
         return GraceResult.ABANDONED;
     }
@@ -1138,56 +1163,72 @@ public class QuestManager {
     private boolean isDelivering(ServerPlayer player) {
 
         QuestData data = cache.get(player.getUUID());
-        Difficulty difficulty = data == null ? null : data.activeDifficulty();
-        Quest quest = difficulty == null ? null : getQuest(data, difficulty);
 
-        return quest != null && quest.type() == Quest.Type.DELIVER && data.state(difficulty) == QuestState.ACTIVE;
+        if (data == null) {
+            return false;
+        }
+
+        for (Difficulty difficulty : Difficulty.values()) {
+            Quest quest = data.state(difficulty) == QuestState.ACTIVE ? getQuest(data, difficulty) : null;
+            if (quest != null && quest.type() == Quest.Type.DELIVER) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
+    /**
+     * 퀘스트 도우미 창(화면 구석, {@link QuestHudPayload})을 지금 상태로 맞춘다. 1.5.0 전에는 위쪽 보스 막대에 진행 중인 하나만 띄웠다
+     * (11-11 사용자 "엔더 드래곤 잡을 때 뜨는 바처럼 말고 메이플처럼 작게 따로") — 이제 막대는 원정 목표만 쓴다({@link #showStoryGoal}).
+     */
     public void updateHud(ServerPlayer player) {
 
-        // 스토리 모드 동안은 원정 목표가 막대를 쓴다({@link #showStoryGoal}) — 자정 · 접속 때 불려도 덮지 않는다
+        // 스토리 모드 · 튜토리얼 동안은 원정 목표가 막대를 쓴다 — 자정 · 접속 때 불려도 덮지 않고, 도우미 창은 숨긴다
         if (kr.servermod.story.StoryMode.active(player) || kr.servermod.tutorial.TutorialRun.active(player)) {
+            sendHud(player, QuestHudPayload.HIDDEN);
             return;
         }
+
+        // 원정에서 돌아왔을 때 남은 원정 목표 막대를 치운다
+        hideHud(player);
 
         QuestData data = getData(player.getUUID());
+        List<QuestHudPayload.Line> lines = new ArrayList<>();
 
-        Difficulty difficulty = data.activeDifficulty();
-        Quest quest = difficulty == null ? null : getQuest(data, difficulty);
+        for (Difficulty difficulty : Difficulty.values()) {
 
-        if (quest == null) {
-            hideHud(player);
+            Quest quest = getQuest(data, difficulty);
+
+            if (quest == null) {
+                continue;
+            }
+
+            QuestState state = data.state(difficulty);
+            // 납품은 낸 개수만 진행도라 모으는 동안 안 움직인다 — 가방에 든 수를 옆에 보여 준다
+            int inBag = state == QuestState.ACTIVE && quest.type() == Quest.Type.DELIVER ? countInBag(player, quest) : -1;
+
+            lines.add(new QuestHudPayload.Line(difficulty.ordinal(), quest.title(), data.progress(difficulty), quest.amount(),
+                    inBag, state.ordinal()));
+        }
+
+        sendHud(player, new QuestHudPayload(true, lines));
+    }
+
+    private void sendHud(ServerPlayer player, QuestHudPayload payload) {
+
+        if (payload.equals(hudSent.put(player.getUUID(), payload))) {
             return;
         }
 
-        int progress = data.progress(difficulty);
-
-        // 목표를 채운 뒤에도 보상을 받기 전까진 활성 상태라 막대가 그대로 떠 있다.
-        // 그 상태를 진행 중과 구분해서 보여준다.
-        boolean done = data.state(difficulty) == QuestState.COMPLETABLE;
-
-        ServerBossEvent bar = bar(player);
-
-        bar.setColor(done ? BossEvent.BossBarColor.GREEN : difficulty.barColor());
-
-        Component name = Component.literal(quest.title() + " ")
-                .withStyle(ChatFormatting.WHITE)
-                .append(done
-                        ? Component.literal("✔ 완료").withStyle(ChatFormatting.GREEN)
-                        : Component.literal(progress + " / " + quest.amount())
-                                .withStyle(ChatFormatting.YELLOW));
-
-        // 납품은 낸 개수만 진행도라, 모으는 동안 막대가 안 움직인다. 가방에 든 수를 옆에 보여준다
-        if (!done && quest.type() == Quest.Type.DELIVER) {
-            name = name.copy().append(Component.literal("  가방 " + countInBag(player, quest) + "개")
-                    .withStyle(ChatFormatting.GRAY));
+        if (ServerPlayNetworking.canSend(player, QuestHudPayload.TYPE)) {
+            ServerPlayNetworking.send(player, payload);
         }
+    }
 
-        bar.setName(name);
-
-        bar.setProgress(done ? 1.0F : Math.min(1.0F, (float) progress / quest.amount()));
-        bar.setVisible(true);
+    /** 시험용 — 이 사람에게 마지막으로 보낸 퀘스트 도우미 내용(보낸 적 없으면 null). */
+    public QuestHudPayload hudPanelForTest(UUID uuid) {
+        return hudSent.get(uuid);
     }
 
     /**
@@ -1201,6 +1242,8 @@ public class QuestManager {
             return;
         }
 
+        sendHud(player, QuestHudPayload.HIDDEN);
+
         ServerBossEvent bar = bar(player);
 
         bar.setColor(BossEvent.BossBarColor.BLUE);
@@ -1213,6 +1256,7 @@ public class QuestManager {
     public void dropHud(UUID uuid) {
 
         ServerBossEvent bar = bossBars.remove(uuid);
+        hudSent.remove(uuid);
 
         if (bar != null) {
             bar.removeAllPlayers();

@@ -566,6 +566,7 @@ public final class ShopScreen extends Screen {
         all.addAll(TitleCatalog.EVENT);
         all.addAll(TitleCatalog.EVENT_TOP);
         all.addAll(TitleCatalog.ACHIEVEMENTS);
+        all.addAll(TitleCatalog.STORY);
         all.addAll(TitleCatalog.PVP);
         // 운영자만 주는 칭호는 가진 사람에게만 — 못 얻는 걸 늘어놓으면 목록만 길어진다
         for (Title special : TitleCatalog.SPECIAL) {
@@ -644,7 +645,8 @@ public final class ShopScreen extends Screen {
         }
         return TitleCatalog.SHOP.contains(title) ? "상점" : TitleCatalog.PASS.contains(title) ? "시즌패스"
                 : TitleCatalog.EVENT.contains(title) || TitleCatalog.EVENT_TOP.contains(title) ? "이벤트"
-                : TitleCatalog.ACHIEVEMENTS.contains(title) ? "업적" : TitleCatalog.PVP.contains(title) ? "대결장" : "특별";
+                : TitleCatalog.ACHIEVEMENTS.contains(title) ? "업적" : TitleCatalog.STORY.contains(title) ? "설산 원정"
+                : TitleCatalog.PVP.contains(title) ? "대결장" : "특별";
     }
 
     private Popup nameBuyPopup(Row row, String head, long price, int action, String id, String note) {

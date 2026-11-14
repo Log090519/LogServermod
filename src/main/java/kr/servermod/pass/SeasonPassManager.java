@@ -32,8 +32,9 @@ import java.util.function.LongSupplier;
 /**
  * 시즌패스 — 점수 쌓기, 단계 보상 받기, 유료 줄 열기. 표는 {@link SeasonPass}.
  *
- * <p>유료 줄은 운영자가 명령어로 연다({@code /시즌패스 지급}). 판매 방법은 사용자가 정하는 것이라,
- * 구매를 확인한 뒤 명령으로 열든 결제 사이트와 잇든 이 한 곳을 부르면 된다. 전용 보상이 있으니 후원이 아니라 판매로 표기한다(11-08).
+ * <p>유료 줄은 운영자가 명령어로 연다({@code /시즌패스 지급}). 값을 어떻게 받을지는 사용자가
+ * 정한다(10-04) — 확인 후 명령으로 열든 결제 사이트와 잇든 이 한 곳을 부르면 된다. 받는 게 있으니 "후원"이 아니라 "구매"(1.5.0).
+ * 유료 줄이 있으면 전용 부지도 쓴다({@code plot.PlotManager}) — 거두면 부지는 잠긴다.
  *
  * <p>접속한 사람 것만 메모리에 들고, 바뀔 때마다 바로 DB 에 쓴다(1초마다 바뀌는 플레이 시간만 1분마다·
  * 나갈 때·서버를 끌 때 모아 쓴다). 받은 기록은 DB 의 기본 키가
@@ -280,6 +281,11 @@ public class SeasonPassManager {
      */
     public void playSecond(ServerPlayer player) {
 
+        // 시즌패스 부지(1.5.0)에서 짓는 시간은 플레이 시간 점수에 안 친다 — 부지가 점수 · 무료 줄 잎이 되는 길
+        if (kr.servermod.plot.PlotManager.busy(player)) {
+            return;
+        }
+
         State state = onlineState(player);
 
         boolean active = Math.abs(player.getYRot() - state.lastYaw) + Math.abs(player.getXRot() - state.lastPitch) > 0.01f
@@ -369,7 +375,7 @@ public class SeasonPassManager {
 
         if (player != null && premium) {
             player.sendSystemMessage(Component.literal("[시즌패스] ").withStyle(ChatFormatting.GOLD)
-                    .append(Component.literal("유료 줄이 열렸습니다. 구매 감사합니다!").withStyle(ChatFormatting.YELLOW)));
+                    .append(Component.literal("유료 줄이 열렸습니다. 구매해 주셔서 감사합니다! /부지 로 전용 부지에 갈 수 있어요.").withStyle(ChatFormatting.YELLOW)));
             Sounds.achievement(player);
         }
 
@@ -467,7 +473,15 @@ public class SeasonPassManager {
         }
 
         onlineState(player).claims.add(claimKey(tier, track));
-        give(player, reward(tier, track));
+
+        // 받은 기록을 먼저 남기고 준다(거꾸로면 기록이 실패했을 때 몇 번이고 받는다). 잎이 안 들어갔으면 기록을 되돌려 다시 받을 수 있게
+        // (11-13 — 전엔 기록만 남고 잎은 못 받은 채 끝났다). 물건은 가방이 차도 발밑에 떨어지고, 칭호 · 꾸미기는 이미 가진 것도
+        // "안 줌"이라 실패로 보지 않는다.
+        if (!give(player, reward(tier, track))) {
+            onlineState(player).claims.remove(claimKey(tier, track));
+            forgetClaim(uuid, tier, track);
+            return ClaimResult.FAILED;
+        }
 
         ServerMod.LOGGER.info("시즌패스 보상: {} / {}단계 {}", player.getName().getString(), tier, track.key);
         return ClaimResult.SUCCESS;
@@ -489,11 +503,14 @@ public class SeasonPassManager {
         return count;
     }
 
-    private void give(ServerPlayer player, PassReward reward) {
+    /** 준다. 잎이 안 들어갔을 때만 false(받은 기록을 되돌린다). */
+    private boolean give(ServerPlayer player, PassReward reward) {
 
         switch (reward) {
 
-            case PassReward.Coins coins -> coinManager.addCoins(player.getUUID(), coins.amount());
+            case PassReward.Coins coins -> {
+                return coinManager.addCoins(player.getUUID(), coins.amount());
+            }
 
             case PassReward.Give give -> {
                 ItemStack stack = new ItemStack(give.item(), give.count());
@@ -519,6 +536,8 @@ public class SeasonPassManager {
 
             case PassReward.Soon soon -> ServerMod.LOGGER.warn("준비 중인 보상을 주려 했습니다: {}", soon.name());
         }
+
+        return true;
     }
 
     // =========================
@@ -735,6 +754,23 @@ public class SeasonPassManager {
         } catch (SQLException e) {
             ServerMod.LOGGER.error("시즌패스 받은 기록 실패: {} / {}단계 {}", uuid, tier, track.key, e);
             return false;
+        }
+    }
+
+    /** 받은 기록을 되돌린다 — 잎이 안 들어갔을 때({@link #claim}). */
+    private void forgetClaim(UUID uuid, int tier, Track track) {
+
+        ServerMod.LOGGER.error("시즌패스 보상을 주지 못해 받은 기록을 되돌립니다: {} / {}단계 {}", uuid, tier, track.key);
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "DELETE FROM season_pass_claims WHERE uuid = ? AND season = ? AND tier = ? AND track = ?")) {
+            statement.setString(1, uuid.toString());
+            statement.setInt(2, SeasonPass.SEASON);
+            statement.setInt(3, tier);
+            statement.setString(4, track.key);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("시즌패스 받은 기록을 되돌리지 못했습니다: {} / {}단계 {}", uuid, tier, track.key, e);
         }
     }
 

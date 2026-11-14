@@ -37,7 +37,7 @@ import static kr.servermod.client.LeafUi.*;
  *   [무료  [ ] [잎] [ ] [병] …                                              ]   ← 받을 수 있는 칸은 노랑 + 깜박이는 테두리
  *   [유료  [발도장] [사탕] …                                                 ]   ← 유료 줄이 닫혀 있으면 자물쇠
  *   [다음 13단계 — 입장 연출 썰매 종소리                                       ]
- *   [(모두 받기 3개) (겨울 꾸미기)                       유료 줄은 구매하면 열려요]
+ *   [(모두 받기 3개) (겨울 꾸미기)                                    (내 부지로)]   ← 11-13 부지는 여기서
  * </pre>
  *
  * <p>"겨울 꾸미기"는 같은 창의 다른 화면 — 종류마다 한 줄(오라 · 입장 연출 · 등 날개 · 손에 드는 것 · 머리 장식), 줄 이름
@@ -246,6 +246,14 @@ public final class SeasonPassScreen extends Screen {
         return new int[]{left + PAD + 100, top + H - PAD - 14, 80, 14};
     }
 
+    /**
+     * 「내 부지로」(11-13 사용자 "부지 들어가는걸 시즌패스 창에 두자") — 아래 줄 오른쪽 끝. 유료 줄이 열린 사람만 켜진다.
+     * 전에 그 자리에 있던 "유료 줄은 구매하면 열려요" 글은 단추 말풍선으로 옮겼다(위 머리줄에도 "유료 줄 잠김"이 있다).
+     */
+    private int[] plotButton() {
+        return new int[]{left + W - PAD - 64, top + H - PAD - 14, 64, 14};
+    }
+
     /** "점수 얻는 법 (?)" — 말풍선 자리. */
     private int[] howTo() {
         int w = font.width("점수 얻는 법") + 15;
@@ -336,10 +344,9 @@ public final class SeasonPassScreen extends Screen {
         int[] c = cosmeticsButton();
         drawButton(g, font, c[0], c[1], c[2], c[3], "겨울 꾸미기", BUTTON_ON, inside(mouseX, mouseY, c[0], c[1], c[2], c[3]));
 
-        if (!premium) {
-            String hint = "유료 줄은 구매하면 열려요";
-            g.text(font, hint, left + W - PAD - font.width(hint), a[1] + 3, C_SUB, false);
-        }
+        int[] p = plotButton();
+        drawButton(g, font, p[0], p[1], p[2], p[3], "내 부지로", premium ? BUTTON_ON : BUTTON_OFF,
+                premium && inside(mouseX, mouseY, p[0], p[1], p[2], p[3]));
     }
 
     /** 지금 단계 · 다음 단계까지 막대 · 플레이 점수 · "점수 얻는 법". */
@@ -626,6 +633,17 @@ public final class SeasonPassScreen extends Screen {
             return;
         }
 
+        int[] p = plotButton();
+        if (inside(mouseX, mouseY, p[0], p[1], p[2], p[3])) {
+            g.setComponentTooltipForNextFrame(font, premium
+                    ? List.of(Component.literal("내 부지").withStyle(ChatFormatting.AQUA),
+                    gray("누르고 3초 동안 가만히 있으면 내 부지(100 × 100)로 가요"),
+                    gray("나올 땐 부지 북서쪽 모서리의 「부지 나가기」 주민"))
+                    : List.of(Component.literal("내 부지").withStyle(ChatFormatting.AQUA),
+                    gray("유료 줄은 구매하면 열려요 — 구매하면 나만의 건축 부지가 생겨요")), mouseX, mouseY);
+            return;
+        }
+
         int[] c = cosmeticsButton();
         if (inside(mouseX, mouseY, c[0], c[1], c[2], c[3])) {
             g.setComponentTooltipForNextFrame(font, List.of(Component.literal("겨울 꾸미기").withStyle(ChatFormatting.AQUA),
@@ -775,6 +793,17 @@ public final class SeasonPassScreen extends Screen {
             return true;
         }
 
+        // 내 부지로 — 보내고 창을 닫는다(3초 기다리는 동안 채팅 안내가 보이게)
+        int[] p = plotButton();
+        if (inside(mx, my, p[0], p[1], p[2], p[3])) {
+            if (premium) {
+                send(SeasonPassActionPayload.of(session, SeasonPassActionPayload.PLOT, 0, 0));
+                click();
+                onClose();
+            }
+            return true;
+        }
+
         return false;
     }
 
@@ -871,6 +900,11 @@ public final class SeasonPassScreen extends Screen {
 
     int[] previewClaimAll() {
         return middle(claimAllButton());
+    }
+
+    int[] previewPlotButton() {
+        int[] b = plotButton();
+        return new int[]{b[0] + b[2] / 2, b[1] + b[3] / 2};
     }
 
     int[] previewCosmeticsButton() {

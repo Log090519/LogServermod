@@ -153,6 +153,23 @@ final class MiscTest {
         report.check("접속하면 레시피북에 강화석 파편 · 강화석 조합법 (처음 " + first + "개 · 다시 " + again + "개)",
                 fragment && stone && first >= 2 && again == 0);
         reader.discard();
+
+        // 강화석 파편 재료: 네더라이트 파편 → 석탄(11-13 사용자)
+        report.check("강화석 파편 — 석탄으로 만들어짐 · 네더라이트 파편으론 안 됨",
+                fragmentFrom(level, net.minecraft.world.item.Items.COAL) && !fragmentFrom(level, net.minecraft.world.item.Items.NETHERITE_SCRAP));
+    }
+
+    private static boolean fragmentFrom(ServerLevel level, net.minecraft.world.item.Item last) {
+        List<ItemStack> grid = new java.util.ArrayList<>();
+        for (net.minecraft.world.item.Item item : List.of(net.minecraft.world.item.Items.AMETHYST_SHARD, net.minecraft.world.item.Items.REDSTONE,
+                net.minecraft.world.item.Items.DIAMOND, net.minecraft.world.item.Items.IRON_INGOT, net.minecraft.world.item.Items.GOLD_INGOT,
+                net.minecraft.world.item.Items.COPPER_INGOT, net.minecraft.world.item.Items.LAPIS_LAZULI, net.minecraft.world.item.Items.EMERALD, last)) {
+            grid.add(new ItemStack(item));
+        }
+        net.minecraft.world.item.crafting.CraftingInput input = net.minecraft.world.item.crafting.CraftingInput.of(3, 3, grid);
+        return level.getServer().getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, level)
+                .map(holder -> holder.value().assemble(input).is(kr.servermod.enchant.ModItems.ENCHANT_STONE_FRAGMENT))
+                .orElse(false);
     }
 
     /**
@@ -330,6 +347,11 @@ final class MiscTest {
                     what = "대결장(새 창만 — 가짜 플레이어엔 안내만)";
                     ok = bot.containerMenu == bot.inventoryMenu && bot.teleports.isEmpty();
                 }
+                case WORLD -> {
+                    // 월드 이동(1.5.0)도 새 창뿐 — 가짜 플레이어엔 안내만, 이동 없음
+                    what = "월드 이동(새 창만 — 가짜 플레이어엔 안내만)";
+                    ok = bot.containerMenu == bot.inventoryMenu && bot.teleports.isEmpty();
+                }
                 case FISHING -> {
                     // 낚시꾼(10-24)도 새 창뿐(상점 창의 낚시 모드)
                     what = "낚시꾼(새 창만 — 가짜 플레이어엔 안내만)";
@@ -348,6 +370,25 @@ final class MiscTest {
         InteractionResult plain = interact(bot, level, npc(level, "something_else"), InteractionHand.MAIN_HAND);
         report.check("보조 손 신호는 막기만 하고 창은 한 번만 · 표식 없는 주민은 그냥 둠(바닐라 거래)",
                 offHand.consumesAction() && bot.containerMenu == bot.inventoryMenu && plain == InteractionResult.PASS);
+
+        // 말 건 사람 쪽을 보고 연다 · 둘이 열면 마지막으로 연 사람 쪽(11-13 사용자)
+        bot.closeContainer();
+        Villager shop = npc(level, NpcType.SHOP.tag());
+        shop.snapTo(bot.getX(), bot.getY(), bot.getZ() + 4, 0F, 0F); // 첫 사람은 주민의 북쪽
+        interact(bot, level, shop, InteractionHand.MAIN_HAND);
+        boolean first = faces(shop, bot);
+        bot.closeContainer();
+        Bot second = fresh(level, m.coins(), 0, base.above().offset(4, 0, 4)); // 둘째는 주민의 동쪽
+        interact(second, level, shop, InteractionHand.MAIN_HAND);
+        second.closeContainer();
+        report.check("로비 주민이 말 건 사람 쪽을 봄 · 둘이 열면 마지막으로 연 사람 쪽",
+                first && faces(shop, second) && !faces(shop, bot));
+    }
+
+    private static boolean faces(Villager npc, ServerPlayer player) {
+        float want = (float) Math.toDegrees(Math.atan2(player.getZ() - npc.getZ(), player.getX() - npc.getX())) - 90F;
+        return Math.abs(net.minecraft.util.Mth.wrapDegrees(npc.getYHeadRot() - want)) < 1F
+                && Math.abs(net.minecraft.util.Mth.wrapDegrees(npc.getYRot() - want)) < 1F;
     }
 
     private static Villager npc(ServerLevel level, String tag) {

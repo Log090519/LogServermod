@@ -26,37 +26,91 @@ final class LeafUi {
     // 색 — 잎(초록) 계열
     // =========================
 
-    static final int C_OUTLINE = 0xFF3B5A2B;
-    static final int C_PANEL = 0xFFE7EFD9;
-    static final int C_PANEL_LIGHT = 0xFFF4F8EC;
-    static final int C_PANEL_SHADE = 0xFFCCDAB6;
-    static final int C_TAB = 0xFFC3D5AA;
-    static final int C_TAB_HOVER = 0xFFD2E1BC;
-    static final int C_CARD = 0xFFF8FBF1;
-    static final int C_CARD_HOVER = 0xFFFFFFFF;
-    static final int C_CARD_EDGE = 0xFFBCCFA2;
-    static final int C_TEXT = 0xFF2E3A25;
-    static final int C_SUB = 0xFF6E7E60;
-    static final int C_BUTTON = 0xFF4E9A37;
-    static final int C_BUTTON_HOVER = 0xFF6CC04F;
-    static final int C_BUTTON_EDGE = 0xFF2D6620;
-    static final int C_BUTTON_SHADE = 0xFF3F822B;
-    static final int C_BUTTON_OFF = 0xFFB7C1AA;
-    static final int C_BUTTON_OFF_EDGE = 0xFF97A28A;
-    static final int C_OFF_TEXT = 0xFFEEF1E8;
-    static final int C_WHITE = 0xFFFFFFFF;
-    static final int C_TRACK = 0xFFD3E0C0;
-    static final int C_THUMB = 0xFF7DA35C;
-    static final int C_THUMB_HOVER = 0xFF6A9049;
-    static final int C_FADE = 0xA0E7EFD9;
-    static final int C_BADGE = 0xE6FFFFFF;
-    static final int C_SHADOW = 0x50000000;
-    static final int C_PLATE = 0xB0000000;
+    static int C_OUTLINE = 0xFF3B5A2B;
+    static int C_PANEL = 0xFFE7EFD9;
+    static int C_PANEL_LIGHT = 0xFFF4F8EC;
+    static int C_PANEL_SHADE = 0xFFCCDAB6;
+    static int C_TAB = 0xFFC3D5AA;
+    static int C_TAB_HOVER = 0xFFD2E1BC;
+    static int C_CARD = 0xFFF8FBF1;
+    static int C_CARD_HOVER = 0xFFFFFFFF;
+    static int C_CARD_EDGE = 0xFFBCCFA2;
+    static int C_TEXT = 0xFF2E3A25;
+    static int C_SUB = 0xFF6E7E60;
+    static int C_BUTTON = 0xFF4E9A37;
+    static int C_BUTTON_HOVER = 0xFF6CC04F;
+    static int C_BUTTON_EDGE = 0xFF2D6620;
+    static int C_BUTTON_SHADE = 0xFF3F822B;
+    static int C_BUTTON_OFF = 0xFFB7C1AA;
+    static int C_BUTTON_OFF_EDGE = 0xFF97A28A;
+    static int C_OFF_TEXT = 0xFFEEF1E8;
+    static int C_WHITE = 0xFFFFFFFF;
+    static int C_TRACK = 0xFFD3E0C0;
+    static int C_THUMB = 0xFF7DA35C;
+    static int C_THUMB_HOVER = 0xFF6A9049;
+    static int C_FADE = 0xA0E7EFD9;
+    static int C_BADGE = 0xE6FFFFFF;
+    static int C_SHADOW = 0x50000000;
+    static int C_PLATE = 0xB0000000;
 
-    static final int C_GOOD = 0xFF3F8F2C;
-    static final int C_OK = 0xFFB8901A;
-    static final int C_LOW = 0xFFD07A22;
-    static final int C_BAD = 0xFFC2443A;
+    static int C_GOOD = 0xFF3F8F2C;
+    static int C_OK = 0xFFB8901A;
+    static int C_LOW = 0xFFD07A22;
+    static int C_BAD = 0xFFC2443A;
+
+    // 그라데이션 · 틀(1.5.0 창 색감 — 11-11 사용자 "초록 + 연한 갈색 그라데이션", 시안 B · C 를 게임에서 비교 중).
+    // 기본값이면 예전 그대로(단색, 틀 없음, 머리 줄 없음).
+    /** 창 바탕 아래쪽 색 — 위 {@link #C_PANEL} 에서 여기로. */
+    static int C_PANEL_BOTTOM = C_PANEL;
+    /** 카드 아래쪽 색 — 위 {@link #C_CARD} 에서 여기로. */
+    static int C_CARD_BOTTOM = C_CARD;
+    /** 나무 틀(0 이면 없음) 위 · 아래 색. */
+    static int C_FRAME = 0;
+    static int C_FRAME_BOTTOM = 0;
+    /** 창 바깥 얇은 나무 테두리(11-11 사용자 "C안으로, B안 테두리를 조금 더 바깥쪽에 얇게") — 테두리 · 나무 위 · 아래(0 이면 없음). */
+    static int C_RING_EDGE = 0;
+    static int C_RING_TOP = 0;
+    static int C_RING_BOTTOM = 0;
+    /** 머리 줄(탭 · 제목 줄) 위 · 아래 색(0 이면 없음). */
+    static int C_HEAD_TOP = 0;
+    static int C_HEAD_BOTTOM = 0;
+
+    /** 지금 입힌 색 이름("b" · "c", 기본은 null). */
+    static String theme;
+
+    // 11-11 사용자 "C안으로 … 이대로 정해" — C안(초록 바탕 → 노란 갈색, 갈색 카드) + 바깥 얇은 나무 테두리가 기본(1.5.0).
+    // 위 필드의 처음 값은 예전(1.4.x) 연한 잎 색 — 미리보기에서 -Dservermod.theme=old 로 볼 수 있다.
+    static {
+        theme(System.getProperty("servermod.theme", "c"));
+    }
+
+    /** 색을 입힌다 — 기본은 "c"(1.5.0). 미리보기는 {@code -Dservermod.theme=b|c|old} 로 바꿔 본다("old" = 예전 그대로). */
+    static void theme(String name) {
+        theme = name;
+        if ("b".equals(name)) {
+            // B · 나무 틀에 초록 머리 줄 — 몸통은 연한 갈색
+            C_OUTLINE = 0xFF6E4F2B; C_FRAME = 0xFFC99D63; C_FRAME_BOTTOM = 0xFFA87C47;
+            C_PANEL = 0xFFF5EEDC; C_PANEL_BOTTOM = 0xFFE8D8B6; C_PANEL_LIGHT = 0xFFFFF9EA; C_PANEL_SHADE = 0xFFCDB58A;
+            C_HEAD_TOP = 0xFFA9D08A; C_HEAD_BOTTOM = 0xFF86BC62;
+            C_TAB = 0xFFE9DCBC; C_TAB_HOVER = 0xFFF3E8CC;
+            C_CARD = 0xFFFFFDF6; C_CARD_BOTTOM = 0xFFFFFDF6; C_CARD_HOVER = 0xFFFFFFFF; C_CARD_EDGE = 0xFFC9AF80;
+            C_TEXT = 0xFF33281A; C_SUB = 0xFF76643F;
+            C_BUTTON = 0xFF4C9634; C_BUTTON_HOVER = 0xFF66B04A; C_BUTTON_EDGE = 0xFF2C6020; C_BUTTON_SHADE = 0xFF3B7B28;
+            C_BUTTON_OFF = 0xFFD6CAB0; C_BUTTON_OFF_EDGE = 0xFFB5A684; C_OFF_TEXT = 0xFF7A6A4A;
+            C_TRACK = 0xFFDCCBA6; C_THUMB = 0xFF8C6C42; C_THUMB_HOVER = 0xFF6E4F2B; C_FADE = 0xA0F5EEDC;
+        } else if ("c".equals(name)) {
+            // C · 초록 바탕(짙은 초록 → 노란 갈색)에 갈색 카드
+            C_OUTLINE = 0xFF2F4A22;
+            C_PANEL = 0xFF8FBC6B; C_PANEL_BOTTOM = 0xFFD9D2A4; C_PANEL_LIGHT = 0xFFB2D592; C_PANEL_SHADE = 0xFF5E8A44;
+            C_TAB = 0xFFE9DCBC; C_TAB_HOVER = 0xFFF4EAD0;
+            C_CARD = 0xFFF6ECD5; C_CARD_BOTTOM = 0xFFE9D6B0; C_CARD_HOVER = 0xFFFFF8E6; C_CARD_EDGE = 0xFF9C7F52;
+            C_TEXT = 0xFF2A2012; C_SUB = 0xFF5A4A2E;
+            C_BUTTON = 0xFF3B8529; C_BUTTON_HOVER = 0xFF52A23C; C_BUTTON_EDGE = 0xFF1F4F14; C_BUTTON_SHADE = 0xFF2E6C1F;
+            C_BUTTON_OFF = 0xFFC9BC9E; C_BUTTON_OFF_EDGE = 0xFF9C8E70; C_OFF_TEXT = 0xFF5F543F;
+            C_TRACK = 0xFFE3D6B4; C_THUMB = 0xFF2F6B1F; C_THUMB_HOVER = 0xFF1F4F14; C_FADE = 0xA0E9DCBC;
+            C_RING_EDGE = 0xFF5A3F20; C_RING_TOP = 0xFFD2A86C; C_RING_BOTTOM = 0xFFA87C47;
+        }
+    }
 
     static final Identifier LEAF = Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "coins/leaf");
 
@@ -99,16 +153,43 @@ final class LeafUi {
         g.fill(x, y + inset.length, x + w, y + h - inset.length, color);
     }
 
-    /** 테두리 한 칸이 있는 둥근 상자. */
+    /** 테두리 한 칸이 있는 둥근 상자. 바탕이 창 · 카드 색이면 그 아래쪽 색으로 그라데이션(정해 둔 경우). */
     static void box(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int fill, int edge) {
         round(g, x, y, w, h, r, edge);
         round(g, x + 1, y + 1, w - 2, h - 2, Math.max(r - 1, 0), fill);
+        int bottom = fill == C_PANEL ? C_PANEL_BOTTOM : fill == C_CARD ? C_CARD_BOTTOM : fill;
+        if (bottom != fill && h > 6) {
+            g.fillGradient(x + 2, y + 2, x + w - 2, y + h - 2, fill, bottom);
+        }
+    }
+
+    /** 창 바깥 얇은 나무 테두리 — 창 테두리에서 한 칸 띄우지 않고 바로 바깥에 나무 두 칸 + 짙은 갈색 한 칸. 정해 둔 색이 없으면 안 그림. */
+    static void ring(GuiGraphicsExtractor g, int left, int top, int w, int h) {
+        if (C_RING_EDGE == 0) {
+            return;
+        }
+        round(g, left - 3, top - 3, w + 6, h + 6, 3, C_RING_EDGE);
+        round(g, left - 2, top - 2, w + 4, h + 4, 3, C_RING_TOP);
+        g.fillGradient(left - 2, top + 1, left + w + 2, top + h - 1, C_RING_TOP, C_RING_BOTTOM);
+        round(g, left - 2, top + h - 2, w + 4, 4, 2, C_RING_BOTTOM);
     }
 
     /** 창 바탕 — 그림자 · 잎 색 판 · 위아래 밝고 어두운 줄 · 머리 아래 구분선. */
     static void panel(GuiGraphicsExtractor g, int left, int top, int w, int h, int header, int pad) {
         round(g, left + 2, top + 3, w, h, 3, C_SHADOW);
+        ring(g, left, top, w, h);
         box(g, left, top, w, h, 3, C_PANEL, C_OUTLINE);
+        if (C_FRAME != 0) {
+            // 나무 틀 — 바깥 세 칸, 안쪽은 바탕 그라데이션
+            g.fillGradient(left + 1, top + 1, left + w - 1, top + h - 1, C_FRAME, C_FRAME_BOTTOM);
+            g.fill(left + 3, top + 3, left + w - 3, top + h - 3, C_OUTLINE);
+            g.fillGradient(left + 4, top + 4, left + w - 4, top + h - 4, C_PANEL, C_PANEL_BOTTOM);
+        }
+        if (C_HEAD_TOP != 0) {
+            int inset = C_FRAME != 0 ? 4 : 2;
+            g.fillGradient(left + inset, top + inset, left + w - inset, top + header, C_HEAD_TOP, C_HEAD_BOTTOM);
+            g.fill(left + inset, top + header, left + w - inset, top + header + 1, C_BUTTON_EDGE);
+        }
         g.fill(left + 3, top + 1, left + w - 3, top + 2, C_PANEL_LIGHT);
         g.fill(left + 3, top + h - 2, left + w - 3, top + h - 1, C_PANEL_SHADE);
         g.fill(left + pad, top + header, left + w - pad, top + header + 1, C_PANEL_SHADE);
