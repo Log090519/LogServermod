@@ -240,6 +240,12 @@ public class NameStyleManager {
 
         UUID uuid = player.getUUID();
 
+        // 튜토리얼 무대에선 못 산다(11-16) — 나올 때 잎을 들어가기 전으로 되돌려서 칭호 · 이름 색이 공짜가 된다.
+        // 이름 색은 창에서 막고 있었는데 칭호가 빠져 있었다. 길이 몇이든 여기 한 곳에서 막는다
+        if (kr.servermod.tutorial.TutorialRun.inStage(player)) {
+            return Result.FAILED;
+        }
+
         if (!coinManager.removeCoins(uuid, price)) {
             return Result.NOT_ENOUGH_COINS;
         }
