@@ -168,6 +168,18 @@ public final class TutorialRun {
         return instance != null && instance.active.containsKey(player.getUUID());
     }
 
+    /**
+     * 무대 상점에서 잎이 오간 것을 적어 둔다 — 산 값(+) · 판 값(−). 나올 때 이만큼만 되돌린다({@link #settle}).
+     *
+     * <p>11-16 전에는 나올 때 잎을 "들어가기 전 값"으로 통째로 덮어썼다. 그래서 무대 안에서 잎을 쓰는 다른 길(칭호 구매 · {@code /트리 기부})이
+     * 전부 공짜가 됐고, 무대에 있는 동안 받은 잎(운영자 지급 등)은 사라졌다. 이제 상점에서 사고판 것만 되돌려서, 다른 데 쓴 잎은 진짜로 쓴 것이다.
+     */
+    public static void traded(ServerPlayer player, long refund) {
+        if (instance != null && refund != 0 && (inStage(player) || active(player))) {
+            instance.addRefund(player.getUUID(), refund);
+        }
+    }
+
     /** 무대 월드 안인지 — 각 시스템이 "없던 일"로 할 것을 막을 때 본다. */
     public static boolean inStage(ServerPlayer player) {
         return TutorialStage.inWorld(player.level());
@@ -621,7 +633,7 @@ public final class TutorialRun {
             }
         }
 
-        coins.setCoins(player.getUUID(), root.getLongOr("Coins", coins.getCoins(player.getUUID())));
+        settle(player.getUUID());
 
         player.experienceProgress = root.getFloatOr("XpProgress", 0F);
         player.totalExperience = root.getIntOr("XpTotal", 0);
@@ -658,6 +670,76 @@ public final class TutorialRun {
             statement.executeUpdate();
         } catch (SQLException e) {
             ServerMod.LOGGER.error("튜토리얼 맡기기 표를 만들지 못했습니다.", e);
+        }
+        try (PreparedStatement statement = database.getConnection().prepareStatement("""
+                CREATE TABLE IF NOT EXISTS tutorial_refund (
+                    uuid TEXT PRIMARY KEY,
+                    amount INTEGER NOT NULL
+                )
+                """)) {
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("튜토리얼 되돌릴 잎 표를 만들지 못했습니다.", e);
+        }
+    }
+
+    // =========================
+    // 무대 상점에서 오간 잎
+    // =========================
+
+    private void addRefund(UUID uuid, long refund) {
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "INSERT INTO tutorial_refund (uuid, amount) VALUES (?, ?) ON CONFLICT (uuid) DO UPDATE SET amount = amount + excluded.amount")) {
+            statement.setString(1, uuid.toString());
+            statement.setLong(2, refund);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("튜토리얼: 되돌릴 잎을 적지 못했습니다: {} ({})", uuid, refund, e);
+        }
+    }
+
+    /** 시험용 — 지금까지 적힌 되돌릴 잎. */
+    public long refundForTest(UUID uuid) {
+        return readRefund(uuid);
+    }
+
+    private long readRefund(UUID uuid) {
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "SELECT amount FROM tutorial_refund WHERE uuid = ?")) {
+            statement.setString(1, uuid.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? result.getLong("amount") : 0;
+            }
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("튜토리얼: 되돌릴 잎을 읽지 못했습니다: {}", uuid, e);
+            return 0;
+        }
+    }
+
+    /**
+     * 나올 때 — 무대 상점에서 쓴 잎은 돌려주고 번 잎은 거둔다. 기록을 먼저 지운다(두 번 돌려주지 않게).
+     * 거둘 잎이 모자라면(무대에서 번 잎을 다른 데 썼다) 있는 만큼만 거둔다.
+     */
+    private void settle(UUID uuid) {
+
+        long refund = readRefund(uuid);
+
+        if (refund == 0) {
+            return;
+        }
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement("DELETE FROM tutorial_refund WHERE uuid = ?")) {
+            statement.setString(1, uuid.toString());
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            ServerMod.LOGGER.error("튜토리얼: 되돌릴 잎 기록을 지우지 못했습니다(이번엔 안 되돌림): {}", uuid, e);
+            return;
+        }
+
+        if (refund > 0) {
+            coins.addCoins(uuid, refund);
+        } else if (!coins.removeCoins(uuid, -refund)) {
+            coins.setCoins(uuid, 0);
         }
     }
 }

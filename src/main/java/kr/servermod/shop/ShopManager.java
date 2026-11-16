@@ -193,6 +193,8 @@ public class ShopManager {
         if (stage) {
             kr.servermod.tutorial.TutorialRun.reached(player, kr.servermod.tutorial.TutorialRun.Goal.BUY);
         }
+        // 무대에서 산 값은 나올 때 돌려준다(11-16 부터 잎을 통째로 덮지 않고 상점에서 오간 것만)
+        kr.servermod.tutorial.TutorialRun.traded(player, cost);
 
         return cost;
     }
@@ -266,6 +268,7 @@ public class ShopManager {
         }
 
         giveItems(player, ModItems.PROCESSED_ENCHANT_STONE, 1);
+        kr.servermod.tutorial.TutorialRun.traded(player, PROCESS_COST);
 
         return ProcessResult.SUCCESS;
     }
@@ -353,6 +356,7 @@ public class ShopManager {
         // 튜토리얼 무대에서 판 건 잎을 되돌리니 오늘 판매량 · 판매 누적(칭호)에도 안 센다
         if (kr.servermod.tutorial.TutorialRun.inStage(player)) {
             kr.servermod.tutorial.TutorialRun.reached(player, kr.servermod.tutorial.TutorialRun.Goal.SELL);
+            kr.servermod.tutorial.TutorialRun.traded(player, -settlement.coins()); // 무대에서 번 잎은 나올 때 거둔다
         } else {
             ledger.record(uuid, item, removed, settlement.remainder());
             onSold.sold(player, item, removed);

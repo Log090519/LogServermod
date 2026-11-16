@@ -240,6 +240,11 @@ public final class ChristmasTree implements Placeable, Placeable.Sized, Placeabl
             return DonateResult.INVALID;
         }
 
+        // 튜토리얼 무대에선 기부 못 한다(11-16) — /트리 기부 는 어디서나 되는데, 무대에서 번 연습 잎이 기부로 남는다
+        if (kr.servermod.tutorial.TutorialRun.inStage(player)) {
+            return DonateResult.INVALID;
+        }
+
         UUID uuid = player.getUUID();
 
         if (!coins.removeCoins(uuid, amount)) {
