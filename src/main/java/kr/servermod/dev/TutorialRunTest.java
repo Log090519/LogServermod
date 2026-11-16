@@ -215,12 +215,20 @@ final class TutorialRunTest {
                     cosmeticSlots > 0 && slotsLocked && bought == kr.servermod.name.NameStyleManager.Result.FAILED
                             && !m.styles().owns(inside, forSale) && m.coins().getCoins(inside.getUUID()) == forSale.price());
             inside.discard();
+            // 무대에서 잎이 오간 것(11-16): 상점에서 30 을 쓰고(되돌려받음) · 무대에 있는 동안 999 를 받고(그대로 남음) ·
+            // 다른 데 20 을 씀(진짜로 쓴 것) → 나오면 50 + 999 − 20
+            m.coins().removeCoins(leaver.getUUID(), 30);
+            TutorialRun.traded(leaver, 30);
             m.coins().addCoins(leaver.getUUID(), 999);
+            m.coins().removeCoins(leaver.getUUID(), 20);
+            boolean noted = run.refundForTest(leaver.getUUID()) == 30;
             run.forget(leaver.getUUID());
             run.onJoin(leaver);
-            report.check("도중에 끊기고 다시 들어오면 맡긴 것을 돌려받음(에메랄드 3 · 잎 50 · 체력 7 · 배고픔 5)", !run.hasStash(leaver.getUUID())
+            report.check("도중에 끊기고 다시 들어오면 맡긴 것을 돌려받음(에메랄드 3 · 체력 7 · 배고픔 5) · 잎은 무대 상점에서 쓴 30 만 되돌림(받은 999 는 남고 다른 데 쓴 20 은 쓴 것 → "
+                    + m.coins().getCoins(leaver.getUUID()) + ")", !run.hasStash(leaver.getUUID())
                     && count(leaver, Items.EMERALD) == 3 && count(leaver, Items.CARROT) == 0
-                    && m.coins().getCoins(leaver.getUUID()) == 50 && run.step(leaver) == -1
+                    && noted && run.refundForTest(leaver.getUUID()) == 0
+                    && m.coins().getCoins(leaver.getUUID()) == 50 + 999 - 20 && run.step(leaver) == -1
                     && leaver.getHealth() == 7F && leaver.getFoodData().getFoodLevel() == 5);
             for (Station station : Station.values()) {
                 BlockPos chunk = BlockPos.containing(TutorialStage.stationSpot(station));
