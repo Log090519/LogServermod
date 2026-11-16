@@ -789,6 +789,10 @@ def main():
         print('%-40s %dx%d  칸 %d%s' % (name, w, h, slots, '  반짝이 줄' if g else ''))
     print('창 %d개 + 작은 그림 %d개 → %s · 핫바 → %s' % (len(done), sprites, PACK, HOTBAR_PACK))
 
+    # 작업대 콘셉트 창 아홉 개(1.6.0) — 위에서 그린 겨울 창 · 작은 그림을 그 창 것만 덮어쓴다
+    import concept
+    concept.concept_pack(jar)
+
 
 if __name__ == '__main__':
     main()

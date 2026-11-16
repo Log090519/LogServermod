@@ -36,6 +36,14 @@ final class StationTabUi {
     private static final int C_VANILLA_OFF = 0xFFA6A6A6;
     private static final int C_VANILLA_EDGE = 0xFF373737;
 
+    /** 창 꾸미기 팩이 켜졌을 때 바닐라 창 색 — 팩의 콘셉트 창 판 · 테두리와 같은 값(concept.py). */
+    private static final int C_LIBRARY = 0xFFC8BCE4;
+    private static final int C_LIBRARY_OFF = 0xFFAE9FD0;
+    private static final int C_LIBRARY_EDGE = 0xFF1E1438;
+    private static final int C_SMITHY = 0xFFC8CCD2;
+    private static final int C_SMITHY_OFF = 0xFFAAAFB8;
+    private static final int C_SMITHY_EDGE = 0xFF16181C;
+
     static final int VANILLA = 0;
     static final int OURS = 1;
 
@@ -120,6 +128,11 @@ final class StationTabUi {
 
             if (tab == VANILLA && !leaf) {
                 box(g, x, y, w, TAB_H, 2, on || hover ? C_VANILLA : C_VANILLA_OFF, C_VANILLA_EDGE);
+            } else if (tab == VANILLA) {
+                // 팩의 콘셉트 창 색(tools/wintergui/concept.py: 마법 부여대 = 밤의 서재, 모루 = 대장간)
+                int panel = anvil ? C_SMITHY : C_LIBRARY;
+                box(g, x, y, w, TAB_H, 2, on || hover ? panel : anvil ? C_SMITHY_OFF : C_LIBRARY_OFF,
+                        anvil ? C_SMITHY_EDGE : C_LIBRARY_EDGE);
             } else {
                 box(g, x, y, w, TAB_H, 2, on ? C_PANEL : hover ? C_TAB_HOVER : C_TAB, C_OUTLINE);
             }
