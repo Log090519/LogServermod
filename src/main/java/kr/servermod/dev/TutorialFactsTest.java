@@ -71,8 +71,8 @@ final class TutorialFactsTest {
                         && ShopCatalog.groupName(Items.COD) == null);
 
         Map<Item, Long> buy = ShopCatalog.defaultBuyPrices();
-        report.check("가공 5,000 잎 · 강화 망치 10,000 · 귀환 주문서 2,500 · 경험치 병 3,000 · 폭죽 지팡이 20,000 · 비눗방울 막대 10,000",
-                ShopManager.PROCESS_COST == 5_000 && buy.get(ModItems.REINFORCE_HAMMER) == 10_000
+        report.check("가공 20,000 잎 · 강화 망치 10,000 · 귀환 주문서 2,500 · 경험치 병 3,000 · 폭죽 지팡이 20,000 · 비눗방울 막대 10,000",
+                ShopManager.PROCESS_COST == 20_000 && buy.get(ModItems.REINFORCE_HAMMER) == 10_000
                         && buy.get(ModItems.RETURN_SCROLL) == 2_500 && buy.get(ModItems.EXP_BOTTLE) == 3_000
                         && buy.get(ModItems.FIREWORK_WAND) == 20_000 && buy.get(ModItems.BUBBLE_WAND) == 10_000);
         report.check("꾸미기: 바람개비 7색 각 5만 · 무지개 15만 · 동물 귀 3종 각 5만 · 프로펠러 모자 · 천사 고리 10만 · 왕관 50만 · 발자국 5만",
