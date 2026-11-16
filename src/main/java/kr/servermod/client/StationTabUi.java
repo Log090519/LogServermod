@@ -39,7 +39,7 @@ final class StationTabUi {
     /** 창 꾸미기 팩이 켜졌을 때 바닐라 창 색 — 팩의 콘셉트 창 판 · 테두리와 같은 값(concept.py). */
     private static final int C_LIBRARY = 0xFFC8BCE4;
     private static final int C_LIBRARY_OFF = 0xFFAE9FD0;
-    private static final int C_LIBRARY_EDGE = 0xFF1E1438;
+    private static final int C_LIBRARY_EDGE = 0xFF0E0818;
     private static final int C_SMITHY = 0xFFC8CCD2;
     private static final int C_SMITHY_OFF = 0xFFAAAFB8;
     private static final int C_SMITHY_EDGE = 0xFF16181C;
