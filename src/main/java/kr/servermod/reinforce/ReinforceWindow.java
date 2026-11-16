@@ -127,7 +127,6 @@ public final class ReinforceWindow {
             // 탭으로 연 창만 돌아갈 곳이 있다. 바닐라 창이 열리면 클라이언트가 우리 창을 바꿔 그린다
             if (session.station() && near(player, session) && StationTabs.back(player)) {
                 SESSIONS.remove(uuid);
-                Sounds.click(player);
             } else {
                 Sounds.deny(player);
             }

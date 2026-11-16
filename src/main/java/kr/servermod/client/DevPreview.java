@@ -283,6 +283,9 @@ final class DevPreview {
         } else if (MODE.equals("passlive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::passLive);
             return;
+        } else if (MODE.equals("tablive")) {
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::tabLive);
+            return;
         } else if (MODE.equals("enchantlive")) {
             ClientTickEvents.END_CLIENT_TICK.register(DevPreview::enchantLive);
             ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
@@ -4239,6 +4242,130 @@ final class DevPreview {
             default -> {
             }
         }
+    }
+
+    /** tablive — 탭을 누른 뒤 창이 한 번이라도 닫혔는지(닫히면 마우스가 가운데로 튄다). */
+    private static boolean tabClosed;
+
+    /**
+     * 진짜 서버에서 옆 탭(11-17) — 서버가 마법부여대 창을 열어 주면({@code /selftest tabopen}) 아래 탭 → 특별 부여 창 → 가방의 둘째 도구
+     * 고르기 → 위 탭으로 바닐라 창에, 이어서 서버가 모루 창을 열면 아래 탭 → 추가 강화 창 → 둘째 도구 고르기. 장면마다 찍는다.
+     */
+    private static void tabLive(Minecraft minecraft) {
+
+        if (minecraft.player == null) {
+            return;
+        }
+
+        minecraft.gui.toastManager().clear();
+        liveTicks++;
+        Screen now = minecraft.gui.screen();
+
+        if (now == null && (livePhase == 2 || livePhase == 7)) {
+            tabClosed = true;
+        }
+
+        if (liveTicks > 20 * 120) {
+            tabLog(false, livePhase + "단계에서 2분 동안 다음 창이 안 뜸(지금 " + (now == null ? "없음" : now.getClass().getSimpleName()) + ")");
+            ServerMod.LOGGER.info("[tablive] 끝");
+            minecraft.stop();
+            return;
+        }
+
+        switch (livePhase) {
+            case 0, 5 -> {
+                if (now instanceof net.minecraft.client.gui.screens.inventory.EnchantmentScreen) {
+                    if (livePhase == 5) {
+                        tabLog(true, "위 탭 → 바닐라 마법부여대 창으로 돌아옴");
+                    }
+                    nextLive();
+                }
+            }
+            case 1 -> {
+                if (liveTicks == 20 && now != null) {
+                    shot(minecraft, "live_tab_1_table.png");
+                    AbstractContainerScreenAccessor panel = (AbstractContainerScreenAccessor) now;
+                    int[] tab = StationTabUi.previewTab(panel.servermod$getLeftPos() + panel.servermod$getImageWidth(),
+                            panel.servermod$getTopPos(), StationTabUi.OURS);
+                    tabClosed = false;
+                    tabLog(StationTabUi.pressed(now, tab[0], tab[1], false), "마법부여대 창의 아래 탭을 누름");
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                if (now instanceof EnchantScreen) {
+                    tabLog(!tabClosed, "특별 부여 창이 뜸 — 사이에 창이 닫힌 적 " + (tabClosed ? "있음(마우스가 튄다)" : "없음"));
+                    nextLive();
+                }
+            }
+            case 3 -> {
+                if (liveTicks == 20 && now instanceof EnchantScreen screen) {
+                    shot(minecraft, "live_tab_2_enchant.png");
+                    tabLog(screen.previewSlot() == 0 && screen.previewCategory() == 0,
+                            "처음엔 주 손(0번 칸 검): 칸 " + screen.previewSlot() + " · 종류 " + screen.previewCategory());
+                    pressAt(screen, screen.previewTool(1));
+                    nextLive();
+                }
+            }
+            case 4 -> {
+                if (liveTicks == 15 && now instanceof EnchantScreen screen) {
+                    shot(minecraft, "live_tab_3_enchant_picked.png");
+                    tabLog(screen.previewSlot() == 1 && screen.previewCategory() == 1,
+                            "둘째 도구를 누르면 곡괭이(1번 칸): 칸 " + screen.previewSlot() + " · 종류 " + screen.previewCategory());
+                    pressAt(screen, screen.previewBackTab());
+                    nextLive();
+                }
+            }
+            case 6 -> {
+                if (now instanceof net.minecraft.client.gui.screens.inventory.AnvilScreen && liveTicks >= 20) {
+                    shot(minecraft, "live_tab_4_anvil.png");
+                    AbstractContainerScreenAccessor panel = (AbstractContainerScreenAccessor) now;
+                    int[] tab = StationTabUi.previewTab(panel.servermod$getLeftPos() + panel.servermod$getImageWidth(),
+                            panel.servermod$getTopPos(), StationTabUi.OURS);
+                    tabClosed = false;
+                    tabLog(StationTabUi.pressed(now, tab[0], tab[1], true), "모루 창의 아래 탭을 누름");
+                    nextLive();
+                } else if (!(now instanceof net.minecraft.client.gui.screens.inventory.AnvilScreen)) {
+                    // 모루 창이 뜬 뒤부터 센다
+                    liveTicks = Math.min(liveTicks, 1);
+                }
+            }
+            case 7 -> {
+                if (now instanceof ReinforceScreen) {
+                    tabLog(!tabClosed, "추가 강화 창이 뜸 — 사이에 창이 닫힌 적 " + (tabClosed ? "있음(마우스가 튄다)" : "없음"));
+                    nextLive();
+                }
+            }
+            case 8 -> {
+                if (liveTicks == 20 && now instanceof ReinforceScreen screen) {
+                    shot(minecraft, "live_tab_5_reinforce.png");
+                    tabLog(screen.previewSlot() == 0 && screen.previewEntryCount() == 1,
+                            "처음엔 주 손(0번 칸 검): 칸 " + screen.previewSlot() + " · 인챈트 " + screen.previewEntryCount() + "줄");
+                    pressAt(screen, screen.previewTool(1));
+                    nextLive();
+                }
+            }
+            case 9 -> {
+                if (liveTicks == 15 && now instanceof ReinforceScreen screen) {
+                    shot(minecraft, "live_tab_6_reinforce_picked.png");
+                    tabLog(screen.previewSlot() == 1, "둘째 도구를 누르면 곡괭이(1번 칸): 칸 " + screen.previewSlot());
+                    nextLive();
+                }
+            }
+            case 10 -> {
+                if (liveTicks == 10) {
+                    minecraft.gui.setScreen(null);
+                    ServerMod.LOGGER.info("[tablive] 끝");
+                    minecraft.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void tabLog(boolean ok, String text) {
+        ServerMod.LOGGER.info("[tablive] {} {}", ok ? "PASS" : "FAIL", text);
     }
 
     /** enchantlive 동안 받은 채팅(액션바 빼고). */

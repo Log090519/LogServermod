@@ -585,6 +585,7 @@ public final class ReinforceScreen extends Screen {
             int tab = StationTabUi.hit(mx, my, left + W, top);
             if (tab == StationTabUi.VANILLA) {
                 send(ReinforceActionPayload.back(session));
+                click();
                 return true;
             }
             if (tab >= 0) {
@@ -671,6 +672,10 @@ public final class ReinforceScreen extends Screen {
     int[] previewRowButton(int index) {
         int[] b = rowButton(index);
         return new int[]{b[0] + b[2] / 2, b[1] + b[3] / 2};
+    }
+
+    int[] previewBackTab() {
+        return StationTabUi.previewTab(left + W, top, StationTabUi.VANILLA);
     }
 
     int[] previewTool(int index) {

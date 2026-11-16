@@ -200,6 +200,62 @@ final class EnchantWindowTest {
         return report.finish("특별 마법 부여 창 열기");
     }
 
+    /**
+     * 진짜 접속 시험 {@code tablive} 용(11-17) — 접속한 사람에게 날카로움 V 검 · 효율 V 곡괭이 · 강화석 · 망치 · 레벨을 주고, 옆에
+     * 마법부여대를 놓아 바닐라 창을 연다. 12초 뒤엔 모루를 놓고 모루 창을 연다. 40초 뒤 두 블록을 되돌린다.
+     */
+    static int tabsForPlayers(CommandSourceStack source) {
+
+        Report report = new Report(source);
+
+        for (ServerPlayer player : source.getServer().getPlayerList().getPlayers()) {
+
+            if (player instanceof FakePlayer) {
+                continue;
+            }
+
+            ServerLevel level = player.level();
+            var enchantments = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+            ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+            sword.enchant(enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 5);
+            ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+            pickaxe.enchant(enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.EFFICIENCY), 5);
+            pickaxe.enchant(enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING), 3);
+
+            player.getInventory().clearContent();
+            player.getInventory().setItem(0, sword);
+            player.getInventory().setItem(1, pickaxe);
+            player.getInventory().setItem(2, new ItemStack(ModItems.ENCHANT_STONE, 3));
+            player.getInventory().setItem(3, new ItemStack(ModItems.REINFORCE_HAMMER, 16));
+            player.getInventory().setItem(9, new ItemStack(Items.IRON_AXE));
+            player.getInventory().setSelectedSlot(0);
+            player.giveExperienceLevels(100 - player.experienceLevel);
+
+            BlockPos table = player.blockPosition().offset(2, 0, 0);
+            // 모루는 받침이 없으면 떨어진다 — 마법부여대 위에 놓는다
+            BlockPos anvil = table.above();
+            var tableBefore = level.getBlockState(table);
+            var anvilBefore = level.getBlockState(anvil);
+
+            level.setBlockAndUpdate(table, net.minecraft.world.level.block.Blocks.ENCHANTING_TABLE.defaultBlockState());
+            kr.servermod.gui.StationTabs.note(player, table, false);
+            report.check(player.getName().getString() + " 에게 마법부여대 창 열기",
+                    player.openMenu(level.getBlockState(table).getMenuProvider(level, table)).isPresent());
+
+            SelfTest.later(20 * 12, () -> {
+                level.setBlockAndUpdate(anvil, net.minecraft.world.level.block.Blocks.ANVIL.defaultBlockState());
+                kr.servermod.gui.StationTabs.note(player, anvil, true);
+                player.openMenu(level.getBlockState(anvil).getMenuProvider(level, anvil));
+            });
+            SelfTest.later(20 * 40, () -> {
+                level.setBlockAndUpdate(table, tableBefore);
+                level.setBlockAndUpdate(anvil, anvilBefore);
+            });
+        }
+
+        return report.finish("옆 탭 열기");
+    }
+
     private static int count(Bot bot) {
         return SelfTest.count(bot, ModItems.ENCHANT_STONE) + SelfTest.count(bot, ModItems.PROCESSED_ENCHANT_STONE);
     }

@@ -127,6 +127,7 @@ import java.util.function.IntSupplier;
  * /selftest reinforceopen  접속한 사람에게 효율 V 곡괭이·망치·레벨을 주고 추가 강화 창 열기(reinforcelive 용)
  * /selftest enchantwindow 특별 마법 부여 창(10-11) — 창 내용·신호, 부여(가공된 강화석부터·레벨 10), 멀리서·레벨 부족·지난 창 거절
  * /selftest enchantopen   접속한 사람에게 검·가공된 강화석·레벨을 주고 특별 마법 부여 창 열기(enchantlive 용)
+ * /selftest tabopen       접속한 사람 옆에 마법부여대 · 모루를 놓고 바닐라 창을 차례로 열기(tablive 용 — 옆 탭, 11-17, 진짜 서버에선 안 함)
  * /selftest footstepwindow 발자국 창(10-11) — 창 내용·신호, 켜고 끄기·모양 고르기, 안 샀을 때·안 받은 발도장·지난 창 거절
  * /selftest footstepopen   접속한 사람에게 발자국 해금(footsteplive 용 — 창은 클라이언트가 인벤토리 단추로 연다)
  * /selftest footprintopen  접속한 사람에게 발자국·눈 장화 발도장 + 하늘 돌길(footprintlive 용, 진짜 서버에선 안 함)
@@ -278,6 +279,9 @@ public final class SelfTest {
                 .then(Commands.literal("enchantwindow")
                         .executes(ctx -> windowGuarded(ctx.getSource(), "특별 마법 부여 창",
                                 () -> EnchantWindowTest.run(ctx.getSource(), m.coins()))))
+                .then(Commands.literal("tabopen")
+                        .executes(ctx -> guarded(ctx.getSource(), "옆 탭 열기(진짜 접속)",
+                                () -> EnchantWindowTest.tabsForPlayers(ctx.getSource()))))
                 .then(Commands.literal("enchantopen")
                         .executes(ctx -> guarded(ctx.getSource(), "특별 마법 부여 창 열기(진짜 접속)",
                                 () -> EnchantWindowTest.openForPlayers(ctx.getSource()))))

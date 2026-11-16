@@ -408,6 +408,7 @@ public final class EnchantScreen extends Screen {
             int tab = StationTabUi.hit(mx, my, left + W, top);
             if (tab == StationTabUi.VANILLA) {
                 send(new EnchantActionPayload(session, EnchantActionPayload.BACK));
+                click();
                 return true;
             }
             if (tab >= 0) {
@@ -480,6 +481,10 @@ public final class EnchantScreen extends Screen {
     int[] previewBook(int index) {
         int[] c = book(index);
         return new int[]{c[0] + c[2] / 2, c[1] + c[3] / 2};
+    }
+
+    int[] previewBackTab() {
+        return StationTabUi.previewTab(left + W, top, StationTabUi.VANILLA);
     }
 
     int[] previewTool(int index) {

@@ -63,21 +63,33 @@ final class StationTabUi {
                         panel.servermod$getTopPos(), anvil, VANILLA, mouseX, mouseY);
             });
 
-            ScreenMouseEvents.allowMouseClick(screen).register((current, event) -> {
-                AbstractContainerScreenAccessor panel = (AbstractContainerScreenAccessor) current;
-                int hit = hit(event.x(), event.y(), panel.servermod$getLeftPos() + panel.servermod$getImageWidth(),
-                        panel.servermod$getTopPos());
-                if (event.button() != 0 || hit < 0) {
-                    return true;
-                }
-                if (hit == OURS) {
-                    send(new StationTabPayload(anvil ? StationTabPayload.REINFORCE : StationTabPayload.ENCHANT));
-                    click();
-                }
-                // 탭 자리는 창 바깥이라 그냥 두면 "밖을 눌렀다"로 들고 있던 걸 떨어뜨린다
-                return false;
-            });
+            // 탭 자리는 창 바깥이라 그냥 두면 "밖을 눌렀다"로 들고 있던 걸 떨어뜨린다 — 탭을 눌렀으면 창엔 안 넘긴다
+            ScreenMouseEvents.allowMouseClick(screen).register((current, event) ->
+                    event.button() != 0 || !pressed(current, event.x(), event.y(), anvil));
         });
+    }
+
+    /** 바닐라 창에서 이 자리를 눌렀다 — 탭이면 true(아래 탭이면 서버에 알린다). */
+    static boolean pressed(net.minecraft.client.gui.screens.Screen current, double x, double y, boolean anvil) {
+
+        AbstractContainerScreenAccessor panel = (AbstractContainerScreenAccessor) current;
+        int hit = hit(x, y, panel.servermod$getLeftPos() + panel.servermod$getImageWidth(), panel.servermod$getTopPos());
+
+        if (hit < 0) {
+            return false;
+        }
+
+        if (hit == OURS) {
+            send(new StationTabPayload(anvil ? StationTabPayload.REINFORCE : StationTabPayload.ENCHANT));
+            click();
+        }
+
+        return true;
+    }
+
+    /** 미리보기({@link DevPreview}) — 탭의 가운데. {@code right} · {@code top} 은 창의 오른쪽 끝 · 위 끝. */
+    static int[] previewTab(int right, int top, int tab) {
+        return new int[]{right + TAB_W / 2, top + TAB_TOP + tab * TAB_STEP + TAB_H / 2};
     }
 
     /**
@@ -94,6 +106,9 @@ final class StationTabUi {
     static void draw(GuiGraphicsExtractor g, Font font, int right, int top, boolean anvil, int active,
                      int mouseX, int mouseY) {
 
+        // 창 꾸미기 팩이 켜져 있으면 바닐라 창도 잎색이라 위 탭도 잎색으로(회색이면 따로 논다, 11-17 화면 확인)
+        boolean leaf = InventoryLayout.enabled();
+
         for (int tab = 0; tab < 2; tab++) {
 
             boolean on = tab == active;
@@ -103,12 +118,12 @@ final class StationTabUi {
             int w = on ? TAB_W + 2 : TAB_W - 2;
             int y = top + TAB_TOP + tab * TAB_STEP;
 
-            if (tab == VANILLA) {
+            if (tab == VANILLA && !leaf) {
                 box(g, x, y, w, TAB_H, 2, on || hover ? C_VANILLA : C_VANILLA_OFF, C_VANILLA_EDGE);
             } else {
                 box(g, x, y, w, TAB_H, 2, on ? C_PANEL : hover ? C_TAB_HOVER : C_TAB, C_OUTLINE);
             }
-            if (on && tab == VANILLA) {
+            if (on && tab == VANILLA && !leaf) {
                 // 바닐라 창과 맞닿은 테두리를 지워 한 판으로 보이게. 우리 창은 색 묶음(나무 틀 등)마다 테두리가 달라
                 // 지우지 않고 테두리끼리 맞닿게 둔다
                 g.fill(x, y + 1, x + 2, y + TAB_H - 1, C_VANILLA);
