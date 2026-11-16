@@ -391,8 +391,13 @@ public final class CosmeticSlots {
             return !lockedInPlot() && super.mayPickup(player);
         }
 
+        /**
+         * 부지와 튜토리얼 무대(11-16)에선 잠근다. 무대는 나올 때 가방과 잎을 들어가기 전으로 되돌리는데 장식품 칸은 가방이 아니라
+         * 그대로 남는다 — 무대 상점에서 왕관(50만 잎)을 사서 여기 끼우고 나오면 잎은 돌아오고 왕관은 남았다(/튜토리얼 로 아무 때나 됨).
+         */
         private boolean lockedInPlot() {
-            return owner != null && kr.servermod.plot.PlotWorld.inWorld(owner.level());
+            return owner != null && (kr.servermod.plot.PlotWorld.inWorld(owner.level())
+                    || kr.servermod.tutorial.TutorialStage.inWorld(owner.level()));
         }
 
         @Override

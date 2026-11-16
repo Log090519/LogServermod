@@ -193,6 +193,28 @@ final class TutorialRunTest {
             report.check("/튜토리얼 — 불붙은 채로는 안 열림 · 꺼지면 무대로 · 체력 · 배고픔 가득",
                     !burning && opened && run.hasStash(leaver.getUUID()) && leaver.getHealth() == leaver.getMaxHealth()
                             && leaver.getFoodData().getFoodLevel() == 20);
+            // 무대에선 장식품 칸이 잠기고 칭호를 못 산다(11-16) — 나올 때 잎이 돌아오니, 안 막으면 왕관 · 칭호가 공짜가 된다
+            boolean slotsLocked = true;
+            int cosmeticSlots = 0;
+            // 가짜 플레이어는 보내도 월드가 안 바뀌어서, 무대 월드에 선 봇으로 본다
+            Bot inside = new Bot(source.getServer().getLevel(TutorialStage.KEY), java.util.UUID.randomUUID(), "StageShopper");
+            kr.servermod.name.Title forSale = kr.servermod.name.TitleCatalog.SHOP.getFirst();
+            m.coins().createPlayer(inside.getUUID(), "StageShopper");
+            m.coins().addCoins(inside.getUUID(), forSale.price());
+            for (net.minecraft.world.inventory.Slot slot : inside.inventoryMenu.slots) {
+                if (slot instanceof kr.servermod.cosmetic.CosmeticSlots.CosmeticSlot cosmetic) {
+                    cosmeticSlots++;
+                    if (cosmetic.part() == kr.servermod.cosmetic.CosmeticSlots.Part.HEAD) {
+                        slotsLocked &= !slot.mayPlace(new ItemStack(kr.servermod.enchant.ModItems.CROWN));
+                    }
+                    slotsLocked &= !slot.mayPickup(inside);
+                }
+            }
+            kr.servermod.name.NameStyleManager.Result bought = m.styles().buy(inside, forSale);
+            report.check("무대에선 장식품 칸 " + cosmeticSlots + "개가 잠김 · 칭호를 못 삼(" + bought + ", 잎 그대로)",
+                    cosmeticSlots > 0 && slotsLocked && bought == kr.servermod.name.NameStyleManager.Result.FAILED
+                            && !m.styles().owns(inside, forSale) && m.coins().getCoins(inside.getUUID()) == forSale.price());
+            inside.discard();
             m.coins().addCoins(leaver.getUUID(), 999);
             run.forget(leaver.getUUID());
             run.onJoin(leaver);
