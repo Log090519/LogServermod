@@ -194,8 +194,13 @@ final class ReinforceGui implements GuiPage {
     /** 지금 도구에서 이 인챈트가 그 레벨로 붙어 있고 올릴 수 있으면 그 칸. 창을 연 사이 바뀌었으면 null. */
     static ReinforceManager.Entry upgradable(ReinforceManager manager, ServerPlayer player,
                                              Holder<Enchantment> enchantment, int level) {
+        return upgradable(manager, player.getMainHandItem(), enchantment, level);
+    }
 
-        for (ReinforceManager.Entry entry : manager.entries(player.getMainHandItem())) {
+    static ReinforceManager.Entry upgradable(ReinforceManager manager, ItemStack tool,
+                                             Holder<Enchantment> enchantment, int level) {
+
+        for (ReinforceManager.Entry entry : manager.entries(tool)) {
             if (entry.enchantment().equals(enchantment) && entry.level() == level
                     && entry.state() == ReinforceManager.State.UPGRADABLE) {
                 return entry;
@@ -208,8 +213,14 @@ final class ReinforceGui implements GuiPage {
     /** 주 손 도구의 이 인챈트를 한 단계 올려 본다. 결과마다 안내와 소리를 낸다. */
     static ReinforceManager.Outcome attempt(ServerPlayer player, ReinforceManager manager,
                                             Holder<Enchantment> enchantment, int level) {
+        return attempt(player, manager, player.getMainHandItem(), enchantment, level);
+    }
 
-        ReinforceManager.Entry entry = upgradable(manager, player, enchantment, level);
+    /** {@code tool} — 새 창이 가방에서 고른 도구. */
+    static ReinforceManager.Outcome attempt(ServerPlayer player, ReinforceManager manager, ItemStack tool,
+                                            Holder<Enchantment> enchantment, int level) {
+
+        ReinforceManager.Entry entry = upgradable(manager, tool, enchantment, level);
 
         if (entry == null) {
             Sounds.deny(player);
@@ -218,7 +229,7 @@ final class ReinforceGui implements GuiPage {
         }
 
         ReinforceConfig.Step step = entry.step();
-        ReinforceManager.Outcome outcome = manager.attempt(player, enchantment, level);
+        ReinforceManager.Outcome outcome = manager.attempt(player, tool, enchantment, level);
 
         switch (outcome) {
 

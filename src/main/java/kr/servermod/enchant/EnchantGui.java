@@ -148,8 +148,12 @@ public final class EnchantGui {
      * (10-11 사용자: 이 채팅은 지우고 창의 결과 줄을 이 문구로 대체).
      */
     static EnchantManager.EnchantResult attempt(ServerPlayer player, EnchantManager manager) {
+        return attempt(player, manager, player.getMainHandItem());
+    }
 
-        EnchantManager.EnchantResult result = manager.attempt(player);
+    static EnchantManager.EnchantResult attempt(ServerPlayer player, EnchantManager manager, ItemStack tool) {
+
+        EnchantManager.EnchantResult result = manager.attempt(player, tool);
 
         switch (result) {
 

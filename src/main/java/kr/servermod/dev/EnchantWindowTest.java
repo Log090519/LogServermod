@@ -102,6 +102,77 @@ final class EnchantWindowTest {
                 && action.equals(EnchantActionPayload.CODEC.decode(actionBuf)));
 
         EnchantWindow.forget(smith);
+
+        // ---- 가방의 도구 고르기(11-16) — 주 손(0번 칸)은 강화석, 검은 4번 · 괭이는 20번 칸 ----
+        Bot picker = fresh(level, coins, 0, spot);
+        picker.giveExperienceLevels(30);
+        picker.getInventory().setItem(0, new ItemStack(ModItems.ENCHANT_STONE, 2));
+        picker.getInventory().setItem(4, new ItemStack(Items.DIAMOND_SWORD));
+        picker.getInventory().setItem(20, new ItemStack(Items.IRON_HOE));
+        int pick = EnchantWindow.begin(picker);
+        EnchantWindowPayload first = EnchantWindow.payload(picker, pick, true, EnchantWindowPayload.NO_RESULT);
+        report.check("주 손이 도구가 아니면 가방의 첫 도구(4번 칸 검)가 골라짐 · 도구 칸 " + first.tools(),
+                first.slot() == 4 && first.category() == ToolCategory.SWORD.ordinal()
+                        && first.tools().equals(java.util.List.of(4, 20)) && !first.station());
+
+        EnchantWindow.handle(picker, new EnchantActionPayload(pick, EnchantActionPayload.SELECT, 20));
+        EnchantWindowPayload hoe = EnchantWindow.payload(picker, pick, false, EnchantWindowPayload.NO_RESULT);
+        EnchantWindow.handle(picker, new EnchantActionPayload(pick, EnchantActionPayload.SELECT, 999));
+        EnchantWindow.handle(picker, new EnchantActionPayload(pick, EnchantActionPayload.SELECT, -1));
+        EnchantWindowPayload still = EnchantWindow.payload(picker, pick, false, EnchantWindowPayload.NO_RESULT);
+        report.check("20번 칸을 고르면 괭이 · 없는 칸(999 · -1)은 무시",
+                hoe.slot() == 20 && hoe.category() == ToolCategory.HOE.ordinal() && still.slot() == 20);
+
+        EnchantWindow.handle(picker, new EnchantActionPayload(pick, EnchantActionPayload.ATTEMPT));
+        EnchantWindowPayload onHoe = EnchantWindow.payload(picker, pick, false, EnchantWindowPayload.NO_RESULT);
+        // 탭으로 연 창이 아니면 돌아갈 곳이 없다 — 창은 그대로
+        EnchantWindow.handle(picker, new EnchantActionPayload(pick, EnchantActionPayload.BACK));
+        EnchantWindow.handle(picker, new EnchantActionPayload(pick, EnchantActionPayload.SELECT, 4));
+        EnchantWindowPayload onSword = EnchantWindow.payload(picker, pick, false, EnchantWindowPayload.NO_RESULT);
+        report.check("부여는 고른 괭이에만(검은 그대로) · 강화석 1 · 레벨 10을 씀 · 탭 없이 연 창은 '돌아가기'를 무시",
+                !onHoe.current().isEmpty() && onSword.slot() == 4 && onSword.current().isEmpty()
+                        && count(picker) == 1 && picker.experienceLevel == 20);
+        EnchantWindow.forget(picker);
+
+        // ---- 옆 탭(11-16) — 바닐라 창이 열려 있을 때만, 칸에 둔 것은 가방으로 ----
+        BlockPos table = spot.offset(2, 0, 0);
+        var before = level.getBlockState(table);
+        level.setBlockAndUpdate(table, net.minecraft.world.level.block.Blocks.ENCHANTING_TABLE.defaultBlockState());
+        Bot tabber = fresh(level, coins, 0, spot);
+        tabber.getInventory().setItem(0, new ItemStack(Items.DIAMOND_SWORD));
+
+        kr.servermod.gui.StationTabs.handle(tabber,
+                new kr.servermod.gui.StationTabPayload(kr.servermod.gui.StationTabPayload.ENCHANT));
+        kr.servermod.gui.StationTabs.note(tabber, table, false);
+        kr.servermod.gui.StationTabs.handle(tabber,
+                new kr.servermod.gui.StationTabPayload(kr.servermod.gui.StationTabPayload.ENCHANT));
+        boolean closedOnly = tabber.containerMenu == tabber.inventoryMenu;
+
+        boolean back = kr.servermod.gui.StationTabs.back(tabber);
+        boolean vanilla = tabber.containerMenu instanceof net.minecraft.world.inventory.EnchantmentMenu;
+        // 모루 탭 신호는 마법부여대 창에서 안 통한다
+        kr.servermod.gui.StationTabs.handle(tabber,
+                new kr.servermod.gui.StationTabPayload(kr.servermod.gui.StationTabPayload.REINFORCE));
+        boolean wrongKind = tabber.containerMenu instanceof net.minecraft.world.inventory.EnchantmentMenu;
+        if (vanilla) {
+            tabber.containerMenu.getSlot(0).set(tabber.getInventory().removeItemNoUpdate(0));
+        }
+        boolean moved = SelfTest.count(tabber, Items.DIAMOND_SWORD) == 0;
+        kr.servermod.gui.StationTabs.handle(tabber,
+                new kr.servermod.gui.StationTabPayload(kr.servermod.gui.StationTabPayload.ENCHANT));
+        report.check("옆 탭: 바닐라 창이 없으면 아무 일 없음 · 마법부여대 창에서 누르면 창이 닫히고 칸의 검이 가방으로 · 모루 탭 신호는 무시",
+                closedOnly && back && vanilla && wrongKind && moved
+                        && tabber.containerMenu == tabber.inventoryMenu && SelfTest.count(tabber, Items.DIAMOND_SWORD) == 1);
+
+        tabber.setPos(spot.getX() + 30.5, spot.getY(), spot.getZ() + 0.5);
+        boolean farBack = kr.servermod.gui.StationTabs.back(tabber);
+        tabber.setPos(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
+        level.setBlockAndUpdate(table, before);
+        boolean goneBack = kr.servermod.gui.StationTabs.back(tabber);
+        report.check("돌아가기: 멀리서 · 마법부여대가 없어졌으면 안 열림", !farBack && !goneBack
+                && tabber.containerMenu == tabber.inventoryMenu);
+        kr.servermod.gui.StationTabs.forget(tabber);
+
         return report.finish("특별 마법 부여 창");
     }
 

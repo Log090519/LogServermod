@@ -203,6 +203,8 @@ public class ServerMod implements ModInitializer {
         // 특별 마법 부여 창(10-11)
         PayloadTypeRegistry.clientboundPlay().register(EnchantWindowPayload.TYPE, EnchantWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(EnchantActionPayload.TYPE, EnchantActionPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(kr.servermod.gui.StationTabPayload.TYPE,
+                kr.servermod.gui.StationTabPayload.CODEC);
         // 대결장 창(10-14)
         PayloadTypeRegistry.clientboundPlay().register(PvpWindow.Payload.TYPE, PvpWindow.Payload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(PvpWindow.Action.TYPE, PvpWindow.Action.CODEC);
@@ -443,6 +445,10 @@ public class ServerMod implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(EnchantActionPayload.TYPE,
                 (payload, context) -> Sounds.duringAction(() -> EnchantWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> EnchantWindow.forget(handler.getPlayer()));
+        // 마법부여대 · 모루 창의 옆 탭(11-16) — 보조 손에 드는 대신 탭으로 위 두 창을 연다
+        ServerPlayNetworking.registerGlobalReceiver(kr.servermod.gui.StationTabPayload.TYPE,
+                (payload, context) -> Sounds.duringAction(() -> kr.servermod.gui.StationTabs.handle(context.player(), payload)));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> kr.servermod.gui.StationTabs.forget(handler.getPlayer()));
 
         // 대결장 창(10-14)
         PvpWindow.init(pvp);

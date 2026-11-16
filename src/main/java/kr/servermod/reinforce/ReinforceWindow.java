@@ -1,12 +1,15 @@
 package kr.servermod.reinforce;
 
 import kr.servermod.gui.Sounds;
+import kr.servermod.gui.StationTabs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -23,14 +26,18 @@ import java.util.UUID;
  *
  * <p>상점·퀘스트 창과 같은 규칙: 열 때마다 창 번호를 새로 주고 지난 창의 누름은 버린다. 누름은 연 자리(모루 앞)에서
  * {@link #REACH} 안에서만. 강화는 상자 창과 같은 함수({@link ReinforceGui#attempt})라 안내·소리·전체 알림이 같다.
- * 우리 모드가 없는 클라이언트(가짜 플레이어 포함)면 열지 않고 부르는 쪽이 상자 창을 연다.
+ * 우리 모드가 없는 클라이언트(가짜 플레이어 포함)면 열지 않는다. 바닐라 모루 창의 옆 탭으로 연다({@link StationTabs}, 11-16 —
+ * 그 전엔 보조 손에 망치를 들고 눌렀다).
+ *
+ * <p>도구는 가방에서 고른다(11-16) — 열 때는 주 손, 주 손에 강화할 인챈트가 없으면 가방에서 그런 것이 붙은 첫 칸(입은 갑옷 포함).
+ * 고른 것은 "몇 번 칸"으로만 기억하고(아이템을 옮기지 않는다) 강화할 때 그 칸을 다시 본다.
  */
 public final class ReinforceWindow {
 
     /** 연 자리에서 이만큼(블록) 안에서만 누름을 받는다 — 상점·퀘스트 창과 같다. */
     static final double REACH = 8.0;
 
-    private record Session(int id, ResourceKey<Level> level, Vec3 origin) {
+    private record Session(int id, ResourceKey<Level> level, Vec3 origin, int slot, boolean station) {
     }
 
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
@@ -45,8 +52,16 @@ public final class ReinforceWindow {
         manager = reinforce;
     }
 
-    /** 보조 손 망치로 모루를 눌렀을 때 — 새 창을 연다. 못 열면 false(부르는 쪽이 상자 창으로). */
     public static boolean open(ServerPlayer player) {
+        return open(player, false);
+    }
+
+    /**
+     * 새 창을 연다. 못 열면 false.
+     *
+     * @param station 모루 창의 옆 탭으로 열었는지 — 부르는 쪽이 바닐라 창을 이미 닫았다
+     */
+    public static boolean open(ServerPlayer player, boolean station) {
 
         if (manager == null || manager.config() == null
                 || !ServerPlayNetworking.canSend(player, ReinforceWindowPayload.TYPE)) {
@@ -58,7 +73,7 @@ public final class ReinforceWindow {
         if (player.containerMenu != player.inventoryMenu) {
             player.closeContainer();
         }
-        int session = begin(player);
+        int session = begin(player, station);
         Sounds.click(player);
         ServerPlayNetworking.send(player, payload(player, session, true, ReinforceWindowPayload.NO_RESULT));
 
@@ -67,8 +82,21 @@ public final class ReinforceWindow {
 
     /** 창을 연 것으로 적고 창 번호를 돌려준다. 시험({@code dev/ReinforceWindowTest})은 신호 없이 여기부터 부른다. */
     public static int begin(ServerPlayer player) {
+        return begin(player, false);
+    }
 
-        Session session = new Session(nextId++, player.level().dimension(), player.position());
+    public static int begin(ServerPlayer player, boolean station) {
+
+        // 주 손에 강화할 것이 있으면 그것부터, 아니면 가방에서 그런 것이 붙은 첫 칸(없으면 주 손 그대로)
+        int slot = player.getInventory().getSelectedSlot();
+        if (manager.entries(player.getMainHandItem()).isEmpty()) {
+            List<Integer> tools = tools(player);
+            if (!tools.isEmpty()) {
+                slot = tools.get(0);
+            }
+        }
+
+        Session session = new Session(nextId++, player.level().dimension(), player.position(), slot, station);
         SESSIONS.put(player.getUUID(), session);
 
         return session.id();
@@ -95,12 +123,27 @@ public final class ReinforceWindow {
             return;
         }
 
+        if (action.action() == ReinforceActionPayload.BACK) {
+            // 탭으로 연 창만 돌아갈 곳이 있다. 바닐라 창이 열리면 클라이언트가 우리 창을 바꿔 그린다
+            if (session.station() && near(player, session) && StationTabs.back(player)) {
+                SESSIONS.remove(uuid);
+                Sounds.click(player);
+            } else {
+                Sounds.deny(player);
+            }
+            return;
+        }
+
         int result = ReinforceWindowPayload.NO_RESULT;
         Holder<Enchantment> enchantment = action.action() == ReinforceActionPayload.ATTEMPT && near(player, session)
                 ? enchantment(player, action.enchantment()) : null;
 
-        if (enchantment != null) {
-            result = ReinforceGui.attempt(player, manager, enchantment, action.level()).ordinal() + 1;
+        if (action.action() == ReinforceActionPayload.SELECT && valid(player, action.level())) {
+            session = new Session(session.id(), session.level(), session.origin(), action.level(), session.station());
+            SESSIONS.put(uuid, session);
+        } else if (enchantment != null) {
+            result = ReinforceGui.attempt(player, manager, tool(player, session.slot()), enchantment, action.level())
+                    .ordinal() + 1;
         } else {
             // 멀리서·모르는 인챈트·조작 — 막힌 소리만(맞는 요청은 attempt 가 결과마다 소리를 낸다)
             Sounds.deny(player);
@@ -120,12 +163,36 @@ public final class ReinforceWindow {
                 .orElse(null);
     }
 
+    private static boolean valid(ServerPlayer player, int slot) {
+        return slot >= 0 && slot < player.getInventory().getContainerSize();
+    }
+
+    private static ItemStack tool(ServerPlayer player, int slot) {
+        return valid(player, slot) ? player.getInventory().getItem(slot) : ItemStack.EMPTY;
+    }
+
+    /** 강화할 수 있는 인챈트가 붙은 것이 든 가방 칸 — 칸 번호 순서(손 줄이 먼저, 입은 갑옷 · 보조 손은 뒤). */
+    private static List<Integer> tools(ServerPlayer player) {
+        Inventory inventory = player.getInventory();
+        List<Integer> slots = new ArrayList<>();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            if (!manager.entries(inventory.getItem(slot)).isEmpty()) {
+                slots.add(slot);
+            }
+        }
+        return slots;
+    }
+
     /** 창에 그릴 것 전부. 시험도 이걸 직접 본다. */
     public static ReinforceWindowPayload payload(ServerPlayer player, int session, boolean open, int result) {
 
+        Session opened = SESSIONS.get(player.getUUID());
+        boolean ours = opened != null && opened.id() == session;
+        int slot = ours ? opened.slot() : player.getInventory().getSelectedSlot();
+
         List<ReinforceWindowPayload.Entry> entries = new ArrayList<>();
 
-        for (ReinforceManager.Entry entry : manager.entries(player.getMainHandItem())) {
+        for (ReinforceManager.Entry entry : manager.entries(tool(player, slot))) {
             ReinforceConfig.Step step = entry.step();
             entries.add(new ReinforceWindowPayload.Entry(
                     entry.enchantment().unwrapKey().map(ResourceKey::identifier).orElseThrow(),
@@ -142,6 +209,6 @@ public final class ReinforceWindow {
         }
 
         return new ReinforceWindowPayload(session, open, manager.countHammers(player), player.experienceLevel, result,
-                entries, allowed);
+                entries, allowed, slot, tools(player), ours && opened.station());
     }
 }

@@ -4,6 +4,7 @@ import kr.servermod.enchant.ModItems;
 import kr.servermod.gui.ChestGui;
 import kr.servermod.lobby.LobbyProtection;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
@@ -63,17 +64,21 @@ public class ReinforceManager {
                 return InteractionResult.PASS;
             }
 
-            // 보조 손에 망치가 없으면 평소처럼 바닐라 모루를 쓴다. 로비(마을) 모루는 망치 창도 못 연다(11-03 사용자) —
-            // 넘기면 뒤에 건 로비 보호가 안내와 함께 막는다
+            // 우리 모드가 있으면 늘 바닐라 창 — 추가 강화는 그 창의 옆 탭으로 연다(11-16 사용자: 보조 손에 드는 대신 단추로)
+            kr.servermod.gui.StationTabs.note(serverPlayer, hit.getBlockPos(), true);
+
+            if (ServerPlayNetworking.canSend(serverPlayer, ReinforceWindowPayload.TYPE)) {
+                return InteractionResult.PASS;
+            }
+
+            // 우리 모드가 없는 클라이언트는 탭이 없으니 예전대로 — 보조 손에 망치를 들면 상자 창. 로비(마을) 모루는 망치 창도
+            // 못 연다(11-03 사용자) — 넘기면 뒤에 건 로비 보호가 안내와 함께 막는다
             if (config == null || !player.getOffhandItem().is(ModItems.REINFORCE_HAMMER)
                     || LobbyProtection.denies(player, level, hit.getBlockPos())) {
                 return InteractionResult.PASS;
             }
 
-            // 우리 모드가 있으면 직접 그린 창(10-10), 아니면 예전 상자 창
-            if (!ReinforceWindow.open(serverPlayer)) {
-                ChestGui.open(serverPlayer, new ReinforceGui(this));
-            }
+            ChestGui.open(serverPlayer, new ReinforceGui(this));
 
             return InteractionResult.SUCCESS;
         });
@@ -170,8 +175,12 @@ public class ReinforceManager {
      * <p>비용을 먼저 전부 확인하고, 둘 다 되면 그때 거둔다. 하나만 빠지고 멈추는 일이 없게.
      */
     public Outcome attempt(ServerPlayer player, Holder<Enchantment> enchantment, int expectedLevel) {
+        return attempt(player, player.getMainHandItem(), enchantment, expectedLevel);
+    }
 
-        ItemStack tool = player.getMainHandItem();
+    /** {@code tool} 은 그 사람 가방의 것 — 새 창은 가방에서 고른 도구를, 상자 창은 주 손을 넘긴다. */
+    public Outcome attempt(ServerPlayer player, ItemStack tool, Holder<Enchantment> enchantment, int expectedLevel) {
+
         int level = EnchantmentHelper.getItemEnchantmentLevel(enchantment, tool);
 
         if (level != expectedLevel) {

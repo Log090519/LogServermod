@@ -109,14 +109,14 @@ public final class TutorialRun {
                     "좋아요! 다음은 옆의 퀘스트 주민에게 가 보세요.")),
             new Step(Goal.TALK, Station.SMITH, "대장장이에게 말 걸기", List.of(
                     "여기서는 도구를 더 세게 만드는 두 가지를 해 볼 거예요.",
-                    "첫째는 특별 마법 부여예요. 강화석을 왼손(보조 손)에, 도구를 오른손에 들고 마법부여대를 우클릭해요. 10레벨이 들어요.",
-                    "강화석은 이미 왼손에 쥐여 드렸어요. 철 검을 손에 들고 서쪽(왼쪽)의 마법부여대를 눌러 보세요.",
+                    "첫째는 특별 마법 부여예요. 마법부여대를 열고 창 오른쪽의 강화석 탭을 누르면 돼요. 강화석 하나와 10레벨이 들어요.",
+                    "강화석은 이미 가방에 넣어 드렸어요. 서쪽(왼쪽)의 마법부여대를 열어 강화석 탭을 누르고, 철 검에 부여해 보세요.",
                     "강화석은 여러 광물로 만든 강화석 파편으로 제작대에서 만들어요. 레시피북에 조합법이 있어요."), List.of(
                     "다음은 대장장이에게 가 보세요.")),
             new Step(Goal.ENCHANT, Station.SMITH, "강화석으로 특별 마법 부여하기", List.of(), List.of()),
             new Step(Goal.REINFORCE, Station.SMITH, "강화 망치로 추가 강화하기", List.of(), List.of(
                     "검에 특별한 힘이 붙었어요! 둘째는 추가 강화예요 — 마법을 원래 최대 레벨보다 높게 올려요.",
-                    "강화 망치를 왼손에 들고(망치를 고르고 F키) 검을 오른손에 든 채 동쪽(오른쪽)의 모루를 우클릭해 보세요.",
+                    "동쪽(오른쪽)의 모루를 열고 창 오른쪽의 망치 탭을 눌러 보세요. 가방의 검을 골라 강화해요.",
                     "성공 확률이 있어서 실패해도 괜찮아요. 망치와 경험치는 그대로 들어가요.")),
             new Step(Goal.TALK, Station.BUTTONS, "시즌패스 안내원에게 말 걸기", List.of(
                     "인벤토리(E)를 열면 위쪽 오른쪽에 단추가 있어요.",
@@ -389,7 +389,8 @@ public final class TutorialRun {
         inventory.setItem(1, new ItemStack(Items.CARROT, KIT_CARROTS));
         inventory.setItem(2, new ItemStack(ModItems.REINFORCE_HAMMER));
         inventory.setItem(8, new ItemStack(ModItems.RETURN_SCROLL));
-        player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(ModItems.ENCHANT_STONE));
+        // 강화석은 가방에 — 마법부여대 창의 탭으로 쓰니 보조 손에 쥘 필요가 없다(11-16)
+        inventory.setItem(3, new ItemStack(ModItems.ENCHANT_STONE));
         inventory.setSelectedSlot(0);
 
         player.experienceProgress = 0;

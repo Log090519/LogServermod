@@ -54,6 +54,7 @@ public class ServerModClient implements ClientModInitializer {
         FootstepScreen.register();
         // 특별 마법 부여 창 — 보조 손 강화석으로 마법부여대를 누르면 서버가 연다(10-11)
         EnchantScreen.register();
+        StationTabUi.register();
         // 시즌패스 창(겨울 꾸미기 포함) — 인벤토리의 시즌패스 단추를 누르면 서버가 연다(10-11)
         SeasonPassScreen.register();
         // 귀환 주문서 · 떠돌이 상인 · 크리스마스 트리 창(10-12)

@@ -4175,7 +4175,7 @@ final class DevPreview {
     private static EnchantWindowPayload sampleEnchant(int levels, int raw, int processed, int next, int category,
                                                       String current, int currentLevel, int result) {
         return new EnchantWindowPayload(5, true, levels, 10, raw, processed, next, category, current, currentLevel,
-                result);
+                result, 0, List.of(0, 1, 2), true);
     }
 
     /**
@@ -4286,7 +4286,8 @@ final class DevPreview {
                 new ReinforceWindowPayload.Allowed(Identifier.withDefaultNamespace("protection"), 5));
         int result = stage == 1 ? 2 : stage == 2 ? 1 : 0;
 
-        return new ReinforceWindowPayload(0, stage == 0 || stage == 4, hammers, levels, result, entries, allowed);
+        return new ReinforceWindowPayload(0, stage == 0 || stage == 4, hammers, levels, result, entries, allowed, 0,
+                List.of(0, 1, 2), true);
     }
 
     /**

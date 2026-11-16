@@ -2,6 +2,7 @@ package kr.servermod.enchant;
 
 import kr.servermod.lobby.LobbyProtection;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -63,16 +64,21 @@ public class EnchantManager {
                 return InteractionResult.PASS;
             }
 
-            // 보조 손에 강화석이 없으면 평소처럼 바닐라 마법부여대를 쓴다. 로비(마을) 마법부여대는 강화석 창도 못 연다(11-03 사용자) —
-            // 넘기면 뒤에 건 로비 보호가 안내와 함께 막는다
+            // 우리 모드가 있으면 늘 바닐라 창 — 특별 부여는 그 창의 옆 탭으로 연다(11-16 사용자: 보조 손에 드는 대신 단추로).
+            // 어느 마법부여대인지 적어 둔다(탭을 누르면 서버가 확인, 우리 창에서 돌아올 때도 쓴다)
+            kr.servermod.gui.StationTabs.note(serverPlayer, pos, false);
+
+            if (ServerPlayNetworking.canSend(serverPlayer, EnchantWindowPayload.TYPE)) {
+                return InteractionResult.PASS;
+            }
+
+            // 우리 모드가 없는 클라이언트는 탭이 없으니 예전대로 — 보조 손에 강화석을 들면 상자 창. 로비(마을) 마법부여대는
+            // 강화석 창도 못 연다(11-03 사용자) — 넘기면 뒤에 건 로비 보호가 안내와 함께 막는다
             if (!ModItems.isEnchantStone(player.getOffhandItem()) || LobbyProtection.denies(player, level, pos)) {
                 return InteractionResult.PASS;
             }
 
-            // 우리 모드가 있으면 직접 그린 새 창(10-11), 아니면 예전 상자 창
-            if (!EnchantWindow.open(serverPlayer)) {
-                EnchantGui.open(serverPlayer, this);
-            }
+            EnchantGui.open(serverPlayer, this);
 
             return InteractionResult.SUCCESS;
         });
@@ -92,12 +98,16 @@ public class EnchantManager {
 
     /** 세 버튼 중 무엇을 눌렀는지는 결과에 영향이 없다 — 고르는 재미만 주는 장치다. */
     public EnchantResult attempt(ServerPlayer player) {
+        return attempt(player, player.getMainHandItem());
+    }
+
+    /** {@code tool} 은 그 사람 가방의 것 — 새 창은 가방에서 고른 도구를, 상자 창은 주 손을 넘긴다. */
+    public EnchantResult attempt(ServerPlayer player, ItemStack tool) {
 
         if (enchants == null) {
             return EnchantResult.NOT_READY;
         }
 
-        ItemStack tool = player.getMainHandItem();
         ToolCategory category = ToolCategory.of(tool);
 
         if (category == null) {

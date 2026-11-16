@@ -23,14 +23,16 @@ import java.util.List;
 import static kr.servermod.client.LeafUi.*;
 
 /**
- * 특별 마법 부여 창 — 보조 손에 강화석을 들고 마법부여대를 누르면 열린다(10-11 사용자: "인챈트 GUI 변경").
+ * 특별 마법 부여 창 — 마법부여대 창의 옆 탭({@link StationTabUi})으로 연다(11-16, 그 전엔 보조 손에 강화석을 들고 눌렀다.
+ * 창은 10-11 사용자: "인챈트 GUI 변경").
  *
  * <pre>
  *   [특별 마법 부여                              레벨 · 강화석]
- *   [ 주 손 도구 ][  ??? ][  ??? ][  ??? ]     ← 물음표 책 셋(무엇을 골라도 결과는 같다)
+ *   [ 고른 도구  ][  ??? ][  ??? ][  ??? ]     ← 물음표 책 셋(무엇을 골라도 결과는 같다)
  *   [ 지금 붙은 힘 ]
  *   [강화석 1개 + 경험치 레벨 10 · 가공된 강화석일수록 …         ]
  *   [(덮어씌워져요) / (알 수 없는 힘이 도구에 깃들었습니다...!)       ]
+ *   [가방의 도구 [곡][검][도] …                                  ]   ← 눌러서 고른다(11-16, {@link ToolStrip})
  *   [(특별 인챈트 목록)                                          ]
  * </pre>
  *
@@ -46,7 +48,7 @@ public final class EnchantScreen extends Screen {
     // =========================
 
     private static final int W = 300;
-    private static final int H = 194;
+    private static final int H = 222;
     private static final int HEADER = 24;
     private static final int PAD = 7;
     private static final int TOOL_W = 96;
@@ -66,6 +68,11 @@ public final class EnchantScreen extends Screen {
     private String current = "";
     private int currentLevel;
     private int result;
+    /** 고른 도구의 가방 칸 · 부여할 수 있는 도구가 든 칸들 · 옆 탭으로 열었는지(11-16). */
+    private int slot;
+    private List<Integer> tools = List.of();
+    private boolean station;
+    private final ToolStrip strip = new ToolStrip();
 
     /** 목록 보기인지. */
     private boolean catalog;
@@ -90,6 +97,7 @@ public final class EnchantScreen extends Screen {
                     && (payload.open() || open.session == payload.session())) {
                 open.update(payload);
             } else if (payload.open()) {
+                StationTabUi.leaveVanilla(minecraft);
                 minecraft.gui.setScreen(new EnchantScreen(payload));
             }
         });
@@ -113,6 +121,9 @@ public final class EnchantScreen extends Screen {
         current = payload.current();
         currentLevel = payload.currentLevel();
         result = payload.result();
+        slot = payload.slot();
+        tools = payload.tools();
+        station = payload.station();
     }
 
     @Override
@@ -139,6 +150,10 @@ public final class EnchantScreen extends Screen {
         return bodyY() + BODY_H + 7;
     }
 
+    private int[] stripBox() {
+        return new int[]{left + PAD, infoY() + 36, W - PAD * 2};
+    }
+
     private int[] catalogButton() {
         return new int[]{left + PAD, top + H - PAD - 14, 96, 14};
     }
@@ -158,7 +173,7 @@ public final class EnchantScreen extends Screen {
     /** 부여를 지금 누를 수 있는지 — 안 되면 이유, 되면 null. */
     private String blocker() {
         if (category < 0) {
-            return "주손에 곡괭이, 검, 도끼, 괭이를 들어야 해요";
+            return "가방에서 곡괭이, 검, 도끼, 괭이를 골라야 해요";
         }
         if (levels < cost) {
             return String.format("경험치 레벨이 %d 모자라요", cost - levels);
@@ -193,6 +208,10 @@ public final class EnchantScreen extends Screen {
         }
 
         panel(g, left, top, W, H, HEADER, PAD);
+        if (station) {
+            // 판 뒤에 그린다 — 보는 쪽 탭이 창 테두리를 덮어 붙어 보이게
+            StationTabUi.draw(g, font, left + W, top, false, StationTabUi.OURS, mouseX, mouseY);
+        }
         g.text(font, catalog ? "특별 인챈트 목록" : "특별 마법 부여", left + PAD + 2, top + 8, C_TEXT, false);
         drawHeaderCounts(g);
 
@@ -202,6 +221,8 @@ public final class EnchantScreen extends Screen {
             drawTool(g);
             drawBooks(g, mouseX, mouseY);
             drawInfo(g);
+            int[] s = stripBox();
+            strip.draw(g, font, s[0], s[1], s[2], tools, slot, "부여할 수 있는 도구가 없어요", mouseX, mouseY);
         }
 
         int[] b = catalogButton();
@@ -225,14 +246,14 @@ public final class EnchantScreen extends Screen {
         g.item(new ItemStack(nextStone == 1 ? ModItems.ENCHANT_STONE : ModItems.PROCESSED_ENCHANT_STONE), sx - 18, top + 4);
     }
 
-    /** 왼쪽 — 주 손 도구(내 가방의 것을 그대로)와 지금 붙은 특별 인챈트. */
+    /** 왼쪽 — 고른 도구(내 가방의 그 칸을 그대로)와 지금 붙은 특별 인챈트. */
     private void drawTool(GuiGraphicsExtractor g) {
 
         int x = left + PAD;
         int y = bodyY();
         box(g, x, y, TOOL_W, BODY_H, 3, C_CARD, C_CARD_EDGE);
 
-        ItemStack tool = minecraft.player == null ? ItemStack.EMPTY : minecraft.player.getMainHandItem();
+        ItemStack tool = ToolStrip.selected(slot);
         drawBig(g, category < 0 ? new ItemStack(Items.BARRIER) : tool, x + (TOOL_W - 32) / 2, y + 8);
 
         if (category < 0) {
@@ -383,6 +404,29 @@ public final class EnchantScreen extends Screen {
             return true;
         }
 
+        if (station) {
+            int tab = StationTabUi.hit(mx, my, left + W, top);
+            if (tab == StationTabUi.VANILLA) {
+                send(new EnchantActionPayload(session, EnchantActionPayload.BACK));
+                return true;
+            }
+            if (tab >= 0) {
+                return true;
+            }
+        }
+
+        if (!catalog) {
+            int[] s = stripBox();
+            int chosen = strip.hit(font, mx, my, s[0], s[1], s[2], tools);
+            if (chosen >= 0) {
+                if (chosen != slot) {
+                    send(new EnchantActionPayload(session, EnchantActionPayload.SELECT, chosen));
+                    click();
+                }
+                return true;
+            }
+        }
+
         if (!catalog && blocker() == null) {
             for (int i = 0; i < 3; i++) {
                 int[] c = book(i);
@@ -396,6 +440,13 @@ public final class EnchantScreen extends Screen {
         }
 
         return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        int[] s = stripBox();
+        return !catalog && strip.scroll(font, mouseX, mouseY, s[0], s[1], s[2], tools, scrollY)
+                || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override
@@ -429,6 +480,15 @@ public final class EnchantScreen extends Screen {
     int[] previewBook(int index) {
         int[] c = book(index);
         return new int[]{c[0] + c[2] / 2, c[1] + c[3] / 2};
+    }
+
+    int[] previewTool(int index) {
+        int[] s = stripBox();
+        return ToolStrip.previewSlot(font, s[0], s[1], index);
+    }
+
+    int previewSlot() {
+        return slot;
     }
 
     int[] previewCatalog() {

@@ -56,11 +56,11 @@ public final class ModItems {
 
     public static final Item ENCHANT_STONE = register(
             "enchant_stone", "강화석", ChatFormatting.AQUA,
-            List.of("마법부여대에서 특별한 힘을 부여할 때 사용됩니다."));
+            List.of("마법부여대 창 오른쪽의 강화석 탭에서", "도구에 특별한 힘을 부여할 때 사용됩니다."));
 
     public static final Item PROCESSED_ENCHANT_STONE = register(
             "processed_enchant_stone", "가공된 강화석", ChatFormatting.LIGHT_PURPLE,
-            List.of("마법부여대에서 특별한 힘을 부여할 때 사용됩니다.",
+            List.of("마법부여대 창 오른쪽의 강화석 탭에서", "도구에 특별한 힘을 부여할 때 사용됩니다.",
                     "강화석보다 좋은 결과가 나올 확률이 높습니다."));
 
     // =========================
@@ -224,13 +224,13 @@ public final class ModItems {
     // =========================
     // 강화 망치 — 인챈트를 바닐라 최대 레벨 너머로 올린다
     //
-    // 보조 손에 들고 모루를 우클릭하면 추가 강화 창이 열린다(강화석 + 마법부여대와 같은 규칙).
+    // 모루 창의 옆 탭으로 추가 강화 창을 연다(11-16 — 그 전엔 보조 손에 들고 모루를 눌렀다. 강화석 + 마법부여대와 같은 규칙).
     // 코인은 망치를 살 때 빠진다 — 강화 자체는 망치와 경험치만 쓴다. 기능은 kr.servermod.reinforce.
     // =========================
 
     public static final Item REINFORCE_HAMMER = register(
             "reinforce_hammer", "강화 망치", ChatFormatting.GOLD,
-            List.of("보조 손에 들고 모루를 우클릭하면", "주 손 도구의 인챈트를 최대 레벨 너머로 강화합니다."));
+            List.of("모루 창 오른쪽의 망치 탭을 누르면", "가방 속 도구의 인챈트를 최대 레벨 너머로 강화합니다."));
 
     // =========================
     // 특수 소모품 — 귀환 주문서, 경험치 병

@@ -20,9 +20,12 @@ import java.util.List;
  * @param result  방금 누른 강화의 결과 — {@link ReinforceManager.Outcome} 순서 + 1(0 이면 결과 없음: 열 때·그 밖)
  * @param entries 주 손 도구의 허용 인챈트(붙은 순서)
  * @param allowed 강화할 수 있는 인챈트 전부와 최대 — 올릴 게 없을 때 보여 준다
+ * @param slot    고른 도구가 있는 가방 칸(11-16 — 주 손 대신 가방에서 고른다) · {@code tools} 강화할 인챈트가 붙은 것이 든 칸들
+ * @param station 모루 창의 옆 탭으로 열었는지 — 그러면 우리 창에도 탭을 그려 바닐라 창으로 돌아갈 수 있다
  */
 public record ReinforceWindowPayload(int session, boolean open, int hammers, int levels, int result,
-                                     List<Entry> entries, List<Allowed> allowed) implements CustomPacketPayload {
+                                     List<Entry> entries, List<Allowed> allowed, int slot, List<Integer> tools,
+                                     boolean station) implements CustomPacketPayload {
 
     /** 결과 없음. */
     public static final int NO_RESULT = 0;
@@ -71,6 +74,13 @@ public record ReinforceWindowPayload(int session, boolean open, int hammers, int
             Identifier.STREAM_CODEC.encode(buf, each.enchantment());
             ByteBufCodecs.VAR_INT.encode(buf, each.max());
         }
+
+        ByteBufCodecs.VAR_INT.encode(buf, slot);
+        ByteBufCodecs.VAR_INT.encode(buf, tools.size());
+        for (int each : tools) {
+            ByteBufCodecs.VAR_INT.encode(buf, each);
+        }
+        ByteBufCodecs.BOOL.encode(buf, station);
     }
 
     private static ReinforceWindowPayload read(ByteBuf buf) {
@@ -96,7 +106,16 @@ public record ReinforceWindowPayload(int session, boolean open, int hammers, int
             allowed.add(new Allowed(Identifier.STREAM_CODEC.decode(buf), ByteBufCodecs.VAR_INT.decode(buf)));
         }
 
-        return new ReinforceWindowPayload(session, open, hammers, levels, result, entries, allowed);
+        int slot = ByteBufCodecs.VAR_INT.decode(buf);
+        // 가방 칸 수보다 많을 수 없다
+        int toolSize = Math.min(ByteBufCodecs.VAR_INT.decode(buf), 64);
+        List<Integer> tools = new ArrayList<>(toolSize);
+        for (int n = 0; n < toolSize; n++) {
+            tools.add(ByteBufCodecs.VAR_INT.decode(buf));
+        }
+
+        return new ReinforceWindowPayload(session, open, hammers, levels, result, entries, allowed, slot, tools,
+                ByteBufCodecs.BOOL.decode(buf));
     }
 
     @Override

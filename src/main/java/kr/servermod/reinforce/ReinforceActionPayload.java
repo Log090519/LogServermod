@@ -20,11 +20,23 @@ public record ReinforceActionPayload(int session, int action, Identifier enchant
 
     public static final int ATTEMPT = 0;
     public static final int CLOSE = 1;
+    /** 가방의 다른 도구를 고름(11-16) — 칸 번호는 {@code level} 자리에 싣는다. */
+    public static final int SELECT = 2;
+    /** 옆 탭으로 바닐라 모루 창에 돌아감(11-16). */
+    public static final int BACK = 3;
 
     private static final Identifier NONE = Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "none");
 
     public static ReinforceActionPayload attempt(int session, Identifier enchantment, int level) {
         return new ReinforceActionPayload(session, ATTEMPT, enchantment, level);
+    }
+
+    public static ReinforceActionPayload select(int session, int slot) {
+        return new ReinforceActionPayload(session, SELECT, NONE, slot);
+    }
+
+    public static ReinforceActionPayload back(int session) {
+        return new ReinforceActionPayload(session, BACK, NONE, 0);
     }
 
     public static ReinforceActionPayload close(int session) {

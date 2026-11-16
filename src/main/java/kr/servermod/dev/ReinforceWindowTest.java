@@ -124,6 +124,53 @@ final class ReinforceWindowTest {
         report.check("지난 창 번호·닫은 뒤의 신호는 무시", reinforce.countHammers(smith) == hammers
                 && levelOf(efficiency, smith) == 6);
 
+        ReinforceWindow.forget(smith);
+
+        // ---- 가방의 도구 고르기(11-16) — 주 손은 빈손, 곡괭이는 7번 칸, 보호 IV 흉갑은 입고 있다 ----
+        Holder<Enchantment> protection = enchantment(level, Enchantments.PROTECTION);
+        Bot picker = fresh(level, coins, 0, spot);
+        ItemStack stored = new ItemStack(Items.DIAMOND_PICKAXE);
+        stored.enchant(efficiency, 5);
+        picker.getInventory().setItem(7, stored);
+        ItemStack chest = new ItemStack(Items.DIAMOND_CHESTPLATE);
+        chest.enchant(protection, 4);
+        picker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, chest);
+        picker.getInventory().setItem(8, new ItemStack(Items.DIAMOND_SWORD));
+        picker.getInventory().setItem(1, new ItemStack(ModItems.REINFORCE_HAMMER, 64));
+        picker.giveExperienceLevels(10_000);
+
+        int window = ReinforceWindow.begin(picker);
+        ReinforceWindowPayload opened = ReinforceWindow.payload(picker, window, true, ReinforceWindowPayload.NO_RESULT);
+        int armorSlot = opened.tools().size() == 2 ? opened.tools().get(1) : -1;
+        report.check("주 손에 강화할 게 없으면 가방의 첫 것(7번 칸 곡괭이) · 고를 수 있는 칸 " + opened.tools()
+                        + "(인챈트 없는 검은 빠짐, 입은 흉갑은 들어감)",
+                opened.slot() == 7 && find(opened, Enchantments.EFFICIENCY) != null && opened.tools().size() == 2
+                        && opened.tools().get(0) == 7 && picker.getInventory().getItem(armorSlot).is(Items.DIAMOND_CHESTPLATE)
+                        && !opened.station());
+
+        ReinforceWindow.handle(picker, ReinforceActionPayload.select(window, armorSlot));
+        ReinforceWindow.handle(picker, ReinforceActionPayload.select(window, 999));
+        ReinforceWindowPayload onArmor = ReinforceWindow.payload(picker, window, false, ReinforceWindowPayload.NO_RESULT);
+        // 흉갑을 고른 채 곡괭이의 효율을 올리라는 신호 — 고른 도구에 없는 인챈트라 거절
+        int had = reinforce.countHammers(picker);
+        ReinforceWindow.handle(picker, ReinforceActionPayload.attempt(window, id(efficiency), 5));
+        report.check("흉갑을 고르면 보호 IV 가 뜨고(없는 칸 999 는 무시) · 그때 곡괭이 효율을 올리라는 신호는 거절",
+                onArmor.slot() == armorSlot && find(onArmor, Enchantments.PROTECTION) != null
+                        && find(onArmor, Enchantments.EFFICIENCY) == null && reinforce.countHammers(picker) == had
+                        && EnchantmentHelper.getItemEnchantmentLevel(efficiency, picker.getInventory().getItem(7)) == 5);
+
+        int armorTries = 0;
+        while (EnchantmentHelper.getItemEnchantmentLevel(protection, picker.getItemBySlot(
+                net.minecraft.world.entity.EquipmentSlot.CHEST)) == 4 && armorTries < 60) {
+            ReinforceWindow.handle(picker, ReinforceActionPayload.attempt(window, id(protection), 4));
+            armorTries++;
+        }
+        report.check("입은 흉갑의 보호 IV → V (" + armorTries + "번 만에) · 곡괭이는 그대로",
+                EnchantmentHelper.getItemEnchantmentLevel(protection,
+                        picker.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)) == 5
+                        && EnchantmentHelper.getItemEnchantmentLevel(efficiency, picker.getInventory().getItem(7)) == 5);
+        ReinforceWindow.forget(picker);
+
         return report.finish("추가 강화 창");
     }
 
@@ -142,10 +189,10 @@ final class ReinforceWindowTest {
                 continue;
             }
 
-            ItemStack pick = new ItemStack(Items.DIAMOND_PICKAXE);
-            pick.enchant(enchantment(level, Enchantments.EFFICIENCY), 5);
-            pick.enchant(enchantment(level, Enchantments.UNBREAKING), 3);
-            player.setItemInHand(InteractionHand.MAIN_HAND, pick);
+            ItemStack window = new ItemStack(Items.DIAMOND_PICKAXE);
+            window.enchant(enchantment(level, Enchantments.EFFICIENCY), 5);
+            window.enchant(enchantment(level, Enchantments.UNBREAKING), 3);
+            player.setItemInHand(InteractionHand.MAIN_HAND, window);
             player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.REINFORCE_HAMMER, 32));
             player.giveExperienceLevels(200 - player.experienceLevel);
 

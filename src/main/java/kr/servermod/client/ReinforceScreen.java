@@ -27,19 +27,21 @@ import java.util.List;
 import static kr.servermod.client.LeafUi.*;
 
 /**
- * 추가 강화 창 — 보조 손에 강화 망치를 들고 모루를 누르면 열린다(10-10 사용자: 상자 창 대신 "우리가 바꾼 듯이 직접 만들어서").
+ * 추가 강화 창 — 모루 창의 옆 탭({@link StationTabUi})으로 연다(11-16, 그 전엔 보조 손에 강화 망치를 들고 눌렀다.
+ * 창은 10-10 사용자: 상자 창 대신 "우리가 바꾼 듯이 직접 만들어서").
  *
  * <pre>
  *   [추가 강화                         망치 12  병 45]
  *   [ 주 손 ]  [책  효율 V → VI      성공 60% · 망치 1 · 30레벨   (강화)]
  *   [ 도구  ]  [책  내구성 III → IV  …                             (강화)]
  *   [ 이름  ]  [책  날카로움 VII     최대 강화                     (최대)]
+ *   [가방의 도구 [곡][검][흉] …]                                         ← 눌러서 고른다(11-16, {@link ToolStrip})
  *   [실패해도 인챈트는 그대로 · 망치와 경험치만 사라져요]
  * </pre>
  *
  * <p>"강화"를 누르면 확인 칸이 뜬다 — 한 번에 망치를 여덟 개까지 쓰므로 목록에서 바로 굴리지 않는다(상자 창의 시도 화면과
  * 같은 뜻). 실패하면 확인 칸이 남아 한 번 더 누를 수 있고, 성공하면 닫힌다(다음 단계는 더 비싸서 모르고 누르지 않게).
- * 값은 전부 서버가 보낸다({@link ReinforceWindowPayload}). 도구는 내 주 손을 그린다.
+ * 값은 전부 서버가 보낸다({@link ReinforceWindowPayload}). 도구는 내 가방의 고른 칸을 그린다.
  */
 public final class ReinforceScreen extends Screen {
 
@@ -48,7 +50,7 @@ public final class ReinforceScreen extends Screen {
     // =========================
 
     private static final int W = 300;
-    private static final int H = 212;
+    private static final int H = 238;
     private static final int HEADER = 24;
     private static final int PAD = 7;
     private static final int TOOL_W = 76;
@@ -75,6 +77,11 @@ public final class ReinforceScreen extends Screen {
     private int levels;
     private List<ReinforceWindowPayload.Entry> entries = List.of();
     private List<ReinforceWindowPayload.Allowed> allowed = List.of();
+    /** 고른 도구의 가방 칸 · 강화할 것이 붙은 도구가 든 칸들 · 옆 탭으로 열었는지(11-16). */
+    private int slot;
+    private List<Integer> tools = List.of();
+    private boolean station;
+    private final ToolStrip strip = new ToolStrip();
 
     /** 확인 칸 — 무엇을 몇 레벨에서 올리려는지. 없으면 null. */
     private Identifier confirming;
@@ -106,6 +113,7 @@ public final class ReinforceScreen extends Screen {
                     && (payload.open() || open.session == payload.session())) {
                 open.update(payload);
             } else if (payload.open()) {
+                StationTabUi.leaveVanilla(minecraft);
                 minecraft.gui.setScreen(new ReinforceScreen(payload));
             }
         });
@@ -141,6 +149,9 @@ public final class ReinforceScreen extends Screen {
         levels = payload.levels();
         entries = payload.entries();
         allowed = payload.allowed();
+        slot = payload.slot();
+        tools = payload.tools();
+        station = payload.station();
         setScroll(scroll);
     }
 
@@ -168,6 +179,10 @@ public final class ReinforceScreen extends Screen {
 
     private int listH() {
         return 4 * ROW_H + 3 * ROW_GAP;
+    }
+
+    private int[] stripBox() {
+        return new int[]{left + PAD, listY() + listH() + 4, W - PAD * 2};
     }
 
     private int rowY(int index) {
@@ -257,6 +272,10 @@ public final class ReinforceScreen extends Screen {
         }
 
         panel(g, left, top, W, H, HEADER, PAD);
+        if (station) {
+            // 판 뒤에 그린다 — 보는 쪽 탭이 창 테두리를 덮어 붙어 보이게
+            StationTabUi.draw(g, font, left + W, top, true, StationTabUi.OURS, confirming == null ? mouseX : -1, mouseY);
+        }
         g.text(font, "추가 강화", left + PAD + 2, top + 8, C_TEXT, false);
         drawHeaderCounts(g);
         drawTool(g);
@@ -266,6 +285,10 @@ public final class ReinforceScreen extends Screen {
         } else {
             drawRows(g, mouseX, mouseY);
         }
+
+        int[] s = stripBox();
+        strip.draw(g, font, s[0], s[1], s[2], tools, slot, "강화할 인챈트가 붙은 것이 없어요",
+                confirming == null ? mouseX : -1, mouseY);
 
         // 아래 줄 — 평소엔 안내, 방금 성공했으면 잠깐 그 소식(목록 위에 띄우면 첫 줄을 가린다)
         if (bannerTicks > 0 && banner != null) {
@@ -298,20 +321,20 @@ public final class ReinforceScreen extends Screen {
         g.item(new ItemStack(ModItems.REINFORCE_HAMMER), hx - 18, top + 4);
     }
 
-    /** 왼쪽 — 주 손 도구(내 가방의 것을 그대로). */
+    /** 왼쪽 — 고른 도구(내 가방의 그 칸을 그대로). */
     private void drawTool(GuiGraphicsExtractor g) {
 
         int x = left + PAD;
         int y = listY();
         int h = listH();
         box(g, x, y, TOOL_W, h, 3, C_CARD, C_CARD_EDGE);
-        centered(g, font, "주 손", x + TOOL_W / 2, y + 6, C_SUB);
+        centered(g, font, "고른 도구", x + TOOL_W / 2, y + 6, C_SUB);
 
-        ItemStack tool = minecraft == null || minecraft.player == null ? ItemStack.EMPTY : minecraft.player.getMainHandItem();
+        ItemStack tool = ToolStrip.selected(slot);
 
         if (tool.isEmpty()) {
             drawBig(g, new ItemStack(Items.BARRIER), x + (TOOL_W - 32) / 2, y + 20);
-            wrapped(g, "주 손에 강화할 도구를 드세요", x + TOOL_W / 2, y + 60, TOOL_W - 8, 3, C_BAD);
+            wrapped(g, "아래에서 강화할 도구를 골라 주세요", x + TOOL_W / 2, y + 60, TOOL_W - 8, 3, C_BAD);
             return;
         }
 
@@ -558,6 +581,27 @@ public final class ReinforceScreen extends Screen {
             return true;
         }
 
+        if (station) {
+            int tab = StationTabUi.hit(mx, my, left + W, top);
+            if (tab == StationTabUi.VANILLA) {
+                send(ReinforceActionPayload.back(session));
+                return true;
+            }
+            if (tab >= 0) {
+                return true;
+            }
+        }
+
+        int[] s = stripBox();
+        int chosen = strip.hit(font, mx, my, s[0], s[1], s[2], tools);
+        if (chosen >= 0) {
+            if (chosen != slot) {
+                send(ReinforceActionPayload.select(session, chosen));
+                click();
+            }
+            return true;
+        }
+
         if (inList(my)) {
             for (int i = 0; i < entries.size(); i++) {
                 ReinforceWindowPayload.Entry entry = entries.get(i);
@@ -577,7 +621,8 @@ public final class ReinforceScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (confirming == null) {
+        int[] s = stripBox();
+        if (confirming == null && !strip.scroll(font, mouseX, mouseY, s[0], s[1], s[2], tools, scrollY)) {
             setScroll(scroll - scrollY * (ROW_H + ROW_GAP) / 2.0);
         }
         return true;
@@ -626,6 +671,15 @@ public final class ReinforceScreen extends Screen {
     int[] previewRowButton(int index) {
         int[] b = rowButton(index);
         return new int[]{b[0] + b[2] / 2, b[1] + b[3] / 2};
+    }
+
+    int[] previewTool(int index) {
+        int[] s = stripBox();
+        return ToolStrip.previewSlot(font, s[0], s[1], index);
+    }
+
+    int previewSlot() {
+        return slot;
     }
 
     int[] previewRow(int index) {

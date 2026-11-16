@@ -98,11 +98,11 @@ final class TutorialRunTest {
         ItemStack sword = player.getInventory().getItem(0);
         Holder<Enchantment> sharpness = overworld.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
                 .getOrThrow(Enchantments.SHARPNESS);
-        report.check("시작 → 맡김 · 연습 물건(날카로움 V 철 검 · 당근 16 · 망치 · 주문서 · 왼손 강화석) · 40레벨 · 모험 모드 · 무대로",
+        report.check("시작 → 맡김 · 연습 물건(날카로움 V 철 검 · 당근 16 · 망치 · 주문서 · 강화석) · 40레벨 · 모험 모드 · 무대로",
                 started && run.hasStash(id) && run.step(player) == 0 && sword.is(Items.IRON_SWORD)
                         && EnchantmentHelper.getItemEnchantmentLevel(sharpness, sword) == 5
                         && count(player, Items.CARROT) == 16 && count(player, ModItems.REINFORCE_HAMMER) == 1
-                        && count(player, ModItems.RETURN_SCROLL) == 1 && player.getOffhandItem().is(ModItems.ENCHANT_STONE)
+                        && count(player, ModItems.RETURN_SCROLL) == 1 && count(player, ModItems.ENCHANT_STONE) == 1
                         && count(player, Items.DIRT) == 0 && player.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
                         && player.experienceLevel == 40 && player.gameMode() == GameType.ADVENTURE
                         && player.teleports.getLast().newLevel() == stage);
