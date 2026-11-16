@@ -175,7 +175,8 @@ public final class TutorialRun {
      * 전부 공짜가 됐고, 무대에 있는 동안 받은 잎(운영자 지급 등)은 사라졌다. 이제 상점에서 사고판 것만 되돌려서, 다른 데 쓴 잎은 진짜로 쓴 것이다.
      */
     public static void traded(ServerPlayer player, long refund) {
-        if (instance != null && refund != 0 && (inStage(player) || active(player))) {
+        // 무대 월드 안에서 오간 것만 — "튜토리얼 중"으로 보면, 무대를 빠져나간 채 진짜 상점에서 산 값까지 나올 때 돌려받는다
+        if (instance != null && refund != 0 && inStage(player)) {
             instance.addRefund(player.getUUID(), refund);
         }
     }

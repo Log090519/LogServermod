@@ -217,11 +217,17 @@ final class TutorialRunTest {
             inside.discard();
             // 무대에서 잎이 오간 것(11-16): 상점에서 30 을 쓰고(되돌려받음) · 무대에 있는 동안 999 를 받고(그대로 남음) ·
             // 다른 데 20 을 씀(진짜로 쓴 것) → 나오면 50 + 999 − 20
+            // 무대 밖에서 사고판 것은 안 적는다(11-16 — 무대를 빠져나간 채 진짜 상점에서 산 값을 나올 때 돌려받으면 안 된다).
+            // 가짜 플레이어는 월드가 안 바뀌니, 무대 안의 그 사람은 같은 UUID 로 무대 월드에 세운 봇으로 본다
             m.coins().removeCoins(leaver.getUUID(), 30);
             TutorialRun.traded(leaver, 30);
+            boolean outsideIgnored = run.refundForTest(leaver.getUUID()) == 0;
+            Bot leaverInStage = new Bot(source.getServer().getLevel(TutorialStage.KEY), leaver.getUUID(), "StageLeaver");
+            TutorialRun.traded(leaverInStage, 30);
+            leaverInStage.discard();
             m.coins().addCoins(leaver.getUUID(), 999);
             m.coins().removeCoins(leaver.getUUID(), 20);
-            boolean noted = run.refundForTest(leaver.getUUID()) == 30;
+            boolean noted = outsideIgnored && run.refundForTest(leaver.getUUID()) == 30;
             run.forget(leaver.getUUID());
             run.onJoin(leaver);
             report.check("도중에 끊기고 다시 들어오면 맡긴 것을 돌려받음(에메랄드 3 · 체력 7 · 배고픔 5) · 잎은 무대 상점에서 쓴 30 만 되돌림(받은 999 는 남고 다른 데 쓴 20 은 쓴 것 → "

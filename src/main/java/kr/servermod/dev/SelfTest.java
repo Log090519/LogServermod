@@ -483,7 +483,23 @@ public final class SelfTest {
                                 () -> MiscTest.run(ctx.getSource(), m))))
                 .then(Commands.literal("adminlog")
                         .executes(ctx -> guarded(ctx.getSource(), "운영자 기록",
-                                () -> AdminLogTest.run(ctx.getSource())))));
+                                () -> AdminLogTest.run(ctx.getSource()))))
+                .then(Commands.literal("perfreport")
+                        .executes(ctx -> guarded(ctx.getSource(), "Log Perf 보고 받기",
+                                () -> perfReport(ctx.getSource())))));
+    }
+
+    /** /selftest perfreport — 클라가 보낸 보고에서 "키=값" 칸만 남는지(11-16 외부 점검: tsv 수식 끼워 넣기). */
+    private static int perfReport(CommandSourceStack source) {
+        Report report = new Report(source);
+        String good = "fps=144\tgpu=NVIDIA GeForce RTX 3060/PCIe/SSE2\tend-endermen=12.5\trd_eff=12";
+        report.check("Log Perf 가 보내는 모양은 그대로", good.equals(kr.servermod.perf.PerfReports.clean(good)));
+        report.check("수식으로 시작하는 칸 · 키 없는 칸 · 잘린 칸은 빠짐(=, +, -, @, 제어 문자)",
+                "fps=60\tgpu=x".equals(kr.servermod.perf.PerfReports.clean(
+                        "fps=60\t=HYPERLINK(\"http://x\")\t+1\t-1\t@SUM(A1)\tgpu=x\tbad=\u0007\tgp")));
+        report.check("남는 칸이 없으면 보고를 버림", kr.servermod.perf.PerfReports.clean("=1+1\t@x") == null
+                && kr.servermod.perf.PerfReports.clean("") == null);
+        return report.finish("Log Perf 보고 받기");
     }
 
     // =========================

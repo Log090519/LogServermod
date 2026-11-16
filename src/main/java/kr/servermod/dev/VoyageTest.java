@@ -71,6 +71,32 @@ final class VoyageTest {
         int sent = bot.teleports.size();
         report.check("승선하고 15분 전엔 하선 못 함", voyage.leave(bot) == Result.TOO_EARLY && bot.teleports.size() == sent);
 
+        // 선장 창은 연 자리 8칸 안에서만(11-16 — 예전엔 창을 열어 둔 채 어디서든 "승선 · 하선"을 보내면 바다 · 마을로 갔다)
+        Bot far = fresh(level, coins, 0, home);
+        int farSession = VoyageWindow.begin(far, false);
+        far.setPos(far.getX() + 50, far.getY(), far.getZ());
+        int farSent = far.teleports.size();
+        VoyageWindow.handle(far, new VoyageWindow.Action(farSession, VoyageWindow.Action.GO));
+        boolean farBlocked = far.teleports.size() == farSent && !voyage.isBoarded(far);
+        far.setPos(home.getX() + 0.5, home.getY(), home.getZ() + 0.5);
+        VoyageWindow.handle(far, new VoyageWindow.Action(farSession, VoyageWindow.Action.GO));
+        boolean usedUp = far.teleports.size() == farSent; // 버린 창은 끝 — 같은 번호로 다시 못 누름
+        VoyageWindow.handle(far, new VoyageWindow.Action(VoyageWindow.begin(far, false), VoyageWindow.Action.GO));
+        report.check("선장 창: 연 자리에서 50칸 떨어져 보낸 승선은 버림 · 그 창은 끝 · 가까이서 새로 열면 승선",
+                farBlocked && usedUp && voyage.isBoarded(far) && far.teleports.getLast().newLevel() == sea);
+
+        Bot yachtFar = fresh(level, coins, 0, home);
+        int yachtSession = VoyageWindow.begin(yachtFar, true);
+        yachtFar.setPos(yachtFar.getX() + 50, yachtFar.getY(), yachtFar.getZ());
+        int yachtSent = yachtFar.teleports.size();
+        VoyageWindow.handle(yachtFar, new VoyageWindow.Action(yachtSession, VoyageWindow.Action.GO));
+        report.check("요트 선장 창도 멀리서 보낸 하선은 버림(마을로 안 감)", yachtFar.teleports.size() == yachtSent);
+
+        ServerLevel stage = source.getServer().getLevel(kr.servermod.tutorial.TutorialStage.KEY);
+        Bot staged = stage == null ? null : fresh(stage, coins, 0, BlockPos.containing(kr.servermod.tutorial.TutorialStage.startSpot()));
+        report.check("튜토리얼 무대에선 승선 못 함(배가 무대를 빠져나가는 길이 안 되게)",
+                staged != null && voyage.board(staged) == Result.BUSY && !voyage.isBoarded(staged));
+
         boolean protectedSea = !PlayerBlockBreakEvents.BEFORE.invoker()
                 .beforeBlockBreak(sea, bot, new BlockPos(100, 62, 100), sea.getBlockState(new BlockPos(100, 62, 100)), null);
         report.check("바다 월드에선 블록을 못 부숨(관리자 빼고)", protectedSea);

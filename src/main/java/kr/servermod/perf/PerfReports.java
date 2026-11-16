@@ -30,7 +30,8 @@ import net.minecraft.util.Util;
  * 서버 폴더 logperf/reports.tsv 에 한 줄씩 쌓는다: 받은 시각, 플레이어, 보낸 내용("키=값" 탭 구분).
  * 정리는 LogPerf 프로젝트의 tools/reports.py. 받는 쪽을 열어 두는 것만으로 클라가 "이 서버는 받는다"를 알고 보내기 시작한다.
  *
- * 클라가 보내는 글이라 믿지 않는다 — 줄바꿈을 지우고, 한 사람당 10초에 한 번만 받고, 파일이 너무 커지면 그만 쓴다.
+ * 클라가 보내는 글이라 믿지 않는다 — "키=값" 모양인 칸만 남기고({@link #clean}), 한 사람당 10초에 한 번 · 쓰기 대기 32줄까지만 받고,
+ * 파일이 너무 커지면 그만 쓴다.
  */
 public final class PerfReports {
 
@@ -44,8 +45,19 @@ public final class PerfReports {
 
     private static final Path FILE = FabricLoader.getInstance().getGameDir().resolve("logperf").resolve("reports.tsv");
 
+    /**
+     * 한 칸 = "키=값" — 키는 Log Perf 가 쓰는 소문자 · 숫자로 시작하고 밑줄 · 하이픈까지. 이 모양인 칸만 남긴다(11-16 외부 점검: 클라가
+     * {@code \t=수식} 을 보내면 관리자가 tsv 를 엑셀 · 시트로 열 때 수식이 돈다). 글자 · 숫자로 시작하니 어떤 칸도 {@code = + - @} 로
+     * 시작할 수 없다. 탭은 원래 칸 구분이라 지우지 않는다.
+     */
+    private static final java.util.regex.Pattern CELL = java.util.regex.Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}=[^\\p{Cntrl}]*");
+
+    /** 쓰기를 기다리는 줄이 이만큼이면 더 받지 않는다 — 여러 계정이 한꺼번에 보내도 IO 대기열이 끝없이 쌓이지 않게(11-16). */
+    private static final int MAX_PENDING = 32;
+
     /** 서버 스레드에서만 만진다 */
     private final Map<UUID, Long> lastReceived = new HashMap<>();
+    private final java.util.concurrent.atomic.AtomicInteger pending = new java.util.concurrent.atomic.AtomicInteger();
     private boolean fullWarned;
 
     public record Payload(String body) implements CustomPacketPayload {
@@ -74,14 +86,39 @@ public final class PerfReports {
             return;
         }
 
+        String body = clean(payload.body());
+        if (body == null || pending.get() >= MAX_PENDING) {
+            return;
+        }
+
         var nameAndId = player.nameAndId();
         String line = String.join("\t",
                 LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
                 "player=" + nameAndId.name(),
                 "uuid=" + nameAndId.id(),
-                payload.body().replaceAll("[\\r\\n]", " ")) + "\n";
+                body) + "\n";
 
-        Util.ioPool().execute(() -> write(line));
+        pending.incrementAndGet();
+        Util.ioPool().execute(() -> {
+            try {
+                write(line);
+            } finally {
+                pending.decrementAndGet();
+            }
+        });
+    }
+
+    /**
+     * "키=값" 모양인 칸만 남긴다(길이 제한에 잘린 마지막 칸 · 수식 같은 칸은 빠짐). 남는 칸이 없으면 null(그 보고는 버린다). 시험도 부른다.
+     */
+    public static String clean(String body) {
+        if (body == null || body.isEmpty()) {
+            return null;
+        }
+        String kept = java.util.Arrays.stream(body.split("\t", -1))
+                .filter(cell -> CELL.matcher(cell).matches())
+                .collect(java.util.stream.Collectors.joining("\t"));
+        return kept.isEmpty() ? null : kept;
     }
 
     private synchronized void write(String line) {

@@ -851,7 +851,10 @@ public class QuestManager {
             return false;
         }
 
-        coinManager.addCoins(player.getUUID(), quest.reward());
+        // 잎을 못 넣었으면(DB 오류) 끝낸 것으로 치지 않는다 — 받을 수 있는 채로 남겨 다시 누르면 받게(11-16 점검)
+        if (!coinManager.addCoins(player.getUUID(), quest.reward())) {
+            return false;
+        }
         addCompleted(player.getUUID());
         onCompleted.accept(player, difficulty);
 
