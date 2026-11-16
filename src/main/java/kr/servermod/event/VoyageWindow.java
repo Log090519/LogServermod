@@ -8,7 +8,10 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -21,7 +24,14 @@ import java.util.UUID;
  */
 public final class VoyageWindow {
 
-    private record Session(int id, boolean yacht) {
+    /** 연 자리에서 이만큼(블록) 안에서만 누름을 받는다 — 다른 창과 같다. */
+    static final double REACH = 8.0;
+
+    /**
+     * 연 창 — 번호 · 요트 선장인지 · 연 월드와 자리. 11-16 전엔 자리를 안 적어서, 창을 열어 둔 채(고친 클라이언트) 어디서든
+     * "승선 · 하선"을 보내면 바다 · 마을로 순간이동됐다(위험할 때 탈출, 무대 · 부지 · 원정 · 대결장 빠져나가기).
+     */
+    private record Session(int id, boolean yacht, ResourceKey<Level> level, Vec3 origin) {
     }
 
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
@@ -71,7 +81,7 @@ public final class VoyageWindow {
     /** 창을 연 것으로 적고 창 번호를 돌려준다. 시험은 신호 없이 여기부터 부른다. */
     public static int begin(ServerPlayer player, boolean yacht) {
         int session = nextId++;
-        SESSIONS.put(player.getUUID(), new Session(session, yacht));
+        SESSIONS.put(player.getUUID(), new Session(session, yacht, player.level().dimension(), player.position()));
         return session;
     }
 
@@ -92,9 +102,18 @@ public final class VoyageWindow {
         SESSIONS.remove(player.getUUID());
 
         if (action.action() == Action.GO) {
+            if (!near(player, session)) {
+                Sounds.deny(player);
+                return;
+            }
             VoyageEvent.Result result = session.yacht() ? event.leave(player) : event.board(player);
             event.tell(player, result, session.yacht());
         }
+    }
+
+    private static boolean near(ServerPlayer player, Session session) {
+        return player.level().dimension() == session.level()
+                && player.position().distanceToSqr(session.origin()) <= REACH * REACH;
     }
 
     /**

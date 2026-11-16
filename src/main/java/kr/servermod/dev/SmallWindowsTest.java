@@ -63,6 +63,20 @@ final class SmallWindowsTest {
         ReturnScrollWindow.handle(walker, new ReturnScrollWindow.Action(session, ReturnScrollWindow.Action.SPAWN));
         report.check("스폰을 고르면 3초 귀환 시작(상자 창과 같은 함수)", ReturnScrollWindow.casting(walker));
 
+        // 창에서 고를 때도 못 쓰는 곳인지 다시 본다(11-16 — 창을 열어 둔 채 대결장에 들어가 고르면 빠져나갔다)
+        ServerLevel arena = source.getServer().getLevel(kr.servermod.pvp.PvpArena.KEY);
+        Bot fighter = arena == null ? null : fresh(arena, coins, 0, BlockPos.containing(kr.servermod.pvp.PvpArena.ffaSpawn(0)));
+        if (fighter != null) {
+            fighter.getInventory().add(new ItemStack(ModItems.RETURN_SCROLL, 1));
+            ReturnScrollWindow.handle(fighter, new ReturnScrollWindow.Action(ReturnScrollWindow.begin(fighter),
+                    ReturnScrollWindow.Action.SPAWN));
+        }
+        report.check("대결장 월드에서 창으로 스폰을 골라도 귀환 안 함", fighter != null && !ReturnScrollWindow.casting(fighter));
+        if (fighter != null) {
+            ReturnScrollWindow.forget(fighter);
+            fighter.discard();
+        }
+
         ReturnScrollWindow.Payload scroll = new ReturnScrollWindow.Payload(7, true);
         ByteBuf scrollBuf = Unpooled.buffer();
         ReturnScrollWindow.Payload.CODEC.encode(scrollBuf, scroll);

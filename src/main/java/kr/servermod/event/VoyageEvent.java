@@ -101,7 +101,7 @@ public final class VoyageEvent {
     private static final int CHECK_TICKS = 20;
 
     public enum Result {
-        OK, NO_VOYAGE, CLOSED, TOO_EARLY
+        OK, NO_VOYAGE, CLOSED, TOO_EARLY, BUSY
     }
 
     private MinecraftServer server;
@@ -382,6 +382,12 @@ public final class VoyageEvent {
         if (!boardingOpen()) {
             return Result.CLOSED;
         }
+        // 원정 · 튜토리얼 · 부지에 있는 사람은 못 탄다(11-16) — 배가 그 자리를 빠져나가는 길이 되면 안 된다
+        if (kr.servermod.story.StoryMode.active(player) || kr.servermod.tutorial.TutorialRun.active(player)
+                || kr.servermod.tutorial.TutorialRun.inStage(player) || kr.servermod.plot.PlotManager.busy(player)
+                || kr.servermod.pvp.PvpArena.inWorld(player.level())) {
+            return Result.BUSY;
+        }
 
         ServerLevel sea = server.getLevel(SEA);
         if (sea == null) {
@@ -416,6 +422,7 @@ public final class VoyageEvent {
             case CLOSED -> Component.literal("이번 배는 이미 떠났습니다.").withStyle(ChatFormatting.RED);
             case TOO_EARLY -> Component.literal("하선은 " + clock(leaveSecondsLeft(player)) + " 뒤부터 할 수 있어요.")
                     .withStyle(ChatFormatting.RED);
+            case BUSY -> Component.literal("지금은 배에 오를 수 없어요.").withStyle(ChatFormatting.RED);
         });
     }
 

@@ -88,8 +88,9 @@ public final class WelcomeTutorial {
             }
             markOffered(player.getUUID(), payload.start());
             ServerMod.LOGGER.info("{} 님이 {}.", player.getName().getString(), payload.start() ? "튜토리얼 시작을 골랐습니다" : "튜토리얼을 건너뛰었습니다");
-            if (payload.start() && TutorialRun.instance() != null) {
-                TutorialRun.instance().start(player);
+            // /튜토리얼 과 같은 길로(11-16) — 고르기를 미뤄 두었다가 위험할 때(불 · 낙하) 보내면 비상 탈출이 됐다
+            if (payload.start()) {
+                stage(player);
             }
         });
 

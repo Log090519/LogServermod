@@ -225,7 +225,8 @@ public class ReinforceManager {
                 .append(Component.literal("[강화] ").withStyle(ChatFormatting.GOLD))
                 .append(player.getDisplayName())
                 .append(Component.literal("님이 ").withStyle(ChatFormatting.YELLOW))
-                .append(tool.getHoverName())
+                // 아이템 본래 이름 — 모루로 바꾼 이름(아무 글 50자)이 서버 전체 방송에 그대로 실리지 않게(11-16 점검)
+                .append(tool.getItemName())
                 .append(Component.literal("의 ").withStyle(ChatFormatting.YELLOW))
                 .append(Enchantment.getFullname(enchantment, level).copy().withStyle(ChatFormatting.AQUA))
                 .append(Component.literal(" 강화에 성공했습니다!").withStyle(ChatFormatting.YELLOW)), false);

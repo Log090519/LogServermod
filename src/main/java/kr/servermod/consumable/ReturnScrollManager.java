@@ -82,18 +82,8 @@ public class ReturnScrollManager {
                 return InteractionResult.SUCCESS;
             }
 
-            if (kr.servermod.story.StoryMode.active(serverPlayer)) {
-                // 스토리 모드(10-29) — 설산 원정대장에게 돌아가기로
-                kr.servermod.story.StoryMode.deny(serverPlayer);
-            } else if (kr.servermod.pvp.PvpArena.inWorld(serverPlayer.level())) {
-                // 대결장(결투 · 난투) 안 — 싸우다 빠져나가는 길이 되고, 맡겨 둔 물건 · 체력이 안 돌아온다(11-02 사용자)
-                serverPlayer.sendOverlayMessage(Component.literal(ARENA_DENIED).withStyle(ChatFormatting.RED));
-                Sounds.deny(serverPlayer);
-            } else if (kr.servermod.plot.PlotManager.busy(serverPlayer)) {
-                // 시즌패스 부지(1.5.0) — 나가는 길은 「부지 나가기」 주민(맡긴 물건을 그 자리에서 돌려준다)
-                serverPlayer.sendOverlayMessage(Component.literal("부지에서는 귀환 주문서를 쓸 수 없어요 — 「부지 나가기」 주민으로 나가세요")
-                        .withStyle(ChatFormatting.RED));
-                Sounds.deny(serverPlayer);
+            if (denied(serverPlayer)) {
+                // 까닭은 denied 가 알렸다
             } else if (casts.containsKey(serverPlayer.getUUID())) {
                 serverPlayer.sendSystemMessage(GuiItems.text("이미 귀환하는 중입니다.", ChatFormatting.YELLOW));
             } else if (!hasBed(serverPlayer) || kr.servermod.tutorial.TutorialRun.inStage(serverPlayer)) {
@@ -130,8 +120,38 @@ public class ReturnScrollManager {
         return player.getRespawnConfig() != null;
     }
 
+    /**
+     * 주문서를 못 쓰는 곳이면 까닭을 알리고 true — 우클릭과 창에서 고를 때 둘 다 본다. 11-16 전엔 우클릭 때만 봐서, 창을 열어 둔 채
+     * (고친 클라이언트) 대결장 · 부지 · 원정에 들어가 고르면 빠져나갔다(맡긴 물건 · 체력이 안 돌아옴).
+     */
+    private boolean denied(ServerPlayer player) {
+        if (kr.servermod.story.StoryMode.active(player)) {
+            // 스토리 모드(10-29) — 설산 원정대장에게 돌아가기로
+            kr.servermod.story.StoryMode.deny(player);
+            return true;
+        }
+        if (kr.servermod.pvp.PvpArena.inWorld(player.level())) {
+            // 대결장(결투 · 난투) 안 — 싸우다 빠져나가는 길이 되고, 맡겨 둔 물건 · 체력이 안 돌아온다(11-02 사용자)
+            player.sendOverlayMessage(Component.literal(ARENA_DENIED).withStyle(ChatFormatting.RED));
+            Sounds.deny(player);
+            return true;
+        }
+        if (kr.servermod.plot.PlotManager.busy(player)) {
+            // 시즌패스 부지(1.5.0) — 나가는 길은 「부지 나가기」 주민(맡긴 물건을 그 자리에서 돌려준다)
+            player.sendOverlayMessage(Component.literal("부지에서는 귀환 주문서를 쓸 수 없어요 — 「부지 나가기」 주민으로 나가세요")
+                    .withStyle(ChatFormatting.RED));
+            Sounds.deny(player);
+            return true;
+        }
+        return false;
+    }
+
     /** 창에서 목적지를 고르면 부른다. 침대가 없으면 우클릭에서 바로 스폰으로. */
     void start(ServerPlayer player, Destination destination) {
+
+        if (denied(player)) {
+            return;
+        }
 
         if (countScrolls(player) < 1) {
             player.sendSystemMessage(GuiItems.text("귀환 주문서가 없습니다.", ChatFormatting.RED));
