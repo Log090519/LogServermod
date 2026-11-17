@@ -294,6 +294,8 @@ final class DevPreview {
                 }
             });
             return;
+        } else if (MODE.equals("stations")) {
+            stationSteps();
         } else if (MODE.equals("held")) {
             heldSteps();
             // 진짜 서버처럼 등록한다 — 안 그러면 지난 미리보기가 남긴 눈사람이 월드에 저장된 채 다시 나와
@@ -316,6 +318,10 @@ final class DevPreview {
         minecraft.gui.toastManager().clear();
 
         if (step >= STEPS.size()) {
+            // 작업대 둘러보기는 차려 놓고 손을 뗀다(시점 고정 · 게임 끄기 없이 사용자가 직접 연다)
+            if (MODE.equals("stations")) {
+                return;
+            }
             wings = null;
             minecraft.stop();
             return;
@@ -2094,6 +2100,39 @@ final class DevPreview {
     }
 
     /** 하늘(지금 자리 위 y 200)에 눈 발판을 깔고 옮긴다 — 뒤가 하늘이라 사진이 깔끔하다. */
+    /**
+     * 작업대 창 둘러보기(11-17 사용자 "그 창 좀 띄워 봐, 직접 봐야겠어") — 눈 무대 앞에 작업대 9개를 두 줄로 놓고
+     * 창작 모드로 둔다. 다 놓으면 아무것도 안 한다(게임도 안 끈다). 사용자가 걸어가서 하나씩 연다.
+     */
+    private static void stationSteps() {
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            if (minecraft.player.isDeadOrDying()) {
+                minecraft.player.respawn();
+            }
+            onServer(minecraft, player -> {
+                command(player, "gamemode creative " + player.getName().getString());
+                Item[] hotbar = {Items.DIAMOND_SWORD, Items.IRON_PICKAXE, Items.RAW_IRON, Items.COAL, Items.LAPIS_LAZULI,
+                        Items.OAK_PLANKS, Items.NETHER_WART, Items.BLAZE_POWDER, Items.GLASS_BOTTLE};
+                for (int i = 0; i < hotbar.length; i++) {
+                    player.getInventory().setItem(i, new ItemStack(hotbar[i], i < 2 ? 1 : 32));
+                }
+            });
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            BlockPos at = player.blockPosition();
+            net.minecraft.world.level.block.Block[] row = {Blocks.CRAFTING_TABLE, Blocks.FURNACE, Blocks.BLAST_FURNACE,
+                    Blocks.SMOKER, Blocks.ENCHANTING_TABLE, Blocks.ANVIL, Blocks.GRINDSTONE, Blocks.SMITHING_TABLE,
+                    Blocks.BREWING_STAND};
+            for (int i = 0; i < row.length; i++) {
+                // 앞줄 5개(z+3) · 뒷줄 4개(z+5), 두 칸 간격. 화로 셋은 기본 방향(북쪽)이라 앞면이 사람 쪽
+                int x = i < 5 ? -4 + i * 2 : -3 + (i - 5) * 2;
+                int z = i < 5 ? 3 : 5;
+                player.level().setBlockAndUpdate(at.offset(x, 0, z), row[i].defaultBlockState());
+            }
+        })));
+    }
+
     private static void buildStage(Minecraft minecraft) {
         onServer(minecraft, player -> {
             ServerLevel level = player.level();

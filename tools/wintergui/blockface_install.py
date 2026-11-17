@@ -13,6 +13,8 @@ import sys
 import tempfile
 import zipfile
 
+from PIL import Image
+
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import blockface  # noqa: E402
@@ -38,6 +40,23 @@ def main():
             if name.startswith(prefix) and name.endswith('.png'):
                 jar.extract(name, root)
         blockface.install(blockface.Tex(root), NoFont(), {}, 'D2')
+        lit_flames(blockface.Tex(root))
+
+
+def lit_flames(tex):
+    """화로 셋의 타는 불꽃(lit_progress) — 바닐라 그림은 14x14 가 통째로 회색 바탕(198 · 139 · 255)이라
+    잎 팩이 그 바탕을 초록으로 칠해 D2 아궁이를 덮었다(11-17 사용자 "뒤에 초록색 배경이 나옴").
+    회색 픽셀은 비우고 불꽃 색만 남겨 아궁이 위에 불꽃만 그려지게 한다."""
+    target = draw.PACK / 'assets' / 'minecraft' / 'textures' / 'gui' / 'sprites' / 'container'
+    for name in ('furnace', 'blast_furnace', 'smoker'):
+        im = Image.open(tex.root / 'gui' / 'sprites' / 'container' / name / 'lit_progress.png').convert('RGBA')
+        px = im.load()
+        for y in range(im.height):
+            for x in range(im.width):
+                if draw.neutral(px[x, y]):
+                    px[x, y] = draw.CLEAR
+        im.save(target / name / 'lit_progress.png')
+    print('팩에 넣음: 화로 셋 타는 불꽃(바탕 비움)')
 
 
 if __name__ == '__main__':

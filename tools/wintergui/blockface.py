@@ -102,6 +102,8 @@ BLOCKS = {
 
 # 오른쪽 위 블록 그림(상징)은 뺀다(11-17 사용자 "오른쪽 위 아이콘 제거"). 시안 비교용으로만 켤 수 있게 남겨 둔다
 EMBLEM = False
+# 제목 이름판도 뺀다(11-17 사용자 게임 화면 보고 "이름 밖의 칸 전부 없애도 될 듯"). 다시 켜려면 True
+PLAQUE = False
 
 # 화로 · 훈연기 다시 짜기(11-17 사용자 "화로, 훈연기의 GUI만 재설계하자 눈아프겠다") —
 # 조약돌 얼룩 · 훈연기 옆면 줄무늬가 16픽셀마다 반복돼 창 전체가 어지러웠다. 무늬 대비를 줄이고(calm),
@@ -511,7 +513,7 @@ def render(tex, key, spec, font, lang, style='A', mock=True, variant=None):
 
     title = lang.get(spec['title'], spec['title'])
     label = lang.get('container.inventory', '보관함')
-    if fine:
+    if fine and PLAQUE:
         # 이름판 — 제목만(보관함 글자는 턱 바로 아래라 판을 두면 턱에 걸쳐 튀어나온다 · 11-17 게임 화면)
         face = washed(raw, tint, 0.86)
         box = TITLE_BOX.get(key) or (tx, ty + 1, tx + tw - 1, ty + 8)
