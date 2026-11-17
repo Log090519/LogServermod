@@ -42,12 +42,12 @@ BLOCKS = {
         name='제작대', title='container.crafting', title_at=(29, 6),
         bg='oak_planks', tint=0xF2E2C2, wash=0.58,
         frame=(0x3B2A16, 0xC9A56A, 0x6B4A26), edge=0x8A6236,
-        emblem='crafting_table_front', extra='craft_top'),
+        emblem='crafting_table_front', extra='craft_top', frame_tex='crafting_table_side'),
     'furnace': dict(
         name='화로', title='container.furnace', title_at='center',
         bg='furnace_top', tint=0xE8E6E2, wash=0.55,
         frame=(0x2A2A2A, 0xB8B8B8, 0x5A5A5A), edge=0x6E6E6E,
-        emblem='furnace_front_on', extra='firebox', mouth='furnace_front'),
+        emblem='furnace_front_on', extra='firebox', mouth='furnace_front', frame_tex='cobblestone'),
     'blast_furnace': dict(
         name='용광로', title='container.blast_furnace', title_at='center',
         bg='blast_furnace_top', tint=0xE6E8EC, wash=0.55,
@@ -147,7 +147,47 @@ def free_spot(base, x0, y0, x1, y1, avoid, size=18):
     return None
 
 
-def render(tex, key, spec, font, lang):
+# 여러 안(11-17 사용자 "여러 안을 제시해줘도 돼") — 블록 텍스처를 어디에 · 어떻게 쓰느냐가 다르다
+STYLES = {
+    'A': dict(name='A 판 깔기', frame='color', upper='tile', lower='leaf', slots='card',
+              about='위 작업 구역만 블록 무늬, 아래 보관함은 지금 잎색'),
+    'B': dict(name='B 통째로', frame='color', upper='tile', lower='tile', slots='card',
+              about='창 전체가 블록 무늬(아래는 더 옅게), 칸은 밝은 카드'),
+    'C': dict(name='C 창틀', frame='texture', upper='leaf', lower='leaf', slots='card',
+              about='바탕은 지금 잎색 그대로, 두꺼운 테두리만 진짜 블록 텍스처'),
+    'D': dict(name='D 새김', frame='color', upper='tile', lower='tile', slots='carved',
+              about='블록 표면에 칸을 파낸 모양(바닐라처럼 오목한 칸), 무늬를 덜 씻어 블록 색이 진함'),
+}
+
+
+def washed_to(tex, tint, k, min_lum=168):
+    """씻은 무늬의 평균 밝기가 min_lum 보다 어두우면 더 씻는다(제목 글자 0x404040 이 읽히게)."""
+    while True:
+        out = washed(tex, tint, k)
+        mean = sum(luminance(out.getpixel((x, y))) for y in range(16) for x in range(16)) / 256
+        if mean >= min_lum or k >= 0.95:
+            return out
+        k += 0.03
+
+
+def carve(im, x, y, w, h, deep):
+    """블록 표면에 판 칸 — 안은 밑무늬를 어둡게, 위 · 왼쪽 선은 더 어둡게, 아래 · 오른쪽 선은 밝게(바닐라 칸과 같은 입체)."""
+    px = im.load()
+    for j in range(h):
+        for i in range(w):
+            c = px[x + i, y + j]
+            if i == 0 or j == 0:
+                px[x + i, y + j] = mix(c, deep, 0.7)
+            elif i == w - 1 or j == h - 1:
+                px[x + i, y + j] = mix(c, (255, 255, 255), 0.45)
+            elif i == 1 or j == 1:
+                px[x + i, y + j] = mix(c, deep, 0.42)    # 안쪽 그늘 한 줄
+            else:
+                px[x + i, y + j] = mix(c, deep, 0.28)
+
+
+def render(tex, key, spec, font, lang, style='A'):
+    st = STYLES[style]
     base = tex.gui(key)
     width, height = draw.panel_rect(base)
     im = base.copy()
@@ -156,13 +196,19 @@ def render(tex, key, spec, font, lang):
     outline, light, dark = (rgb(c) for c in spec['frame'])
     edge = rgb(spec['edge'])
     tint = rgb(spec['tint'])
-    bg = washed(tex.block(spec['bg']), tint, spec['wash'])
-    bgpx = bg.load()
+    raw = tex.block(spec['bg'])
+    if st['slots'] == 'carved':
+        up_bg = washed_to(raw, tint, max(0.3, spec['wash'] - 0.2))
+    else:
+        up_bg = washed(raw, tint, spec['wash'])
+    low_bg = washed(raw, tint, min(0.88, spec['wash'] + (0.1 if st['slots'] == 'carved' else 0.16)))
     split = height - 96   # 아래 보관함 구역 시작(글자 줄 위)
+    deep = mix(outline, dark, 0.5)
 
     # 칸 찾기는 바닐라 그림으로. 위쪽 칸 = 윗변이 split 위에 있는 칸(아래로 튀어나와도)
     all_wells, all_fills, all_edges = draw.insets(base, 3, 3, width - 3, height - 3)
     upper_wells = [w for w in all_wells if w[1] < split]
+    lower_wells = [w for w in all_wells if w[1] >= split]
     upper = set()
     for y in range(3, split):
         for x in range(3, width - 3):
@@ -180,39 +226,66 @@ def render(tex, key, spec, font, lang):
         for y in range(split, by):
             for x in range(ax, bx):
                 upper.add((x, y))
-    upper_fills = {p for p in all_fills if p in upper}
-    upper_edges = {p for p in all_edges if p in upper}
+    lower = {(x, y) for y in range(split, height - 3) for x in range(3, width - 3)} - upper
 
-    # 1) 테두리
-    for y in range(height):
-        for x in range(width):
+    # 1) 바탕 — 블록 무늬(tile) 또는 지금 잎색(leaf)
+    leafed = base.crop((0, 0, width, height))
+    draw.leaf(leafed, 3, 3, width - 3, height - 3)
+    lfpx = leafed.load()
+
+    in_well = {(x, y) for wx, wy, ww, wh in all_wells for y in range(wy, wy + wh) for x in range(wx, wx + ww)}
+
+    def paint(region, bg):
+        bgpx = bg.load()
+        for (x, y) in region:
             c = vpx[x, y]
             if c[3] == 0:
                 continue
-            if draw.is_outline(c) and (x <= 2 or y <= 2 or x >= width - 3 or y >= height - 3):
-                px[x, y] = outline
-            elif x <= 2 or y <= 2 or x >= width - 3 or y >= height - 3:
-                is_light = y <= 2 or (x <= 2 and y < height - 3)
-                px[x, y] = light if is_light else dark
-
-    # 2) 위 작업 구역 — 블록 면 바탕, 회색 그림(화살표 · 불꽃 자리 …)은 블록 색으로
-    deep = mix(outline, dark, 0.5)
-    for (x, y) in sorted(upper):
-            c = vpx[x, y]
-            if c[3] == 0:
-                continue
-            if draw.is_vanilla_panel(c):
+            if draw.is_vanilla_panel(c) or (x, y) in in_well:   # 칸 안의 바닐라 빈칸 그림은 게임이 따로 그린다
                 px[x, y] = bgpx[(x - 3) % 16, (y - 3) % 16]
-            elif (x, y) in upper_fills:
-                px[x, y] = draw.PANEL_LIGHT
-            elif (x, y) in upper_edges:
-                px[x, y] = edge
+            elif (x, y) in all_fills:
+                px[x, y] = draw.PANEL_LIGHT if st['slots'] == 'card' else mix(bgpx[(x - 3) % 16, (y - 3) % 16], deep, 0.45)
+            elif (x, y) in all_edges:
+                px[x, y] = edge if st['slots'] == 'card' else mix(bgpx[(x - 3) % 16, (y - 3) % 16], deep, 0.75)
             elif draw.neutral(c):
                 v = c[0]
                 if v <= 198:
                     px[x, y] = mix(deep, mix(dark, tint, 0.45), (v / 198) ** 1.3)[:3] + (c[3],)
                 else:
                     px[x, y] = mix(tint, (255, 255, 255), 0.6)[:3] + (c[3],)
+
+    def leaf_copy(region):
+        for (x, y) in region:
+            px[x, y] = lfpx[x, y]
+
+    leaf_copy(upper) if st['upper'] == 'leaf' else paint(upper, up_bg)
+    leaf_copy(lower) if st['lower'] == 'leaf' else paint(lower, low_bg)
+
+    # 2) 테두리 — 블록 색(바깥 선 · 밝은 쪽 · 어두운 쪽) 또는 두꺼운 진짜 텍스처
+    frame_tex = tex.block(spec.get('frame_tex', spec['bg'])).load()
+    for y in range(height):
+        for x in range(width):
+            c = vpx[x, y]
+            if c[3] == 0:
+                continue
+            thin = x <= 2 or y <= 2 or x >= width - 3 or y >= height - 3
+            if st['frame'] == 'texture':
+                thick = x <= 5 or y <= 4 or x >= width - 6 or y >= height - 6
+                inner = not (x <= 4 or y <= 3 or x >= width - 5 or y >= height - 5)
+                if draw.is_outline(c) and thin:
+                    px[x, y] = outline
+                elif thick and inner:
+                    px[x, y] = deep           # 창틀 안쪽 그늘 한 줄
+                elif thick:
+                    t = frame_tex[x % 16, y % 16]
+                    lit = y <= 4 or x <= 5
+                    px[x, y] = mix(t, (255, 255, 255), 0.12) if lit else mix(t, (0, 0, 0), 0.18)
+            else:
+                if draw.is_outline(c) and thin:
+                    px[x, y] = outline
+                elif thin:
+                    is_light = y <= 2 or (x <= 2 and y < height - 3)
+                    px[x, y] = light if is_light else dark
 
     avoid = []
     title = lang.get(spec['title'], spec['title'])
@@ -223,29 +296,24 @@ def render(tex, key, spec, font, lang):
     # 3) 블록마다 한 가지(칸을 그리기 전에 밑판부터)
     extra = spec.get('extra')
     if extra == 'craft_top':
-        avoid.append(craft_top(im, tex, upper_wells))
+        avoid.append(craft_top(im, tex, upper_wells, split))
     elif extra == 'firebox':
         avoid.append(firebox(im, base, tex, spec, upper_wells))
     elif extra == 'carpet':
         avoid.append(carpet(im, tex, upper_wells, width))
 
-    for box in upper_wells:
-        card(im, *box, edge)
+    # 4) 칸 — 밝은 카드 또는 파낸 칸
+    for box in upper_wells + lower_wells:
+        if st['slots'] == 'carved':
+            carve(im, *box, deep)
+        elif box in upper_wells or st['lower'] != 'leaf':
+            card(im, *box, edge if box in upper_wells or st['lower'] != 'leaf' else draw.CARD_EDGE)
         avoid.append((box[0], box[1], box[0] + box[2], box[1] + box[3]))
 
-    # 4) 아래 보관함 — 지금 잎색 그대로(draw.leaf), 위쪽 모양과 맞닿은 곳에 선반 줄(어두운 줄 + 가운데 색 줄)
-    lower = base.crop((0, 0, width, height))
-    draw.leaf(lower, 3, split, width - 3, height - 3)
-    lpx = lower.load()
-    for y in range(split, height - 3):
-        for x in range(3, width - 3):
-            if (x, y) not in upper:
-                px[x, y] = lpx[x, y]
-    shelf = mix(dark, light, 0.5)
-    for y in range(split, height - 3):
-        for x in range(3, width - 3):
-            if (x, y) in upper:
-                continue
+    # 5) 위 · 아래가 다르면 맞닿은 곳에 선반 줄(어두운 줄 + 가운데 색 줄)
+    if st['upper'] != 'leaf':
+        shelf = mix(dark, light, 0.5)
+        for (x, y) in lower:
             near1 = any(p in upper for p in ((x, y - 1), (x - 1, y), (x + 1, y)))
             near2 = any(p in upper for p in ((x, y - 2), (x - 2, y), (x + 2, y), (x - 1, y - 1), (x + 1, y - 1)))
             if near1:
@@ -253,7 +321,7 @@ def render(tex, key, spec, font, lang):
             elif near2:
                 px[x, y] = shelf
 
-    # 5) 모서리 장식
+    # 6) 모서리 장식
     if spec.get('rivets'):
         rivet = rgb(spec['rivets'])
         for cx, cy in ((4, 4), (width - 6, 4), (4, height - 6), (width - 6, height - 6)):
@@ -265,7 +333,6 @@ def render(tex, key, spec, font, lang):
                                    ((0, 12), (1, height - 5)), ((12, 12), (width - 5, height - 5))):
             piece = stud.crop((sx, sy, sx + 4, sy + 4))
             im.alpha_composite(piece, (dx, dy))
-
     if spec.get('accent'):
         hi, lo = (rgb(c) for c in spec['accent'])
         for x in range(3, width - 3):
@@ -276,34 +343,32 @@ def render(tex, key, spec, font, lang):
         fx, fy, fw, fh = spec['field']
         ImageDraw.Draw(im).rectangle((fx, fy, fx + fw - 1, fy + fh - 1), fill=(24, 24, 24, 255), outline=(160, 160, 160, 255))
 
-    # 6) 상징 — 블록 대표 면 16x16 + 바깥 선 · 그늘
+    # 7) 상징 — 블록 대표 면 16x16 + 바깥 선 · 그늘
     if spec.get('emblem'):
         face = tex.item(spec['emblem']) if spec.get('emblem_kind') == 'item' else tex.block(spec['emblem'])
-        spot = spec.get('emblem_at') or free_spot(base, 4, 4, width - 4, split - 1, avoid)
+        spot = spec.get('emblem_at') or free_spot(base, 6, 6, width - 6, split - 1, avoid)
         if spot:
             ex, ey = spot
             d = ImageDraw.Draw(im)
             if spec.get('emblem_kind') != 'item':
                 d.rectangle((ex + 2, ey + 2, ex + 17, ey + 17), fill=mix(dark, tint, 0.3)[:3] + (255,))
                 d.rectangle((ex, ey, ex + 17, ey + 17), outline=outline)
-                im.alpha_composite(face, (ex + 1, ey + 1))
-            else:
-                im.alpha_composite(face, (ex + 1, ey + 1))
+            im.alpha_composite(face, (ex + 1, ey + 1))
 
-    # 7) 글자(시안 확인용 — 게임에선 바닐라가 그린다)
+    # 8) 글자(시안 확인용 — 게임에선 바닐라가 그린다)
     d = ImageDraw.Draw(im)
     d.text((tx, ty - 1), title, font=font, fill=TITLE_COLOR)
     d.text((8, height - 94 - 1), lang.get('container.inventory', '보관함'), font=font, fill=TITLE_COLOR)
     return im.crop((0, 0, width, height))
 
 
-def craft_top(im, tex, wells):
+def craft_top(im, tex, wells, limit):
     """3x3 칸이 제작대 윗면 위에 놓인 것처럼 — 바깥 진갈색 테두리 · 주황 나무 고리 · 칸 사이 진갈색 줄."""
     grid = [w for w in wells if w[2] == 18]
     x0 = min(w[0] for w in grid) - 3
     y0 = min(w[1] for w in grid) - 2   # 위는 한 칸 덜 — 바닐라 제목(29, 6)의 글자 아랫줄과 닿지 않게
     x1 = max(w[0] + w[2] for w in grid) + 3
-    y1 = max(w[1] + w[3] for w in grid) + 3
+    y1 = min(max(w[1] + w[3] for w in grid) + 3, limit)   # 보관함 글자 줄로는 안 내려간다
     top = tex.block('crafting_table_top')
     tpx = top.load()
     orange = [tpx[x, y] for y in range(16) for x in range(16) if tpx[x, y][0] > 150 and tpx[x, y][1] < 140]
@@ -321,8 +386,10 @@ def craft_top(im, tex, wells):
                 px[x, y] = rim
             elif x < x0 + 3 or x >= x1 - 3 or y < y0 + 2 or y >= y1 - 3:
                 px[x, y] = rng.choice(orange)
+            elif any(wx + 1 <= x < wx + 17 and wy + 1 <= y < wy + 17 for wx, wy, _, _ in grid):
+                px[x, y] = rng.choice(orange)   # 칸 자리 = 윗면의 주황 칸(새김 안에서 보인다)
             else:
-                px[x, y] = line
+                px[x, y] = line                 # 칸 사이 = 윗면의 # 줄
     return (x0, y0, x1, y1)
 
 
@@ -362,11 +429,9 @@ def carpet(im, tex, wells, width):
     top = tex.block('enchanting_table_top')
     tpx = top.load()
     reds = [tpx[x, y] for y in range(3, 13) for x in range(3, 13) if tpx[x, y][0] > 120]
-    deep = [tpx[x, y] for y in range(3, 13) for x in range(3, 13) if tpx[x, y][0] <= 120 and tpx[x, y][0] > 60]
     rim = tpx[4, 0]
     rng = random.Random(5)
     px = im.load()
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     for y in range(y0, y1):
         for x in range(x0, x1):
             if (x in (x0, x1 - 1)) and (y in (y0, y1 - 1)):
@@ -374,8 +439,7 @@ def carpet(im, tex, wells, width):
             if x in (x0, x1 - 1) or y in (y0, y1 - 1):
                 px[x, y] = rim
             else:
-                inner = abs(x - cx) / (x1 - x0) + abs(y - cy) / (y1 - y0) < 0.32
-                px[x, y] = rng.choice(deep if inner and deep else reds)
+                px[x, y] = rng.choice(reds)
     return (x0, y0, x1, y1)
 
 
@@ -396,6 +460,22 @@ def sheet(images, font, scale=3, cols=3):
     return out
 
 
+def compare(tex, font, label_font, lang, keys=('crafting_table', 'furnace', 'enchanting_table'), scale=2):
+    """안(줄) x 창(칸) 비교 한 장 — 창은 위 100픽셀만(보관함 아래쪽은 안마다 같은 칸 반복이라)."""
+    pad, head, crop = 12, 22, 120
+    cw, ch = 176 * scale, crop * scale
+    out = Image.new('RGBA', (pad + len(keys) * (cw + pad), pad + len(STYLES) * (ch + head + pad)), (32, 34, 38, 255))
+    d = ImageDraw.Draw(out)
+    for r, (style, st) in enumerate(STYLES.items()):
+        y = pad + r * (ch + head + pad)
+        d.text((pad, y), st['name'] + ' — ' + st['about'], font=label_font, fill=(240, 240, 240, 255))
+        for c, key in enumerate(keys):
+            im = render(tex, key, BLOCKS[key], font, lang, style).crop((0, 0, 176, crop))
+            im.save(OUT / ('%s_%s.png' % (style, key)))
+            out.alpha_composite(im.resize((cw, ch), Image.NEAREST), (pad + c * (cw + pad), y + head))
+    return out
+
+
 def main():
     tex = Tex(sys.argv[1])
     font = ImageFont.truetype(sys.argv[2], 8)
@@ -409,6 +489,12 @@ def main():
         shots.append((spec['name'], im))
         print('%-18s %s' % (key, im.size))
     sheet(shots, label_font).save(OUT / '모아보기.png')
+    compare(tex, font, ImageFont.truetype(sys.argv[2], 16), lang).save(OUT / '여러안_비교.png')
+    for style in STYLES:
+        if style == 'A':
+            continue   # A 는 위의 모아보기
+        shots = [(spec['name'], render(tex, key, spec, font, lang, style)) for key, spec in BLOCKS.items()]
+        sheet(shots, label_font).save(OUT / ('모아보기_%s.png' % style))
 
 
 if __name__ == '__main__':
