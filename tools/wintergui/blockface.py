@@ -593,11 +593,18 @@ def firebox(im, base, tex, spec, wells, fine=False):
     rng = random.Random(3)
     px = im.load()
     vpx = base.load()
+    # 불꽃 맞춤(11-17 사용자 "불 대칭이 칸에 안 맞는 것 같은데") — 게임은 불꽃(14x14)을 x 56 에 그려 칸 가운데보다
+    # 1픽셀 왼쪽이다(구멍 안 왼쪽 여백 1 · 오른쪽 3). 불꽃 그림을 1픽셀 오른쪽으로 옮기고(blockface_install.lit_flames),
+    # 구멍 안 오른쪽 한 줄을 안벽 그늘로 칠해 구멍 안을 x0+1 ~ x1-3(17칸)으로 — 불꽃 양옆 여백 2 · 2.
+    # 빈 불꽃(바닐라 회색 그림)도 같이 1픽셀 오른쪽에서 읽는다
+    shade = mix(lintel, (0, 0, 0), 0.45)
     for y in range(y0, y1):
         for x in range(x0, x1):
-            c = vpx[x, y]
+            c = vpx[x - 1, y]
             if y in (y0, y1 - 1) or x in (x0, x1 - 1):
                 px[x, y] = lintel          # 구멍 둘레 돌(위 · 아래 받침 · 양옆)
+            elif x == x1 - 2:
+                px[x, y] = shade           # 오른쪽 안벽 그늘
             elif draw.neutral(c) and not draw.is_vanilla_panel(c):
                 # 바닐라 빈 불꽃(회색 그림) — 어두운 구멍 위에서 보이게 잿빛으로
                 px[x, y] = mix((60, 56, 52), (150, 144, 138), (c[0] - 55) / 143)
@@ -605,20 +612,20 @@ def firebox(im, base, tex, spec, wells, fine=False):
                 px[x, y] = rng.choice(dark)
     if fine:
         # 아치 — 구멍 위 두 모서리를 둘레 돌로
-        for x in (x0 + 1, x1 - 2):
+        for x in (x0 + 1, x1 - 3):
             px[x, y0 + 1] = lintel
         # 쇠창살(용광로) — 빈 불꽃은 피해서
         if spec.get('grille'):
             bar = rgb(spec['grille'])
             for y in range(y0 + 1, y1 - 1):
-                for x in range(x0 + 2, x1 - 2):
-                    c = vpx[x, y]
-                    if (x - x0) % 4 == 2 and not (draw.neutral(c) and not draw.is_vanilla_panel(c)):
+                for x in range(x0 + 2, x1 - 3):
+                    c = vpx[x - 1, y]
+                    if (x - x0) % 4 == 3 and not (draw.neutral(c) and not draw.is_vanilla_panel(c)):
                         px[x, y] = bar if (y - y0) % 5 else mix(bar, (255, 255, 255), 0.35)
         # 꺼진 불씨 — 바닥 한 줄에 드문드문
         if spec.get('embers'):
             embers = [(150, 44, 22, 255), (196, 84, 28, 255), (98, 30, 18, 255)]
-            for x in range(x0 + 1, x1 - 1):
+            for x in range(x0 + 1, x1 - 2):
                 if rng.random() < 0.55:
                     px[x, y1 - 2] = rng.choice(embers)
     return (x0, y0, x1, y1)

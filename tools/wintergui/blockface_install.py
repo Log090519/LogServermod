@@ -56,7 +56,12 @@ def lit_flames(tex):
             for x in range(im.width):
                 if draw.neutral(px[x, y]) and px[x, y][0] in (198, 139):
                     px[x, y] = draw.CLEAR
-        im.save(target / name / 'lit_progress.png')
+        # 1픽셀 오른쪽으로 — 게임이 칸 가운데보다 1픽셀 왼쪽에 그린다(맨 오른쪽 줄은 그늘뿐이라 비어 있다).
+        # 아궁이(blockface.firebox)가 이 자리에 맞춰 양옆 여백 2 · 2
+        assert all(px[im.width - 1, y][3] == 0 for y in range(im.height))
+        moved = Image.new('RGBA', im.size, draw.CLEAR)
+        moved.alpha_composite(im.crop((0, 0, im.width - 1, im.height)), (1, 0))
+        moved.save(target / name / 'lit_progress.png')
     print('팩에 넣음: 화로 셋 타는 불꽃(바탕 비움)')
 
 
