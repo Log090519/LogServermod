@@ -63,7 +63,8 @@ BLOCKS = {
         name='마법 부여대', title='container.enchant', title_at=(12, 5),
         bg='obsidian', tint=0xE4DCF2, wash=0.72,
         frame=(0x140E1E, 0x5A3C7E, 0x24183A), edge=0x5A3C7E,
-        emblem='enchanting_table_side', emblem_at=(26, 19), extra='carpet', studs='enchanting_table_top', sparkle=True),
+        emblem=None, extra='carpet', studs='enchanting_table_top', sparkle=True,
+        book=(14, 14, 56, 44)),   # 게임이 펼친 책을 그리는 자리(11-17 게임 화면) — 상징 · 반짝임을 피한다
     'anvil': dict(
         name='모루', title='container.repair', title_at=(60, 6),
         bg='anvil', tint=0xE4E6EA, wash=0.7,
@@ -80,7 +81,7 @@ BLOCKS = {
         frame=(0x1A1A20, 0x6A6C78, 0x2C2E36), edge=0x6E3A2E,
         emblem='smithing_table_front', rivets=0xB8BAC4, strip='smithing_table_top'),
     'brewing_stand': dict(
-        name='양조기', title='container.brewing', title_at=(8, 6),
+        name='양조기', title='container.brewing', title_at='center',   # 게임 화면에서 가운데(11-17 확인)
         bg='brewing_stand_base', tint=0xEEEAE6, wash=0.55,
         frame=(0x3A3430, 0xB0A8A2, 0x6A5E56), edge=0x8A7E76,
         emblem='brewing_stand', emblem_kind='item', accent=(0xFFD45A, 0xE08A1E)),
@@ -195,7 +196,8 @@ def carve(im, x, y, w, h, deep, fine=False):
                 px[x + i, y + j] = mix(c, deep, 0.28)
 
 
-def render(tex, key, spec, font, lang, style='A'):
+def render(tex, key, spec, font, lang, style='A', mock=True):
+    """mock=True: 시안 그림(창 크기로 잘라 글자까지). mock=False: 팩에 넣을 256x256 그림(글자 · 모루 글칸 칠하기 없이)."""
     st = STYLES[style]
     base = tex.gui(key)
     width, height = draw.panel_rect(base)
@@ -425,11 +427,13 @@ def render(tex, key, spec, font, lang, style='A'):
         for x in range(3, width - 3):
             px[x, 1] = hi
             px[x, 2] = lo
-    if spec.get('field'):
+    if spec.get('field') and mock:
         # 시안에서만 — 바닐라 그림의 빨간 자리는 게임이 글칸 그림으로 덮는다
         fx, fy, fw, fh = spec['field']
         ImageDraw.Draw(im).rectangle((fx, fy, fx + fw - 1, fy + fh - 1), fill=(24, 24, 24, 255), outline=(160, 160, 160, 255))
 
+    if spec.get('book'):
+        avoid.append(spec['book'])
     if fine and spec.get('sparkle'):
         sparkles(im, base, upper, avoid, width, split)
 
@@ -452,6 +456,9 @@ def render(tex, key, spec, font, lang, style='A'):
                 d.rectangle((ex + 2, ey + 2, ex + 17, ey + 17), fill=mix(dark, tint, 0.3)[:3] + (255,))
                 d.rectangle((ex, ey, ex + 17, ey + 17), outline=outline)
             im.alpha_composite(face, (ex + 1, ey + 1))
+
+    if not mock:
+        return im
 
     # 8) 글자(시안 확인용 — 게임에선 바닐라가 그린다)
     d = ImageDraw.Draw(im)
@@ -692,7 +699,31 @@ def compare(tex, font, label_font, lang, keys=('crafting_table', 'furnace', 'enc
     return out
 
 
+def install(tex, font, lang, style):
+    """게임 화면 확인용 — 고른 안으로 창 9개를 winter_gui 팩에 덮어쓴다(다른 창 · 작은 그림은 그대로).
+    되돌리기: git checkout src/main/resources/resourcepacks/winter_gui"""
+    target = draw.PACK / 'assets' / 'minecraft' / 'textures' / 'gui' / 'container'
+    if style.startswith('D'):
+        # 진행 그림(화로 셋 화살표 · 양조 막대 · 거품)은 바닐라 흰색으로 — 잎 팩의 초록이 블록 표면 위에서 따로 놀았다(11-17 게임 화면).
+        # 이 그림들은 이 창들에서만 쓴다
+        for sprite in draw.PROGRESS_SPRITES:
+            Image.open(tex.root / 'gui' / 'sprites' / sprite).save(target.parent / 'sprites' / sprite)
+        print('팩에 넣음: 진행 그림 %d개 바닐라 흰색' % len(draw.PROGRESS_SPRITES))
+    for key, spec in BLOCKS.items():
+        im = render(tex, key, spec, font, lang, style, mock=False)
+        im.save(target / (key + '.png'))
+        print('팩에 넣음:', key, style)
+
+
 def main():
+    if '--install' in sys.argv:
+        i = sys.argv.index('--install')
+        style = sys.argv[i + 1]
+        del sys.argv[i:i + 2]
+        tex = Tex(sys.argv[1])
+        lang = json.loads(pathlib.Path(sys.argv[3]).read_text(encoding='utf-8')) if len(sys.argv) > 3 else {}
+        install(tex, ImageFont.truetype(sys.argv[2], 8), lang, style)
+        return
     tex = Tex(sys.argv[1])
     font = ImageFont.truetype(sys.argv[2], 8)
     label_font = ImageFont.truetype(sys.argv[2], 16)
