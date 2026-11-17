@@ -31,7 +31,7 @@ OPTIONS = {
     "graphicsPreset": '"custom"', "enableVsync": "false", "maxFps": "260", "fullscreen": "true",
     "pauseOnLostFocus": "false", "inactivityFpsLimit": '"minimized"', "renderDistance": "12", "simulationDistance": "12",
 }
-JAVA_HOME = r"C:\Program Files\Java\jdk-25.0.4"
+JAVA_HOME = r"C:\Program Files\Java\latest\jdk-25"
 
 
 def fill_mods(config):
