@@ -254,13 +254,28 @@ public final class SeasonPassGui implements GuiPage {
         gui.refresh();
     }
 
+    /**
+     * 가방이 따로 노는 곳에선 못 받는다 — 받은 물건이 그 가방에 들어가 본 월드로 못 가지고 나온다(받은 기록만 남고 잃는다).
+     * 부지(1.5.0) 는 전부터, 튜토리얼 무대 · 원정 · 대결장은 1.6.0 점검에서 더함(상자 창 길은 무대를 안 막았다). 막았으면 true.
+     */
+    static boolean blockedHere(ServerPlayer player) {
+        String where = kr.servermod.plot.PlotManager.busy(player) ? "부지에서는"
+                : kr.servermod.tutorial.TutorialRun.inStage(player) ? "튜토리얼 중에는"
+                : kr.servermod.story.StoryMode.active(player) ? "원정 중에는"
+                : kr.servermod.pvp.PvpArena.inWorld(player.level()) ? "대결장에서는" : null;
+        if (where == null) {
+            return false;
+        }
+        player.sendSystemMessage(net.minecraft.network.chat.Component.literal(where + " 보상을 받을 수 없어요 — 본 월드에서 받아 주세요")
+                .withStyle(net.minecraft.ChatFormatting.RED));
+        Sounds.deny(player);
+        return true;
+    }
+
     /** 한 칸 받기 — 상자 창과 새 창({@link SeasonPassWindow})이 같이 쓴다(안내·소리까지 같게). */
     static void claim(ServerPlayer player, SeasonPassManager pass, int tier, SeasonPassManager.Track track) {
 
-        // 시즌패스 부지(1.5.0) — 받은 물건이 부지 가방에 남는다
-        if (kr.servermod.plot.PlotManager.busy(player)) {
-            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("부지에서는 보상을 받을 수 없어요 — 본 월드에서 받아 주세요")
-                    .withStyle(net.minecraft.ChatFormatting.RED));
+        if (blockedHere(player)) {
             return;
         }
 
@@ -284,10 +299,7 @@ public final class SeasonPassGui implements GuiPage {
     /** 모두 받기 — 상자 창과 새 창이 같이 쓴다. */
     static void claimAll(ServerPlayer player, SeasonPassManager pass) {
 
-        // 시즌패스 부지(1.5.0) — 받은 물건이 부지 가방에 남는다
-        if (kr.servermod.plot.PlotManager.busy(player)) {
-            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("부지에서는 보상을 받을 수 없어요 — 본 월드에서 받아 주세요")
-                    .withStyle(net.minecraft.ChatFormatting.RED));
+        if (blockedHere(player)) {
             return;
         }
 

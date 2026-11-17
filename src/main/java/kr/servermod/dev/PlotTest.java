@@ -47,6 +47,44 @@ final class PlotTest {
     private PlotTest() {
     }
 
+    /**
+     * 1.6.0 점검 — 부지 월드의 피스톤은 제 부지 안의 블록만 민다(슬라임 비행 기계가 빈 땅을 건너 남의 부지를 끌고 가던 길).
+     * 맨 끝 부지(1023번)의 동쪽 가장자리에서: 안쪽으로 미는 건 되고, 가장자리 블록을 빈 땅으로 미는 건 안 된다. 놓은 블록은 지운다.
+     */
+    private static void pistonEdge(Report report, ServerLevel plots) {
+        int index = 1023;
+        int edge = PlotWorld.minX(index) + PlotWorld.SIZE - 1;   // 부지 안 마지막 줄
+        int z = PlotWorld.minZ(index) + 50;
+        int y = PlotWorld.GROUND_Y + 10;
+        BlockPos outward = new BlockPos(edge - 1, y, z);         // 동쪽을 보는 피스톤, 앞 블록은 가장자리(edge) — 밀면 빈 땅으로
+        BlockPos inward = new BlockPos(edge - 3, y, z + 4);      // 안쪽에서 안쪽으로
+        java.util.List<BlockPos> placed = java.util.List.of(outward.east(), inward.east());
+        try {
+            for (BlockPos pos : placed) {
+                plots.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+            }
+            boolean out = new net.minecraft.world.level.block.piston.PistonStructureResolver(plots, outward, Direction.EAST, true).resolve();
+            boolean in = new net.minecraft.world.level.block.piston.PistonStructureResolver(plots, inward, Direction.EAST, true).resolve();
+            report.check("부지 월드 피스톤: 부지 안에서는 밀리고(" + in + "), 가장자리 블록을 사이 빈 땅으로는 못 민다(" + out + ")",
+                    in && !out);
+        } finally {
+            for (BlockPos pos : placed) {
+                plots.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+            }
+        }
+    }
+
+    /** 1.6.0 점검 — 음수 잎 더하기 · 빼기는 거절(빼기에 음수가 들어가면 잎이 생겼다). */
+    private static void negativeCoins(Report report, CoinManager coins) {
+        UUID id = UUID.nameUUIDFromBytes("CoinGuardBot".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        coins.createPlayer(id, "CoinGuardBot");
+        coins.setCoins(id, 1000);
+        boolean removeRefused = !coins.removeCoins(id, -500);
+        boolean addRefused = !coins.addCoins(id, -500);
+        long after = coins.getCoins(id);
+        report.check("음수 잎 빼기 · 더하기는 거절, 잔액 그대로(" + after + ")", removeRefused && addRefused && after == 1000);
+    }
+
     static int run(CommandSourceStack source, CoinManager coins) {
 
         Report report = new Report(source);
@@ -65,6 +103,9 @@ final class PlotTest {
                 PlotWorld.indexAt(0, 0) == 0 && PlotWorld.indexAt(99, 99) == 0 && PlotWorld.indexAt(100, 50) == -1
                         && PlotWorld.indexAt(200, 0) == 1 && PlotWorld.indexAt(250, 250) == 33 && PlotWorld.indexAt(150, 50) == -1
                         && PlotWorld.indexAt(-1, 5) == -1 && PlotWorld.minX(33) == 200 && PlotWorld.minZ(33) == 200);
+
+        pistonEdge(report, plots);
+        negativeCoins(report, coins);
 
         BlockPos spot = new BlockPos(5000, 101, 5300);
         overworld.getChunk(spot);
