@@ -32,6 +32,18 @@ OUT = HERE / 'blockface'
 TITLE_COLOR = (64, 64, 64, 255)
 
 
+# 게임 화면에서 잰 제목 글자 범위(GUI 픽셀 — x0, y0, x1, y1, 끝은 안 포함). 11-17 · 한국어 · 26.2.
+# 한글은 반 픽셀 글꼴이라 GUI 크기마다 끝이 반 픽셀씩 달라진다(크기 1 은 획이 빠지거나 한 칸 넓어짐) —
+# 크기 1 · 2 · 3 · 4 에서 잰 범위를 모두 합친 것. 이름판은 이 범위에 좌우 · 위아래 여백을 같게 맞춘다(plaque_box)
+TITLE_BOX = {
+    'crafting_table': (29.0, 7.0, 45.0, 14.0), 'furnace': (79.0, 7.0, 95.0, 14.0),
+    'blast_furnace': (75.0, 7.0, 99.5, 14.0), 'smoker': (75.0, 7.0, 99.0, 14.0),
+    'enchanting_table': (8.0, 7.0, 44.0, 14.0), 'anvil': (60.0, 7.0, 138.0, 14.0),
+    'grindstone': (8.0, 7.0, 78.0, 14.0), 'smithing': (44.0, 16.0, 81.0, 23.0),
+    'brewing_stand': (75.0, 7.0, 99.0, 14.0),
+}
+
+
 def rgb(h):
     return ((h >> 16) & 255, (h >> 8) & 255, h & 255, 255)
 
@@ -60,7 +72,7 @@ BLOCKS = {
         frame=(0x2E2418, 0xB59A6E, 0x5E4A30), edge=0x7E6440,
         emblem='smoker_front_on', extra='firebox', mouth='smoker_front', lintel=0x6E5636, embers=True),
     'enchanting_table': dict(
-        name='마법 부여대', title='container.enchant', title_at=(12, 5),
+        name='마법 부여대', title='container.enchant', title_at=(8, 6),
         bg='obsidian', tint=0xE4DCF2, wash=0.72,
         frame=(0x140E1E, 0x5A3C7E, 0x24183A), edge=0x5A3C7E,
         emblem=None, extra='carpet', studs='enchanting_table_top', sparkle=True,
@@ -348,13 +360,15 @@ def render(tex, key, spec, font, lang, style='A', mock=True):
     title = lang.get(spec['title'], spec['title'])
     tw = int(font.getlength(title))
     tx, ty = ((width - tw) // 2, 6) if spec['title_at'] == 'center' else spec['title_at']
-    avoid.append((tx - 2, ty - 2, tx + tw + 2, ty + 10))
+    avoid.append(plaque_box(TITLE_BOX[key]) if key in TITLE_BOX else (tx - 2, ty - 2, tx + tw + 2, ty + 10))
 
     # 3) 블록마다 한 가지(칸을 그리기 전에 밑판부터)
     extra = spec.get('extra')
     firebox_rect = None
+    plate_rect = None
     if extra == 'craft_top':
-        avoid.append(craft_top(im, tex, upper_wells, split, fine))
+        plate_rect = craft_top(im, tex, upper_wells, split, fine)
+        avoid.append(plate_rect)
     elif extra == 'firebox':
         firebox_rect = firebox(im, base, tex, spec, upper_wells, fine)
         avoid.append(firebox_rect)
@@ -383,20 +397,21 @@ def render(tex, key, spec, font, lang, style='A', mock=True):
         grid = [w for w in upper_wells if w[2] == 18]
         cells = {(w[0], w[1]) for w in grid}
         for wx, wy, ww, wh in grid:
-            if (wx + 18, wy) in cells:
-                for y in range(wy, wy + wh):
-                    px[wx + 17, y] = groove
-            if (wx, wy + 18) in cells:
-                for x in range(wx, wx + ww):
-                    px[x, wy + 17] = groove
+            # 9칸 모두 오른쪽 · 아래 둘레도 # 줄로 — 바깥 칸만 빛 줄이 남으면 판 안이 비대칭으로 보였다(11-17)
+            for y in range(wy, wy + wh):
+                px[wx + 17, y] = groove
+            for x in range(wx, wx + ww):
+                px[x, wy + 17] = groove
 
     # 5) 위 · 아래가 다르면 맞닿은 곳에 선반 줄(어두운 줄 + 가운데 색 줄)
     if fine:
-        lip = [(x, y) for (x, y) in upper if (x, y + 1) in lower]
+        def in_plate(x, y):
+            return plate_rect and plate_rect[0] <= x < plate_rect[2] and plate_rect[1] <= y < plate_rect[3]
+        lip = [(x, y) for (x, y) in upper if (x, y + 1) in lower and not in_plate(x, y)]
         for (x, y) in lip:
             px[x, y] = mix(px[x, y], (255, 255, 255), 0.35)
         for (x, y) in lower:
-            for k, amount in ((1, None), (2, 0.5), (3, 0.24), (4, 0.1)):
+            for k, amount in ((1, None), (2, 0.45), (3, 0.18)):
                 if any(p in upper for p in ((x, y - k), (x - k, y), (x + k, y))):
                     px[x, y] = dark if amount is None else mix(px[x, y], deep, amount)
                     break
@@ -409,6 +424,9 @@ def render(tex, key, spec, font, lang, style='A', mock=True):
                 px[x, y] = dark
             elif near2:
                 px[x, y] = shelf
+
+    if extra == 'craft_top':
+        craft_top(im, tex, upper_wells, split, fine, rim_only=True)
 
     # 6) 모서리 장식
     if spec.get('rivets'):
@@ -440,10 +458,10 @@ def render(tex, key, spec, font, lang, style='A', mock=True):
     title = lang.get(spec['title'], spec['title'])
     label = lang.get('container.inventory', '보관함')
     if fine:
+        # 이름판 — 제목만(보관함 글자는 턱 바로 아래라 판을 두면 턱에 걸쳐 튀어나온다 · 11-17 게임 화면)
         face = washed(raw, tint, 0.86)
-        plaque(im, tx - 3, ty - 2, tx + tw + 3, ty + 10, face, deep)
-        lw = int(font.getlength(label))
-        plaque(im, 5, height - 96, 8 + lw + 3, height - 84, face, deep)
+        box = TITLE_BOX.get(key) or (tx, ty + 1, tx + tw - 1, ty + 8)
+        plaque(im, *plaque_box(box), face, deep)
 
     # 7) 상징 — 블록 대표 면 16x16 + 바깥 선 · 그늘
     if spec.get('emblem'):
@@ -467,40 +485,42 @@ def render(tex, key, spec, font, lang, style='A', mock=True):
     return im.crop((0, 0, width, height))
 
 
-def craft_top(im, tex, wells, limit, fine=False):
-    """3x3 칸이 제작대 윗면 위에 놓인 것처럼 — 바깥 진갈색 테두리 · 주황 나무 고리 · 칸 사이 진갈색 줄."""
+def craft_top(im, tex, wells, limit, fine=False, rim_only=False):
+    """3x3 칸이 제작대 윗면 위에 놓인 것처럼 — 칸 안은 윗면의 주황 칸, 칸 사이와 둘레는 진갈색 # 줄,
+    맨 바깥 한 줄은 윗면 가장자리색. 테는 사방 2픽셀로 같게(11-17 "대칭이 안 맞는 곳" — 위 2 · 옆 3 · 아래 잘림이었다).
+    아래 테는 보관함 턱(limit) 줄과 겹치므로 rim_only=True 로 턱을 그린 뒤 한 번 더 그린다."""
     grid = [w for w in wells if w[2] == 18]
-    x0 = min(w[0] for w in grid) - 3
-    y0 = min(w[1] for w in grid) - 2   # 위는 한 칸 덜 — 바닐라 제목(29, 6)의 글자 아랫줄과 닿지 않게
-    x1 = max(w[0] + w[2] for w in grid) + 3
-    y1 = min(max(w[1] + w[3] for w in grid) + 3, limit)   # 보관함 글자 줄로는 안 내려간다
+    x0 = min(w[0] for w in grid) - 2
+    y0 = min(w[1] for w in grid) - 2
+    x1 = max(w[0] + w[2] for w in grid) + 2
+    y1 = max(w[1] + w[3] for w in grid) + 2
     top = tex.block('crafting_table_top')
     tpx = top.load()
     orange = [tpx[x, y] for y in range(16) for x in range(16) if tpx[x, y][0] > 150 and tpx[x, y][1] < 140]
-    # 칸 사이 줄 = 윗면 안쪽에서 가장 어두운 갈색(윗면의 # 모양 줄), 바깥 = 윗면 가장자리 색
     line = min((tpx[x, y] for y in range(3, 13) for x in range(3, 13)), key=luminance)
     rim = tpx[0, 8]
     rng = random.Random(7)
     px = im.load()
     for y in range(y0, y1):
         for x in range(x0, x1):
-            corner = (x in (x0, x1 - 1)) and (y in (y0, y1 - 1))
-            if corner:
+            outer = x in (x0, x1 - 1) or y in (y0, y1 - 1)
+            inner = x in (x0 + 1, x1 - 2) or y in (y0 + 1, y1 - 2)
+            if rim_only and not (outer or inner):
                 continue
-            if x in (x0, x1 - 1) or y in (y0, y1 - 1):
+            if outer and (x in (x0, x1 - 1)) and (y in (y0, y1 - 1)):
+                continue                              # 바깥 모서리는 깎는다
+            if outer:
                 px[x, y] = rim
-            elif x < x0 + 3 or x >= x1 - 3 or y < y0 + 2 or y >= y1 - 3:
-                px[x, y] = rng.choice(orange)
+            elif inner:
+                px[x, y] = line
             elif any(wx + 1 <= x < wx + 17 and wy + 1 <= y < wy + 17 for wx, wy, _, _ in grid):
-                px[x, y] = rng.choice(orange)   # 칸 자리 = 윗면의 주황 칸(새김 안에서 보인다)
+                px[x, y] = rng.choice(orange)       # 칸 자리 = 윗면의 주황 칸(새김 안에서 보인다)
             else:
-                px[x, y] = line                 # 칸 사이 = 윗면의 # 줄
+                px[x, y] = line                     # 칸 사이 = 윗면의 # 줄
     if fine:
-        # 판 네 모서리에 못(2x2 — 위 · 왼쪽이 빛)
-        for nx, ny in ((x0 + 1, y0 + 1), (x1 - 3, y0 + 1), (x0 + 1, y1 - 3), (x1 - 3, y1 - 3)):
-            if ny + 1 < limit:
-                px[nx, ny], px[nx + 1, ny] = (214, 214, 206, 255), (150, 150, 144, 255)
-                px[nx, ny + 1], px[nx + 1, ny + 1] = (150, 150, 144, 255), (84, 80, 74, 255)
+        # 테 네 모서리에 못(1픽셀 — 2픽셀 테 안쪽 줄 모서리)
+        for nx, ny in ((x0 + 1, y0 + 1), (x1 - 2, y0 + 1), (x0 + 1, y1 - 2), (x1 - 2, y1 - 2)):
+            px[nx, ny] = (214, 214, 206, 255)
     return (x0, y0, x1, y1)
 
 
@@ -551,10 +571,11 @@ def firebox(im, base, tex, spec, wells, fine=False):
 def carpet(im, tex, wells, width, fine=False):
     """마법 부여대 — 책 · 청금석 칸 밑에 윗면의 붉은 천."""
     left = [w for w in wells if w[0] < 60 and w[2] == 18]
-    x0 = min(w[0] for w in left) - 5
-    y0 = min(w[1] for w in left) - 5
-    x1 = max(w[0] + w[2] for w in left) + 5
-    y1 = max(w[1] + w[3] for w in left) + 5
+    m = 3   # 사방 같은 여백(11-17 — 왼쪽 5 · 오른쪽은 목록에 붙고 · 아래는 턱에 닿았다)
+    x0 = min(w[0] for w in left) - m
+    y0 = min(w[1] for w in left) - m
+    x1 = max(w[0] + w[2] for w in left) + m
+    y1 = max(w[1] + w[3] for w in left) + m
     top = tex.block('enchanting_table_top')
     tpx = top.load()
     reds = [tpx[x, y] for y in range(3, 13) for x in range(3, 13) if tpx[x, y][0] > 120]
@@ -597,10 +618,11 @@ def engrave(im, icons, allowed, deep):
 def strip(im, tex, spec, wells, deep, tint):
     """모루 · 대장장이 작업대 — 칸 한 줄 밑에 쇠 작업 판(튀어나온 판: 위 · 왼쪽 빛, 아래 · 오른쪽 그늘)."""
     row = [w for w in wells if w[2] == 18]
-    x0 = max(4, min(w[0] for w in row) - 4)
-    y0 = min(w[1] for w in row) - 4
-    x1 = max(w[0] + w[2] for w in row) + 4
-    y1 = max(w[1] + w[3] for w in row) + 4
+    m = min(4, min(w[0] for w in row) - 4)   # 사방 같은 여백 — 창 안쪽(4)에 막히면 다 같이 줄인다
+    x0 = min(w[0] for w in row) - m
+    y0 = min(w[1] for w in row) - m
+    x1 = max(w[0] + w[2] for w in row) + m
+    y1 = max(w[1] + w[3] for w in row) + m
     face = washed(tex.block(spec['strip']), tint, spec.get('strip_wash', 0.45)).load()
     px = im.load()
     for y in range(y0, y1):
@@ -645,6 +667,24 @@ def sparkles(im, base, upper, avoid, width, split, count=7):
                 px[x + 2 * dx, y + 2 * dy] = mix(px[x + 2 * dx, y + 2 * dy], (170, 150, 230), 0.5)
 
 
+def plaque_box(box):
+    """글자 범위(반 픽셀 끝)를 감싸는 이름판 (x0, y0, x1, y1) — 바깥 선 1 + 안 여백. 좌우 여백 차이가 가장 작게."""
+    tx0, ty0, tx1, ty1 = box
+    import math
+    best = None
+    for left in range(math.floor(tx0) - 2, math.floor(tx0) + 1):
+        for right in range(math.ceil(tx1), math.ceil(tx1) + 3):
+            gl, gr = tx0 - left, right - tx1
+            if gl < 0.6 or gr < 0.6:
+                continue
+            key = (round(abs(gl - gr), 2), gl + gr)
+            if best is None or key < best[0]:
+                best = (key, left, right)
+    _, left, right = best
+    top, bottom = math.floor(ty0) - 1, math.ceil(ty1) + 1
+    return left - 1, top - 1, right + 1, bottom + 1
+
+
 def plaque(im, x0, y0, x1, y1, face, deep):
     """이름판 — 밝은 판에 둘레 선 · 위 · 왼쪽 빛 · 아래 · 오른쪽 그늘. 글자(0x404040)가 무늬 위에서도 또렷하게."""
     px = im.load()
@@ -656,10 +696,10 @@ def plaque(im, x0, y0, x1, y1, face, deep):
             c = fpx[x % 16, y % 16]
             if x in (x0, x1 - 1) or y in (y0, y1 - 1):
                 px[x, y] = mix(px[x, y], deep, 0.7)
-            elif x == x0 + 1 or y == y0 + 1:
-                px[x, y] = mix(c, (255, 255, 255), 0.5)
-            elif x == x1 - 2 or y == y1 - 2:
-                px[x, y] = mix(c, deep, 0.3)
+            elif y == y0 + 1 or (x == x0 + 1 and y < y1 - 2):
+                px[x, y] = mix(c, (255, 255, 255), 0.45)   # 여백 위 · 왼쪽 — 빛
+            elif y == y1 - 2 or x == x1 - 2:
+                px[x, y] = mix(c, deep, 0.22)               # 여백 아래 · 오른쪽 — 그늘
             else:
                 px[x, y] = c
 
