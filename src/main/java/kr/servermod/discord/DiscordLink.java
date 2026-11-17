@@ -42,6 +42,9 @@ import java.util.function.Consumer;
  * 명령어 대상 · 귓속말은 마크 닉 그대로({@code getName} 은 안 건드린다) — 채팅 이름에 마우스를 올리면 마크 닉이 보인다(바닐라).
  * 디스코드에서 별명을 바꾸면 접속할 때 · 10분마다 따라 바뀐다.
  *
+ * <p><b>겹치는 이름은 안 쓴다(1.6.0 — 11-17 사용자 "막아 줘")</b> — 별명이 남의 마크 닉이나 먼저 연동한 사람의 디스코드 이름과 같으면
+ * (대소문자 · 빈칸 무시) 그 사람은 제 마크 닉으로 보인다({@link #clashes}). 관리자 닉으로 바꿔 사칭하던 길.
+ *
  * <p>단추 누름은 {@link DiscordGateway}(디스코드에 늘 붙어 있는 연결)가 받아 서버 스레드로 넘기고({@link #main}), 디스코드에 답하는 건 따로
  * 된 스레드에서({@link #io}) — 서버를 막지 않게. 디스코드 REST · 설정은 {@link DiscordBot}.
  */
@@ -61,7 +64,8 @@ public final class DiscordLink {
 
     private static DiscordLink instance;
 
-    record Link(String discordId, String name) {
+    /** linkedAt = 처음 연동한 때 — 디스코드 이름이 겹치면 먼저 연동한 사람이 쓴다. */
+    record Link(String discordId, String name, long linkedAt) {
     }
 
     /** 단추로 받은 숫자 — 누른 디스코드 계정 · 그때 이름 · 답을 고칠 때 쓰는 값(applicationId · token, 15분). */
@@ -82,6 +86,8 @@ public final class DiscordLink {
     /** 연동 숫자 → 단추를 누른 디스코드 계정. */
     private final Map<String, Pending> pending = new HashMap<>();
     private final Map<UUID, Attempts> attempts = new HashMap<>();
+    /** 마크 닉(소문자 · 빈칸 뺌, {@link #key}) → 그 사람. players 표에서 읽고, 접속할 때마다 보탠다. */
+    private final Map<String, UUID> mcOwners = new HashMap<>();
 
     private DiscordBot.Settings settings = new DiscordBot.Settings("", "", "", "#마크-연동");
     private DiscordBot.Api api;
@@ -114,11 +120,62 @@ public final class DiscordLink {
         return instance;
     }
 
-    /** 연동된 사람의 보이는 이름. 연동 안 했으면 null(마크 닉을 쓴다). */
+    /** 연동된 사람의 보이는 이름. 연동 안 했거나 이름이 남과 겹치면 null(마크 닉을 쓴다). */
     public static String displayName(UUID uuid) {
         DiscordLink link = instance;
         Link found = link == null ? null : link.links.get(uuid);
-        return found == null ? null : found.name();
+        return found == null || found.name() == null || link.clashes(uuid, found) ? null : found.name();
+    }
+
+    /**
+     * 이 사람의 디스코드 이름이 남과 겹치는지 — 다른 사람의 마크 닉이거나, 먼저 연동한(같은 때면 UUID 가 앞선) 사람의 디스코드 이름과
+     * 같으면(대소문자 · 빈칸 무시). 겹치면 그 사람은 제 마크 닉으로 보인다. 남의 이름으로 바꿔 사칭하지 못하게(1.6.0).
+     */
+    boolean clashes(UUID uuid, Link mine) {
+        String key = key(mine.name());
+        if (key.isEmpty()) {
+            return false;
+        }
+        UUID owner = mcOwners.get(key);
+        if (owner != null && !owner.equals(uuid)) {
+            return true;
+        }
+        for (Map.Entry<UUID, Link> each : links.entrySet()) {
+            Link other = each.getValue();
+            if (!each.getKey().equals(uuid) && key.equals(key(other.name()))
+                    && (other.linkedAt() < mine.linkedAt() || other.linkedAt() == mine.linkedAt() && each.getKey().compareTo(uuid) < 0)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 겹침을 볼 때 쓰는 꼴 — 빈칸을 빼고 소문자. */
+    static String key(String name) {
+        return name == null ? "" : name.replaceAll("\\s", "").toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** 마크 닉을 기억한다(접속할 때 · 시험). 새로 생긴 이름이면 그 이름을 디스코드 이름으로 쓰던 사람의 이름을 다시 보낸다. */
+    public void rememberMcName(UUID uuid, String name) {
+        String key = key(name);
+        if (!key.isEmpty() && !uuid.equals(mcOwners.put(key, uuid))) {
+            touch(name);
+        }
+    }
+
+    /** 디스코드 이름이 이 이름들과 같은(겹침이 바뀌었을 수 있는) 연동한 사람들의 이름을 다시 보낸다. */
+    private void touch(String... names) {
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        for (String name : names) {
+            if (!key(name).isEmpty()) {
+                keys.add(key(name));
+            }
+        }
+        for (Map.Entry<UUID, Link> each : List.copyOf(links.entrySet())) {
+            if (keys.contains(key(each.getValue().name()))) {
+                onNameChanged.accept(each.getKey());
+            }
+        }
     }
 
     public void onNameChanged(Consumer<UUID> listener) {
@@ -147,6 +204,7 @@ public final class DiscordLink {
         this.main = server::execute;
         createTable();
         loadLinks();
+        loadMcNames();
 
         settings = DiscordBot.load();
         api = settings.enabled() ? new DiscordBot.Http(settings.token()) : null;
@@ -166,7 +224,10 @@ public final class DiscordLink {
     }
 
     public void register() {
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> refresh(handler.getPlayer().getUUID()));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            rememberMcName(handler.getPlayer().getUUID(), handler.getPlayer().getName().getString());
+            refresh(handler.getPlayer().getUUID());
+        });
     }
 
     public void tick(MinecraftServer server) {
@@ -331,13 +392,19 @@ public final class DiscordLink {
         }
 
         attempts.remove(uuid);
-        save(uuid, found.discordId(), found.name());
         String mcName = player.getName().getString();
-        String shown = found.name() == null ? mcName : found.name();
-        editLater(found, "✅ 마크 계정 " + mcName + " 와(과) 연동됐어요. 게임에서 \"" + shown + "\"(으)로 보여요.");
-        ServerMod.LOGGER.info("디스코드 연동: {} ↔ {}", mcName, shown);
+        rememberMcName(uuid, mcName);
+        save(uuid, found.discordId(), found.name());
+        String discordName = displayName(uuid);
+        String shown = discordName == null ? mcName : discordName;
+        // 이름이 남과 겹쳐 마크 닉으로 보일 때 — 왜 그런지 알린다(1.6.0)
+        String clash = found.name() != null && discordName == null
+                ? " 디스코드 이름 \"" + found.name() + "\" 이(가) 다른 사람 이름과 같아서 마크 닉으로 보여요. 디스코드 별명을 바꾸면 10분 안에 따라 바뀌어요."
+                : "";
+        editLater(found, "✅ 마크 계정 " + mcName + " 와(과) 연동됐어요. 게임에서 \"" + shown + "\"(으)로 보여요." + clash);
+        ServerMod.LOGGER.info("디스코드 연동: {} ↔ {}{}", mcName, shown, clash.isEmpty() ? "" : " (디스코드 이름 " + found.name() + " 겹침)");
         return Component.literal("[디스코드] ").withStyle(ChatFormatting.BLUE)
-                .append(Component.literal("연동됐어요! 이제 \"" + shown + "\"(으)로 보여요.").withStyle(ChatFormatting.GREEN));
+                .append(Component.literal("연동됐어요! 이제 \"" + shown + "\"(으)로 보여요." + clash).withStyle(ChatFormatting.GREEN));
     }
 
     private static Component bad(String text) {
@@ -348,7 +415,8 @@ public final class DiscordLink {
     /** 연동을 푼다 — 다시 마크 닉으로. 풀었으면 true. */
     public boolean unlink(UUID uuid) {
 
-        if (links.remove(uuid) == null) {
+        Link removed = links.remove(uuid);
+        if (removed == null) {
             return false;
         }
 
@@ -361,6 +429,7 @@ public final class DiscordLink {
         }
 
         onNameChanged.accept(uuid);
+        touch(removed.name());   // 이 이름에 밀려 마크 닉으로 보이던 사람이 디스코드 이름을 되찾는다
         return true;
     }
 
@@ -476,7 +545,9 @@ public final class DiscordLink {
 
     private void save(UUID uuid, String discordId, String name) {
 
-        links.put(uuid, new Link(discordId, name));
+        Link before = links.get(uuid);
+        long linkedAt = before != null && before.discordId().equals(discordId) ? before.linkedAt() : System.currentTimeMillis();
+        links.put(uuid, new Link(discordId, name, linkedAt));
 
         try (PreparedStatement statement = database.getConnection().prepareStatement("""
                 INSERT INTO discord_links (uuid, discord_id, name, linked_at) VALUES (?, ?, ?, ?)
@@ -485,13 +556,15 @@ public final class DiscordLink {
             statement.setString(1, uuid.toString());
             statement.setString(2, discordId);
             statement.setString(3, name);
-            statement.setLong(4, System.currentTimeMillis());
+            statement.setLong(4, linkedAt);
             statement.executeUpdate();
         } catch (SQLException e) {
             ServerMod.LOGGER.error("디스코드 연동을 적지 못했습니다: {}", uuid, e);
         }
 
         onNameChanged.accept(uuid);
+        // 겹침이 바뀐 다른 사람들(전 이름에 밀리던 사람 · 새 이름과 같은 사람)
+        touch(before == null ? null : before.name(), name);
     }
 
     private void loadLinks() {
@@ -499,14 +572,33 @@ public final class DiscordLink {
         links.clear();
 
         try (PreparedStatement statement = database.getConnection().prepareStatement(
-                "SELECT uuid, discord_id, name FROM discord_links");
+                "SELECT uuid, discord_id, name, linked_at FROM discord_links");
              ResultSet result = statement.executeQuery()) {
             while (result.next()) {
                 links.put(UUID.fromString(result.getString("uuid")),
-                        new Link(result.getString("discord_id"), result.getString("name")));
+                        new Link(result.getString("discord_id"), result.getString("name"), result.getLong("linked_at")));
             }
         } catch (SQLException | IllegalArgumentException e) {
             ServerMod.LOGGER.error("디스코드 연동 기록을 읽지 못했습니다.", e);
+        }
+    }
+
+    /** 들어와 본 사람들의 마크 닉(players 표) — 지금 접속 안 한 사람(관리자 등)의 닉도 사칭을 막는다. */
+    private void loadMcNames() {
+
+        mcOwners.clear();
+
+        try (PreparedStatement statement = database.getConnection().prepareStatement(
+                "SELECT uuid, name FROM players WHERE name IS NOT NULL");
+             ResultSet result = statement.executeQuery()) {
+            while (result.next()) {
+                String key = key(result.getString("name"));
+                if (!key.isEmpty()) {
+                    mcOwners.put(key, UUID.fromString(result.getString("uuid")));
+                }
+            }
+        } catch (SQLException | IllegalArgumentException e) {
+            ServerMod.LOGGER.error("마크 닉 목록을 읽지 못했습니다(디스코드 이름 겹침 검사).", e);
         }
     }
 
