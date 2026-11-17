@@ -253,6 +253,29 @@ final class DiscordLinkTest {
         report.check("표시 이름도 없으면 사용자 이름(" + DiscordLink.displayName(other.getUUID()) + ")",
                 "younghee".equals(DiscordLink.displayName(other.getUUID())));
 
+        // 겹치는 이름은 안 씀(1.6.0, 11-17 사용자 "막아 줘") — 남의 마크 닉 · 먼저 연동한 사람의 디스코드 이름
+        java.util.UUID someone = java.util.UUID.nameUUIDFromBytes("ClashTestOwner".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        link.rememberMcName(someone, "Clash_Owner");
+        String otherMc = other.getName().getString();
+        fake.members.put("444", new DiscordBot.Member("clash_owner", "younghee"));
+        link.refresh(other.getUUID());
+        report.check("별명이 남의 마크 닉(대소문자 달라도)이면 제 마크 닉으로(" + styles.currentName(other).getString() + ")",
+                DiscordLink.displayName(other.getUUID()) == null && styles.currentName(other).getString().contains(otherMc));
+        fake.members.put("444", new DiscordBot.Member("길 동이", "younghee"));
+        link.refresh(other.getUUID());
+        report.check("먼저 연동한 사람의 디스코드 이름(빈칸 달라도)이면 나중 사람은 마크 닉 · 먼저 사람은 그대로",
+                DiscordLink.displayName(other.getUUID()) == null && "길동이".equals(DiscordLink.displayName(bot.getUUID())));
+        fake.members.put("444", new DiscordBot.Member("영희", "younghee"));
+        link.refresh(other.getUUID());
+        report.check("겹치지 않는 별명으로 바꾸면 다시 디스코드 이름(" + DiscordLink.displayName(other.getUUID()) + ")",
+                "영희".equals(DiscordLink.displayName(other.getUUID())));
+        link.unlink(other.getUUID());
+        link.onInteraction(click("1", "555", "kim", null, "CLASH_OWNER", button));
+        String clashed = link.link(other, codeIn(fake.lastResponse())).getString();
+        report.check("연동할 때 이름이 겹치면 마크 닉으로 보인다고 알림(" + clashed + ")",
+                clashed.contains("다른 사람 이름과 같아서") && clashed.contains(otherMc) && DiscordLink.displayName(other.getUUID()) == null
+                        && fake.edits.getLast()[1].contains("다른 사람 이름과 같아서"));
+
         // 디스코드에서 별명을 바꾸면 다시 볼 때 따라 바뀐다
         fake.members.put("111", new DiscordBot.Member(null, "새이름"));
         link.refresh(bot.getUUID());
