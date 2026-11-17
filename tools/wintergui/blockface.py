@@ -128,6 +128,10 @@ VARIANTS = {
 }
 
 
+# 정한 안(11-17 사용자 "각각 B, A") — 화로는 B(결 고운 조약돌), 훈연기는 A(잔잔한 돌). 용광로는 그대로
+CHOSEN = {'furnace': 'B', 'smoker': 'A'}
+
+
 def calmed(tex, k):
     """무늬 대비를 k 배로(평균 색은 그대로) — 1 이면 그대로, 0 이면 한 색."""
     if k >= 1:
@@ -254,6 +258,9 @@ def carve(im, x, y, w, h, deep, fine=False):
 def render(tex, key, spec, font, lang, style='A', mock=True, variant=None):
     """mock=True: 시안 그림(창 크기로 잘라 글자까지). mock=False: 팩에 넣을 256x256 그림(글자 · 모루 글칸 칠하기 없이)."""
     st = STYLES[style]
+    # variant: None = 정한 안(CHOSEN), '' = 다시 짜기 전 그대로, 'A' · 'B' · 'C' = 그 안
+    if variant is None:
+        variant = CHOSEN.get(key)
     if variant:
         spec = {**spec, **VARIANTS[key][variant]}
     base = tex.gui(key)
@@ -827,7 +834,7 @@ def install(tex, font, lang, style, variants=None):
 
 def fire_variants(tex, font, label_font, lang, scale=3):
     """화로 · 훈연기 — 지금(D2) 과 안 A · B · C 를 줄마다(창 전체, 3배)."""
-    rows = [('지금', None)] + [(v, v) for v in VARIANTS['furnace']]
+    rows = [('전', '')] + [(v, v) for v in VARIANTS['furnace']]
     pad, head = 12, 22
     cw, ch = 176 * scale, 166 * scale
     out = Image.new('RGBA', (pad + 2 * (cw + pad), pad + len(rows) * (ch + head + pad)), (32, 34, 38, 255))
@@ -836,7 +843,7 @@ def fire_variants(tex, font, label_font, lang, scale=3):
         y = pad + r * (ch + head + pad)
         for c, key in enumerate(('furnace', 'smoker')):
             x = pad + c * (cw + pad)
-            about = VARIANTS[key][v]['about'] if v else '지금(D2) — 조약돌 얼룩 · 옆면 줄무늬'
+            about = VARIANTS[key][v]['about'] + (' ← 정함' if CHOSEN.get(key) == v else '') if v else '다시 짜기 전(D2) — 조약돌 얼룩 · 옆면 줄무늬'
             d.text((x, y), '%s · %s — %s' % (name, BLOCKS[key]['name'], about), font=label_font, fill=(240, 240, 240, 255))
             im = render(tex, key, BLOCKS[key], font, lang, 'D2', variant=v)
             out.alpha_composite(im.resize((cw, ch), Image.NEAREST), (x, y + head))
