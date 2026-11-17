@@ -1,0 +1,44 @@
+"""작업대 창 9개(블록 면 D2)를 「Log Server 창 꾸미기」 팩에 넣는다 — PC 에서 인자 없이.
+
+    python tools/wintergui/blockface_install.py
+
+blockface.py --install D2 와 같은 그림을 만든다. 다른 점만:
+- 바닐라 그림을 jar 를 풀어 둔 폴더 대신 Loom 캐시의 클라이언트 jar(draw.JAR)에서 바로 꺼낸다(임시 폴더).
+- 글꼴(Galmuri7) · ko_kr.json 이 필요 없다 — 팩에 넣을 땐(mock=False) 글자를 안 그리고, 이름판 자리는
+  게임에서 잰 TITLE_BOX 를 쓴다. 아홉 창이 다 TITLE_BOX 에 있어 글자 폭을 잴 일이 없다(없으면 멈춘다).
+draw.py 를 통째로 돌리면 이 창들이 잎색으로 돌아가니 그 뒤에 이걸 다시 돌릴 것.
+"""
+import pathlib
+import sys
+import tempfile
+import zipfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import blockface  # noqa: E402
+import draw  # noqa: E402
+
+
+class NoFont:
+    """render() 는 글자 폭을 늘 재지만, TITLE_BOX 에 있는 창이면 그 값을 안 쓴다(이름판 · 피할 자리 모두 TITLE_BOX).
+    main() 이 아홉 창이 다 TITLE_BOX 에 있는지 먼저 확인하므로 0 을 돌려줘도 그림은 같다."""
+
+    def getlength(self, text):
+        return 0
+
+
+def main():
+    missing = [key for key in blockface.BLOCKS if key not in blockface.TITLE_BOX]
+    if missing:
+        raise SystemExit('TITLE_BOX 에 없는 창: %s' % missing)
+    jar = zipfile.ZipFile(draw.JAR)
+    with tempfile.TemporaryDirectory() as root:
+        prefix = 'assets/minecraft/textures/'
+        for name in jar.namelist():
+            if name.startswith(prefix) and name.endswith('.png'):
+                jar.extract(name, root)
+        blockface.install(blockface.Tex(root), NoFont(), {}, 'D2')
+
+
+if __name__ == '__main__':
+    main()

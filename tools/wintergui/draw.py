@@ -789,9 +789,9 @@ def main():
         print('%-40s %dx%d  칸 %d%s' % (name, w, h, slots, '  반짝이 줄' if g else ''))
     print('창 %d개 + 작은 그림 %d개 → %s · 핫바 → %s' % (len(done), sprites, PACK, HOTBAR_PACK))
 
-    # 작업대 콘셉트 창 아홉 개(1.6.0) — 위에서 그린 겨울 창 · 작은 그림을 그 창 것만 덮어쓴다
-    import concept
-    concept.concept_pack(jar)
+    # 작업대 창 아홉 개는 블록 면 디자인(D2, 1.6.0) — 위에서 잎색으로 다시 그려졌으니 반드시 다시 넣을 것:
+    #   python tools/wintergui/blockface_install.py
+    print('※ 작업대 창 9개가 잎색으로 돌아갔습니다 — python tools/wintergui/blockface_install.py 를 돌리세요')
 
 
 if __name__ == '__main__':
