@@ -100,6 +100,49 @@ BLOCKS = {
 }
 
 
+# 오른쪽 위 블록 그림(상징)은 뺀다(11-17 사용자 "오른쪽 위 아이콘 제거"). 시안 비교용으로만 켤 수 있게 남겨 둔다
+EMBLEM = False
+
+# 화로 · 훈연기 다시 짜기(11-17 사용자 "화로, 훈연기의 GUI만 재설계하자 눈아프겠다") —
+# 조약돌 얼룩 · 훈연기 옆면 줄무늬가 16픽셀마다 반복돼 창 전체가 어지러웠다. 무늬 대비를 줄이고(calm),
+# 블록 느낌은 한곳에만 모은다. BLOCKS 의 그 창 값 위에 덮어쓴다
+VARIANTS = {
+    'furnace': {
+        'A': dict(about='잔잔한 돌 — 바탕은 결이 고운 돌, 조약돌은 테두리에만',
+                  bg='stone', calm=0.4, tint=0xE6E4E0, frame_tex='cobblestone'),
+        'B': dict(about='결 고운 조약돌 — 조약돌 그대로, 명암만 아주 약하게',
+                  bg='furnace_top', calm=0.28, tint=0xE6E4E0, frame_tex='cobblestone'),
+        'C': dict(about='들보 — 잔잔한 돌 바탕, 제목 줄에 조약돌 들보 한 줄',
+                  bg='stone', calm=0.4, tint=0xE6E4E0, frame_tex='cobblestone',
+                  beam=dict(tex='cobblestone', calm=0.7, wash=0.12)),
+    },
+    'smoker': {
+        'A': dict(about='잔잔한 돌 — 바탕은 따뜻한 빛의 고운 돌, 통나무는 테두리에만',
+                  bg='stone', calm=0.4, tint=0xEDE2CC, frame_tex='spruce_log'),
+        'B': dict(about='결 고운 판자 — 가문비 판자, 명암만 아주 약하게',
+                  bg='spruce_planks', calm=0.35, tint=0xEFE2CC, frame_tex='spruce_log'),
+        'C': dict(about='들보 — 따뜻한 돌 바탕, 제목 줄에 통나무 들보 한 줄',
+                  bg='stone', calm=0.4, tint=0xEDE2CC, frame_tex='spruce_log',
+                  beam=dict(tex='spruce_log', calm=0.8, wash=0.18, turn=True)),
+    },
+}
+
+
+def calmed(tex, k):
+    """무늬 대비를 k 배로(평균 색은 그대로) — 1 이면 그대로, 0 이면 한 색."""
+    if k >= 1:
+        return tex
+    out = tex.copy()
+    px = out.load()
+    cols = [px[x, y] for y in range(16) for x in range(16)]
+    mean = tuple(sum(c[i] for c in cols) / len(cols) for i in range(3))
+    for y in range(16):
+        for x in range(16):
+            c = px[x, y]
+            px[x, y] = tuple(int(round(mean[i] + (c[i] - mean[i]) * k)) for i in range(3)) + (255,)
+    return out
+
+
 class Tex:
     def __init__(self, root):
         self.root = pathlib.Path(root) / 'assets' / 'minecraft' / 'textures'
@@ -208,9 +251,11 @@ def carve(im, x, y, w, h, deep, fine=False):
                 px[x + i, y + j] = mix(c, deep, 0.28)
 
 
-def render(tex, key, spec, font, lang, style='A', mock=True):
+def render(tex, key, spec, font, lang, style='A', mock=True, variant=None):
     """mock=True: 시안 그림(창 크기로 잘라 글자까지). mock=False: 팩에 넣을 256x256 그림(글자 · 모루 글칸 칠하기 없이)."""
     st = STYLES[style]
+    if variant:
+        spec = {**spec, **VARIANTS[key][variant]}
     base = tex.gui(key)
     width, height = draw.panel_rect(base)
     im = base.copy()
@@ -219,7 +264,7 @@ def render(tex, key, spec, font, lang, style='A', mock=True):
     outline, light, dark = (rgb(c) for c in spec['frame'])
     edge = rgb(spec['edge'])
     tint = rgb(spec['tint'])
-    raw = tex.block(spec['bg'])
+    raw = calmed(tex.block(spec['bg']), spec.get('calm', 1.0))
     fine = st.get('detail', False)
     if fine:
         up_bg = washed_to(raw, tint, max(0.2, spec['wash'] - 0.32), min_lum=136)
@@ -293,6 +338,8 @@ def render(tex, key, spec, font, lang, style='A', mock=True):
     leaf_copy(upper) if st['upper'] == 'leaf' else paint(upper, up_bg)
     leaf_copy(lower) if st['lower'] == 'leaf' else paint(lower, low_bg)
 
+    if spec.get('beam'):
+        beam(im, tex, spec['beam'], tint, deep, upper, in_well, width)
     if fine:
         # 위에서 오는 빛 — 구역마다 위는 조금 밝게, 아래는 조금 어둡게
         for region, top, bottom in ((upper, 3, split), (lower, split, height - 3)):
@@ -464,7 +511,7 @@ def render(tex, key, spec, font, lang, style='A', mock=True):
         plaque(im, *plaque_box(box), face, deep)
 
     # 7) 상징 — 블록 대표 면 16x16 + 바깥 선 · 그늘
-    if spec.get('emblem'):
+    if EMBLEM and spec.get('emblem'):
         face = tex.item(spec['emblem']) if spec.get('emblem_kind') == 'item' else tex.block(spec['emblem'])
         spot = spec.get('emblem_at') or free_spot(base, 6, 6, width - 6, split - 1, avoid)
         if spot:
@@ -605,6 +652,29 @@ def carpet(im, tex, wells, width, fine=False):
     return (x0, y0, x1, y1)
 
 
+def beam(im, tex, b, tint, deep, upper, in_well, width, y0=3, y1=16):
+    """제목 줄 들보 — 위 작업 구역 맨 위(3~15줄)를 블록 재료로 한 줄. 아래 끝은 그늘, 그 밑 한 줄에 옅은 그림자.
+    turn=True 면 텍스처를 눕혀(통나무 결을 가로로) 깐다."""
+    t = calmed(tex.block(b['tex']), b.get('calm', 1.0))
+    if b.get('turn'):
+        t = t.transpose(Image.Transpose.ROTATE_90)
+    face = washed(t, tint, b.get('wash', 0.3)).load()
+    px = im.load()
+    for y in range(y0, y1 + 1):
+        for x in range(3, width - 3):
+            if (x, y) not in upper or (x, y) in in_well:
+                continue
+            if y == y1:
+                px[x, y] = mix(px[x, y], deep, 0.3)        # 들보 밑 그림자
+                continue
+            c = face[(x - 3) % 16, (y - y0) % 16]
+            if y == y0:
+                c = mix(c, (255, 255, 255), 0.25)          # 윗면에 빛
+            elif y == y1 - 1:
+                c = mix(c, deep, 0.45)                     # 아래 모서리
+            px[x, y] = c
+
+
 def engrave(im, icons, allowed, deep):
     """바닐라 회색 그림(화살표 · 더하기 · 빈 불꽃 · 거품 …)을 표면에 새긴다 — 그림은 어둡게 파이고, 오른쪽 · 아래 가장자리에 빛."""
     px = im.load()
@@ -739,7 +809,7 @@ def compare(tex, font, label_font, lang, keys=('crafting_table', 'furnace', 'enc
     return out
 
 
-def install(tex, font, lang, style):
+def install(tex, font, lang, style, variants=None):
     """게임 화면 확인용 — 고른 안으로 창 9개를 winter_gui 팩에 덮어쓴다(다른 창 · 작은 그림은 그대로).
     되돌리기: git checkout src/main/resources/resourcepacks/winter_gui"""
     target = draw.PACK / 'assets' / 'minecraft' / 'textures' / 'gui' / 'container'
@@ -750,19 +820,43 @@ def install(tex, font, lang, style):
             Image.open(tex.root / 'gui' / 'sprites' / sprite).save(target.parent / 'sprites' / sprite)
         print('팩에 넣음: 진행 그림 %d개 바닐라 흰색' % len(draw.PROGRESS_SPRITES))
     for key, spec in BLOCKS.items():
-        im = render(tex, key, spec, font, lang, style, mock=False)
+        im = render(tex, key, spec, font, lang, style, mock=False, variant=(variants or {}).get(key))
         im.save(target / (key + '.png'))
         print('팩에 넣음:', key, style)
 
 
+def fire_variants(tex, font, label_font, lang, scale=3):
+    """화로 · 훈연기 — 지금(D2) 과 안 A · B · C 를 줄마다(창 전체, 3배)."""
+    rows = [('지금', None)] + [(v, v) for v in VARIANTS['furnace']]
+    pad, head = 12, 22
+    cw, ch = 176 * scale, 166 * scale
+    out = Image.new('RGBA', (pad + 2 * (cw + pad), pad + len(rows) * (ch + head + pad)), (32, 34, 38, 255))
+    d = ImageDraw.Draw(out)
+    for r, (name, v) in enumerate(rows):
+        y = pad + r * (ch + head + pad)
+        for c, key in enumerate(('furnace', 'smoker')):
+            x = pad + c * (cw + pad)
+            about = VARIANTS[key][v]['about'] if v else '지금(D2) — 조약돌 얼룩 · 옆면 줄무늬'
+            d.text((x, y), '%s · %s — %s' % (name, BLOCKS[key]['name'], about), font=label_font, fill=(240, 240, 240, 255))
+            im = render(tex, key, BLOCKS[key], font, lang, 'D2', variant=v)
+            out.alpha_composite(im.resize((cw, ch), Image.NEAREST), (x, y + head))
+    return out
+
+
 def main():
+    variants = {}
+    if '--variant' in sys.argv:
+        # 예: --variant furnace=C,smoker=C
+        i = sys.argv.index('--variant')
+        variants = dict(pair.split('=') for pair in sys.argv[i + 1].split(','))
+        del sys.argv[i:i + 2]
     if '--install' in sys.argv:
         i = sys.argv.index('--install')
         style = sys.argv[i + 1]
         del sys.argv[i:i + 2]
         tex = Tex(sys.argv[1])
         lang = json.loads(pathlib.Path(sys.argv[3]).read_text(encoding='utf-8')) if len(sys.argv) > 3 else {}
-        install(tex, ImageFont.truetype(sys.argv[2], 8), lang, style)
+        install(tex, ImageFont.truetype(sys.argv[2], 8), lang, style, variants)
         return
     tex = Tex(sys.argv[1])
     font = ImageFont.truetype(sys.argv[2], 8)
@@ -785,6 +879,7 @@ def main():
     big = ImageFont.truetype(sys.argv[2], 16)
     compare(tex, font, big, lang, styles=('D', 'D2'), scale=3, crop=166).save(OUT / 'D_디테일_비교.png')
     compare(tex, font, big, lang, keys=('crafting_table', 'enchanting_table'), styles=('D2',), scale=4, crop=90).save(OUT / 'D_디테일_가까이.png')
+    fire_variants(tex, font, big, lang).save(OUT / '화로_훈연기_다시짜기.png')
 
 
 if __name__ == '__main__':
