@@ -256,6 +256,56 @@ final class EnchantWindowTest {
         return report.finish("옆 탭 열기");
     }
 
+    /**
+     * 사람이 직접 옆 탭을 눌러 보게(11-17 사용자 "띄워 줘") — {@link #tabsForPlayers} 와 같은 물건을 주고, 마법부여대(2칸 동쪽) ·
+     * 모루(2칸 동쪽 · 2칸 남쪽)를 돌 받침 위에 놓는다. 창은 안 열고 블록도 안 되돌린다(개발 월드).
+     */
+    static int tabStage(CommandSourceStack source) {
+
+        Report report = new Report(source);
+
+        for (ServerPlayer player : source.getServer().getPlayerList().getPlayers()) {
+
+            if (player instanceof FakePlayer) {
+                continue;
+            }
+
+            ServerLevel level = player.level();
+            var enchantments = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+            ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+            sword.enchant(enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 5);
+            ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+            pickaxe.enchant(enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.EFFICIENCY), 5);
+            pickaxe.enchant(enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING), 3);
+
+            player.getInventory().clearContent();
+            player.getInventory().setItem(0, sword);
+            player.getInventory().setItem(1, pickaxe);
+            player.getInventory().setItem(2, new ItemStack(ModItems.ENCHANT_STONE, 16));
+            player.getInventory().setItem(3, new ItemStack(ModItems.PROCESSED_ENCHANT_STONE, 16));
+            player.getInventory().setItem(4, new ItemStack(ModItems.REINFORCE_HAMMER, 16));
+            player.getInventory().setItem(5, new ItemStack(Items.LAPIS_LAZULI, 64));
+            player.getInventory().setItem(9, new ItemStack(Items.IRON_AXE));
+            player.getInventory().setItem(10, new ItemStack(Items.DIAMOND_CHESTPLATE));
+            player.getInventory().setSelectedSlot(0);
+            player.giveExperienceLevels(100 - player.experienceLevel);
+
+            BlockPos table = player.blockPosition().offset(2, 0, 0);
+            BlockPos anvil = table.offset(0, 0, 2);
+            for (BlockPos pos : new BlockPos[]{table, anvil}) {
+                level.setBlockAndUpdate(pos.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(pos.above(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            }
+            level.setBlockAndUpdate(table, net.minecraft.world.level.block.Blocks.ENCHANTING_TABLE.defaultBlockState());
+            level.setBlockAndUpdate(anvil, net.minecraft.world.level.block.Blocks.ANVIL.defaultBlockState());
+            report.check(player.getName().getString() + " 옆에 마법부여대 · 모루 놓기",
+                    level.getBlockState(table).is(net.minecraft.world.level.block.Blocks.ENCHANTING_TABLE)
+                            && level.getBlockState(anvil).is(net.minecraft.world.level.block.Blocks.ANVIL));
+        }
+
+        return report.finish("옆 탭 둘러보기 차리기");
+    }
+
     private static int count(Bot bot) {
         return SelfTest.count(bot, ModItems.ENCHANT_STONE) + SelfTest.count(bot, ModItems.PROCESSED_ENCHANT_STONE);
     }
