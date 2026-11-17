@@ -100,7 +100,8 @@ public final class StartNotice {
                 }
             });
         } catch (RuntimeException e) {
-            ServerMod.LOGGER.warn("디스코드 웹훅 주소가 이상합니다 — {} 의 start_webhook_url: {}", FILE, e.toString());
+            // 예외 글에 주소가 통째로 들어간다 — 웹훅 주소는 비밀값이라 로그에 안 남긴다(1.6.0 점검)
+            ServerMod.LOGGER.warn("디스코드 웹훅 주소가 이상합니다 — {} 의 start_webhook_url 을 확인하세요({})", FILE, e.getClass().getSimpleName());
         }
     }
 

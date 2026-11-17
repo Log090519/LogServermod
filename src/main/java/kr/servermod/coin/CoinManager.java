@@ -145,6 +145,11 @@ public class CoinManager {
 
     /** 코인 추가. 성공 여부를 반환한다. */
     public boolean addCoins(UUID uuid, long amount) {
+        // 음수는 받지 않는다(1.6.0 점검) — 빼기는 removeCoins 로만(잔액 검사가 거기에만 있다)
+        if (amount < 0) {
+            ServerMod.LOGGER.warn("음수 잎 더하기를 막았습니다: {} ({})", uuid, amount);
+            return false;
+        }
         String sql = "UPDATE players SET coins = coins + ? WHERE uuid = ?";
 
         try (PreparedStatement statement = database.getConnection().prepareStatement(sql)) {
@@ -159,6 +164,11 @@ public class CoinManager {
 
     /** 잔액이 부족하면 차감하지 않고 false 를 반환한다 (조건부 UPDATE 로 원자성 확보). */
     public boolean removeCoins(UUID uuid, long amount) {
+        // 음수를 빼면 잎이 생긴다(coins - (-x)) — 부르는 곳은 다 0 이상을 보지만, 설정 오타 · 새 기능 실수가 바로 돈 복사가 되지 않게(1.6.0 점검)
+        if (amount < 0) {
+            ServerMod.LOGGER.warn("음수 잎 빼기를 막았습니다: {} ({})", uuid, amount);
+            return false;
+        }
         String sql = """
                 UPDATE players
                 SET coins = coins - ?
