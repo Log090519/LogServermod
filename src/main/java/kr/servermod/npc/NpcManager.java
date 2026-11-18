@@ -166,7 +166,8 @@ public class NpcManager {
             // 양손 모두 들어오므로 한쪽만 처리한다. 그래도 둘 다 막아야
             // 바닐라 거래 화면이나 이름표가 끼어들지 않는다.
             if (hand == InteractionHand.MAIN_HAND) {
-                NpcLook.face(villager, serverPlayer); // 말 건 사람 쪽을 보고 연다(11-13)
+                NpcPosition home = position(type);
+                NpcLook.face(villager, serverPlayer, home == null ? villager.getYRot() : home.yaw()); // 말 건 사람 쪽을 보고 연다(11-13) · 2초 뒤 제자리 방향(11-18)
                 open(serverPlayer, type);
             }
 
@@ -284,6 +285,13 @@ public class NpcManager {
         if (position.isFarFrom(npc.getX(), npc.getY(), npc.getZ())) {
             npc.snapTo(position.x(), position.y(), position.z(), position.yaw(), 0.0F);
             npc.setYHeadRot(position.yaw());
+        } else if (!NpcLook.busy(npc) && (Math.abs(net.minecraft.util.Mth.wrapDegrees(npc.getYHeadRot() - position.yaw())) > 1F
+                || Math.abs(npc.getXRot()) > 1F)) {
+            // 누군가를 돌아본 채 굳어 있으면(1.6.0 전에 돌아본 채 저장된 주민 · 돌아가는 중에 청크가 닫힌 주민) 제자리 방향으로(11-18)
+            npc.setYRot(position.yaw());
+            npc.setYBodyRot(position.yaw());
+            npc.setYHeadRot(position.yaw());
+            npc.setXRot(0.0F);
         }
     }
 

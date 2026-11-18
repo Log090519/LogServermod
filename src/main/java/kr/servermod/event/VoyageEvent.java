@@ -152,9 +152,10 @@ public final class VoyageEvent {
 
             // 양손 모두 들어온다 — 한쪽만 열고, 둘 다 막아야 바닐라 거래 화면이 안 뜬다
             if (hand == InteractionHand.MAIN_HAND) {
-                kr.servermod.npc.NpcLook.face(villager, serverPlayer); // 말 건 사람 쪽을 보고 연다(11-13)
-                Sounds.greet(serverPlayer);
                 boolean yacht = villager.entityTags().contains(YACHT_TAG);
+                // 말 건 사람 쪽을 보고 연다(11-13) · 2초 뒤 제자리 방향(11-18)
+                kr.servermod.npc.NpcLook.face(villager, serverPlayer, (yacht ? yachtCaptain : captain).place().yaw());
+                Sounds.greet(serverPlayer);
                 if (!VoyageWindow.open(serverPlayer, this, yacht)) {
                     tell(serverPlayer, yacht ? leave(serverPlayer) : board(serverPlayer), yacht);
                 }
