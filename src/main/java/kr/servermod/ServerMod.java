@@ -315,6 +315,7 @@ public class ServerMod implements ModInitializer {
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             npcManager.tick();
+            kr.servermod.npc.NpcLook.tick(); // 말 건 뒤 2초 지나면 제자리 방향으로(11-18)
             questManager.tick();
             seasonPass.tick();
             winterCosmetics.tick();

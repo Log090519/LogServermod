@@ -383,6 +383,26 @@ final class MiscTest {
         second.closeContainer();
         report.check("로비 주민이 말 건 사람 쪽을 봄 · 둘이 열면 마지막으로 연 사람 쪽",
                 first && faces(shop, second) && !faces(shop, bot));
+
+        // 2초 동안 아무도 안 걸면 제자리 방향으로 천천히(1.6.0 — 11-18 사용자 "2초 동안 추가 반응이 없으면 다시 기본 시야로")
+        // 둘째(동쪽)는 마침 상점 주민의 제자리 방향일 수 있어서, 돌아가는 걸 보려고 첫째(북쪽)가 다시 건다
+        Float home = kr.servermod.npc.NpcLook.homeYaw(shop);
+        kr.servermod.npc.NpcLook.pass(kr.servermod.npc.NpcLook.RETURN_TICKS - 10);
+        interact(bot, level, shop, InteractionHand.MAIN_HAND); // 2초 되기 전에 또 걸면 다시 2초
+        bot.closeContainer();
+        kr.servermod.npc.NpcLook.pass(kr.servermod.npc.NpcLook.RETURN_TICKS - 1);
+        boolean stillFacing = faces(shop, bot) && home != null
+                && Math.abs(net.minecraft.util.Mth.wrapDegrees(shop.getYHeadRot() - home)) > 15F;
+        float before = shop.getYHeadRot();
+        kr.servermod.npc.NpcLook.pass(1);
+        float step = Math.abs(net.minecraft.util.Mth.wrapDegrees(shop.getYHeadRot() - before));
+        kr.servermod.npc.NpcLook.pass(20);
+        boolean homeAgain = home != null && Math.abs(net.minecraft.util.Mth.wrapDegrees(shop.getYHeadRot() - home)) < 1F
+                && Math.abs(net.minecraft.util.Mth.wrapDegrees(shop.getYRot() - home)) < 1F && Math.abs(shop.getXRot()) < 1F
+                && !kr.servermod.npc.NpcLook.busy(shop);
+        report.check("2초(" + kr.servermod.npc.NpcLook.RETURN_TICKS + "틱) 안에 또 걸면 계속 봄(" + stillFacing + ") · 지나면 한 틱에 15도 이하로("
+                        + String.format("%.1f", step) + "도) · 제자리 방향(" + home + ")으로 돌아감(" + homeAgain + ")",
+                stillFacing && step > 0F && step <= 15.01F && homeAgain);
     }
 
     private static boolean faces(Villager npc, ServerPlayer player) {
