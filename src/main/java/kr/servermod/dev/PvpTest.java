@@ -471,6 +471,15 @@ final class PvpTest {
             pvp.resetLimits();
         }
 
+        // 관리자 명령 이름(1.6.0 — 11-18 사용자 "대결장 → pvp, 다시짓기 → rebuild, 정보 → info, 코인 → coin")
+        var root = source.getServer().getCommands().getDispatcher().getRoot();
+        var pvpNode = root.getChild("pvp");
+        var coinNode = pvpNode == null ? null : pvpNode.getChild("coin");
+        report.check("관리자 명령 /pvp info · rebuild · coin <name> [amount], 옛 /대결장 은 없음",
+                pvpNode != null && pvpNode.getChild("info") != null && pvpNode.getChild("rebuild") != null
+                        && coinNode != null && coinNode.getChild("name") != null && coinNode.getChild("name").getChild("amount") != null
+                        && root.getChild("대결장") == null);
+
         return report.finish("대결장");
     }
 

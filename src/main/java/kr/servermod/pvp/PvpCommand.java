@@ -18,7 +18,7 @@ import java.util.UUID;
  * 대결장 명령.
  * <ul>
  *   <li>{@code /대결 수락 <이름>} · {@code /대결 거절 <이름>} — 결투 신청 채팅의 [수락] · [거절]이 부른다(누구나)</li>
- *   <li>{@code /대결장 정보} · {@code /대결장 다시짓기} · {@code /대결장 코인 <이름> [수]} — 관리자(수가 없으면 지금 코인, 음수면 빼기)</li>
+ *   <li>{@code /pvp info} · {@code /pvp rebuild} · {@code /pvp coin <name> [amount]} — 관리자(amount 가 없으면 지금 코인, 음수면 빼기 · 11-18 영어로 바꿈, 옛 /대결장 은 없앰)</li>
  * </ul>
  * 대결장 관리인의 자리는 다른 주민과 같이 {@code /주민 대결장관리인 설치} 등.
  */
@@ -55,8 +55,9 @@ public final class PvpCommand {
                             return 1;
                         }))));
 
-        dispatcher.register(Commands.literal("대결장")
-                .then(PlaceCommands.admin("정보").executes(ctx -> {
+        // 관리자 명령은 영어로(1.6.0 — 11-18 사용자 "대결장 → pvp, 다시짓기 → rebuild, 정보 → info, 코인 → coin")
+        dispatcher.register(Commands.literal("pvp")
+                .then(PlaceCommands.admin("info").executes(ctx -> {
                     say(ctx.getSource(), "대결장 — 대결장 월드(log_servermod:pvp_arena) (" + PvpArena.OX + ", " + (PvpArena.FLOOR_Y + 1) + ", "
                             + PvpArena.OZ + ") · 난투장 " + pvp.ffaCount() + "명 · 결투장 " + pvp.busyRooms() + "/"
                             + PvpArena.ROOMS + " 사용 중");
@@ -64,7 +65,7 @@ public final class PvpCommand {
                             + " · 짐 +" + PvpManager.DUEL_LOSE + " (같은 상대 하루 " + PvpManager.PAIR_DAILY + "번까지)");
                     return 1;
                 }))
-                .then(PlaceCommands.admin("다시짓기").executes(ctx -> {
+                .then(PlaceCommands.admin("rebuild").executes(ctx -> {
                     ServerLevel level = pvp.level();
                     if (level == null) {
                         say(ctx.getSource(), "대결장 월드가 없어 지을 수 없습니다");
@@ -75,11 +76,11 @@ public final class PvpCommand {
                     return 1;
                 }))
                 // 이름만 치면 지금 코인, 수까지 치면 더하기(음수면 빼기) — 이름은 Tab 으로 접속자 중에서(10-24 보강)
-                .then(PlaceCommands.admin("코인").then(Commands.argument("이름", StringArgumentType.word())
+                .then(PlaceCommands.admin("coin").then(Commands.argument("name", StringArgumentType.word())
                         .suggests((ctx, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
                                 ctx.getSource().getServer().getPlayerList().getPlayerNamesArray(), builder))
                         .executes(ctx -> {
-                            String name = StringArgumentType.getString(ctx, "이름");
+                            String name = StringArgumentType.getString(ctx, "name");
                             ServerPlayer target = ctx.getSource().getServer().getPlayerList().getPlayerByName(name);
                             if (target == null) {
                                 say(ctx.getSource(), name + " 님은 접속해 있지 않습니다");
@@ -88,15 +89,15 @@ public final class PvpCommand {
                             say(ctx.getSource(), target.getName().getString() + " 님 PVP 코인 " + pvp.coins(target.getUUID()));
                             return 1;
                         })
-                        .then(Commands.argument("수", IntegerArgumentType.integer())
+                        .then(Commands.argument("amount", IntegerArgumentType.integer())
                                 .executes(ctx -> {
-                                    String name = StringArgumentType.getString(ctx, "이름");
+                                    String name = StringArgumentType.getString(ctx, "name");
                                     ServerPlayer target = ctx.getSource().getServer().getPlayerList().getPlayerByName(name);
                                     if (target == null) {
                                         say(ctx.getSource(), name + " 님은 접속해 있지 않습니다");
                                         return 0;
                                     }
-                                    int amount = IntegerArgumentType.getInteger(ctx, "수");
+                                    int amount = IntegerArgumentType.getInteger(ctx, "amount");
                                     pvp.addCoins(target.getUUID(), target.getName().getString(), amount);
                                     say(ctx.getSource(), name + " 님 PVP 코인 " + (amount >= 0 ? "+" : "") + amount
                                             + " → " + pvp.coins(target.getUUID()));
