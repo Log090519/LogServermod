@@ -1173,9 +1173,45 @@ final class DevPreview {
         // -Dservermod.views=이름:x:y:z:yaw:pitch;… — 정한 자리에서 한 장씩(밤눈 켬 — 물속 배 안을 보려고, 10-30)
         String picked = System.getProperty("servermod.views");
         if (picked != null) {
-            STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player ->
-                    command(player, "effect give " + player.getName().getString() + " night_vision infinite 0 true"))));
+            // -Dservermod.clean=true — 미리보기 사진용: 화면 글자(HUD · 채팅) 숨기고 밤눈 없이, -Dservermod.time=틱 이면 그 시각
+            // (1.6.0 1장 미리보기 — 11-19 사용자 "Complementary 셰이더 넣고, 1장 빨간깃발 저거 없앤 채로 스샷")
+            boolean clean = Boolean.getBoolean("servermod.clean");
+            String time = System.getProperty("servermod.time");
+            STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+                if (clean && !minecraft.gui.hud.isHidden()) {
+                    minecraft.gui.hud.toggle();
+                }
+                onServer(minecraft, player -> {
+                    if (!clean) {
+                        command(player, "effect give " + player.getName().getString() + " night_vision infinite 0 true");
+                    }
+                    if (time != null) {
+                        command(player, "time set " + time);
+                    }
+                });
+            }));
             String[] list = picked.split(";");
+            // -Dservermod.figures=모습,x,z,yaw[,손에 든 것];… — 땅 위에 사람(마네킹)을 세운다(11-19 사용자 "플레이어 몇 명도 추가해서").
+            // 모습 = 장 파일 skin 이름(예: log_servermod:entity/story/han_gyeoul) 또는 player1 · player2 … (기본 스킨, 번호마다 다른 사람)
+            String figures = System.getProperty("servermod.figures");
+            if (figures != null && list.length > 0) {
+                String[] first = list[0].split(":");
+                double[] at = {Double.parseDouble(first[1]), Double.parseDouble(first[2]), Double.parseDouble(first[3])};
+                STEPS.add(new Step(60, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+                    ServerLevel land = kr.servermod.story.Expedition.edit(player.level().getServer(), first[0]);
+                    player.teleport(new net.minecraft.world.level.portal.TeleportTransition(land, new net.minecraft.world.phys.Vec3(at[0], at[1], at[2]),
+                            net.minecraft.world.phys.Vec3.ZERO, 0F, 0F, net.minecraft.world.level.portal.TeleportTransition.DO_NOTHING));
+                })));
+                STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+                    ServerLevel land = kr.servermod.story.Expedition.edit(player.level().getServer(), first[0]);
+                    // 지난 미리보기가 세운 사람은 원본 땅에 저장돼 남아 있다 — 치우고 새로
+                    land.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(Mannequin.class),
+                            each -> each.entityTags().contains(PREVIEW_TAG)).forEach(Entity::discard);
+                    for (String each : figures.split(";")) {
+                        standFigure(land, each.split(","));
+                    }
+                })));
+            }
             for (int i = 0; i < list.length; i++) {
                 String[] p = list[i].split(":");
                 landShot(p[0], new double[]{Double.parseDouble(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3]),
@@ -1265,6 +1301,43 @@ final class DevPreview {
                     Double.parseDouble(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3])), net.minecraft.world.phys.Vec3.ZERO,
                     Float.parseFloat(p[4]), 0, net.minecraft.world.level.portal.TeleportTransition.DO_NOTHING));
         });
+    }
+
+    /**
+     * 미리보기 사진에 사람 하나 — {@code p} = 모습 · x · z · yaw · (손에 든 것). 땅 높이는 그 자리 맨 위 블록에서 찾는다.
+     * player 로 시작하면 기본 스킨(번호로 정한 UUID — 번호마다 다른 기본 스킨), 아니면 모드 스킨 이름.
+     */
+    private static void standFigure(ServerLevel land, String[] p) {
+        double x = Double.parseDouble(p[1]);
+        double z = Double.parseDouble(p[2]);
+        float yaw = Float.parseFloat(p[3]);
+        int y = land.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                (int) Math.floor(x), (int) Math.floor(z));
+        Mannequin figure;
+        if (p[0].startsWith("player")) {
+            figure = EntityTypes.MANNEQUIN.create(land, EntitySpawnReason.COMMAND);
+            if (figure == null) {
+                return;
+            }
+            UUID id = UUID.nameUUIDFromBytes(("servermod-preview-" + p[0]).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            ((kr.servermod.mixin.MannequinAccessor) figure).servermod$setProfile(
+                    net.minecraft.world.item.component.ResolvableProfile.createResolved(new com.mojang.authlib.GameProfile(id, p[0])));
+            ((kr.servermod.mixin.MannequinAccessor) figure).servermod$setHideDescription(true);
+        } else {
+            figure = kr.servermod.story.StoryFigure.make(land, p[0], EntitySpawnReason.COMMAND);
+            if (figure == null) {
+                return;
+            }
+        }
+        figure.snapTo(x, y, z, yaw, 0F);
+        figure.setYHeadRot(yaw);
+        figure.setYBodyRot(yaw);
+        figure.setInvulnerable(true);
+        if (p.length > 4) {
+            figure.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(p[4]))));
+        }
+        figure.addTag(PREVIEW_TAG);
+        land.addFreshEntity(figure);
     }
 
     private static void landShot(String template, double[] v, String shot, int ticks) {
