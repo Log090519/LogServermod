@@ -33,9 +33,9 @@ public enum WeaponSkin {
     FROST("frost", "서리", ParticleTypes.SNOWFLAKE, ParticleTypes.ITEM_SNOWBALL, ParticleTypes.SNOWFLAKE),
     CHERRY("cherry", "벚꽃", ParticleTypes.CHERRY_LEAVES, ParticleTypes.CHERRY_LEAVES, ParticleTypes.CHERRY_LEAVES),
     LAVA("lava", "용암", ParticleTypes.FLAME, ParticleTypes.LAVA, ParticleTypes.FLAME),
-    // 하얀 재는 하늘을 배경으로 안 보여서 꼬리도 뼈 부스러기로
+    // 하얀 재는 하늘을 배경으로 안 보여서 꼬리도 뼈 부스러기로. 11-18 다시 그리며 해골 눈의 영혼불에 맞춰 맞은 자리에 영혼불도
     BONE("bone", "해골", new BlockParticleOption(ParticleTypes.BLOCK, Blocks.BONE_BLOCK.defaultBlockState()),
-            ParticleTypes.WHITE_ASH, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.BONE_BLOCK.defaultBlockState()));
+            ParticleTypes.SOUL_FIRE_FLAME, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.BONE_BLOCK.defaultBlockState()));
 
     private final String id;
     private final String displayName;
