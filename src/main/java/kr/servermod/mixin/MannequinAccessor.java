@@ -16,4 +16,8 @@ public interface MannequinAccessor {
 
     @Invoker("setImmovable")
     void servermod$setImmovable(boolean immovable);
+
+    /** 사람 모양 이야기 인물의 스킨({@code kr.servermod.story.StoryFigure}, 1.6.0 한겨울). */
+    @Invoker("setProfile")
+    void servermod$setProfile(net.minecraft.world.item.component.ResolvableProfile profile);
 }

@@ -40,10 +40,12 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.decoration.Mannequin;
@@ -105,6 +107,10 @@ public final class StoryManager {
 
     private static final int CHAPTERS = 12;
     private static final String TAG_PREFIX = ServerMod.MOD_ID + "_story_";
+    /** 창밖 사람(마네킹)의 표 — 이야기 인물이 아니다. */
+    private static final String WATCHER_ID = "watcher";
+    /** 대사 상자 얼굴이 사람 모양 인물일 때 — "skin:" + 스킨 이름({@code client.StoryDialogScreen}). */
+    public static final String SKIN_LOOK = "skin:";
     private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
     private static final double KILL_SHARE_RADIUS = 16;
 
@@ -491,10 +497,24 @@ public final class StoryManager {
         objective(player, chapter, p);
     }
 
-    /** 장을 시작하는 주민(창을 여는 gate)의 이름 — 없으면 "마을의 원정대장". */
-    private static String gateName(StoryChapter chapter) {
-        StoryChapter.Npc start = chapter.startNpc() == null ? null : chapter.npcs().get(chapter.startNpc());
-        return start == null ? "마을의 원정대장" : start.name();
+    /**
+     * 원정 창을 여는 주민(gate)의 이름 — 그 장에 없으면 다른 장의 gate(어부). 창은 어부 한 사람만 연다(1.6.0 — 11-19 사용자
+     * "한겨울한테서 이야기 창이 나오는 버그": 1장 한겨울은 이야기 주민일 뿐, 창은 프롤로그 어부가 모든 장을 연다).
+     */
+    private String gateName(StoryChapter chapter) {
+        for (StoryChapter.Npc npc : chapter.npcs().values()) {
+            if (npc.gate()) {
+                return npc.name();
+            }
+        }
+        for (StoryChapter each : chapters.values()) {
+            for (StoryChapter.Npc npc : each.npcs().values()) {
+                if (npc.gate()) {
+                    return npc.name();
+                }
+            }
+        }
+        return "마을의 원정대장";
     }
 
     /**
@@ -1494,12 +1514,13 @@ public final class StoryManager {
                     && hand == InteractionHand.MAIN_HAND && pullLever(serverPlayer, box.blockPosition())) {
                 return InteractionResult.SUCCESS;
             }
-            if (level.isClientSide() || !(player instanceof ServerPlayer serverPlayer) || !(entity instanceof Villager villager)) {
+            if (level.isClientSide() || !(player instanceof ServerPlayer serverPlayer) || !isBody(entity)) {
                 return InteractionResult.PASS;
             }
+            LivingEntity villager = (LivingEntity) entity;
             String id = npcIdOf(villager);
-            if (id == null) {
-                return InteractionResult.PASS;
+            if (id == null || (entity instanceof Mannequin && findNpc(id) == null)) {
+                return InteractionResult.PASS; // 창밖 사람(watcher) 같은 마네킹은 이야기 인물이 아니다
             }
             Integer last = lastTalk.get(serverPlayer.getUUID());
             if (hand == InteractionHand.MAIN_HAND && last != null && ticks - last >= 0 && ticks - last < TALK_GUARD) {
@@ -1603,7 +1624,7 @@ public final class StoryManager {
         return false;
     }
 
-    private static String npcIdOf(Villager villager) {
+    private static String npcIdOf(Entity villager) {
         for (String tag : villager.entityTags()) {
             if (tag.startsWith(TAG_PREFIX)) {
                 return tag.substring(TAG_PREFIX.length());
@@ -1661,9 +1682,9 @@ public final class StoryManager {
         }
 
         for (ServerLevel level : server.getAllLevels()) {
-            for (Villager villager : level.getEntities(EntityTypeTest.forClass(Villager.class), v -> npcIdOf(v) != null)) {
+            for (LivingEntity villager : bodies(level, v -> npcIdOf(v) != null && !WATCHER_ID.equals(npcIdOf(v)))) {
                 StoryChapter.Npc npc = wanted.get(npcIdOf(villager));
-                if (npc == null || !Expedition.matches(npc.world(), level.dimension())
+                if (npc == null || !rightBody(npc, villager) || !Expedition.matches(npc.world(), level.dimension())
                         || (npc.world() == Expedition.KEY && (runChapter(level) != chapterOf.get(npc.id()) || !onStage(level, npc)))) {
                     villager.discard();
                 }
@@ -1676,8 +1697,7 @@ public final class StoryManager {
                         || (npc.world() == Expedition.KEY && (runChapter(level) != chapterOf.get(npc.id()) || !onStage(level, npc)))) {
                     continue;
                 }
-                List<Villager> found = new ArrayList<>(level.getEntities(EntityTypeTest.forClass(Villager.class),
-                        v -> v.entityTags().contains(TAG_PREFIX + npc.id())));
+                List<LivingEntity> found = bodies(level, v -> v.entityTags().contains(TAG_PREFIX + npc.id()) && rightBody(npc, v));
                 for (int i = 1; i < found.size(); i++) {
                     found.get(i).discard();
                 }
@@ -1685,7 +1705,7 @@ public final class StoryManager {
                     spawn(level, npc);
                     continue;
                 }
-                Villager standing = found.getFirst();
+                LivingEntity standing = found.getFirst();
                 boolean looking = facing.containsKey(standing.getUUID());
                 if (standing.distanceToSqr(npc.x(), npc.y(), npc.z()) > 1
                         || (!looking && (standing.getYHeadRot() != npc.yaw() || standing.getXRot() != npc.pitch()))) {
@@ -1735,7 +1755,28 @@ public final class StoryManager {
         return run == null ? -1 : run.chapter;
     }
 
+    /** 이야기 인물의 몸 — 주민, 또는 장 파일에 skin 이 있으면 사람 모양({@link StoryFigure}). */
+    private static boolean isBody(Entity entity) {
+        return entity instanceof Villager || entity instanceof Mannequin;
+    }
+
+    /** 장 파일대로의 몸인지 — skin 이 생기거나 빠지면 옛 몸은 치우고 새로 세운다(한겨울: 주민 → 사람 모양, 1.6.0). */
+    private static boolean rightBody(StoryChapter.Npc npc, Entity body) {
+        return npc.skin() == null ? body instanceof Villager : body instanceof Mannequin;
+    }
+
+    /** 이 월드의 이야기 인물 후보(주민 · 마네킹) 중 조건에 맞는 것. */
+    private static List<LivingEntity> bodies(ServerLevel level, java.util.function.Predicate<LivingEntity> test) {
+        List<LivingEntity> out = new ArrayList<>(level.getEntities(EntityTypeTest.forClass(Villager.class), test::test));
+        out.addAll(level.getEntities(EntityTypeTest.forClass(Mannequin.class), test::test));
+        return out;
+    }
+
     private static void spawn(ServerLevel level, StoryChapter.Npc npc) {
+        if (npc.skin() != null) {
+            spawnFigure(level, npc);
+            return;
+        }
         Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
         if (villager == null) {
             return;
@@ -1754,6 +1795,22 @@ public final class StoryManager {
         villager.setCustomNameVisible(true);
         villager.addTag(TAG_PREFIX + npc.id());
         level.addFreshEntity(villager);
+    }
+
+    private static void spawnFigure(ServerLevel level, StoryChapter.Npc npc) {
+        Mannequin figure = StoryFigure.make(level, npc.skin(), EntitySpawnReason.COMMAND);
+        if (figure == null) {
+            return;
+        }
+        figure.snapTo(npc.x(), npc.y(), npc.z(), npc.yaw(), npc.pitch());
+        figure.setYHeadRot(npc.yaw());
+        figure.setYBodyRot(npc.yaw());
+        figure.setInvulnerable(true);
+        figure.setSilent(true);
+        figure.setCustomName(Component.literal(npc.name()).withStyle(ChatFormatting.GOLD));
+        figure.setCustomNameVisible(true);
+        figure.addTag(TAG_PREFIX + npc.id());
+        level.addFreshEntity(figure);
     }
 
     /** 조건이 붙은 줄(when)을 지금 맞는 것만 남긴다("watcher" 는 조건이 아니라 표시라 늘 남는다). */
@@ -1963,7 +2020,7 @@ public final class StoryManager {
      * 주민이 이 사람을 보게(말 걸 때 — look_at_player). 한 번에 휙 돌지 않고 매 틱 조금씩 돌아본다(11-12 사용자 "자연스럽게 유저 쪽을
      * 바라보면서 대화"). 대사를 읽는 동안은 계속 그 사람을 따라 보고, 다 읽고 {@link #FACE_TICKS} 뒤에 제자리 방향으로 천천히 돌아간다.
      */
-    private record Face(Villager villager, UUID player, int[] until) {
+    private record Face(LivingEntity villager, UUID player, int[] until) {
     }
 
     private final Map<UUID, Face> facing = new HashMap<>();
@@ -1972,12 +2029,12 @@ public final class StoryManager {
     private static final float TURN_YAW = 15F;
     private static final float TURN_PITCH = 6F;
 
-    private void lookAt(Villager villager, ServerPlayer player) {
+    private void lookAt(LivingEntity villager, ServerPlayer player) {
         facing.put(villager.getUUID(), new Face(villager, player.getUUID(), new int[]{ticks + FACE_TICKS}));
     }
 
     /** 지금 이 주민이 누군가를 돌아보는 중인지(시험이 본다). */
-    public boolean facingSomeone(Villager villager) {
+    public boolean facingSomeone(LivingEntity villager) {
         return facing.containsKey(villager.getUUID());
     }
 
@@ -1985,7 +2042,7 @@ public final class StoryManager {
     public void turnNpcs() {
         for (java.util.Iterator<Face> it = facing.values().iterator(); it.hasNext(); ) {
             Face face = it.next();
-            Villager villager = face.villager();
+            LivingEntity villager = face.villager();
             if (villager.isRemoved()) {
                 it.remove();
                 continue;
@@ -2039,7 +2096,7 @@ public final class StoryManager {
             for (StoryChapter chapter : chapters.values()) {
                 for (StoryChapter.Npc npc : chapter.npcs().values()) {
                     if (npc.name().equals(line.speaker())) {
-                        look = full(npc.profession());
+                        look = npc.skin() != null ? SKIN_LOOK + npc.skin() : full(npc.profession());
                     }
                 }
             }
@@ -2170,8 +2227,7 @@ public final class StoryManager {
                             + (p.step < 0 ? " — 아직 시작 안 함" : " — " + (p.step + 1) + "/" + chapter.steps().size() + "단계"))
                             .withStyle(ChatFormatting.AQUA));
                     if (p.step < 0) {
-                        StoryChapter.Npc start = chapter.npcs().get(chapter.startNpc());
-                        player.sendSystemMessage(Component.literal("▶ 마을의 " + (start == null ? "원정대장" : start.name()) + "에게 가서 시작하세요.")
+                        player.sendSystemMessage(Component.literal("▶ 마을의 " + gateName(chapter) + "에게 가서 시작하세요.")
                                 .withStyle(ChatFormatting.AQUA));
                     } else {
                         player.sendSystemMessage(goalLine(chapter, p));

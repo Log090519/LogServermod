@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.entity.monster.skeleton.Stray;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -77,6 +78,14 @@ final class ChapterOneTest {
         outside.setGameMode(GameType.SURVIVAL);
         StoryChapter.Npc captain = chapter.npcs().get("captain");
         outside.snapTo(captain.x(), captain.y(), captain.z() + 2, 0, 0);
+
+        // 1.6.0 — 한겨울은 원정 창을 열지 않는다(11-19 사용자 "한겨울한테서 이야기 창이 나오는 버그"). 창은 어부만, 판 밖의 한겨울은 어부에게 보낸다
+        report.check("한겨울은 원정 창을 안 엶 · 창은 어부가 엶", !captain.gate()
+                && story.chapter(0).npcs().values().stream().anyMatch(StoryChapter.Npc::gate));
+        int heard = outside.chat.size();
+        story.talk(outside, "captain");
+        report.check("판 밖에서 한겨울에게 말 걸면 어부에게 가 보라고 함", outside.chat.size() > heard
+                && outside.chat.getLast().contains("소문 많은 어부에게 먼저 가 보게"));
 
         StoryMode.Run run = mode.enter(List.of(outside), 1, Difficulty.NORMAL, false);
         report.check("시작 → 판이 열리고 본 월드 단계부터", run != null && run.level() != null && story.step(id, 1) == 0);
@@ -154,6 +163,12 @@ final class ChapterOneTest {
                             && !snow.getBlockState(feet.above()).isSolid());
         }
         report.check("처음엔 캠프의 한겨울만 서 있음", count(snow, "hw_camp") == 1 && count(snow, "hw_ridge") == 0 && count(snow, "hw_last") == 0);
+        // 1.6.0 — 한겨울은 주민이 아니라 스킨을 입은 사람 모양(11-19 사용자 "주민이 아닌 유저의 옷차림같이")
+        report.check("캠프의 한겨울은 사람 모양 · 한겨울 스킨", figure(snow, "hw_camp"));
+        ServerLevel overworld = source.getServer().overworld();
+        if (overworld.isLoaded(chapter.npcs().get("captain").blockPos())) {
+            report.check("본 월드 한겨울도 사람 모양 · 한겨울 스킨", figure(overworld, "captain"));
+        }
 
         // ---- 설산 캠프 — 짐 확인(셋을 아무 순서로)
         List<StoryChapter.Spot> packs = chapter.steps().get(1).objective().spots();
@@ -301,8 +316,19 @@ final class ChapterOneTest {
     }
 
     private static long count(ServerLevel level, String npc) {
+        String tag = StoryManager.npcTag(npc);
         return level.getEntities(EntityTypeTest.forClass(net.minecraft.world.entity.npc.villager.Villager.class),
-                v -> v.entityTags().contains(StoryManager.npcTag(npc))).size();
+                v -> v.entityTags().contains(tag)).size()
+                + level.getEntities(EntityTypeTest.forClass(Mannequin.class), v -> v.entityTags().contains(tag)).size();
+    }
+
+    /** 그 인물이 하나뿐이고 주민이 아니라 한겨울 스킨을 입은 마네킹인지. */
+    private static boolean figure(ServerLevel level, String npc) {
+        String tag = StoryManager.npcTag(npc);
+        List<? extends Mannequin> found = level.getEntities(EntityTypeTest.forClass(Mannequin.class), v -> v.entityTags().contains(tag));
+        return count(level, npc) == 1 && found.size() == 1
+                && found.getFirst().getProfile().skinPatch().body().map(t -> t.id().toString()).orElse("")
+                .equals("log_servermod:entity/story/han_gyeoul");
     }
 
     /**

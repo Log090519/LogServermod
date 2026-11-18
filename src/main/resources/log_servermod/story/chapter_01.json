@@ -19,6 +19,7 @@
     {
       "id": "captain",
       "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
       "look_at_player": true,
       "profession": "cartographer",
       "world": "overworld",
@@ -27,8 +28,7 @@
         71.0,
         132.5
       ],
-      "yaw": -7.5,
-      "role": "gate"
+      "yaw": -7.5
     },
     {
       "id": "sled_camp",
@@ -46,6 +46,7 @@
     {
       "id": "hw_camp",
       "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
       "look_at_player": true,
       "profession": "cartographer",
       "world": "expedition",
@@ -60,6 +61,7 @@
     {
       "id": "hw_ridge",
       "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
       "look_at_player": true,
       "profession": "cartographer",
       "world": "expedition",
@@ -75,6 +77,7 @@
     {
       "id": "hw_last",
       "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
       "look_at_player": true,
       "profession": "cartographer",
       "world": "expedition",

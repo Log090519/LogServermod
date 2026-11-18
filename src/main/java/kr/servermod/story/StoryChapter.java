@@ -72,9 +72,10 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * pitch = 고개 위아래(아래가 +). lookAtPlayer = 말 걸면 그 사람을 본다(10-31 밤 사용자 — 별지기 박사).
      * fromStep · toStep(장 파일 "from_step" · "to_step", 단계 번호 0부터, 없으면 -1) = 판 월드에서 이 단계 사이에만 서 있다 — 주민은
      * 따라 걷지 못해서, 한겨울이 자리마다 한 명씩 서고 앞 자리의 한겨울은 사라진다(1장).
+     * skin(장 파일 "skin", 없으면 null) = 주민 대신 이 스킨을 입은 사람 모양으로 선다({@link StoryFigure}, 1.6.0 한겨울).
      */
     public record Npc(String id, String name, String profession, ResourceKey<Level> world, double x, double y, double z, float yaw,
-                      String role, float pitch, boolean lookAtPlayer, int fromStep, int toStep) {
+                      String role, float pitch, boolean lookAtPlayer, int fromStep, int toStep, String skin) {
 
         public boolean gate() {
             return "gate".equals(role);
@@ -200,7 +201,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                     str(o, "profession", "minecraft:cartographer"), world(str(o, "world", "overworld")), at[0], at[1], at[2],
                     o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, str(o, "role", null),
                     o.has("pitch") ? o.get("pitch").getAsFloat() : 0F, o.has("look_at_player") && o.get("look_at_player").getAsBoolean(),
-                    o.has("from_step") ? o.get("from_step").getAsInt() : -1, o.has("to_step") ? o.get("to_step").getAsInt() : -1));
+                    o.has("from_step") ? o.get("from_step").getAsInt() : -1, o.has("to_step") ? o.get("to_step").getAsInt() : -1,
+                    str(o, "skin", null)));
         }
 
         Map<String, Place> places = new LinkedHashMap<>();

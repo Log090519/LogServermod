@@ -20,6 +20,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import org.lwjgl.glfw.GLFW;
@@ -100,7 +101,7 @@ public final class StoryDialogScreen extends Screen {
 
     private final List<Said> lines = new ArrayList<>();
     /** 직업마다 얼굴로 그릴 주민 하나(월드에 넣지 않는 가짜). */
-    private final Map<String, Villager> faces = new HashMap<>();
+    private final Map<String, LivingEntity> faces = new HashMap<>();
     private int index;
     private long lineStart;
     private long guardUntil;
@@ -396,8 +397,8 @@ public final class StoryDialogScreen extends Screen {
         return height - boxH() - BOTTOM;
     }
 
-    /** 이 직업의 주민 얼굴 — 처음 한 번 만들어 둔다. 직업 id 가 이상하면 얼굴 없이. */
-    private Villager face(String look) {
+    /** 이 직업의 주민 얼굴(사람 모양 인물이면 그 스킨) — 처음 한 번 만들어 둔다. 직업 id 가 이상하면 얼굴 없이. */
+    private LivingEntity face(String look) {
         if (look == null || look.isEmpty() || minecraft.level == null) {
             return null;
         }
@@ -407,7 +408,15 @@ public final class StoryDialogScreen extends Screen {
         return faces.get(look);
     }
 
-    private Villager makeFace(String look) {
+    private LivingEntity makeFace(String look) {
+        if (look.startsWith(kr.servermod.story.StoryManager.SKIN_LOOK)) {
+            net.minecraft.world.entity.decoration.Mannequin figure = kr.servermod.story.StoryFigure.make(minecraft.level,
+                    look.substring(kr.servermod.story.StoryManager.SKIN_LOOK.length()), EntitySpawnReason.LOAD);
+            if (figure != null) {
+                figure.setId(-7000 - faces.size()); // 주민 얼굴과 같은 까닭으로 음수 번호
+            }
+            return figure;
+        }
         Identifier key = Identifier.tryParse(look);
         if (key == null) {
             return null;
@@ -446,7 +455,7 @@ public final class StoryDialogScreen extends Screen {
         int top = height - h - BOTTOM;
 
         // 얼굴 먼저 — 이름표 · 상자가 그 위를 덮어 허리 아래는 가려진다
-        Villager face = narration ? null : face(current().look());
+        LivingEntity face = narration ? null : face(current().look());
         if (face != null) {
             int x0 = left + 6;
             int y1 = top + 1; // 상자 윗변까지 — 이름표 옆에서 몸이 끊겨 떠 보이지 않게(상자가 덮는다)
