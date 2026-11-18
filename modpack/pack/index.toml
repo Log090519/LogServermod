@@ -55,6 +55,11 @@ hash = "3629e81a452e108a9b2325a2522092ddb9196d5fb7e8b5c74a51ec0f265a705b"
 metafile = true
 
 [[files]]
+file = "mods/replaymod.pw.toml"
+hash = "7f5b77e2cd5de819275dfb16d686ea5ca2967adc73e4e3b3d44752d43e76927e"
+metafile = true
+
+[[files]]
 file = "mods/simple-voice-chat.pw.toml"
 hash = "c5a1fa738f63ab2769c3b14ff1ca9324605f89d929275ce7c721f340b898d6ca"
 metafile = true
