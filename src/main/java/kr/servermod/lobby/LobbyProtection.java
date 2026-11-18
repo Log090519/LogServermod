@@ -26,6 +26,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.decoration.HangingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BedItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.HangingEntityItem;
@@ -100,6 +101,13 @@ import java.util.List;
  * 밖의 물 · 용암이 흘러 들어오지 못한다 · 밖의 피스톤이 못 건드린다({@code FluidSpreadMixin} · {@code PistonLobbyMixin}).
  * 켜져 있는 동안 바닐라 스폰 보호는 끈다({@code LobbySpawnProtectionMixin}) — 이게 더 넓게 같은 걸 막고, 바닐라는 강화석 · 망치 창까지 막아서.
  *
+ * <p><b>건축 허가 지역</b>(1.6.0 — 11-18 사용자 "-78 70 157 ~ -42 70 190"): 둑 안이지만 이 네모(x -78~-42 · z 157~190, 양 끝 포함,
+ * 높이 전부 — 사용자가 준 두 y 가 다 70 이라 서 있던 높이로 보고 높이는 안 자름)는 야생처럼 안 지킨다. 부수기 · 놓기 · 상자 열기 다 된다.
+ * 둘레 로비를 지키려고 같이 막은 것: 허가 지역에서 로비 쪽 면에 불 붙이기 · 로비로 머리가 걸치는 침대(아래 블록 우클릭),
+ * 로비를 향한 디스펜서({@code LobbyDispenserMixin}), 불이 로비 블록을 태우거나 로비로 번지는 것 · 용암이 로비 옆에 불 붙이는 것
+ * ({@code LobbyFireMixin} · {@code LobbyLavaMixin} — 로비 어디서나). 물 · 용암 흐름 · 피스톤 · 폭발은 원래 막던 그대로 막힌다.
+ * 바꾸기 {@code /로비보호 허가 <x1> <z1> <x2> <z2>} · {@code /로비보호 허가 끄기|켜기}.
+ *
  * <p>관리자 명령 {@code /로비보호 [켜기|끄기]}. 켜짐은 {@code log_servermod-places.json} 의 {@code lobby_on}(DB 초기화에도 남음).
  */
 public final class LobbyProtection {
@@ -117,6 +125,16 @@ public final class LobbyProtection {
     private static boolean on = true;
     private static int floor = DEFAULT_FLOOR;
 
+    private static final String BUILD_ON_KEY = "lobby_build_on";
+    private static final String[] BUILD_KEYS = {"lobby_build_x1", "lobby_build_z1", "lobby_build_x2", "lobby_build_z2"};
+    /** 건축 허가 지역 기본값 — 11-18 사용자가 준 두 모서리 그대로(x1 z1 x2 z2). */
+    public static final int[] DEFAULT_BUILD = {-78, 157, -42, 190};
+    private static boolean buildOn = true;
+    private static int buildMinX = DEFAULT_BUILD[0];
+    private static int buildMinZ = DEFAULT_BUILD[1];
+    private static int buildMaxX = DEFAULT_BUILD[2];
+    private static int buildMaxZ = DEFAULT_BUILD[3];
+
     private LobbyProtection() {
     }
 
@@ -128,6 +146,12 @@ public final class LobbyProtection {
         load();
         on = PlaceConfig.number(ON_KEY, 1) != 0;
         floor = (int) PlaceConfig.number(FLOOR_KEY, DEFAULT_FLOOR);
+        buildOn = PlaceConfig.number(BUILD_ON_KEY, 1) != 0;
+        int[] corners = new int[4];
+        for (int i = 0; i < 4; i++) {
+            corners[i] = (int) PlaceConfig.number(BUILD_KEYS[i], DEFAULT_BUILD[i]);
+        }
+        applyBuildZone(corners[0], corners[1], corners[2], corners[3]);
     }
 
     private static void load() {
@@ -210,9 +234,42 @@ public final class LobbyProtection {
         return edge;
     }
 
-    /** 이 자리를 로비 보호가 지키는지 — 켜져 있고, 본 월드이고, 둑 안이고, 바닥({@link #floor()}) 위. */
+    /** 이 자리를 로비 보호가 지키는지 — 켜져 있고, 본 월드이고, 둑 안이고, 바닥({@link #floor()}) 위이고, 건축 허가 지역이 아님. */
     public static boolean protects(Level level, BlockPos pos) {
-        return on && level.dimension() == Level.OVERWORLD && pos.getY() >= floor && inArea(pos.getX(), pos.getZ());
+        return on && level.dimension() == Level.OVERWORLD && pos.getY() >= floor && inArea(pos.getX(), pos.getZ())
+                && !inBuildZone(pos.getX(), pos.getZ());
+    }
+
+    /** 건축 허가 지역(1.6.0) 안인지 — 높이는 안 본다. */
+    public static boolean inBuildZone(int x, int z) {
+        return buildOn && x >= buildMinX && x <= buildMaxX && z >= buildMinZ && z <= buildMaxZ;
+    }
+
+    /** 시험 · 명령용 — 두 모서리(어느 쪽이 먼저든). */
+    public static void setBuildZone(int x1, int z1, int x2, int z2) {
+        applyBuildZone(x1, z1, x2, z2);
+        PlaceConfig.setNumber(BUILD_KEYS[0], x1);
+        PlaceConfig.setNumber(BUILD_KEYS[1], z1);
+        PlaceConfig.setNumber(BUILD_KEYS[2], x2);
+        PlaceConfig.setNumber(BUILD_KEYS[3], z2);
+    }
+
+    private static void applyBuildZone(int x1, int z1, int x2, int z2) {
+        buildMinX = Math.min(x1, x2);
+        buildMaxX = Math.max(x1, x2);
+        buildMinZ = Math.min(z1, z2);
+        buildMaxZ = Math.max(z1, z2);
+    }
+
+    /** 시험 · 명령용. */
+    public static void setBuildOn(boolean value) {
+        buildOn = value;
+        PlaceConfig.setNumber(BUILD_ON_KEY, value ? 1 : 0);
+    }
+
+    /** 시험용 — {x1, z1, x2, z2, 켜짐 1/0}. */
+    public static int[] buildZone() {
+        return new int[]{buildMinX, buildMinZ, buildMaxX, buildMaxZ, buildOn ? 1 : 0};
     }
 
     /**
@@ -271,9 +328,13 @@ public final class LobbyProtection {
 
             ItemStack stack = player.getItemInHand(hand);
             BlockPos clicked = hit.getBlockPos();
-            BlockPos placed = stack.getItem() instanceof BlockItem ? placePosition(level, hit) : clicked;
+            // 불 붙이기는 누른 면 앞 칸에 불이 붙는다 — 허가 지역 가장자리에서 옆 로비 칸에 불을 놓지 못하게(1.6.0)
+            BlockPos placed = stack.getItem() instanceof BlockItem ? placePosition(level, hit)
+                    : stack.is(Items.FLINT_AND_STEEL) || stack.is(Items.FIRE_CHARGE) ? clicked.relative(hit.getDirection()) : clicked;
+            // 침대는 바라보는 쪽 옆 칸에 머리가 놓인다 — 허가 지역에서 로비로 걸치지 않게(1.6.0)
+            BlockPos head = stack.getItem() instanceof BedItem ? placed.relative(player.getDirection()) : placed;
 
-            if (!protects(level, clicked) && !protects(level, placed)) {
+            if (!protects(level, clicked) && !protects(level, placed) && !protects(level, head)) {
                 return InteractionResult.PASS;
             }
 
@@ -295,7 +356,7 @@ public final class LobbyProtection {
                 deny(player, "로비의 블록은 쓸 수 없어요.");
             }
             // 그 밖(빈손으로 땅 · 벽 누르기 등)은 조용히 막기만 — 눌러도 아무 일 없던 것과 같게
-            resync(player, level, List.of(clicked, placed));
+            resync(player, level, List.of(clicked, placed, head));
             return InteractionResult.FAIL;
         });
 
@@ -445,7 +506,33 @@ public final class LobbyProtection {
                             setFloor(IntegerArgumentType.getInteger(ctx, "y"));
                             PlaceCommands.tell(ctx.getSource(), NAME, "바닥을 바꿨습니다", List.of(state()));
                             return 1;
-                        }))));
+                        })))
+                // 건축 허가 지역(1.6.0) — 두 모서리(대각선)의 x z
+                .then(PlaceCommands.admin("허가")
+                        .executes(ctx -> {
+                            PlaceCommands.tell(ctx.getSource(), NAME, "건축 허가 지역", List.of(state()));
+                            return 1;
+                        })
+                        .then(PlaceCommands.admin("켜기").executes(ctx -> {
+                            setBuildOn(true);
+                            PlaceCommands.tell(ctx.getSource(), NAME, "건축 허가 지역을 켰습니다", List.of(state()));
+                            return 1;
+                        }))
+                        .then(PlaceCommands.admin("끄기").executes(ctx -> {
+                            setBuildOn(false);
+                            PlaceCommands.tell(ctx.getSource(), NAME, "건축 허가 지역을 껐습니다 — 그 자리도 다시 지킵니다", List.of(state()));
+                            return 1;
+                        }))
+                        .then(Commands.argument("x1", IntegerArgumentType.integer())
+                                .then(Commands.argument("z1", IntegerArgumentType.integer())
+                                        .then(Commands.argument("x2", IntegerArgumentType.integer())
+                                                .then(Commands.argument("z2", IntegerArgumentType.integer()).executes(ctx -> {
+                                                    setBuildZone(IntegerArgumentType.getInteger(ctx, "x1"), IntegerArgumentType.getInteger(ctx, "z1"),
+                                                            IntegerArgumentType.getInteger(ctx, "x2"), IntegerArgumentType.getInteger(ctx, "z2"));
+                                                    setBuildOn(true);
+                                                    PlaceCommands.tell(ctx.getSource(), NAME, "건축 허가 지역을 바꿨습니다", List.of(state()));
+                                                    return 1;
+                                                })))))));
     }
 
     private static Component state() {
@@ -455,6 +542,7 @@ public final class LobbyProtection {
         int minX = java.util.Arrays.stream(spans).flatMapToInt(java.util.Arrays::stream).min().getAsInt();
         int maxX = java.util.Arrays.stream(spans).flatMapToInt(java.util.Arrays::stream).max().getAsInt();
         return Component.literal((on ? "켜짐" : "꺼짐") + " · 잔디 둑 안쪽 + 낚시터 x " + minX + "~" + maxX + " · z " + zMin + "~"
-                + (zMin + spans.length - 1) + " · y " + floor + " 위(그 밑은 야생)");
+                + (zMin + spans.length - 1) + " · y " + floor + " 위(그 밑은 야생) · 건축 허가 지역 "
+                + (buildOn ? "x " + buildMinX + "~" + buildMaxX + " · z " + buildMinZ + "~" + buildMaxZ + "(높이 전부)" : "꺼짐"));
     }
 }

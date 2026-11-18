@@ -25,6 +25,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -319,6 +321,8 @@ final class LobbyTest {
         level.getFluidState(innerSource).tick(level, innerSource, level.getBlockState(innerSource));
         report.check("물: 둑 안에서 붓은 물은 안에서 흐른다", !level.getFluidState(innerSource.east()).isEmpty());
 
+        buildZone(report, level, bot, placed);
+
         for (BlockPos pos : placed) {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
         }
@@ -327,6 +331,171 @@ final class LobbyTest {
         }
 
         return report.finish("로비 보호");
+    }
+
+    /** 건축 허가 지역(1.6.0 — 11-18 사용자 "-78 70 157 ~ -42 70 190"): 안은 야생처럼, 둘레 로비는 불 · 침대 · 디스펜서 · 용암에도 그대로. */
+    private static void buildZone(Report report, ServerLevel level, Bot bot, List<BlockPos> placed) {
+
+        int[] before = LobbyProtection.buildZone();
+        int[] d = LobbyProtection.DEFAULT_BUILD;
+        // 불 · 용암 불은 사람 둘레(기본 128칸)에서만 번진다 — 시험 봇은 거기 안 잡혀서 잠깐 -1(어디서나)
+        var fireRule = net.minecraft.world.level.gamerules.GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER;
+        int fireRadius = level.getGameRules().get(fireRule);
+        level.getGameRules().set(fireRule, -1, level.getServer());
+        try {
+            LobbyProtection.setBuildZone(d[0], d[1], d[2], d[3]);
+            LobbyProtection.setBuildOn(true);
+            for (int cx = -81 >> 4; cx <= -40 >> 4; cx++) {
+                for (int cz = 155 >> 4; cz <= 192 >> 4; cz++) {
+                    level.getChunk(cx, cz);
+                }
+            }
+
+            report.check("허가 지역 기본값 = 사용자가 준 두 모서리(-78, 157) ~ (-42, 190)",
+                    d[0] == -78 && d[1] == 157 && d[2] == -42 && d[3] == 190);
+            report.check("허가 지역: 네 모서리(-78,157)(-42,157)(-78,190)(-42,190) · 가운데(-60,170)는 안 지킴, "
+                            + "바로 바깥 로비(-79,170)(-41,170)(-60,156)(-60,191)는 지킴",
+                    !guarded(level, -78, 157) && !guarded(level, -42, 157) && !guarded(level, -78, 190) && !guarded(level, -42, 190)
+                            && !guarded(level, -60, 170) && guarded(level, -79, 170) && guarded(level, -41, 170)
+                            && guarded(level, -60, 156) && guarded(level, -60, 191));
+
+            // 안에서는 놓기 · 부수기 · 상자 열기 다 된다
+            BlockPos inZone = new BlockPos(-60, Y, 170);
+            BlockPos chest = inZone.east(2);
+            set(level, placed, inZone, Blocks.STONE);
+            set(level, placed, chest, Blocks.CHEST);
+            bot.setPos(-59.5, Y + 1, 170.5);
+            boolean place = use(bot, level, Items.STONE, inZone) == InteractionResult.PASS;
+            boolean open = use(bot, level, Items.AIR, chest) == InteractionResult.PASS;
+            bot.gameMode.destroyBlock(inZone);
+            report.check("허가 지역: 돌 놓기(" + place + ") · 상자 열기(" + open + ") · 돌 부수기(" + level.getBlockState(inZone).isAir() + ") 다 됨",
+                    place && open && level.getBlockState(inZone).isAir());
+
+            // 가장자리(서쪽 끝 x -78, 바로 옆 -79 는 로비)
+            BlockPos edge = new BlockPos(-78, Y, 170);
+            set(level, placed, edge, Blocks.STONE);
+            bot.setPos(-77.5, Y + 1, 170.5);
+            InteractionResult fireSide = useFace(bot, level, Items.FLINT_AND_STEEL, edge, Direction.WEST);
+            InteractionResult fireTop = useFace(bot, level, Items.FLINT_AND_STEEL, edge, Direction.UP);
+            report.check("가장자리: 로비 쪽 면에 부싯돌 — 막힘(" + fireSide + ") · 윗면 — 됨(" + fireTop + ")",
+                    fireSide == InteractionResult.FAIL && fireTop == InteractionResult.PASS);
+            bot.setYRot(90f);
+            InteractionResult bedWest = use(bot, level, Items.BED.pick(net.minecraft.world.item.DyeColor.RED), edge);
+            bot.setYRot(-90f);
+            InteractionResult bedEast = use(bot, level, Items.BED.pick(net.minecraft.world.item.DyeColor.RED), edge);
+            report.check("가장자리: 머리가 로비로 걸치는 침대 — 막힘(" + bedWest + ") · 안쪽으로 — 됨(" + bedEast + ")",
+                    bedWest == InteractionResult.FAIL && bedEast == InteractionResult.PASS);
+
+            // 디스펜서: 로비를 향하면 용암을 못 붓고, 허가 지역을 향하면 붓는다
+            boolean lavaIntoLobby = dispenseLava(level, placed, new BlockPos(-78, Y + 3, 172), Direction.WEST);
+            boolean lavaIntoZone = dispenseLava(level, placed, new BlockPos(-76, Y + 3, 174), Direction.EAST);
+            report.check("디스펜서(용암 양동이): 로비 쪽으로는 안 부음(" + !lavaIntoLobby + ") · 허가 지역 쪽으로는 부음(" + lavaIntoZone + ")",
+                    !lavaIntoLobby && lavaIntoZone);
+
+            // 불: 허가 지역 불 옆 로비 판자는 안 타고 로비 칸으로 안 번짐 · 허가 지역 판자는 탄다(대조)
+            BlockPos fire = new BlockPos(-78, Y + 6, 176);
+            BlockPos lobbyPlank = fire.west();
+            BlockPos zonePlank = fire.east();
+            set(level, placed, fire.below(), Blocks.STONE);
+            set(level, placed, lobbyPlank, Blocks.OAK_PLANKS);
+            set(level, placed, zonePlank, Blocks.OAK_PLANKS);
+            placed.add(fire);
+            int zoneBurns = 0;
+            for (int i = 0; i < 300; i++) {
+                if (!level.getBlockState(zonePlank).is(Blocks.OAK_PLANKS)) {
+                    zoneBurns++;
+                    level.setBlock(zonePlank, Blocks.OAK_PLANKS.defaultBlockState(), 3);
+                }
+                if (!level.getBlockState(fire).is(Blocks.FIRE)) {
+                    level.setBlock(fire, Blocks.FIRE.defaultBlockState(), 3);
+                }
+                level.getBlockState(fire).tick(level, fire, level.getRandom());
+            }
+            int lobbyFires = fires(level, new BlockPos(-81, Y + 4, 173), new BlockPos(-79, Y + 11, 179));
+            report.check("불(300번): 허가 지역 판자 " + zoneBurns + "번 탐(대조) · 옆 로비 판자 그대로(" + level.getBlockState(lobbyPlank).is(Blocks.OAK_PLANKS)
+                            + ") · 로비 칸 불 " + lobbyFires + "개",
+                    zoneBurns > 0 && level.getBlockState(lobbyPlank).is(Blocks.OAK_PLANKS) && lobbyFires == 0);
+            clearFire(level, new BlockPos(-82, Y + 3, 172), new BlockPos(-73, Y + 12, 180));
+
+            // 용암: 허가 지역 가장자리 용암이 옆 로비 판자 곁에 불을 못 붙인다 · 허가 지역 판자 곁엔 붙인다(대조)
+            BlockPos lavaA = new BlockPos(-78, Y + 14, 165);
+            BlockPos lavaB = new BlockPos(-60, Y + 14, 182);
+            set(level, placed, lavaA, Blocks.LAVA);
+            set(level, placed, lavaA.west().above(), Blocks.OAK_PLANKS);
+            set(level, placed, lavaB, Blocks.LAVA);
+            set(level, placed, lavaB.west().above(), Blocks.OAK_PLANKS);
+            for (int i = 0; i < 400; i++) {
+                level.getFluidState(lavaA).randomTick(level, lavaA, level.getRandom());
+                level.getFluidState(lavaB).randomTick(level, lavaB, level.getRandom());
+            }
+            int firesA = fires(level, lavaA.offset(-3, -1, -3), lavaA.offset(3, 4, 3));
+            int firesB = fires(level, lavaB.offset(-3, -1, -3), lavaB.offset(3, 4, 3));
+            report.check("용암(400번): 로비 판자 곁 불 " + firesA + "개 · 허가 지역 판자 곁 불 " + firesB + "개(대조)", firesA == 0 && firesB > 0);
+            clearFire(level, lavaA.offset(-3, -1, -3), lavaA.offset(3, 4, 3));
+            clearFire(level, lavaB.offset(-3, -1, -3), lavaB.offset(3, 4, 3));
+
+            // 끄면 다시 지키고, 모서리를 거꾸로 줘도 같은 네모
+            LobbyProtection.setBuildOn(false);
+            boolean offGuards = guarded(level, -60, 170);
+            LobbyProtection.setBuildOn(true);
+            LobbyProtection.setBuildZone(d[2], d[3], d[0], d[1]);
+            int[] swapped = LobbyProtection.buildZone();
+            report.check("/로비보호 허가 끄기 → 다시 지킴(" + offGuards + ") · 켜기 → 풀림 · 모서리 순서 바꿔도 같은 네모",
+                    offGuards && !guarded(level, -60, 170) && swapped[0] == -78 && swapped[1] == 157 && swapped[2] == -42 && swapped[3] == 190);
+        } finally {
+            level.getGameRules().set(fireRule, fireRadius, level.getServer());
+            LobbyProtection.setBuildZone(before[0], before[1], before[2], before[3]);
+            LobbyProtection.setBuildOn(before[4] != 0);
+        }
+    }
+
+    private static boolean guarded(ServerLevel level, int x, int z) {
+        return LobbyProtection.protects(level, new BlockPos(x, Y, z));
+    }
+
+    /** 디스펜서(용암 양동이 한 통)를 이 쪽으로 한 번 쏜다 — 앞 칸에 용암이 생겼는지. 쏜 뒤 디스펜서는 비운다. */
+    private static boolean dispenseLava(ServerLevel level, List<BlockPos> placed, BlockPos pos, Direction facing) {
+        level.setBlock(pos, Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, facing), 3);
+        placed.add(pos);
+        BlockPos front = pos.relative(facing);
+        placed.add(front);
+        if (level.getBlockEntity(pos) instanceof DispenserBlockEntity box) {
+            box.setItem(0, new ItemStack(Items.LAVA_BUCKET));
+        }
+        level.getBlockState(pos).tick(level, pos, level.getRandom());
+        boolean lava = !level.getFluidState(front).isEmpty();
+        if (level.getBlockEntity(pos) instanceof DispenserBlockEntity box) {
+            box.clearContent();
+        }
+        return lava;
+    }
+
+    private static int fires(ServerLevel level, BlockPos from, BlockPos to) {
+        int n = 0;
+        for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+            if (level.getBlockState(pos).is(Blocks.FIRE)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private static void clearFire(ServerLevel level, BlockPos from, BlockPos to) {
+        for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+            if (level.getBlockState(pos).is(Blocks.FIRE)) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            }
+        }
+    }
+
+    /** 이 면을 눌러 쓰기. */
+    private static InteractionResult useFace(Bot bot, ServerLevel level, net.minecraft.world.item.Item item, BlockPos target, Direction face) {
+        bot.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+        Vec3 at = Vec3.atCenterOf(target).add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
+        InteractionResult result = UseBlockCallback.EVENT.invoker().interact(bot, level, InteractionHand.MAIN_HAND,
+                new BlockHitResult(at, face, target, false));
+        bot.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        return result;
     }
 
     private static InteractionResult use(Bot bot, ServerLevel level, net.minecraft.world.item.Item item, BlockPos target) {
