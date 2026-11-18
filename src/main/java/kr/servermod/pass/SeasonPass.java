@@ -42,8 +42,8 @@ public final class SeasonPass {
 
     public static final int ATTENDANCE_POINTS = 10;
 
-    /** 떠돌이 상인의 부탁을 들어주면(이벤트 한 번에 한 사람 한 번) — 어려움 퀘스트와 같다. */
-    public static final int EVENT_POINTS = 30;
+    /** 떠돌이 상인의 부탁을 들어주면(이벤트 한 번에 한 사람 한 번) — 1.6.0 에 30 → 70(11-19 사용자). */
+    public static final int EVENT_POINTS = 70;
 
     /** 하루 퀘스트 셋을 다 끝낸 날 한 번 더(11-03). */
     public static final int FULL_DAY_POINTS = 20;

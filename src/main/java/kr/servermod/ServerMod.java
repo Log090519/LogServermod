@@ -173,6 +173,11 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(QuestActionPayload.TYPE, QuestActionPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ReinforceWindowPayload.TYPE, ReinforceWindowPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ReinforceActionPayload.TYPE, ReinforceActionPayload.CODEC);
+        // 강화석 가공 창(1.6.0 — 상점에서 모루 옆 탭으로)
+        PayloadTypeRegistry.clientboundPlay().register(kr.servermod.shop.ProcessWindowPayload.TYPE,
+                kr.servermod.shop.ProcessWindowPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(kr.servermod.shop.ProcessActionPayload.TYPE,
+                kr.servermod.shop.ProcessActionPayload.CODEC);
         // 귀환 주문서 · 떠돌이 상인 · 크리스마스 트리 창(10-12)
         PayloadTypeRegistry.clientboundPlay().register(ReturnScrollWindow.Payload.TYPE, ReturnScrollWindow.Payload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ReturnScrollWindow.Action.TYPE, ReturnScrollWindow.Action.CODEC);
@@ -450,6 +455,11 @@ public class ServerMod implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(kr.servermod.gui.StationTabPayload.TYPE,
                 (payload, context) -> Sounds.duringAction(() -> kr.servermod.gui.StationTabs.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> kr.servermod.gui.StationTabs.forget(handler.getPlayer()));
+        // 강화석 가공 창(1.6.0) — 모루 셋째 탭
+        kr.servermod.shop.ProcessWindow.init(shopManager);
+        ServerPlayNetworking.registerGlobalReceiver(kr.servermod.shop.ProcessActionPayload.TYPE,
+                (payload, context) -> Sounds.duringAction(() -> kr.servermod.shop.ProcessWindow.handle(context.player(), payload)));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> kr.servermod.shop.ProcessWindow.forget(handler.getPlayer()));
 
         // 대결장 창(10-14)
         PvpWindow.init(pvp);

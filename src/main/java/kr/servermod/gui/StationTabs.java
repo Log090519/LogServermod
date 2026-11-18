@@ -19,7 +19,7 @@ import java.util.UUID;
 /**
  * 마법부여대 · 모루 창의 옆 탭(11-16 사용자: "보조 손에 드는 방식이 아닌 GUI에 버튼을 추가해 전용 GUI를 띄우는 방식").
  *
- * <p>바닐라 창 오른쪽 바깥에 탭 둘 — 위는 바닐라 창, 아래는 우리 창(특별 부여 / 추가 강화). 아래 탭을 누르면
+ * <p>바닐라 창 오른쪽 바깥에 탭 — 위는 바닐라 창, 아래는 우리 창(특별 부여 / 추가 강화, 모루엔 셋째로 강화석 가공 — 1.6.0). 아래 탭을 누르면
  * {@link StationTabPayload} 가 오고, 우리 창의 위 탭을 누르면 창이 {@link #back} 을 불러 바닐라 창으로 돌아간다.
  *
  * <p>어느 블록 앞인지는 마지막에 누른 마법부여대 · 모루를 적어 둔 것으로 안다({@link #note}). 적어 둔 것만으론 열지 않는다 —
@@ -50,7 +50,7 @@ public final class StationTabs {
     /** 바닐라 창의 아래 탭. 서버 스레드에서 돈다. */
     public static void handle(ServerPlayer player, StationTabPayload payload) {
 
-        boolean anvil = payload.kind() == StationTabPayload.REINFORCE;
+        boolean anvil = payload.kind() == StationTabPayload.REINFORCE || payload.kind() == StationTabPayload.PROCESS;
         Spot spot = SPOTS.get(player.getUUID());
 
         // 그 바닐라 창이 지금 열려 있을 때만 — 신호만 보내 아무 데서나 여는 걸 막는다
@@ -66,7 +66,8 @@ public final class StationTabs {
         // 마우스가 가운데로 튄다. 클라이언트는 우리 창 신호를 받을 때 자기 쪽 바닐라 창을 정리한다
         player.doCloseContainer();
 
-        boolean opened = anvil ? ReinforceWindow.open(player, true) : EnchantWindow.open(player, true);
+        boolean opened = payload.kind() == StationTabPayload.PROCESS ? kr.servermod.shop.ProcessWindow.open(player)
+                : anvil ? ReinforceWindow.open(player, true) : EnchantWindow.open(player, true);
 
         if (!opened) {
             // 우리 창을 못 여는 클라이언트면 바닐라 창이 떠 있는 채로 남지 않게 닫기 신호를 보낸다

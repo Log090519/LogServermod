@@ -133,6 +133,16 @@ public final class ReinforceWindow {
             return;
         }
 
+        if (action.action() == ReinforceActionPayload.PROCESS_TAB) {
+            // 모루 셋째 탭 — 강화석 가공 창으로(1.6.0)
+            if (session.station() && near(player, session) && kr.servermod.shop.ProcessWindow.open(player)) {
+                SESSIONS.remove(uuid);
+            } else {
+                Sounds.deny(player);
+            }
+            return;
+        }
+
         int result = ReinforceWindowPayload.NO_RESULT;
         Holder<Enchantment> enchantment = action.action() == ReinforceActionPayload.ATTEMPT && near(player, session)
                 ? enchantment(player, action.enchantment()) : null;

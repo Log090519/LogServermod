@@ -109,7 +109,7 @@
       <p>스폰 마을의 <b>안내 주민</b>을 <b>우클릭</b>하면 창이 열려요. 명령어는 거의 칠 일이 없어요.</p>
       <table>
         <tr><th>주민</th><th>하는 일</th></tr>
-        <tr><td>상점</td><td>팔기 · 사기 · 강화석 가공 · 이름 꾸미기</td></tr>
+        <tr><td>상점</td><td>팔기 · 사기 · 이름 꾸미기</td></tr>
         <tr><td>퀘스트</td><td>하루 퀘스트 받기 · 납품하기</td></tr>
         <tr><td>부지</td><td>마을 부지 사기 · 반납 · 경매</td></tr>
         <tr><td>부지 이동</td><td>넓은 <b>부지 월드</b>로 (거기엔 <b>부지 관리인</b>)</td></tr>
@@ -147,11 +147,10 @@
 <!-- 4 상점 1 -->
 <section class="slide">
   <div class="stitle"><span class="num">4</span>상점 <span class="part">팔기</span></div>
-  <p>상점 주민 창 위쪽 단추로 <b>판매 · 구매 · 가공 · 이름 꾸미기</b>를 골라요.</p>
+  <p>상점 주민 창 위쪽 단추로 <b>판매 · 구매 · 이름 꾸미기</b>를 골라요.</p>
   <table style="margin-top:8px">
     <tr><th>종류</th><th>예시 (한 개 값)</th></tr>
-    <tr><td>농작물</td><td>밀 · 당근 · 감자 90 · 양배추 202 · 토마토 168 · 벼 168 · 양파 134</td></tr>
-    <tr><td>야생 작물 7종</td><td>각 560</td></tr>
+    <tr><td>농작물</td><td>밀 · 당근 · 감자 70 · 양배추 157 · 토마토 130 · 벼 130 · 양파 104</td></tr>
     <tr><td>물고기 (낚시꾼)</td><td>대구 · 연어 · 열대어 336 · 복어 672</td></tr>
     <tr><td>광물</td><td>철 202 · 금 280 · 에메랄드 392 · 다이아 672</td></tr>
     <tr><td>요리 22종</td><td>농부의 기쁨(Farmer's Delight) 요리 168~1,680</td></tr>
@@ -170,8 +169,9 @@
         <li><b>씨앗 · 음식</b>: 양배추 · 토마토 씨앗, 쌀 · <b>오늘의 음식</b> — 스테이크 · 익힌 돼지고기 · 익힌 닭고기 · 익힌 양고기 · 구운 감자 · 빵 중 날마다 하나, 한 사람 하루 <b>32개</b>까지</li>
         <li><b>꾸미기</b>와 <b>편한 아이템</b>: 11번, 14번에서 설명해요</li>
       </ul></div>
-    <div class="card"><h3>가공</h3>
+    <div class="card"><h3>가공 (모루 옆 탭)</h3>
       <p style="font-size:20px; margin-top:14px"><b>강화석</b> 1개 + <span class="pill">20,000 잎</span><br>→ <b>가공된 강화석</b> 1개</p>
+      <p class="sub" style="margin-top:8px">상점이 아니라 모루 창 오른쪽 옆 탭 「강화석 가공」에서 해요.</p>
       <p class="sub" style="margin-top:12px">특별 마법 부여에서 더 좋은 결과가 나와요 (8번).</p></div>
   </div>
   <div class="foot">Log Server 튜토리얼 · 5</div>
@@ -252,7 +252,7 @@
       <ol class="steps">
         <li><b>강화석 파편</b> — 제작대에 9가지를 하나씩:<br><span class="sub">자수정 조각 · 레드스톤 · 다이아몬드 · 철 주괴 · 금 주괴 · 구리 주괴 · 청금석 · 에메랄드 · 석탄</span></li>
         <li><b>강화석</b> — 가운데 강화석 파편, 위 · 아래 · 왼쪽 · 오른쪽에 <b>자수정 군집</b> 4개</li>
-        <li>(선택) 상점 <b>가공</b>에서 20,000 잎 → <b>가공된 강화석</b></li>
+        <li>(선택) 모루 옆 탭 <b>「강화석 가공」</b>에서 20,000 잎 → <b>가공된 강화석</b></li>
       </ol></div>
     <div class="card"><h3>붙이는 법</h3>
       <ol class="steps">
@@ -335,7 +335,7 @@
         <tr><td>선장 배 승선</td><td class="n">+20</td></tr>
         <tr><td>설산 원정 한 장 끝</td><td class="n">+100</td></tr>
         <tr><td>대결장 결투 승리 (PVP 코인 받는 판)</td><td class="n">+10</td></tr>
-        <tr><td>떠돌이 상인 이벤트 성공</td><td class="n">+30</td></tr>
+        <tr><td>떠돌이 상인 이벤트 성공</td><td class="n">+70</td></tr>
       </table>
       <p class="sub">3분 넘게 가만히 있으면 플레이 시간이 멈춰요. 받을 칸은 <b>노랗게 깜박여요</b> — 눌러서 받기.</p>
     </div>
@@ -417,7 +417,7 @@
     <div class="card"><h3>떠돌이 상인</h3>
       <ul><li>매시 정각 가끔(5%) 마을에 나타나요. 하루 한 번.</li>
         <li><b>도전 과제</b>(보라색 발전 과제) 하나를 오늘의 부탁으로 내요.</li>
-        <li>밤 12시 전에 깨면 <span class="pill">50,000 잎</span> + 시즌패스 <b>+30점</b></li>
+        <li>밤 12시 전에 깨면 <span class="pill">500,000 잎</span> + 시즌패스 <b>+70점</b></li>
         <li>예전에 깬 과제면 그날은 참여 못 해요.</li></ul></div>
     <div class="card"><h3>크리스마스 트리 <span class="sub">(12월 25일까지)</span></h3>
       <ul><li>트리를 우클릭해서 잎을 기부해요.</li>

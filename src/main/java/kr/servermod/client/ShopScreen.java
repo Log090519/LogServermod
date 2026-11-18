@@ -88,7 +88,7 @@ public final class ShopScreen extends Screen {
     // =========================
 
     private enum Mode {
-        SELL("판매"), BUY("구매"), PROCESS("가공"), NAMES("이름 꾸미기");
+        SELL("판매"), BUY("구매"), NAMES("이름 꾸미기"); // 가공은 1.6.0 에 모루 옆 탭으로 옮겼다(ProcessScreen)
 
         final String label;
 
@@ -176,7 +176,6 @@ public final class ShopScreen extends Screen {
     private long coins;
     private List<ShopWindowPayload.SellEntry> sell = List.of();
     private List<ShopWindowPayload.BuyEntry> buy = List.of();
-    private int stones;
     private NameColor color;
     private Title title;
     private Set<String> ownedColors = Set.of();
@@ -191,7 +190,7 @@ public final class ShopScreen extends Screen {
      * 묶여서 게임이 켜지다 터지고, 그때 {@link ShopCatalog} 를 건드리면 농부의 기쁨 아이템을 못 찾은 채로 굳는다.
      */
     private final List<ItemStack> sellTabs = List.of(
-            new ItemStack(Items.DIAMOND), new ItemStack(Items.WHEAT), new ItemStack(ShopCatalog.WILD_CABBAGES),
+            new ItemStack(Items.DIAMOND), new ItemStack(Items.WHEAT),
             new ItemStack(ShopCatalog.MEALS_ICON), new ItemStack(ShopCatalog.TREATS_ICON));
 
     private final List<ItemStack> buyTabs = List.of(
@@ -265,7 +264,6 @@ public final class ShopScreen extends Screen {
         coins = payload.coins();
         sell = payload.sell();
         buy = payload.buy();
-        stones = payload.stones();
         color = colorById(payload.color());
         title = payload.title().isEmpty() ? null : TitleCatalog.byId(payload.title());
         ownedColors = new HashSet<>(payload.colors());
@@ -300,7 +298,6 @@ public final class ShopScreen extends Screen {
         rows = switch (mode) {
             case SELL -> sellRows();
             case BUY -> buyRows();
-            case PROCESS -> List.of();
             case NAMES -> tab() == 0 ? colorRows() : tab() == 1 ? titleRows() : discordRows();
         };
 
@@ -735,7 +732,6 @@ public final class ShopScreen extends Screen {
         return switch (mode) {
             case SELL -> sellTabs;
             case BUY -> buyTabs;
-            case PROCESS -> List.of();
             case NAMES -> List.of(new ItemStack(color == null ? Items.DYE.pick(DyeColor.WHITE) : color.icon()),
                     new ItemStack(Items.NAME_TAG), new ItemStack(Items.WRITABLE_BOOK));
         };
@@ -748,7 +744,6 @@ public final class ShopScreen extends Screen {
         return switch (mode) {
             case SELL -> ShopWindowPayload.SELL_CATEGORIES.get(index);
             case BUY -> ShopWindowPayload.BUY_CATEGORIES.get(index);
-            case PROCESS -> "";
             case NAMES -> NAME_TABS.get(index);
         };
     }
@@ -915,19 +910,6 @@ public final class ShopScreen extends Screen {
         return -1;
     }
 
-    // 가공 칸
-    private int processX() {
-        return listX() + (listW() - 150) / 2;
-    }
-
-    private int processY() {
-        return listY() + 8;
-    }
-
-    private int[] processButton() {
-        return new int[]{processX() + 35, processY() + 114, 80, 18};
-    }
-
     // =========================
     // 그리기
     // =========================
@@ -947,12 +929,8 @@ public final class ShopScreen extends Screen {
         drawTabs(g, mouseX, mouseY, true);
         drawHeader(g, mouseX, mouseY);
 
-        if (mode == Mode.PROCESS) {
-            drawProcess(g, mouseX, mouseY);
-        } else {
-            drawRows(g, mouseX, mouseY);
-            drawScrollbar(g, mouseX, mouseY);
-        }
+        drawRows(g, mouseX, mouseY);
+        drawScrollbar(g, mouseX, mouseY);
 
         drawDelta(g);
 
@@ -1160,69 +1138,6 @@ public final class ShopScreen extends Screen {
         round(g, x, thumbY(), BAR_W, thumbH(), 2, hover ? C_THUMB_HOVER : C_THUMB);
     }
 
-    /** 가공 — 강화석 한 개 + 잎 → 가공된 강화석. 줄 대신 가운데 카드 하나. */
-    private void drawProcess(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-
-        int x = processX();
-        int y = processY();
-        long cost = ShopManager.PROCESS_COST;
-
-        box(g, x, y, 150, 138, 3, C_CARD, C_CARD_EDGE);
-
-        // 강화석 · 모루 · 가공된 강화석, 위로 강화석에서 가공된 강화석으로 넘어가는 둥근 화살표
-        // (10-10 사용자 그림: 화살표는 위로 올리고 화살표 자리에 모루)
-        drawBig(g, new ItemStack(ModItems.ENCHANT_STONE), x + 15, y + 20);
-        drawBig(g, new ItemStack(Items.ANVIL), x + 59, y + 20);
-        drawBig(g, new ItemStack(ModItems.PROCESSED_ENCHANT_STONE), x + 103, y + 20);
-        drawArcArrow(g, x + 75, y + 15, 44, 9);
-
-        if (stones > 0) {
-            String count = String.format("%,d", stones);
-            int cx = x + 47 - font.width(count);
-            round(g, cx - 2, y + 42, font.width(count) + 3, 11, 1, C_BADGE);
-            g.text(font, count, cx, y + 44, C_TEXT, false);
-        }
-
-        centered(g, String.format("강화석 1개 + %,d 잎", cost), x + 75, y + 60, C_TEXT);
-        centered(g, "→ 가공된 강화석 1개", x + 75, y + 71, C_TEXT);
-        centered(g, String.format("가진 강화석 %,d개", stones), x + 75, y + 86, stones > 0 ? C_GOOD : C_BAD);
-
-        int[] b = processButton();
-        boolean ok = stones > 0 && coins >= cost;
-        boolean hover = ok && popup == null && inside(mouseX, mouseY, b[0], b[1], b[2], b[3]);
-        drawButton(g, b[0], b[1], b[2], b[3], "가공하기", ok ? BUTTON_ON : BUTTON_OFF, hover);
-
-        if (!ok && inside(mouseX, mouseY, b[0], b[1], b[2], b[3])) {
-            g.setTooltipForNextFrame(font, Component.literal(stones <= 0 ? "강화석이 없어요"
-                    : String.format("잎이 %,d 부족해요", cost - coins)), mouseX, mouseY);
-        }
-    }
-
-    /**
-     * 위로 볼록한 반원 화살표 — 왼쪽 끝(가운데 - a)에서 올라가 오른쪽 끝(가운데 + a)으로 내려와 아래를 가리킨다.
-     * 굵기 2칸, 끝의 화살촉은 예전 → 화살표와 같은 꼴을 아래로 돌린 것.
-     *
-     * @param cx 가운데 x
-     * @param base 양 끝 높이(y)
-     * @param a 가로 반지름
-     * @param b 세로 반지름(꼭대기 = base - b)
-     */
-    private void drawArcArrow(GuiGraphicsExtractor g, int cx, int base, int a, int b) {
-        int steps = a * 4;
-        for (int i = 0; i <= steps; i++) {
-            double angle = Math.PI * i / steps;
-            int px = (int) Math.round(cx - a * Math.cos(angle)) - 1;
-            int py = (int) Math.round(base - b * Math.sin(angle));
-            g.fill(px, py, px + 2, py + 2, C_SUB);
-        }
-        // 왼쪽 끝은 강화석 바로 위까지 내려 거기서 떠나는 것처럼
-        g.fill(cx - a - 1, base, cx - a + 1, base + 4, C_SUB);
-        int ex = cx + a - 1;
-        for (int i = 0; i < 4; i++) {
-            g.fill(ex - 3 + i, base + 2 + i, ex + 5 - i, base + 3 + i, C_SUB);
-        }
-    }
-
     private void centered(GuiGraphicsExtractor g, String text, int cx, int y, int color) {
         LeafUi.centered(g, font, text, cx, y, color);
     }
@@ -1299,10 +1214,6 @@ public final class ShopScreen extends Screen {
                 g.setTooltipForNextFrame(font, Component.literal(tabName(i)), mouseX, mouseY);
                 return;
             }
-        }
-
-        if (mode == Mode.PROCESS) {
-            return;
         }
 
         int index = rowIndexAt(mouseX, mouseY);
@@ -1463,15 +1374,6 @@ public final class ShopScreen extends Screen {
             }
         }
 
-        if (mode == Mode.PROCESS) {
-            int[] b = processButton();
-            if (inside(mx, my, b[0], b[1], b[2], b[3]) && stones > 0 && coins >= ShopManager.PROCESS_COST) {
-                send(ShopActionPayload.process(session));
-                return true;
-            }
-            return super.mouseClicked(event, doubleClick);
-        }
-
         if (maxScroll() > 0 && inside(mx, my, trackX() - 1, listY(), BAR_W + 2, listH())) {
             // 막대를 잡으면 끌고, 빈 곳을 누르면 그 자리로 옮긴 뒤 끈다
             if (!inside(mx, my, trackX() - 1, thumbY(), BAR_W + 2, thumbH())) {
@@ -1575,7 +1477,7 @@ public final class ShopScreen extends Screen {
     // 미리보기({@link DevPreview})
     // =========================
 
-    /** 위 칸 단추(판매 0 · 구매 1 · 가공 2 · 이름 꾸미기 3) 가운데 — 진짜 누르기({@link #mouseClicked})로 시험한다. */
+    /** 위 칸 단추(판매 0 · 구매 1 · 이름 꾸미기 2 — 1.6.0 에 가공을 뺐다) 가운데 — 진짜 누르기({@link #mouseClicked})로 시험한다. */
     int[] previewPill(int index) {
         int at = modes().indexOf(Mode.values()[index]);
         return new int[]{pillX(at) + pillW(Mode.values()[index]) / 2, top + 5 + PILL_H / 2};
@@ -1603,11 +1505,6 @@ public final class ShopScreen extends Screen {
         return new int[]{at[0] + 4 + (index % 4) * CELL + CELL / 2, at[1] + 15 + (index / 4) * CELL + CELL / 2};
     }
 
-    int[] previewProcess() {
-        int[] b = processButton();
-        return new int[]{b[0] + b[2] / 2, b[1] + b[3] / 2};
-    }
-
     void previewScroll(double value) {
         setScroll(value);
     }
@@ -1619,10 +1516,6 @@ public final class ShopScreen extends Screen {
 
     long previewCoins() {
         return coins;
-    }
-
-    int previewStones() {
-        return stones;
     }
 
     String previewTitle() {

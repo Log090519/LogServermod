@@ -47,12 +47,13 @@ final class TutorialFactsTest {
 
         // ---- 4. 상점 ----
         Map<Item, Long> sell = ShopCatalog.defaultSellPrices();
-        report.check("판매가: 밀 · 당근 · 감자 90 · 양배추 202 · 토마토 168 · 벼 168 · 양파 134",
-                sell.get(Items.WHEAT) == 90 && sell.get(Items.CARROT) == 90 && sell.get(Items.POTATO) == 90
-                        && sell.get(ShopCatalog.CABBAGE) == 202 && sell.get(ShopCatalog.TOMATO) == 168
-                        && sell.get(ShopCatalog.RICE_PANICLE) == 168 && sell.get(ShopCatalog.ONION) == 134);
-        report.check("판매가: 야생 작물 7종 각 560", ShopCatalog.WILD.size() == 7
-                && ShopCatalog.WILD.stream().allMatch(item -> sell.get(item) == 560));
+        report.check("판매가: 밀 · 당근 · 감자 70 · 양배추 157 · 토마토 130 · 벼 130 · 양파 104(1.6.0 22.5% 인하)",
+                sell.get(Items.WHEAT) == 70 && sell.get(Items.CARROT) == 70 && sell.get(Items.POTATO) == 70
+                        && sell.get(ShopCatalog.CABBAGE) == 157 && sell.get(ShopCatalog.TOMATO) == 130
+                        && sell.get(ShopCatalog.RICE_PANICLE) == 130 && sell.get(ShopCatalog.ONION) == 104);
+        report.check("야생 작물 7종은 안 팖(1.6.0) · 판매 목록에도 없음", ShopCatalog.WILD.size() == 7
+                && ShopCatalog.WILD.stream().noneMatch(sell::containsKey)
+                && ShopCatalog.WILD.stream().noneMatch(ShopCatalog.SELLABLE::contains));
         report.check("판매가: 대구 · 연어 · 열대어 336 · 복어 672 · 철 202 · 금 280 · 에메랄드 392 · 다이아 672",
                 sell.get(Items.COD) == 336 && sell.get(Items.SALMON) == 336 && sell.get(Items.TROPICAL_FISH) == 336
                         && sell.get(Items.PUFFERFISH) == 672 && sell.get(Items.IRON_INGOT) == 202
@@ -115,7 +116,7 @@ final class TutorialFactsTest {
         report.check("시즌패스 30단계 × 100점 · 출석 10 · 1시간 10 · 상인 30 · 3분 가만히면 멈춤 · 퀘스트 셋 다 20 · 배 20 · 원정 한 장 100"
                         + " · 결투 승리 10 · 발전 과제 5/10/20",
                 SeasonPass.TIERS == 30 && SeasonPass.POINTS_PER_TIER == 100 && SeasonPass.ATTENDANCE_POINTS == 10
-                        && SeasonPass.PLAY_POINTS == 10 && SeasonPass.PLAY_SECONDS == 3600 && SeasonPass.EVENT_POINTS == 30
+                        && SeasonPass.PLAY_POINTS == 10 && SeasonPass.PLAY_SECONDS == 3600 && SeasonPass.EVENT_POINTS == 70
                         && SeasonPass.FULL_DAY_POINTS == 20 && SeasonPass.VOYAGE_POINTS == 20 && SeasonPass.CHAPTER_POINTS == 100
                         && SeasonPass.DUEL_POINTS == 10
                         && SeasonPass.advancementPoints(net.minecraft.advancements.AdvancementType.TASK) == 5
@@ -144,8 +145,8 @@ final class TutorialFactsTest {
                         .boxed().toList().equals(List.of(100, 200, 400)));
 
         // ---- 13. 이벤트 ----
-        report.check("떠돌이 상인 5% · 5만 잎 / 트리 15만 · 45만 · 90만 · 150만 · 300만 · 내 기부 2만 · 10만 · 40만",
-                TraderEvent.CHANCE == 0.05 && TraderEvent.REWARD == 50_000
+        report.check("떠돌이 상인 5% · 50만 잎 / 트리 15만 · 45만 · 90만 · 150만 · 300만 · 내 기부 2만 · 10만 · 40만",
+                TraderEvent.CHANCE == 0.05 && TraderEvent.REWARD == 500_000
                         && Arrays.equals(ChristmasTree.STAGES, new long[]{0, 150_000, 450_000, 900_000, 1_500_000, 3_000_000})
                         && Arrays.equals(ChristmasTree.TITLE_STEPS, new long[]{20_000, 100_000, 400_000}));
 

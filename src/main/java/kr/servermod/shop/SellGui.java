@@ -35,7 +35,6 @@ public final class SellGui {
     private enum Category {
         ORES("판매 - 광물", ShopCatalog.ORES),
         CROPS("판매 - 농작물", ShopCatalog.CROPS),
-        WILD("판매 - 야생 작물", ShopCatalog.WILD),
         FISH("판매 - 어류", ShopCatalog.FISH),
         MEALS("판매 - 요리", ShopCatalog.MEALS),
         TREATS("판매 - 음료·간식", ShopCatalog.TREATS);
@@ -71,7 +70,6 @@ public final class SellGui {
 
         private static final int SLOT_ORES = 1;
         private static final int SLOT_CROPS = 3;
-        private static final int SLOT_WILD = 5;
         private static final int SLOT_FISH = 7;
         private static final int SLOT_MEALS = 12;
         private static final int SLOT_TREATS = 14;
@@ -92,8 +90,6 @@ public final class SellGui {
 
             gui.set(SLOT_ORES, GuiItems.of(Items.DIAMOND, GuiItems.text("광물", ChatFormatting.AQUA)));
             gui.set(SLOT_CROPS, GuiItems.of(Items.WHEAT, GuiItems.text("농작물", ChatFormatting.GREEN)));
-            gui.set(SLOT_WILD, GuiItems.icon(ShopCatalog.WILD_CABBAGES,
-                    GuiItems.text("야생 작물", ChatFormatting.DARK_GREEN)));
             gui.set(SLOT_FISH, GuiItems.icon(Items.COD, GuiItems.text("어류", ChatFormatting.BLUE)));
             gui.set(SLOT_MEALS, GuiItems.icon(ShopCatalog.MEALS_ICON, GuiItems.text("요리", ChatFormatting.GOLD)));
             gui.set(SLOT_TREATS, GuiItems.icon(ShopCatalog.TREATS_ICON,
@@ -108,7 +104,6 @@ public final class SellGui {
             switch (slot) {
                 case SLOT_ORES -> gui.setPage(new ItemList(shop, Category.ORES));
                 case SLOT_CROPS -> gui.setPage(new ItemList(shop, Category.CROPS));
-                case SLOT_WILD -> gui.setPage(new ItemList(shop, Category.WILD));
                 case SLOT_FISH -> gui.setPage(new ItemList(shop, Category.FISH));
                 case SLOT_MEALS -> gui.setPage(new ItemList(shop, Category.MEALS));
                 case SLOT_TREATS -> gui.setPage(new ItemList(shop, Category.TREATS));

@@ -21,6 +21,7 @@ import static kr.servermod.client.LeafUi.*;
  * 마법부여대 · 모루 창의 옆 탭(11-16 사용자: 보조 손에 드는 대신 "GUI에 버튼을 추가해 전용 GUI를 띄우는 방식", 시안 A 옆 탭).
  *
  * <p>창 오른쪽 바깥에 탭 둘 — 위는 바닐라 창(회색), 아래는 우리 창(잎색: 특별 부여 / 추가 강화). 지금 보는 쪽이 창에 붙어 있다.
+ * 모루엔 셋째 탭으로 강화석 가공({@link ProcessScreen}, 1.6.0 — 상점에서 옮김).
  * 바닐라 창에서는 여기서 그리고 누름을 받고, 우리 창({@link EnchantScreen} · {@link ReinforceScreen})은 같은 그림을 불러 쓴다.
  * 서버 쪽은 {@code gui/StationTabs}.
  */
@@ -46,6 +47,8 @@ final class StationTabUi {
 
     static final int VANILLA = 0;
     static final int OURS = 1;
+    /** 모루 셋째 탭 — 강화석 가공(1.6.0, 상점에서 옮김). 마법부여대엔 없다. */
+    static final int PROCESS = 2;
 
     private StationTabUi() {
     }
@@ -81,7 +84,7 @@ final class StationTabUi {
     static boolean pressed(net.minecraft.client.gui.screens.Screen current, double x, double y, boolean anvil) {
 
         AbstractContainerScreenAccessor panel = (AbstractContainerScreenAccessor) current;
-        int hit = hit(x, y, panel.servermod$getLeftPos() + panel.servermod$getImageWidth(), panel.servermod$getTopPos());
+        int hit = hit(x, y, panel.servermod$getLeftPos() + panel.servermod$getImageWidth(), panel.servermod$getTopPos(), anvil);
 
         if (hit < 0) {
             return false;
@@ -89,6 +92,9 @@ final class StationTabUi {
 
         if (hit == OURS) {
             send(new StationTabPayload(anvil ? StationTabPayload.REINFORCE : StationTabPayload.ENCHANT));
+            click();
+        } else if (hit == PROCESS) {
+            send(new StationTabPayload(StationTabPayload.PROCESS));
             click();
         }
 
@@ -117,10 +123,10 @@ final class StationTabUi {
         // 창 꾸미기 팩이 켜져 있으면 바닐라 창도 잎색이라 위 탭도 잎색으로(회색이면 따로 논다, 11-17 화면 확인)
         boolean leaf = InventoryLayout.enabled();
 
-        for (int tab = 0; tab < 2; tab++) {
+        for (int tab = 0; tab < tabs(anvil); tab++) {
 
             boolean on = tab == active;
-            boolean hover = !on && hit(mouseX, mouseY, right, top) == tab;
+            boolean hover = !on && hit(mouseX, mouseY, right, top, anvil) == tab;
             // 보는 쪽은 창 테두리를 덮어 붙어 보이게, 아닌 쪽은 테두리 밖에서 조금 짧게
             int x = on ? right - 2 : right;
             int w = on ? TAB_W + 2 : TAB_W - 2;
@@ -145,15 +151,25 @@ final class StationTabUi {
             g.item(icon(anvil, tab), right + (on ? 3 : 2), y + 3);
         }
 
-        int over = hit(mouseX, mouseY, right, top);
+        int over = hit(mouseX, mouseY, right, top, anvil);
         if (over >= 0) {
             g.setTooltipForNextFrame(font, Component.literal(name(anvil, over)), mouseX, mouseY);
         }
     }
 
-    /** 누른 자리가 어느 탭인지 — 없으면 -1. */
+    /** 탭 수 — 모루는 셋(모루 · 추가 강화 · 가공), 마법부여대는 둘. */
+    static int tabs(boolean anvil) {
+        return anvil ? 3 : 2;
+    }
+
+    /** 누른 자리가 어느 탭인지(마법부여대 — 탭 둘) — 없으면 -1. */
     static int hit(double mx, double my, int right, int top) {
-        for (int tab = 0; tab < 2; tab++) {
+        return hit(mx, my, right, top, false);
+    }
+
+    /** 누른 자리가 어느 탭인지 — 없으면 -1. */
+    static int hit(double mx, double my, int right, int top, boolean anvil) {
+        for (int tab = 0; tab < tabs(anvil); tab++) {
             if (inside(mx, my, right - 2, top + TAB_TOP + tab * TAB_STEP, TAB_W + 2, TAB_H)) {
                 return tab;
             }
@@ -165,12 +181,18 @@ final class StationTabUi {
         if (tab == VANILLA) {
             return new ItemStack(anvil ? Items.ANVIL : Items.ENCHANTING_TABLE);
         }
+        if (tab == PROCESS) {
+            return new ItemStack(ModItems.PROCESSED_ENCHANT_STONE);
+        }
         return new ItemStack(anvil ? ModItems.REINFORCE_HAMMER : ModItems.ENCHANT_STONE);
     }
 
     private static String name(boolean anvil, int tab) {
         if (tab == VANILLA) {
             return anvil ? "모루" : "마법 부여";
+        }
+        if (tab == PROCESS) {
+            return "강화석 가공";
         }
         return anvil ? "추가 강화 (강화 망치)" : "특별 마법 부여 (강화석)";
     }

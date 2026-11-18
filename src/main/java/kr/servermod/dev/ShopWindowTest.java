@@ -164,16 +164,40 @@ final class ShopWindowTest {
         ShopWindow.handle(bot, ShopActionPayload.buy(session, id(Items.GLASS), 1));
         report.check("잎이 모자라면 아무 일 없음(5 잎으로 유리)", count(bot, Items.GLASS) == 16 && coins.getCoins(uuid) == 5);
 
-        // ---- 가공 ----
+        // ---- 가공 — 1.6.0 에 모루 옆 탭으로 옮겼다(11-19 사용자 "가공은 강화 특별 인챈트처럼 모루로 이전") ----
         coins.setCoins(uuid, 100_000);
         bot.getInventory().add(new ItemStack(ModItems.ENCHANT_STONE, 2));
-        report.check("창 내용의 강화석 수 = 가방(" + ShopWindow.payload(bot, session, false).stones() + ")",
-                ShopWindow.payload(bot, session, false).stones() == 2);
         ShopWindow.handle(bot, ShopActionPayload.process(session));
-        report.check("가공: 강화석 2 → " + count(bot, ModItems.ENCHANT_STONE) + " · 가공된 강화석 "
+        report.check("상점 창에선 가공 안 됨(옛 클라이언트가 보내도) — 강화석 2 · 잎 그대로",
+                count(bot, ModItems.ENCHANT_STONE) == 2 && count(bot, ModItems.PROCESSED_ENCHANT_STONE) == 0
+                        && coins.getCoins(uuid) == 100_000);
+
+        int processSession = kr.servermod.shop.ProcessWindow.begin(bot);
+        kr.servermod.shop.ProcessWindowPayload processView = kr.servermod.shop.ProcessWindow.payload(bot, processSession, true);
+        report.check("가공 창 내용 = 가방 · 잎 · 값(강화석 " + processView.stones() + " · 잎 " + processView.coins() + ")",
+                processView.stones() == 2 && processView.processed() == 0 && processView.coins() == 100_000
+                        && processView.cost() == ShopManager.PROCESS_COST);
+        ByteBuf processBuf = Unpooled.buffer();
+        kr.servermod.shop.ProcessWindowPayload.CODEC.encode(processBuf, processView);
+        report.check("가공 창 신호 쓰고 읽기", kr.servermod.shop.ProcessWindowPayload.CODEC.decode(processBuf).equals(processView)
+                && processBuf.readableBytes() == 0);
+        kr.servermod.shop.ProcessWindow.handle(bot, new kr.servermod.shop.ProcessActionPayload(processSession + 1,
+                kr.servermod.shop.ProcessActionPayload.PROCESS));
+        report.check("지난 창 번호의 가공 누름은 버림", count(bot, ModItems.ENCHANT_STONE) == 2);
+        kr.servermod.shop.ProcessWindow.handle(bot, new kr.servermod.shop.ProcessActionPayload(processSession,
+                kr.servermod.shop.ProcessActionPayload.PROCESS));
+        report.check("모루 가공 창: 강화석 2 → " + count(bot, ModItems.ENCHANT_STONE) + " · 가공된 강화석 "
                         + count(bot, ModItems.PROCESSED_ENCHANT_STONE) + " · 잎 -" + (100_000 - coins.getCoins(uuid)),
                 count(bot, ModItems.ENCHANT_STONE) == 1 && count(bot, ModItems.PROCESSED_ENCHANT_STONE) == 1
                         && coins.getCoins(uuid) == 100_000 - ShopManager.PROCESS_COST);
+        bot.setPos(bot.getX() + 20, bot.getY(), bot.getZ());
+        kr.servermod.shop.ProcessWindow.handle(bot, new kr.servermod.shop.ProcessActionPayload(processSession,
+                kr.servermod.shop.ProcessActionPayload.PROCESS));
+        report.check("연 자리에서 8칸 넘게 떨어지면 가공 안 됨", count(bot, ModItems.ENCHANT_STONE) == 1);
+        bot.setPos(bot.getX() - 20, bot.getY(), bot.getZ());
+        kr.servermod.shop.ProcessWindow.handle(bot, new kr.servermod.shop.ProcessActionPayload(processSession,
+                kr.servermod.shop.ProcessActionPayload.CLOSE));
+        report.check("가공 창 닫으면 창 번호도 지움", kr.servermod.shop.ProcessWindow.sessionOf(bot) == -1);
 
         // ---- 이름 꾸미기 ----
         NameStyleManager styles = shop.nameStyles();

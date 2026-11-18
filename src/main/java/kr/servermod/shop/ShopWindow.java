@@ -52,8 +52,7 @@ public final class ShopWindow {
      * 10-09 개발 서버에서 한 번은 켜지고 한 번은 안 켜졌다). 창을 그릴 때 만들면 늘 서버가 다 켜진 뒤다.
      */
     private static List<List<Item>> sellLists() {
-        return List.of(ShopCatalog.ORES, ShopCatalog.CROPS, ShopCatalog.WILD,
-                ShopCatalog.MEALS, ShopCatalog.TREATS);
+        return List.of(ShopCatalog.ORES, ShopCatalog.CROPS, ShopCatalog.MEALS, ShopCatalog.TREATS); // 야생 작물 판매는 1.6.0 에 뺐다
     }
 
     /** 구매 카테고리 — {@link ShopWindowPayload#BUY_CATEGORIES} 와 같은 순서. 필드로 두지 않는 이유는 위와 같다. */
@@ -173,7 +172,8 @@ public final class ShopWindow {
                     && ShopCatalog.FISH.contains(BuiltInRegistries.ITEM.getValue(action.item())) == session.fishing()
                     && sell(player, action);
             case ShopActionPayload.BUY -> atShop && (session.fishing() ? buyFishing(player, action) : buy(player, action));
-            case ShopActionPayload.PROCESS -> atShop && !session.fishing() && process(player);
+            // 가공은 1.6.0 에 모루 옆 탭으로 옮겼다(ProcessWindow) — 옛 클라이언트가 보내도 안 한다
+            case ShopActionPayload.PROCESS -> false;
             case ShopActionPayload.SET_COLOR, ShopActionPayload.BUY_COLOR,
                  ShopActionPayload.SET_TITLE, ShopActionPayload.BUY_TITLE -> names(player, action);
             // 디스코드 닉네임 연동(11-04) — 이름 꾸미기 창 어디서나. 1.4.1 부터 숫자는 디스코드 단추가 주므로 여기선 방법만 채팅에 알린다
@@ -231,11 +231,6 @@ public final class ShopWindow {
 
         // 잎이 모자라면 상자 창처럼 막힌 소리와 안내가 나간다
         BuyGui.buy(player, shop, item, amount);
-        return true;
-    }
-
-    private static boolean process(ServerPlayer player) {
-        ShopGui.process(player, shop);
         return true;
     }
 

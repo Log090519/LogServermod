@@ -2265,15 +2265,10 @@ final class DevPreview {
             press(screen, screen.previewRow(0));
             hover(screen.previewOption(0));
         }));
-        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "shop_process.png", minecraft -> {
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "shop_names_colors.png", minecraft -> {
             ShopScreen screen = shop(minecraft);
             press(screen, new int[]{2, 2});
             press(screen, screen.previewPill(2));
-            hover(screen.previewProcess());
-        }));
-        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "shop_names_colors.png", minecraft -> {
-            ShopScreen screen = shop(minecraft);
-            press(screen, screen.previewPill(3));
             hover(new int[]{-1, -1});
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "shop_names_buy.png", minecraft -> {
@@ -2386,22 +2381,14 @@ final class DevPreview {
                     shot(minecraft, "live_bought.png");
                     ShopWindowPayload.BuyEntry glass = shop.previewBuy(Items.GLASS);
                     check(glass.held() == liveHeld + 16, shop, "유리 16개 사기: " + liveHeld + " → " + glass.held());
-                    // 가공
-                    press(shop, shop.previewPill(2));
-                    liveCoins = shop.previewCoins();
-                    liveHeld = shop.previewStones();
-                    liveCost = kr.servermod.shop.ShopManager.PROCESS_COST;
-                    press(shop, shop.previewProcess());
+                    // 가공은 1.6.0 에 모루 옆 탭으로 옮겼다 — 상점에선 다음 단계로
                     nextLive();
                 }
             }
             case 4 -> {
                 if (liveTicks == 30 && shop != null) {
-                    shot(minecraft, "live_processed.png");
-                    check(shop.previewStones() == liveHeld - 1, shop,
-                            "강화석 가공: " + liveHeld + " → " + shop.previewStones());
                     // 이름 꾸미기 · 칭호 · 아직 없는 상점 칭호 사기
-                    press(shop, shop.previewPill(3));
+                    press(shop, shop.previewPill(2));
                     press(shop, shop.previewTab(1));
                     liveTitle = null;
                     for (int i = 0; i < TitleCatalog.SHOP.size() && liveTitle == null; i++) {
@@ -4578,7 +4565,7 @@ final class DevPreview {
         Map<Item, Long> prices = ShopCatalog.defaultSellPrices();
         Map<Item, Integer> quotas = ShopCatalog.defaultQuotas();
         List<List<Item>> sellLists = fishing ? List.of(ShopCatalog.FISH) : List.of(ShopCatalog.ORES, ShopCatalog.CROPS,
-                ShopCatalog.WILD, ShopCatalog.MEALS, ShopCatalog.TREATS);
+                ShopCatalog.MEALS, ShopCatalog.TREATS);
 
         int[] held = {0, 230, 64, 12, 640, 5, 31};
         double[] soldRatio = {0, 0.3, 1.4, 2.5, 9, 0.9, 0};

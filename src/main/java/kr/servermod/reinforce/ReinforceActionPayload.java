@@ -24,6 +24,8 @@ public record ReinforceActionPayload(int session, int action, Identifier enchant
     public static final int SELECT = 2;
     /** 옆 탭으로 바닐라 모루 창에 돌아감(11-16). */
     public static final int BACK = 3;
+    /** 옆 탭으로 강화석 가공 창에 감(1.6.0 — 모루 셋째 탭). */
+    public static final int PROCESS_TAB = 4;
 
     private static final Identifier NONE = Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "none");
 
@@ -37,6 +39,10 @@ public record ReinforceActionPayload(int session, int action, Identifier enchant
 
     public static ReinforceActionPayload back(int session) {
         return new ReinforceActionPayload(session, BACK, NONE, 0);
+    }
+
+    public static ReinforceActionPayload processTab(int session) {
+        return new ReinforceActionPayload(session, PROCESS_TAB, NONE, 0);
     }
 
     public static ReinforceActionPayload close(int session) {

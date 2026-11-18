@@ -96,6 +96,7 @@ public class ServerModClient implements ClientModInitializer {
         SnowmanNoseLayer.register();
         // 추가 강화 창 — 보조 손 망치로 모루를 누르면 서버가 연다(10-10)
         ReinforceScreen.register();
+        ProcessScreen.register();
 
         // 창 꾸미기 — 바닐라 창 그림을 우리 창과 같은 잎 색으로 다시 칠하고(1.1.0) 눈·호랑가시·전구(tools/wintergui, 아이디어 3),
         // 인벤토리 새 창(A안)도 이 팩이 켜져 있을 때만(11-04 사용자 "인벤토리도 기본으로 되돌릴 수 있게" — 표시 그림

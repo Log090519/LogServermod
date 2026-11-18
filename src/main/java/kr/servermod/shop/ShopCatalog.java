@@ -253,7 +253,7 @@ public final class ShopCatalog {
      * 조용히 빠졌다.
      */
     public static final List<Item> SELLABLE =
-            Stream.of(ORES, CROPS, WILD, FISH, MEALS, TREATS).flatMap(List::stream).toList();
+            Stream.of(ORES, CROPS, FISH, MEALS, TREATS).flatMap(List::stream).toList(); // 야생 작물은 1.6.0 부터 안 판다
 
     /**
      * 색·종류가 여럿인 특수 아이템 묶음. 구매 화면에서 한 칸으로 접혀 있다가 누르면 펼쳐진다
@@ -594,19 +594,18 @@ public final class ShopCatalog {
         // 11-08 에 전부 네 배(사용자: "시세 4배, 인플레 신경 쓰지 말 것" — 요리도 같이, 구매가 · 구간 · 퀘스트는 그대로).
         // 11-11 에 전부 30% 내렸다(사용자: "제값 삭제, 대신 기존 판매가 30% 하락" — 누진 하락을 없앤 대신. 요리도 같이, 구매가 · 퀘스트는 그대로).
         // 1잎 아래는 반올림: 128 → 90 · 288 → 202 · 192 → 134, 나머지는 딱 떨어진다.
+        // 1.6.0(11-19 사용자 "농사 판매가 22.5% 인하")에 농작물만 또 22.5% 내렸다(× 0.775, 반올림):
+        // 밀 · 당근 · 감자 90 → 70 · 양배추 202 → 157 · 토마토 · 벼 168 → 130 · 양파 134 → 104. 요리 · 광물 · 물고기는 그대로.
         // 양파는 씨앗과 수확물이 같지만 구매 목록에 없어서(SEEDS 주석) 되파는 구멍 걱정은 없다.
-        prices.put(Items.WHEAT, 90L);
-        prices.put(Items.CARROT, 90L);
-        prices.put(Items.POTATO, 90L);
-        prices.put(CABBAGE, 202L);
-        prices.put(TOMATO, 168L);
-        prices.put(ONION, 134L);
-        prices.put(RICE_PANICLE, 168L);
+        prices.put(Items.WHEAT, 70L);
+        prices.put(Items.CARROT, 70L);
+        prices.put(Items.POTATO, 70L);
+        prices.put(CABBAGE, 157L);
+        prices.put(TOMATO, 130L);
+        prices.put(ONION, 104L);
+        prices.put(RICE_PANICLE, 130L);
 
-        // 야생 덤불은 탐험해야만 나오고 심어서 불릴 수 없다. 대신 유한하다.
-        for (Item wild : WILD) {
-            prices.put(wild, 560L);
-        }
+        // 야생 작물(덤불 일곱 종)은 1.6.0 부터 안 판다(11-19 사용자 "야생작물 판매 삭제"). 덤불 · 수확물은 게임에 그대로 있다.
 
         prices.put(Items.COD, 336L);
         prices.put(Items.SALMON, 336L);

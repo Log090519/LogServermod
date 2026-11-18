@@ -54,7 +54,7 @@ public record ShopWindowPayload(int session, boolean open, boolean shop, boolean
     public static final int[] BUY_AMOUNTS = {1, 16, 32, 64, 256};
 
     /** 판매 카테고리 — 창 왼쪽 책갈피 순서. */
-    public static final List<String> SELL_CATEGORIES = List.of("광물", "농작물", "야생 작물", "요리", "음료·간식");
+    public static final List<String> SELL_CATEGORIES = List.of("광물", "농작물", "요리", "음료·간식"); // 야생 작물은 1.6.0 에 뺐다
 
     /** 구매 카테고리 — 예전 건축자재 여섯 + 씨앗 + 특수 아이템(10-10 사용자: 둘 자리 바꾸기 — 특수 아이템이 맨 아래). */
     public static final List<String> BUY_CATEGORIES = List.of(

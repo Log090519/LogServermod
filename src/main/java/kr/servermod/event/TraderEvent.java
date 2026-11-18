@@ -77,7 +77,7 @@ public final class TraderEvent implements Placeable {
      * 도전 과제는 다 어렵다 — 크게 받는 맛이 나게 보통 플레이 며칠치(10-08 사용자, 1만 → 5만). 하루 많아야 한 번이고
      * 같은 과제로는 한 사람이 한 번뿐이라, 마지막 한 단계를 남겨 뒀다 부탁받는 날 끝내는 사람도 시즌에 수십만 정도다.
      */
-    public static final long REWARD = 50_000;
+    public static final long REWARD = 500_000; // 1.6.0 — 11-19 사용자 "떠돌이 상인 보상을 50만 잎 + 시즌패스 점수 70점으로"
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
     private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH");

@@ -582,9 +582,14 @@ public final class ReinforceScreen extends Screen {
         }
 
         if (station) {
-            int tab = StationTabUi.hit(mx, my, left + W, top);
+            int tab = StationTabUi.hit(mx, my, left + W, top, true);
             if (tab == StationTabUi.VANILLA) {
                 send(ReinforceActionPayload.back(session));
+                click();
+                return true;
+            }
+            if (tab == StationTabUi.PROCESS) {
+                send(ReinforceActionPayload.processTab(session));
                 click();
                 return true;
             }
