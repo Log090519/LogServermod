@@ -63,8 +63,13 @@ public final class StoryScreen extends Screen {
     private static final String[] DIFFICULTY = {"쉬움", "보통", "어려움", "하드코어"};
     private static final String[] DESCRIPTION = {"몹이 약해요", "기본 세기예요", "몹이 세고 단단해요",
             "이 난이도는 전투에 관한 난이도가 일반 월드에 비해 최소 3배 이상 강해집니다."};
-    /** 하드코어 설명 글씨 크기(사용자 "아주 살짝 키워서"). */
+    /** 하드코어 설명 글씨 크기(사용자 "아주 살짝 키워서") — 그릴 땐 {@link #snapped} 로 화면 점에 맞춘다. */
     private static final float HARD_SCALE = 1.12F;
+    /**
+     * 하드코어 설명 글씨 색 — 붉어진 창 바탕 위에서 읽히게 C_BAD 보다 짙게(11-19 사용자 "하드코어 안내 글자가 깨져 보인다":
+     * 1.12배 점 글꼴이 획마다 2 · 3칸으로 들쭉날쭉했고, 붉은 바탕에 붉은 글씨라 더 흐렸다).
+     */
+    private static final int C_HARD = 0xFF8E1C12;
     /** 하드코어 붉은 기 — 다 붉어지는 데 걸리는 시간(ms) · 가장 짙을 때 투명도. */
     private static final long RED_MS = 1000; // 11-11 사용자 "1초"(처음 3초 → 6초 → 10-31 4초 → 1초)
     private static final int RED_ALPHA = 0x40;
@@ -256,14 +261,23 @@ public final class StoryScreen extends Screen {
     }
 
     private List<FormattedCharSequence> hardLines() {
-        return font.split(Component.literal(DESCRIPTION[3]), Math.round(rightW() / HARD_SCALE));
+        return font.split(Component.literal(DESCRIPTION[3]), Math.round(rightW() / snapped(HARD_SCALE)));
+    }
+
+    /**
+     * 글씨 배율을 화면 점에 맞게 — 점 글꼴은 글자 한 점이 화면 점 정수 개일 때만 고르게 그려진다. 화면 배율(GUI 크기) × 배율을
+     * 가장 가까운 정수로 반올림해 나눈다(작아지지는 않음). GUI 크기 2 · 3 · 4 에서 1.12배는 1배, 1.3배는 1.5 · 1.33 · 1.25배.
+     */
+    static float snapped(float scale) {
+        int gui = Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
+        return Math.max(gui, Math.round(gui * scale)) / (float) gui;
     }
 
     private int difficultyTextH() {
         if (!showsDifficultyText()) {
             return 0;
         }
-        return difficulty == 3 ? Math.round(hardLines().size() * LINE * HARD_SCALE) : LINE;
+        return difficulty == 3 ? Math.round(hardLines().size() * LINE * snapped(HARD_SCALE)) : LINE;
     }
 
     private boolean showsStatus() {
@@ -636,10 +650,10 @@ public final class StoryScreen extends Screen {
             if (difficulty == 3) {
                 g.pose().pushMatrix();
                 g.pose().translate(rightX(), y);
-                g.pose().scale(HARD_SCALE, HARD_SCALE);
+                g.pose().scale(snapped(HARD_SCALE), snapped(HARD_SCALE));
                 List<FormattedCharSequence> lines = hardLines();
                 for (int i = 0; i < lines.size(); i++) {
-                    g.text(font, lines.get(i), 0, i * LINE, C_BAD, false);
+                    g.text(font, lines.get(i), 0, i * LINE, C_HARD, false);
                 }
                 g.pose().popMatrix();
             } else {
@@ -735,10 +749,10 @@ public final class StoryScreen extends Screen {
             // 10-31 사용자: 빨간색 · 조금 크게
             g.pose().pushMatrix();
             g.pose().translate(x, y);
-            g.pose().scale(CONFIRM_SCALE, CONFIRM_SCALE);
+            g.pose().scale(snapped(CONFIRM_SCALE), snapped(CONFIRM_SCALE));
             g.text(font, "스토리 모드로 바뀝니다", 0, 0, C_BAD, false);
             g.pose().popMatrix();
-            y += Math.round(font.lineHeight * CONFIRM_SCALE) + 8;
+            y += Math.round(font.lineHeight * snapped(CONFIRM_SCALE)) + 8;
             // 문구는 10-31 사용자가 준 그대로
             lines.add("시작하면 모험 모드로 변경됩니다.");
             lines.add("스토리 모드에서는 지정된 행동 외에는 상호작용이 제한되며,");
