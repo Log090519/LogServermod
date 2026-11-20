@@ -72,7 +72,7 @@ final class TutorialFactsTest {
                         && ShopCatalog.groupName(Items.COD) == null);
 
         Map<Item, Long> buy = ShopCatalog.defaultBuyPrices();
-        report.check("가공 20,000 잎 · 강화 망치 10,000 · 귀환 주문서 2,500 · 경험치 병 3,000 · 폭죽 지팡이 20,000 · 비눗방울 막대 10,000",
+        report.check("가공 20,000 잎 · 강화 망치 10,000 · 귀환 주문서 2,500 · 경험치 구슬 3,000 · 폭죽 지팡이 20,000 · 비눗방울 막대 10,000",
                 ShopManager.PROCESS_COST == 20_000 && buy.get(ModItems.REINFORCE_HAMMER) == 10_000
                         && buy.get(ModItems.RETURN_SCROLL) == 2_500 && buy.get(ModItems.EXP_BOTTLE) == 3_000
                         && buy.get(ModItems.FIREWORK_WAND) == 20_000 && buy.get(ModItems.BUBBLE_WAND) == 10_000);
@@ -83,7 +83,7 @@ final class TutorialFactsTest {
                         && ModItems.ANIMAL_EARS.stream().allMatch(e -> buy.get(e) == 50_000)
                         && buy.get(ModItems.PROPELLER_HAT) == 100_000 && buy.get(ModItems.HALO) == 100_000
                         && buy.get(ModItems.CROWN) == 500_000 && buy.get(ModItems.FOOTSTEP_CHARM) == 50_000);
-        report.check("지팡이 100번 · 경험치 병 5레벨",
+        report.check("지팡이 100번 · 경험치 구슬 5레벨",
                 new ItemStack(ModItems.FIREWORK_WAND).getMaxDamage() == 100 && new ItemStack(ModItems.BUBBLE_WAND).getMaxDamage() == 100
                         && ModItems.EXP_BOTTLE_LEVELS == 5);
 

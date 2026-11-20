@@ -316,6 +316,12 @@ public final class SelfTest {
                 .then(Commands.literal("passgift")
                         .executes(ctx -> guarded(ctx.getSource(), "시즌패스 구매 혜택",
                                 () -> PassGiftTest.run(ctx.getSource(), m.pass(), m.coins()))))
+                .then(Commands.literal("apology")
+                        .executes(ctx -> guarded(ctx.getSource(), "사과 보상",
+                                () -> ApologyTest.run(ctx.getSource(), m.coins()))))
+                .then(Commands.literal("exporb")
+                        .executes(ctx -> guarded(ctx.getSource(), "경험치 구슬",
+                                () -> ApologyTest.expOrb(ctx.getSource()))))
                 .then(Commands.literal("passopen")
                         .executes(ctx -> guarded(ctx.getSource(), "시즌패스 점수 주기(진짜 접속)",
                                 () -> PassWindowTest.openForPlayers(ctx.getSource(), m.pass()))))
@@ -724,7 +730,7 @@ public final class SelfTest {
                 && styles.owns(bot, TitleCatalog.byId("legend")));
         report.check("이름 색 노을·오로라", styles.owns(bot, NameColor.SUNSET) && styles.owns(bot, NameColor.AURORA));
         report.check("유료 줄에 상점 물건 없음 — 귀환 주문서는 무료 3장뿐", count(bot, ModItems.RETURN_SCROLL) == 3);
-        report.check("경험치 병 3·강화 망치 1", count(bot, ModItems.EXP_BOTTLE) == 3
+        report.check("경험치 구슬 3·강화 망치 1", count(bot, ModItems.EXP_BOTTLE) == 3
                 && count(bot, ModItems.REINFORCE_HAMMER) == 1);
 
         boolean allEffects = true;

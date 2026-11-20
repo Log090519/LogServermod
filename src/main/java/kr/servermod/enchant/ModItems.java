@@ -24,10 +24,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemUseAnimation;
-import net.minecraft.world.item.component.Consumable;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.Level;
@@ -233,7 +232,7 @@ public final class ModItems {
             List.of("모루 창 오른쪽의 망치 탭을 누르면", "가방 속 도구의 인챈트를 최대 레벨 너머로 강화합니다."));
 
     // =========================
-    // 특수 소모품 — 귀환 주문서, 경험치 병
+    // 특수 소모품 — 귀환 주문서, 경험치 구슬
     // =========================
 
     /** 기능은 kr.servermod.consumable.ReturnScrollManager (우클릭 → 스폰/침대 고르기 → 3초 뒤 이동). */
@@ -241,25 +240,22 @@ public final class ModItems {
             "return_scroll", Component.literal("귀환 주문서").withStyle(style -> style.withColor(0x8FA8FF)), 64,
             List.of("우클릭 - 스폰이나 내 침대로 돌아갑니다", "3초 동안 움직이거나 맞으면 취소됩니다."));
 
-    /** 한 병에 오르는 레벨. 강화·마법부여대·모루 비용이 전부 레벨이라 점수가 아니라 레벨로 준다. */
+    /** 구슬 하나에 오르는 레벨. 강화·마법부여대·모루 비용이 전부 레벨이라 점수가 아니라 레벨로 준다. */
     public static final int EXP_BOTTLE_LEVELS = 5;
 
+    /** 한 번 쓰고 다음까지 — 우클릭을 누르고 있으면 바닐라가 4틱마다 다시 쓰게 해서, 한 묶음이 순식간에 사라지지 않게. */
+    public static final int EXP_ORB_COOLDOWN_TICKS = 10;
+
     /**
-     * 바닐라 경험치 병(던지면 구슬 3~11개가 랜덤으로)과 다르다 — 마시면 정해진 레벨이 바로 오른다
-     * (사용자: "우리가 아는 아이템 형식이 아니라 따로"). 마시는 모션은 바닐라 소모 컴포넌트가 그린다.
+     * 경험치 구슬(11-20 사용자 "경험치 병 -> 경험치 구슬로 디자인, 우클릭 시 바로 사용"). 바닐라 경험치 병(던지면 구슬 3~11개가
+     * 랜덤으로)과 다르다 — 우클릭하는 순간 정해진 레벨이 오른다. 그 전엔 1초 동안 마시는 병이었다.
+     * <p>아이템 번호는 {@code exp_bottle} 그대로 — 가방 · 상점 설정 · 시즌패스 보상에 있던 병이 그대로 구슬이 된다.
      */
     public static final Item EXP_BOTTLE = register(
-            "exp_bottle", Component.literal("경험치 병").withStyle(style -> style.withColor(0x9CFF5A)),
-            new Item.Properties()
-                    .component(DataComponents.CONSUMABLE, Consumable.builder()
-                            .consumeSeconds(1.0f)
-                            .animation(ItemUseAnimation.DRINK)
-                            .sound(SoundEvents.GENERIC_DRINK)
-                            .hasConsumeParticles(false)
-                            .build())
-                    .component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true),
-            64, List.of("마시면 레벨이 " + EXP_BOTTLE_LEVELS + " 오릅니다."),
-            ExpBottleItem::new);
+            "exp_bottle", Component.literal("경험치 구슬").withStyle(style -> style.withColor(0x9CFF5A)),
+            new Item.Properties(),
+            64, List.of("우클릭 - 레벨이 " + EXP_BOTTLE_LEVELS + " 오릅니다."),
+            ExpOrbItem::new);
 
     /**
      * 사탕 지팡이 손에 쥐었을 때 — 나무 검과 같은 공격력 4 · 공격 속도 1.6(기본 1 · 4 에서 더하고 뺀다).
@@ -316,7 +312,7 @@ public final class ModItems {
         registerCreativeTab();
 
         StartupLog.add("아이템", "강화석 3 · 바람개비 " + PINWHEELS.size() + " · 머리 코스메틱 " + (3 + ANIMAL_EARS.size())
-                + " · 지팡이 2 · 시즌패스(손 3 · 머리 4) · 발자국 부적 · 배낭 · 강화 망치 · 귀환 주문서 · 경험치 병 · 원정 물건 4");
+                + " · 지팡이 2 · 시즌패스(손 3 · 머리 4) · 발자국 부적 · 배낭 · 강화 망치 · 귀환 주문서 · 경험치 구슬 · 원정 물건 4");
     }
 
     /**
@@ -454,23 +450,39 @@ public final class ModItems {
         }
     }
 
-    /** 다 마시면 레벨을 올린다. 병을 줄이는 건 바닐라 소모 컴포넌트가 한다(super). */
-    private static final class ExpBottleItem extends NamedItem {
+    /**
+     * 우클릭하는 순간 레벨을 올리고 하나를 줄인다(창작 모드는 안 줄어든다 — {@link ItemStack#consume}).
+     * 쓰고 나면 {@link #EXP_ORB_COOLDOWN_TICKS} 동안 쉰다 — 바닐라가 쉬는 동안엔 use 를 부르지 않는다. 시험도 부른다({@link #useExpOrb}).
+     */
+    private static final class ExpOrbItem extends NamedItem {
 
-        private ExpBottleItem(Properties properties, Component name) {
+        private ExpOrbItem(Properties properties, Component name) {
             super(properties, name);
         }
 
         @Override
-        public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
-
-            if (entity instanceof ServerPlayer player) {
-                player.giveExperienceLevels(EXP_BOTTLE_LEVELS);
-                level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6f, 1.0f);
+        public InteractionResult use(Level level, Player player, InteractionHand hand) {
+            ItemStack stack = player.getItemInHand(hand);
+            if (player instanceof ServerPlayer server) {
+                useExpOrb(server, stack);
+            } else {
+                player.getCooldowns().addCooldown(stack, EXP_ORB_COOLDOWN_TICKS);
             }
-
-            return super.finishUsingItem(stack, level, entity);
+            return InteractionResult.SUCCESS;
         }
+    }
+
+    /** 경험치 구슬 하나를 쓴다 — 레벨 · 소리 · 하나 줄이기 · 쉬는 시간. 쉬는 중이면 false. */
+    public static boolean useExpOrb(ServerPlayer player, ItemStack stack) {
+        if (!stack.is(EXP_BOTTLE) || player.getCooldowns().isOnCooldown(stack)) {
+            return false;
+        }
+        player.giveExperienceLevels(EXP_BOTTLE_LEVELS);
+        // 머리 위에서 — 발치에서 내면 한쪽 귀로 쏠린다(gui/Sounds)
+        kr.servermod.gui.Sounds.toPlayer(player, SoundEvents.EXPERIENCE_ORB_PICKUP, 0.5f, 1.2f);
+        kr.servermod.gui.Sounds.toPlayer(player, SoundEvents.PLAYER_LEVELUP, 0.6f, 1.0f);
+        player.getCooldowns().addCooldown(stack, EXP_ORB_COOLDOWN_TICKS);
+        stack.consume(1, player);
+        return true;
     }
 }

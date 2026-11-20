@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""귀환 주문서 · 경험치 병 리소스를 모드에 설치한다. draw.py 로 그린 뒤 이걸 돌린다."""
+"""귀환 주문서 · 경험치 구슬 리소스를 모드에 설치한다. draw.py 로 그린 뒤 이걸 돌린다."""
 import json
 import pathlib
 import shutil
@@ -24,4 +24,7 @@ for name in ('return_scroll', 'exp_bottle'):
         'model': {'type': 'minecraft:model', 'model': 'log_servermod:item/' + name}
     })
 
-print('설치 완료: 귀환 주문서 · 경험치 병 → %s' % ASSETS)
+# 경험치 구슬은 4장 띠 — 4틱마다 다음 장(draw.py ORB_FRAMETIME)
+dump(ASSETS / 'textures' / 'item' / 'exp_bottle.png.mcmeta', {'animation': {'frametime': 4}})
+
+print('설치 완료: 귀환 주문서 · 경험치 구슬 → %s' % ASSETS)

@@ -104,6 +104,8 @@ public class ServerMod implements ModInitializer {
     private QuestManager questManager;
     private SeasonPassManager seasonPass;
     private TraderEvent traderEvent;
+    /** 사과 보상 — 명령 한 번에 전원, 받을 때 창 한 번(1.6.0). */
+    private kr.servermod.admin.Apology apology;
     private VoyageEvent voyage;
     private ChristmasTree christmasTree;
     private WinterCosmetics winterCosmetics;
@@ -218,6 +220,8 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(WelcomeTutorial.Done.TYPE, WelcomeTutorial.Done.CODEC);
         // 처음 들어오면 "튜토리얼 시작 / 건너뛰기"(11-04)
         PayloadTypeRegistry.clientboundPlay().register(WelcomeTutorial.Offer.TYPE, WelcomeTutorial.Offer.CODEC);
+        // 사과 보상 창(1.6.0)
+        PayloadTypeRegistry.clientboundPlay().register(kr.servermod.admin.Apology.Notice.TYPE, kr.servermod.admin.Apology.Notice.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(WelcomeTutorial.Choice.TYPE, WelcomeTutorial.Choice.CODEC);
         // 갑옷 칸 옆 장식품 칸(10-23) — 첨부 등록 · 눈 단추 신호. 혼자 하는 월드에서도 돌게 전용 서버 검사보다 앞에서
         PayloadTypeRegistry.serverboundPlay().register(CosmeticSlots.TogglePayload.TYPE, CosmeticSlots.TogglePayload.CODEC);
@@ -254,6 +258,7 @@ public class ServerMod implements ModInitializer {
         traderEvent = new TraderEvent(database, coinManager, seasonPass);
         voyage = new VoyageEvent();
         christmasTree = new ChristmasTree(database, coinManager, nameStyles);
+        apology = new kr.servermod.admin.Apology(database, coinManager);
         npcManager = new NpcManager(shopManager, questManager);
         seasonBoards = List.of(
                 new RankingBoard(RankingBoard.QUESTS, () -> questManager.topCompleted(RankingBoard.SIZE).stream()
@@ -283,6 +288,7 @@ public class ServerMod implements ModInitializer {
             traderEvent.onServerStarted(server);
             voyage.onServerStarted(server);
             christmasTree.onServerStarted(server);
+            apology.onServerStarted(server);
             leafBoard.onServerStarted(server);
             seasonBoards.forEach(board -> board.onServerStarted(server));
             advancementTally.onServerStarted(server);
@@ -333,6 +339,7 @@ public class ServerMod implements ModInitializer {
             traderEvent.tick();
             voyage.tick();
             christmasTree.tick();
+            apology.tick();
             story.tick();
             footstepManager.tick();
             returnScrolls.tick();
@@ -372,6 +379,7 @@ public class ServerMod implements ModInitializer {
         LobbyProtection.init();
         LobbyProtection.register();
         christmasTree.register();
+        apology.register();
         nameStyles.register();
         returnScrolls.register();
         pvp.register();
@@ -514,6 +522,7 @@ public class ServerMod implements ModInitializer {
             HomeCommand.register(dispatcher);
             InventoryViewCommand.register(dispatcher);
             ChristmasTreeCommand.register(dispatcher, christmasTree);
+            apology.registerCommand(dispatcher);
             PvpCommand.register(dispatcher, pvp);
             LobbyProtection.registerCommand(dispatcher);
             welcomeTutorial.registerCommand(dispatcher);
