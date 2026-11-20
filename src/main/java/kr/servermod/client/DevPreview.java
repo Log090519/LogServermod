@@ -178,6 +178,8 @@ final class DevPreview {
             apologySteps();
         } else if (MODE.equals("check160")) {
             check160Steps();
+        } else if (MODE.equals("packboot")) {
+            packBootSteps();
         } else if (MODE.equals("tutorial")) {
             tutorialSteps();
         } else if (MODE.equals("footprint")) {
@@ -312,6 +314,11 @@ final class DevPreview {
     }
 
     private static void tick(Minecraft minecraft) {
+
+        if (MODE.equals("titleshot")) {
+            titleShot(minecraft);
+            return;
+        }
 
         if (minecraft.player == null || minecraft.level == null) {
             return;
@@ -3655,6 +3662,57 @@ final class DevPreview {
             minecraft.options.guiScale().set(scale[0]);
             minecraft.resizeGui();
         }));
+    }
+
+    private static int titleTicks;
+
+    /**
+     * 진짜 첫 화면(월드에 안 들어간 채) — 5초 뒤 한 장 찍고 화면의 단추를 전부 로그 {@code [titleshot]} 에 적은 뒤 끈다(11-20 Replay Mod 단추 찾기).
+     * {@code --quickPlaySingleplayer} 없이 켠다.
+     */
+    private static int bootTicks;
+
+    private static void titleShot(Minecraft minecraft) {
+        // 다른 모드의 처음 한 번 창이 첫 화면을 가리면 — 그 창을 찍고 이름을 적고 끈다
+        if (++bootTicks == 1200) {
+            ServerMod.LOGGER.info("[titleshot] 60초 지나도 첫 화면이 아님: {}", minecraft.gui.screen());
+            shot(minecraft, "title_other.png");
+        }
+        if (bootTicks == 1220) {
+            minecraft.stop();
+        }
+        if (!(minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen title)) {
+            titleTicks = 0;
+            return;
+        }
+        titleTicks++;
+        if (titleTicks == 100) {
+            shot(minecraft, "title_menu.png");
+        }
+        if (titleTicks == 110) {
+            for (var child : title.children()) {
+                if (child instanceof net.minecraft.client.gui.components.AbstractWidget widget) {
+                    ServerMod.LOGGER.info("[titleshot] {} | {} | {},{} {}x{}", child.getClass().getName(),
+                            widget.getMessage().getString(), widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight());
+                }
+            }
+        }
+        if (titleTicks == 130) {
+            minecraft.stop();
+        }
+    }
+
+    /**
+     * 팩 모드 같이 켜기(11-20 Replay Mod) — 월드에 들어가 10초 뒤 한 장 · 일시 정지 창 · 첫 화면(Replay Mod 단추)을 찍고 끈다.
+     * 팩 모드 jar(fabric-api · Farmer's Delight 빼고)를 {@code run/mods} 에 잠깐 넣고 창 숨김으로 돌린다. 오류는 run 로그에서 본다.
+     */
+    private static void packBootSteps() {
+        STEPS.add(new Step(200, CameraType.FIRST_PERSON, 0, "packboot_1_world.png", DevPreview::buildStage));
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "packboot_2_pause.png",
+                minecraft -> minecraft.gui.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true))));
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 0, "packboot_3_title.png",
+                minecraft -> minecraft.gui.setScreen(new net.minecraft.client.gui.screens.TitleScreen())));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> minecraft.gui.setScreen(null)));
     }
 
     // =========================
