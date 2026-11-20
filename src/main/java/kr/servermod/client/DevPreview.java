@@ -174,6 +174,8 @@ final class DevPreview {
             passSteps();
         } else if (MODE.equals("smallwindows")) {
             smallWindowSteps();
+        } else if (MODE.equals("apology")) {
+            apologySteps();
         } else if (MODE.equals("tutorial")) {
             tutorialSteps();
         } else if (MODE.equals("footprint")) {
@@ -3544,6 +3546,55 @@ final class DevPreview {
             default -> {
             }
         }
+    }
+
+    // =========================
+    // 사과 보상 창 · 경험치 구슬(1.6.0, 11-20)
+    // =========================
+
+    /**
+     * 사과 보상 창 셋(받음 · 운영자 미리보기 · 200자 긴 글)과 경험치 구슬(손 · 핫바, 움직이는 4장).
+     * 창 없이 찍으려면 {@code -Dservermod.hidden=true}(options 전체 화면은 꺼 둘 것 — {@code DevHiddenWindowMixin}).
+     * <pre>
+     * JAVA_TOOL_OPTIONS="-Dservermod.preview=apology -Dservermod.hidden=true" ./gradlew runClient --args="--quickPlaySingleplayer wingtest --width 1280 --height 720"
+     * </pre>
+     */
+    private static void apologySteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            buildStage(minecraft);
+            onServer(minecraft, player -> {
+                player.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(kr.servermod.enchant.ModItems.EXP_BOTTLE, 12));
+                player.getInventory().setItem(1, new net.minecraft.world.item.ItemStack(kr.servermod.enchant.ModItems.RETURN_SCROLL, 3));
+                player.getInventory().setItem(2, new net.minecraft.world.item.ItemStack(Items.IRON_SWORD));
+                player.getInventory().setSelectedSlot(0);
+            });
+            minecraft.player.getInventory().setSelectedSlot(0);
+        }));
+        // 구슬은 4틱마다 다음 장 — 4틱 간격으로 넷
+        for (int i = 1; i <= 4; i++) {
+            STEPS.add(new Step(4, CameraType.FIRST_PERSON, 20, "exporb_" + i + ".png", 0, null));
+        }
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "apology_window.png", minecraft -> {
+            minecraft.gui.setScreen(new ApologyScreen(new kr.servermod.admin.Apology.Notice(3, 100_000,
+                    "어젯밤 서버가 30분 동안 멈춰 불편을 드려 죄송합니다. 작은 보상을 드려요.", false)));
+            hover(((ApologyScreen) minecraft.gui.screen()).previewOk());
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "apology_preview.png", minecraft -> {
+            minecraft.gui.setScreen(new ApologyScreen(new kr.servermod.admin.Apology.Notice(0, 50_000,
+                    kr.servermod.admin.Apology.DEFAULT_MESSAGE, true)));
+            hover(new int[]{0, 0});
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "apology_long.png", minecraft -> {
+            String line = "점검이 예정보다 길어져 접속하지 못한 시간이 생겼습니다. 기다려 주신 모든 분께 진심으로 사과드립니다. ";
+            minecraft.gui.setScreen(new ApologyScreen(new kr.servermod.admin.Apology.Notice(4, 1_000_000,
+                    line.repeat(4).substring(0, kr.servermod.admin.Apology.MAX_MESSAGE), false)));
+            hover(new int[]{0, 0});
+        }));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hover(new int[]{-1, -1});
+            minecraft.gui.setScreen(null);
+        }));
     }
 
     // =========================

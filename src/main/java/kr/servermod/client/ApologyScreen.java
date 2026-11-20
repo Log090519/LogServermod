@@ -3,7 +3,6 @@ package kr.servermod.client;
 import kr.servermod.admin.Apology;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -176,8 +175,9 @@ public final class ApologyScreen extends Screen {
         return false;
     }
 
-    /** 미리보기({@link DevPreview}) — 창을 바로 띄운다. */
-    static void openNow(Apology.Notice notice) {
-        Minecraft.getInstance().gui.setScreen(new ApologyScreen(notice));
+    // 미리보기({@link DevPreview}) — 확인 단추 가운데
+    int[] previewOk() {
+        int[] ok = okButton();
+        return new int[]{ok[0] + ok[2] / 2, ok[1] + ok[3] / 2};
     }
 }

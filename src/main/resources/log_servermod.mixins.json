@@ -52,6 +52,7 @@
     "ChatComponentAccessor",
     "ChatHideMixin",
     "CreativeInventoryCosmeticMixin",
+    "DevHiddenWindowMixin",
     "ElytraSkinMixin",
     "HotbarSpriteMixin",
     "HumanoidCosmeticRenderMixin",
