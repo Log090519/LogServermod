@@ -92,7 +92,7 @@ final class LeafUi {
     // 위 필드의 처음 값은 예전(1.4.x) 연한 잎 색 — 미리보기에서 -Dservermod.theme=old 로 볼 수 있다.
     static {
         theme(System.getProperty("servermod.theme", "c"));
-        slotStyle(System.getProperty("servermod.slot", "cream"));
+        slotStyle(System.getProperty("servermod.slot", "wood"));
     }
 
     /**

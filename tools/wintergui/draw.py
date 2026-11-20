@@ -62,7 +62,15 @@ CARD_EDGE = (156, 127, 82, 255)      # C_CARD_EDGE — 칸 테두리
 HIGHLIGHT = (232, 236, 204, 255)     # 바닐라 흰 빛 자리
 PROGRESS = (82, 162, 60, 255)        # C_BUTTON_HOVER — 진행 화살표 · 거품이 차오르는 색
 PROGRESS_SHADE = (59, 133, 41, 255)  # C_BUTTON
-HOVER = (59, 133, 41)                # 마우스를 올린 칸의 빛(바닐라는 흰색)
+HOVER = (255, 244, 214)              # 마우스를 올린 칸의 빛 — 나무 칸 위라 따뜻한 흰색(11-20 전엔 초록 59,133,41)
+
+# 아이템 칸(11-20 사용자 "인벤토리 GUI 시인성" → A안 나무 갈색) — 크림색 칸(PANEL_LIGHT)에선 흰 개수 글씨와 밝은 아이템이
+# 묻혔다. client/LeafUi.slotStyle("wood") 와 같은 색: 바탕(위 → 아래) · 테두리 · 안쪽 위왼쪽 그늘 · 아래오른쪽 빛.
+SLOT_FILL = (138, 110, 75, 255)
+SLOT_FILL_BOTTOM = (123, 97, 66, 255)
+SLOT_EDGE = (74, 53, 25, 255)
+SLOT_SHADOW = (94, 74, 46, 255)
+SLOT_SHINE = (181, 152, 114, 255)
 
 PANEL_FLAKE = (192, 211, 152, 255)
 
@@ -281,7 +289,8 @@ def insets(im, x0, y0, x1, y1):
 
 
 def slot_box(im, x, y, w, h, corner):
-    """우리 인벤토리 칸과 같은 모양(LeafUi.box 반지름 2) — 연두 테두리 · 밝은 바탕 · 깎은 모서리(corner 색)."""
+    """우리 인벤토리 칸과 같은 모양(LeafUi.slot 반지름 2) — 짙은 갈색 테두리 · 나무 바탕(아래로 조금 어둡게) ·
+    안쪽 위왼쪽 그늘 · 아래오른쪽 빛 · 깎은 모서리(corner 색)."""
     px = im.load()
     for j in range(h):
         for i in range(w):
@@ -290,9 +299,13 @@ def slot_box(im, x, y, w, h, corner):
             if edge_row and (i < 2 or i >= w - 2) or near_row and (i < 1 or i >= w - 1):
                 px[x + i, y + j] = corner
             elif edge_row or near_row and i in (1, w - 2) or i in (0, w - 1):
-                px[x + i, y + j] = CARD_EDGE
+                px[x + i, y + j] = SLOT_EDGE
+            elif j == 1 or i == 1:
+                px[x + i, y + j] = SLOT_SHADOW
+            elif j == h - 2 or i == w - 2:
+                px[x + i, y + j] = SLOT_SHINE
             else:
-                px[x + i, y + j] = PANEL_LIGHT
+                px[x + i, y + j] = mix(SLOT_FILL, SLOT_FILL_BOTTOM, (j - 2) / max(1, h - 5))
 
 
 def leaf(im, x0, y0, x1, y1, corner=PANEL, white=None):
@@ -305,9 +318,9 @@ def leaf(im, x0, y0, x1, y1, corner=PANEL, white=None):
             if not neutral(c):
                 continue
             if (x, y) in fills:
-                px[x, y] = PANEL_LIGHT
+                px[x, y] = SLOT_FILL
             elif (x, y) in edges:
-                px[x, y] = CARD_EDGE
+                px[x, y] = SLOT_EDGE
             elif white and c[0] == 255:
                 px[x, y] = white[:3] + (c[3],)
             elif white and c[0] == 104:   # 진행 화살표의 그늘
@@ -346,14 +359,14 @@ def recolor(im, table):
 
 
 def ghost(im):
-    """칸 위 그림자 그림(투구 · 주괴 …) — 바닐라는 회색 칸(139)보다 어두운 회색. 밝아진 칸에서 같은 만큼 진하게 보이게."""
+    """칸 위 그림자 그림(투구 · 주괴 …) — 바닐라는 회색 칸(139)보다 어두운 회색. 나무 칸에서도 같은 만큼 진하게 보이게."""
     px = im.load()
     for y in range(im.height):
         for x in range(im.width):
             c = px[x, y]
             if neutral(c):
                 k = max(0.25, min(0.7, (139 - c[0]) / 139))
-                px[x, y] = mix(PANEL_LIGHT, OUTLINE, k)[:3] + (c[3],)
+                px[x, y] = mix(SLOT_FILL, (40, 28, 12), k)[:3] + (c[3],)
 
 
 def solid_arrow(color):
@@ -370,7 +383,7 @@ def solid_arrow(color):
 
 
 def hover(im):
-    """마우스를 올린 칸의 빛 — 흰색 대신 초록(투명도는 바닐라보다 조금 낮게)."""
+    """마우스를 올린 칸의 빛 — 나무 칸 위의 따뜻한 흰색(투명도는 바닐라보다 조금 낮게). 11-20 전엔 초록."""
     px = im.load()
     for y in range(im.height):
         for x in range(im.width):
