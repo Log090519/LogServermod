@@ -78,10 +78,53 @@ final class LeafUi {
     /** 지금 입힌 색 이름("b" · "c", 기본은 null). */
     static String theme;
 
+    // 인벤토리 칸(11-20 사용자 "기본 GUI 시인성이 안 좋다는 이야기 — 인벤토리 GUI"): 크림색 칸 위에선 흰 개수 글씨 · 유리 · 철괴처럼
+    // 밝은 아이템이 묻혔다. 칸 바탕 · 아래쪽 · 테두리 · 안쪽 위왼쪽 그늘 · 아래오른쪽 빛(0 이면 안 그림). {@link #slotStyle}
+    static int C_SLOT;
+    static int C_SLOT_BOTTOM;
+    static int C_SLOT_EDGE;
+    static int C_SLOT_SHADOW;
+    static int C_SLOT_SHINE;
+    /** 지금 칸 모양 이름. */
+    static String slotStyle;
+
     // 11-11 사용자 "C안으로 … 이대로 정해" — C안(초록 바탕 → 노란 갈색, 갈색 카드) + 바깥 얇은 나무 테두리가 기본(1.5.0).
     // 위 필드의 처음 값은 예전(1.4.x) 연한 잎 색 — 미리보기에서 -Dservermod.theme=old 로 볼 수 있다.
     static {
         theme(System.getProperty("servermod.theme", "c"));
+        slotStyle(System.getProperty("servermod.slot", "cream"));
+    }
+
+    /**
+     * 인벤토리 칸 색 — 미리보기에서 바꿔 비교한다({@code -Dservermod.slot=…}).
+     * <ul>
+     *   <li>cream — 1.5.0 C안 카드 색(연한 갈색), 지금 배포된 것</li>
+     *   <li>wood — 짙은 나무 갈색, 안쪽이 파인 칸</li>
+     *   <li>moss — 짙은 이끼 초록, 안쪽이 파인 칸</li>
+     *   <li>stone — 바닐라 회색 칸(아이템 그림이 원래 이 바탕에 맞춰 그려졌다)</li>
+     * </ul>
+     */
+    static void slotStyle(String name) {
+        slotStyle = name;
+        switch (name) {
+            case "wood" -> {
+                C_SLOT = 0xFF8A6E4B; C_SLOT_BOTTOM = 0xFF7B6142; C_SLOT_EDGE = 0xFF4A3519;
+                C_SLOT_SHADOW = 0xFF5E4A2E; C_SLOT_SHINE = 0xFFB59872;
+            }
+            case "moss" -> {
+                C_SLOT = 0xFF6A8C55; C_SLOT_BOTTOM = 0xFF5E7E4B; C_SLOT_EDGE = 0xFF2F4A22;
+                C_SLOT_SHADOW = 0xFF46613A; C_SLOT_SHINE = 0xFF97B57F;
+            }
+            case "stone" -> {
+                C_SLOT = 0xFF8B8B8B; C_SLOT_BOTTOM = 0xFF8B8B8B; C_SLOT_EDGE = 0xFF4A4A4A;
+                C_SLOT_SHADOW = 0xFF373737; C_SLOT_SHINE = 0xFFFFFFFF;
+            }
+            default -> {
+                slotStyle = "cream";
+                C_SLOT = C_CARD; C_SLOT_BOTTOM = C_CARD_BOTTOM; C_SLOT_EDGE = C_CARD_EDGE;
+                C_SLOT_SHADOW = 0; C_SLOT_SHINE = 0;
+            }
+        }
     }
 
     /** 색을 입힌다 — 기본은 "c"(1.5.0). 미리보기는 {@code -Dservermod.theme=b|c|old} 로 바꿔 본다("old" = 예전 그대로). */
@@ -109,6 +152,10 @@ final class LeafUi {
             C_BUTTON_OFF = 0xFFC9BC9E; C_BUTTON_OFF_EDGE = 0xFF9C8E70; C_OFF_TEXT = 0xFF5F543F;
             C_TRACK = 0xFFE3D6B4; C_THUMB = 0xFF2F6B1F; C_THUMB_HOVER = 0xFF1F4F14; C_FADE = 0xA0E9DCBC;
             C_RING_EDGE = 0xFF5A3F20; C_RING_TOP = 0xFFD2A86C; C_RING_BOTTOM = 0xFFA87C47;
+        }
+        // 크림 칸은 카드 색을 따라가므로 색을 바꾸면 다시
+        if (slotStyle != null) {
+            slotStyle(slotStyle);
         }
     }
 
@@ -160,6 +207,25 @@ final class LeafUi {
         int bottom = fill == C_PANEL ? C_PANEL_BOTTOM : fill == C_CARD ? C_CARD_BOTTOM : fill;
         if (bottom != fill && h > 6) {
             g.fillGradient(x + 2, y + 2, x + w - 2, y + h - 2, fill, bottom);
+        }
+    }
+
+    /**
+     * 아이템 칸 하나 — 둥근 테두리 · 바탕(아래로 그라데이션) · 안쪽 위왼쪽 그늘과 아래오른쪽 빛(바닐라 칸처럼 파여 보이게, 정해 둔 경우).
+     */
+    static void slot(GuiGraphicsExtractor g, int x, int y, int w, int h, int edge) {
+        round(g, x, y, w, h, 2, edge);
+        round(g, x + 1, y + 1, w - 2, h - 2, 1, C_SLOT);
+        if (C_SLOT_BOTTOM != C_SLOT) {
+            g.fillGradient(x + 2, y + 2, x + w - 2, y + h - 2, C_SLOT, C_SLOT_BOTTOM);
+        }
+        if (C_SLOT_SHADOW != 0) {
+            g.fill(x + 2, y + 1, x + w - 2, y + 2, C_SLOT_SHADOW);
+            g.fill(x + 1, y + 2, x + 2, y + h - 2, C_SLOT_SHADOW);
+        }
+        if (C_SLOT_SHINE != 0) {
+            g.fill(x + 2, y + h - 2, x + w - 2, y + h - 1, C_SLOT_SHINE);
+            g.fill(x + w - 2, y + 2, x + w - 1, y + h - 2, C_SLOT_SHINE);
         }
     }
 

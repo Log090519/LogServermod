@@ -180,6 +180,8 @@ final class DevPreview {
             check160Steps();
         } else if (MODE.equals("packboot")) {
             packBootSteps();
+        } else if (MODE.equals("slots")) {
+            slotSteps();
         } else if (MODE.equals("tutorial")) {
             tutorialSteps();
         } else if (MODE.equals("footprint")) {
@@ -3659,6 +3661,57 @@ final class DevPreview {
         }
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
             minecraft.gui.setScreen(null);
+            minecraft.options.guiScale().set(scale[0]);
+            minecraft.resizeGui();
+        }));
+    }
+
+    /**
+     * 인벤토리 칸 색 비교(11-20 시인성) — 밝은 아이템(유리 · 철괴 · 밀 · 종이 · 눈덩이 …)과 개수 글씨가 잘 보이는지 칸 모양마다
+     * GUI 3 · 4 로 한 장씩({@link LeafUi#slotStyle}). 창 숨김으로 찍는다.
+     */
+    private static void slotSteps() {
+        int[] scale = {0};
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            scale[0] = minecraft.options.guiScale().get();
+            CoinsHud.preview(1_191_691);
+            onServer(minecraft, player -> {
+                command(player, "gamemode survival " + player.getName().getString());
+                player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+                player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+                player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+                player.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+                player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+                Item[] items = {
+                        Items.DIAMOND_SWORD, Items.IRON_PICKAXE, Items.BREAD, Items.TORCH, Items.GLASS, Items.BONE_MEAL,
+                        ModItems.RETURN_SCROLL, ModItems.EXP_BOTTLE, Items.FISHING_ROD,
+                        Items.IRON_INGOT, Items.GOLD_INGOT, Items.QUARTZ, Items.SNOWBALL, Items.SUGAR, Items.PAPER,
+                        Items.BONE, Items.STRING, Items.FEATHER, Items.WHEAT, Items.EGG, Items.SAND,
+                        Items.BIRCH_PLANKS, Items.GLASS_PANE, Items.CLAY_BALL, Items.FLINT, Items.SNOW_BLOCK,
+                        ModItems.ENCHANT_STONE, Items.COAL, Items.OAK_LOG, Items.COBBLESTONE, Items.CARROT, Items.EMERALD,
+                        Items.AIR, Items.AIR, Items.AIR, Items.AIR};
+                for (int i = 0; i < items.length; i++) {
+                    int count = items[i].getDefaultMaxStackSize() == 1 ? 1 : i % 3 == 0 ? 64 : i % 3 == 1 ? 32 : 7;
+                    player.getInventory().setItem(i, new ItemStack(items[i], count));
+                }
+                player.inventoryMenu.slots.get(kr.servermod.cosmetic.CosmeticSlots.FIRST_MENU_SLOT).set(new ItemStack(ModItems.CROWN));
+            });
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+        for (String style : new String[]{"cream", "wood", "moss", "stone"}) {
+            for (int gui : new int[]{4, 3}) {
+                STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "slots_" + style + "_g" + gui + ".png", minecraft -> {
+                    LeafUi.slotStyle(style);
+                    minecraft.options.guiScale().set(gui);
+                    minecraft.resizeGui();
+                    minecraft.player.getRecipeBook().setOpen(net.minecraft.world.inventory.RecipeBookType.CRAFTING, false);
+                    minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
+                }));
+            }
+        }
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            minecraft.gui.setScreen(null);
+            LeafUi.slotStyle("cream");
             minecraft.options.guiScale().set(scale[0]);
             minecraft.resizeGui();
         }));

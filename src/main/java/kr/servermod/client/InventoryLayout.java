@@ -240,9 +240,8 @@ public final class InventoryLayout {
                 continue;
             }
             boolean cosmetic = slot instanceof CosmeticSlots.CosmeticSlot;
-            // 칸은 바닐라 창(창 꾸미기 팩)과 같은 카드 색(1.5.0 C안 — 연한 갈색), 장식품 칸은 초록 테두리로 구분
-            box(g, left + slot.x - 1, top + slot.y - 1, 18, 18, 2, C_CARD,
-                    cosmetic ? C_BUTTON : C_CARD_EDGE);
+            // 칸 색은 LeafUi.slotStyle(11-20 시인성 — 크림색 칸에선 흰 개수 글씨 · 밝은 아이템이 묻혔다), 장식품 칸은 초록 테두리로 구분
+            slot(g, left + slot.x - 1, top + slot.y - 1, 18, 18, cosmetic ? C_BUTTON : C_SLOT_EDGE);
         }
 
         // 캐릭터 발밑 그림자 · 제작 화살표 · 보조 손 이름
