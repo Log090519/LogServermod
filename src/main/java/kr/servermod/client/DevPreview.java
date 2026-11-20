@@ -176,6 +176,8 @@ final class DevPreview {
             smallWindowSteps();
         } else if (MODE.equals("apology")) {
             apologySteps();
+        } else if (MODE.equals("check160")) {
+            check160Steps();
         } else if (MODE.equals("tutorial")) {
             tutorialSteps();
         } else if (MODE.equals("footprint")) {
@@ -3594,6 +3596,64 @@ final class DevPreview {
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
             hover(new int[]{-1, -1});
             minecraft.gui.setScreen(null);
+        }));
+    }
+
+    /**
+     * 1.6.0 배포 전 화면 확인(11-20) — 강화석 가공 창(모루 셋째 탭, 잎 넉넉 · 모자람 · 강화석 없음) · 추가 강화 창의 탭 셋 ·
+     * 원정 창 하드코어 설명 · 확인 글씨를 GUI 크기 2 · 3 · 4 에서. 창 없이: {@code -Dservermod.hidden=true}.
+     * <pre>
+     * JAVA_TOOL_OPTIONS="-Dservermod.preview=check160 -Dservermod.hidden=true" ./gradlew runClient --args="--quickPlaySingleplayer wingtest --width 1280 --height 720"
+     * </pre>
+     */
+    private static void check160Steps() {
+
+        int[] scale = new int[1];
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            scale[0] = minecraft.options.guiScale().get();
+            buildStage(minecraft);
+        }));
+        java.util.function.BiFunction<List<kr.servermod.story.StoryWindow.ChapterEntry>, Integer, kr.servermod.story.StoryWindow.Payload> gate =
+                (list, difficulty) -> new kr.servermod.story.StoryWindow.Payload(1, kr.servermod.story.StoryWindow.GATE, true,
+                        "1장 · 빨간 깃발", true, difficulty, List.of(), -1, false, 0, "", false, list);
+        List<kr.servermod.story.StoryWindow.ChapterEntry> chapters = List.of(
+                new kr.servermod.story.StoryWindow.ChapterEntry(0, "프롤로그", "미상의 지도, 새로운 모험",
+                        kr.servermod.story.StoryWindow.ChapterEntry.DONE, 11, 1, ""),
+                new kr.servermod.story.StoryWindow.ChapterEntry(1, "1장", "빨간 깃발",
+                        kr.servermod.story.StoryWindow.ChapterEntry.NOW, 11, 8, ""));
+
+        for (int gui : new int[]{2, 3, 4}) {
+            String tag = "check160_g" + gui + "_";
+            STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+                minecraft.options.guiScale().set(gui);
+                minecraft.resizeGui();
+            }));
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "1_process.png", minecraft -> {
+                ProcessScreen screen = new ProcessScreen(new kr.servermod.shop.ProcessWindowPayload(1, true, 12, 3, 154_000, 20_000));
+                minecraft.gui.setScreen(screen);
+                int[] b = screen.processButton();
+                screen.previewMouseX = b[0] + b[2] / 2;
+                screen.previewMouseY = b[1] + b[3] / 2;
+            }));
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "2_process_poor.png", minecraft ->
+                    minecraft.gui.setScreen(new ProcessScreen(new kr.servermod.shop.ProcessWindowPayload(1, true, 4, 0, 8_500, 20_000)))));
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "3_process_nostone.png", minecraft ->
+                    minecraft.gui.setScreen(new ProcessScreen(new kr.servermod.shop.ProcessWindowPayload(1, true, 0, 0, 300_000, 20_000)))));
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "4_reinforce_tabs.png", minecraft ->
+                    minecraft.gui.setScreen(new ReinforceScreen(sampleReinforce(0)))));
+            // 하드코어 — 붉어지는 데 1초쯤, 2초 뒤에 찍음
+            STEPS.add(new Step(50, CameraType.FIRST_PERSON, 0, tag + "5_hardcore.png",
+                    minecraft -> minecraft.gui.setScreen(new StoryScreen(gate.apply(chapters, 3)))));
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, tag + "6_hardcore_confirm.png", minecraft -> {
+                StoryScreen screen = new StoryScreen(gate.apply(chapters, 3));
+                minecraft.gui.setScreen(screen);
+                screen.previewConfirm(3);
+            }));
+        }
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            minecraft.gui.setScreen(null);
+            minecraft.options.guiScale().set(scale[0]);
+            minecraft.resizeGui();
         }));
     }
 
