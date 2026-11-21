@@ -1,12 +1,12 @@
 name = "Log Server"
 author = "log090519"
-version = "1.5.1"
+version = "1.6.0"
 pack-format = "packwiz:1.1.0"
 
 [index]
 file = "index.toml"
 hash-format = "sha256"
-hash = "1e6ac79594a14fdd62776eb90f2bacb6327bd85cc39886631b2de27f7a12b7d5"
+hash = "81790482bca1f919d4e0f6738de48c323f4e5a6d83c3dd448cc86bfebe4a5dc9"
 
 [versions]
 minecraft = "26.2"

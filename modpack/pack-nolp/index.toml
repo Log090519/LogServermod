@@ -46,8 +46,8 @@ hash = "3b6674e50b479e2d1b418fdc08589ff3d5e8ccb12c4ecff118439a9a7ca1706c"
 metafile = true
 
 [[files]]
-file = "mods/Log_ServerMod-1.5.1.pw.toml"
-hash = "d50b648602610c026c98736571fb4d44f77dc6dd812a6625901c431153f6c800"
+file = "mods/Log_ServerMod-1.6.0.pw.toml"
+hash = "828c5a3260f35670214bd6414100f217a18a13146a1291ed28ce718020ed7b0c"
 metafile = true
 
 [[files]]
