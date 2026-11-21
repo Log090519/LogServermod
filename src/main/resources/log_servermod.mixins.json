@@ -51,6 +51,7 @@
     "CameraZoomMixin",
     "ChatComponentAccessor",
     "ChatHideMixin",
+    "ClientMannequinAccessor",
     "CreativeInventoryCosmeticMixin",
     "DevHiddenWindowMixin",
     "ElytraSkinMixin",

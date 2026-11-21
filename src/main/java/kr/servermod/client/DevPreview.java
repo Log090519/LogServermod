@@ -1155,6 +1155,10 @@ final class DevPreview {
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "storydialog_7_choice.png",
                 minecraft -> minecraft.gui.setScreen(StoryDialogScreen.preview(List.of(new kr.servermod.story.StoryChapter.Line("소문 많은 어부",
                         "내가 보수를 두둑하게 줄 테니, 한 번 시도해보는 것 어떤가?")), "minecraft:fisherman", 999, List.of("수락", "거절")))));
+        // 사람 모양 인물(1.6.0 한겨울) — 대화창 얼굴이 알렉스로 보이던 것(11-21 사용자). 스킨 찾기는 비동기라 40틱 기다려 찍는다
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 0, "storydialog_8_skin.png",
+                minecraft -> minecraft.gui.setScreen(StoryDialogScreen.preview(List.of(new kr.servermod.story.StoryChapter.Line("원정대장 한겨울",
+                        "…이 눈송이 봉우리. 내가 아는 산이다.")), kr.servermod.story.StoryManager.SKIN_LOOK + "log_servermod:entity/story/han_gyeoul", 999))));
         // 진짜 받는 길 — 화면이 비면 띄우고, 채팅 기록에는 바로 들어가지만 상자가 떠 있는 동안 채팅은 숨는다
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
             minecraft.gui.setScreen(null);

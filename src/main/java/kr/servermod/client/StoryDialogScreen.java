@@ -408,6 +408,25 @@ public final class StoryDialogScreen extends Screen {
         return faces.get(look);
     }
 
+    /**
+     * 사람 모양 얼굴의 스킨 입히기 — 클라이언트 마네킹은 찾은 스킨을 {@code tick()} 에서만 입는데, 얼굴은 월드 밖이라 틱이 없어
+     * 기본 스킨(알렉스)에 머물렀다(11-21 사용자 "한겨울 스킨이 대화창에서 알렉스로"). 스킨 찾기가 끝났으면 여기서 입힌다.
+     */
+    private static void wearSkin(LivingEntity face) {
+        if (!(face instanceof net.minecraft.client.entity.ClientMannequin)) {
+            return;
+        }
+        kr.servermod.mixin.ClientMannequinAccessor access = (kr.servermod.mixin.ClientMannequinAccessor) face;
+        java.util.concurrent.CompletableFuture<java.util.Optional<net.minecraft.world.entity.player.PlayerSkin>> lookup = access.servermod$skinLookup();
+        if (lookup == null || !lookup.isDone()) {
+            return;
+        }
+        access.servermod$setSkinLookup(null);
+        if (!lookup.isCompletedExceptionally()) {
+            lookup.join().ifPresent(access::servermod$setSkin);
+        }
+    }
+
     private LivingEntity makeFace(String look) {
         if (look.startsWith(kr.servermod.story.StoryManager.SKIN_LOOK)) {
             net.minecraft.world.entity.decoration.Mannequin figure = kr.servermod.story.StoryFigure.make(minecraft.level,
@@ -457,6 +476,7 @@ public final class StoryDialogScreen extends Screen {
         // 얼굴 먼저 — 이름표 · 상자가 그 위를 덮어 허리 아래는 가려진다
         LivingEntity face = narration ? null : face(current().look());
         if (face != null) {
+            wearSkin(face);
             int x0 = left + 6;
             int y1 = top + 1; // 상자 윗변까지 — 이름표 옆에서 몸이 끊겨 떠 보이지 않게(상자가 덮는다)
             float middle = face.getBbHeight() / 2F;
