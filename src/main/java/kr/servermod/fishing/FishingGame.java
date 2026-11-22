@@ -131,7 +131,8 @@ public final class FishingGame {
      */
     public static boolean begin(FishingHook hook, ItemStack rod, int luck) {
 
-        if (!(hook.getPlayerOwner() instanceof ServerPlayer player) || !(hook.level() instanceof ServerLevel level)) {
+        if (server == null || !(hook.getPlayerOwner() instanceof ServerPlayer player) || !(hook.level() instanceof ServerLevel level)) {
+            // 서버 기능이 꺼진 곳(혼자 하는 월드 — ServerMod 는 전용 서버에서만 켠다)은 누름을 받을 곳이 없다. 바닐라처럼 바로 낚는다
             return false;
         }
         if (SESSIONS.containsKey(player.getUUID())) {

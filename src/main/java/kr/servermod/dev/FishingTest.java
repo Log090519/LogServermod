@@ -474,6 +474,51 @@ final class FishingTest {
                 each -> each.entityTags().contains(FishingSpots.TAG)).isEmpty());
     }
 
+    /**
+     * /selftest fishstage — 사람이 직접 낚아 보는 준비(play.sh 의 SETUP). 접속한 사람마다: 선장 여행을 열고 요트에 태운다
+     * (개발 월드엔 요트가 없어 도착 자리에 가문비 발판 7x7), 낚싯대 · 바다의 행운 III 낚싯대를 주고 낮으로. 스팟 셋은 바다에 사람이
+     * 있으면 1초 안에 저절로 선다.
+     */
+    static int stage(CommandSourceStack source) {
+
+        Report report = new Report(source);
+        VoyageEvent voyage = kr.servermod.event.VoyageWindow.event();
+        ServerLevel sea = source.getServer().getLevel(VoyageEvent.SEA);
+        if (voyage == null || sea == null) {
+            report.check("선장 여행 · 바다 월드가 있음", false);
+            return report.finish("낚시 준비");
+        }
+
+        NpcPosition at = voyage.arrival.place();
+        BlockPos base = BlockPos.containing(at.x(), at.y() - 1, at.z());
+        if (sea.getBlockState(base).isAir() || !sea.getFluidState(base).isEmpty()) {
+            for (int dx = -3; dx <= 3; dx++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    sea.setBlockAndUpdate(base.offset(dx, 0, dz), net.minecraft.world.level.block.Blocks.SPRUCE_PLANKS.defaultBlockState());
+                }
+            }
+        }
+        source.getServer().getCommands().performPrefixedCommand(source.getServer().createCommandSourceStack().withSuppressedOutput(),
+                "time set noon");
+        if (!voyage.active()) {
+            voyage.start();
+        }
+
+        for (net.minecraft.server.level.ServerPlayer player : source.getServer().getPlayerList().getPlayers()) {
+            if (player instanceof net.fabricmc.fabric.api.entity.FakePlayer) {
+                continue;
+            }
+            ItemStack luck = new ItemStack(Items.FISHING_ROD);
+            sea.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                    .get(net.minecraft.world.item.enchantment.Enchantments.LUCK_OF_THE_SEA).ifPresent(holder -> luck.enchant(holder, 3));
+            player.getInventory().add(new ItemStack(Items.FISHING_ROD));
+            player.getInventory().add(luck);
+            boolean boarded = voyage.isBoarded(player) || voyage.board(player) == kr.servermod.event.VoyageEvent.Result.OK;
+            report.check(player.getName().getString() + " 요트에 태움 · 낚싯대 둘(하나는 바다의 행운 III — 대어 4%, 스팟 안이면 5%)", boarded);
+        }
+        return report.finish("낚시 준비");
+    }
+
     /** 찌 자리에서 입질 기다림을 200번 뽑는다 — {최소, 최대, 평균} 틱. */
     static int[] lureWaits(FishingHook hook) {
         FishingHookAccessor access = (FishingHookAccessor) hook;
