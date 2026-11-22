@@ -1258,6 +1258,8 @@ final class DevPreview {
     }
 
     private static int editWait;
+    /** 0 보다 크면 틱마다 줄여 0 이 될 때 끈다(servermod.edit.quit). */
+    private static int editQuit;
 
     /**
      * -Dservermod.edit=이름:x:y:z:yaw (없으면 프롤로그 난파선 옆) — 크리에이티브 · 밤눈 켜고 원본 땅으로. 나가면(저장하고 나가기) 원본 폴더에 저장된다.
@@ -1324,6 +1326,10 @@ final class DevPreview {
 
     private static void editLand(Minecraft minecraft) {
 
+        if (editQuit > 0 && --editQuit == 0) {
+            minecraft.stop();
+            return;
+        }
         if (editWait < 0 || minecraft.player == null || minecraft.level == null || ++editWait < 60) {
             return;
         }
@@ -1345,7 +1351,20 @@ final class DevPreview {
                     kr.servermod.story.StoryEditMarkers.show(land, ch, editNotes());
                 }
             }
+            // -Dservermod.edit.apply=파일 — "x y z 블록상태" 줄대로 놓기(손보기 뒤 원본과 다르게 남은 칸 되돌리기)
+            String apply = System.getProperty("servermod.edit.apply");
+            if (apply != null) {
+                try {
+                    kr.servermod.story.StoryEditMarkers.apply(land, java.nio.file.Path.of(apply));
+                } catch (java.io.IOException | RuntimeException e) {
+                    kr.servermod.ServerMod.LOGGER.error("손보기 — 파일대로 놓기 실패: {}", apply, e);
+                }
+            }
         });
+        // -Dservermod.edit.quit=true — 놓고 나서 5초 뒤 저장하고 끈다(창 숨김으로 돌릴 때)
+        if (Boolean.getBoolean("servermod.edit.quit")) {
+            editQuit = 100;
+        }
     }
 
     /**

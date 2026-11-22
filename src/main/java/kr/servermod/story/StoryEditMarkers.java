@@ -21,6 +21,7 @@ import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gamerules.GameRules;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -46,6 +47,8 @@ public final class StoryEditMarkers {
     private static final Set<Long> HELD = new HashSet<>();
     private static ServerLevel shown;
     private static boolean hooked;
+    /** 띄우기 전 무작위 틱 빠르기 — -1 이면 바꾼 적 없음. */
+    private static int tickSpeed = -1;
 
     private StoryEditMarkers() {
     }
@@ -68,6 +71,25 @@ public final class StoryEditMarkers {
         }
     }
 
+    /**
+     * 줄마다 "x y z 블록상태" 인 파일대로 블록을 놓는다(손보기 뒤 원본과 다르게 남은 칸 되돌리기 — 11-22 소품 등불 · 모닥불 빛에 얇은 눈이 녹았다).
+     * 놓은 칸 수.
+     */
+    public static int apply(ServerLevel land, java.nio.file.Path file) throws java.io.IOException {
+        int count = 0;
+        for (String line : java.nio.file.Files.readAllLines(file, java.nio.charset.StandardCharsets.UTF_8)) {
+            String[] part = line.trim().split("\\s+", 4);
+            if (part.length < 4 || part[0].startsWith("#")) {
+                continue;
+            }
+            BlockPos pos = new BlockPos(Integer.parseInt(part[0]), Integer.parseInt(part[1]), Integer.parseInt(part[2]));
+            land.setBlock(pos, parse(part[3]), QUIET);
+            count++;
+        }
+        ServerMod.LOGGER.info("손보기 땅에 {}칸을 파일대로 놓았습니다 — {}", count, file);
+        return count;
+    }
+
     /** 손보기 땅에 그 장의 것들을 띄운다. notes = 덧붙일 이름표 {x, y, z, 글}. 띄운 것 수. */
     public static int show(ServerLevel land, StoryChapter chapter, List<Object[]> notes) {
         if (!hooked) {
@@ -76,6 +98,9 @@ public final class StoryEditMarkers {
         }
         clear(null);
         shown = land;
+        // 소품 등불 · 모닥불 빛이 둘레의 얇은 눈을 녹이고 자수정이 자라지 않게 — 띄운 동안만 무작위 틱을 멈춘다(끌 때 되돌림)
+        tickSpeed = land.getGameRules().get(GameRules.RANDOM_TICK_SPEED);
+        land.getGameRules().set(GameRules.RANDOM_TICK_SPEED, 0, land.getServer());
         int count = 0;
 
         for (StoryChapter.Prop prop : chapter.props()) {
@@ -166,6 +191,10 @@ public final class StoryEditMarkers {
             land.setChunkForced((int) (key >> 32), (int) key, false);
         }
         HELD.clear();
+        if (tickSpeed >= 0) {
+            land.getGameRules().set(GameRules.RANDOM_TICK_SPEED, tickSpeed, land.getServer());
+            tickSpeed = -1;
+        }
         ServerMod.LOGGER.info("손보기 표시를 걷었습니다 — 소품 {}칸 되돌림 · 표시 {}개 지움", blocks, marks.size());
     }
 
