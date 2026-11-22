@@ -6,7 +6,7 @@
   "opens": "2026-11-01",
   "start_npc": "rumor",
   "difficulty": false,
-  "land": {"template": "prologue", "border": [-44, -85, 54], "biome": "frozen_ocean", "monsters": false},
+  "land": {"template": "story0", "border": [-44, -85, 54], "biome": "frozen_ocean", "monsters": false},
   "camp": {"world": "expedition", "pos": [-61.5, 63, -85.5], "yaw": -90},
   "npcs": [
     {"id": "rumor", "name": "소문 많은 어부", "profession": "fisherman", "world": "overworld", "pos": [-50.5, 71.0, 124.5], "yaw": -8.5, "role": "gate"},

@@ -36,8 +36,8 @@ def dropped(name):
     return any(fnmatch.fnmatch(name, pattern) or name == pattern.rstrip('/*') for pattern in DROP)
 
 
-LANDS = {'--expedition': ('world/dimensions/log_servermod/expedition', '설산 땅'),
-         '--prologue': ('world/dimensions/log_servermod/prologue', '프롤로그 땅')}
+LANDS = {'--expedition': ('world/dimensions/log_servermod/story1', '설산 땅'),
+         '--prologue': ('world/dimensions/log_servermod/story0', '프롤로그 땅')}
 
 
 def main(src, dst, mod=None, lands=None):

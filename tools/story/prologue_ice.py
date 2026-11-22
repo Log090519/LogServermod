@@ -8,7 +8,7 @@
 import math
 import random
 
-DIM = 'log_servermod:prologue'
+DIM = 'log_servermod:story0'
 SHIP = (-48, 46, -100)            # shipwreck/with_mast 모서리(9 × 21 × 28)
 MAST = (SHIP[0] + 4, SHIP[2] + 11)  # 큰 돛대 (-44, -89), 끝 y 66
 CENTER = (-44, -86)
@@ -26,7 +26,7 @@ def run(cmd):
     print(f'execute in {DIM} run {cmd}')
 
 
-print('원정 땅 prologue')
+print('원정 땅 story0')
 print(f'execute in {DIM} run forceload add {CENTER[0] - 80} {CENTER[1] - 80} {CENTER[0] + 79} {CENTER[1] + 79}')
 print('#sleep 15')
 run(f'place template minecraft:shipwreck/with_mast {SHIP[0]} {SHIP[1]} {SHIP[2]}')
@@ -39,4 +39,4 @@ for z in range(CENTER[1] - 75, CENTER[1] + 76):
 run(f'fill {HOLE[0]} 62 {HOLE[1]} {HOLE[2]} 62 {HOLE[3]} minecraft:water replace minecraft:ice')
 print(f'execute in {DIM} run forceload remove all')
 print('#sleep 3')
-print('원정 땅닫기 prologue')
+print('원정 땅닫기 story0')

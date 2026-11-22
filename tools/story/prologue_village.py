@@ -9,7 +9,7 @@
     bash tools/story/console.sh build/prologue_village.txt
 """
 
-DIM = 'log_servermod:prologue'
+DIM = 'log_servermod:story0'
 
 MAP_TABLE = (-446, 64, -960)
 BREWING = (-450, 64, -966)
@@ -26,7 +26,7 @@ def setblock(p, block):
     run(f'setblock {p[0]} {p[1]} {p[2]} {block}')
 
 
-print('원정 땅 prologue')
+print('원정 땅 story0')
 print(f'execute in {DIM} run forceload add -470 -980 -430 -940')
 print('#sleep 12')
 
@@ -50,4 +50,4 @@ run(f'summon minecraft:block_display {x + 0.5} {y + 1} {z + 0.5} '
 
 print(f'execute in {DIM} run forceload remove all')
 print('#sleep 3')
-print('원정 땅닫기 prologue')
+print('원정 땅닫기 story0')

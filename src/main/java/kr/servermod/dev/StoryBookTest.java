@@ -55,7 +55,7 @@ final class StoryBookTest {
             {
               "chapter": 0, "title": "시험 프롤로그", "opens": "2026-10-01", "start_npc": "captain",
               "difficulty": false,
-              "land": {"template": "expedition", "border": [-1683, 1939, 200], "biome": "frozen_ocean"},
+              "land": {"template": "story1", "border": [-1683, 1939, 200], "biome": "frozen_ocean"},
               "camp":{"world": "expedition", "pos": [-1690.5, 93, 1978.5], "yaw": 180},
               "places": [{"id": "wreck", "world": "expedition", "pos": [-1683, 119, 1939], "radius": 8}],
               "breaks": [{"block": "decorated_pot", "item": "log_servermod:lamp_oil", "count": 1}],

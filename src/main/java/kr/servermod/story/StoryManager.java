@@ -247,6 +247,7 @@ public final class StoryManager {
         this.server = server;
         current = this;
         createTable();
+        Expedition.renameOldLands(server);
         reload();
         rooms.clear();
         mode.onServerStarted(server);

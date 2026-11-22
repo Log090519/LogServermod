@@ -67,7 +67,7 @@ def copy_region(src, dst, keep):
 
 def main(candidate, world):
     src = pathlib.Path(candidate) / 'dimensions/minecraft/overworld'
-    dst = pathlib.Path(world) / 'dimensions/log_servermod/expedition'
+    dst = pathlib.Path(world) / 'dimensions/log_servermod/story1'
     if dst.exists():
         sys.exit(f'이미 있음: {dst} — 지우고 다시 하거나 그대로 쓸 것')
 

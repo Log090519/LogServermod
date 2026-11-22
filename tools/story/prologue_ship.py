@@ -12,7 +12,7 @@ prologue_ice.py 로 놓은 shipwreck/with_mast(모서리 SHIP, 9 × 21 × 28, �
     bash tools/story/console.sh build/prologue_ship.txt
 """
 
-DIM = 'log_servermod:prologue'
+DIM = 'log_servermod:story0'
 SHIP = (-48, 46, -100)
 
 
@@ -39,7 +39,7 @@ LEVER_B = (5, 3, 9)
 CARGO_DOOR = (3, 2, 16)
 CARGO_CHEST = (5, 2, 18)
 
-print('원정 땅 prologue')
+print('원정 땅 story0')
 lo, hi = w(-10, 0, -10), w(18, 0, 37)
 print(f'execute in {DIM} run forceload add {lo[0]} {lo[2]} {hi[0]} {hi[2]}')
 print('#sleep 12')
@@ -106,7 +106,7 @@ run(f'summon minecraft:armor_stand {x + 0.5} {y} {z + 0.5} '
 
 print(f'execute in {DIM} run forceload remove all')
 print('#sleep 3')
-print('원정 땅닫기 prologue')
+print('원정 땅닫기 story0')
 
 for name, cell in [('NAMEPLATE', NAMEPLATE), ('SAILOR', SAILOR), ('CABIN_DOOR', CABIN_DOOR), ('CABIN_CHEST', CABIN_CHEST),
                    ('LEVER_A', LEVER_A), ('LEVER_B', LEVER_B), ('CARGO_DOOR', CARGO_DOOR), ('CARGO_CHEST', CARGO_CHEST)]:

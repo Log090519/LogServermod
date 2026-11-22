@@ -269,14 +269,18 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                 StoryScene.list(json, "end_scene"), json.has("night") && json.get("night").getAsBoolean(), models);
     }
 
-    /** {@code "land": {"template": "prologue", "border": [x, z, 크기], "biome": "plains", "monsters": false}} — 없으면 설산. monsters 기본 true. */
+    /**
+     * {@code "land": {"template": "story0", "border": [x, z, 크기], "biome": "plains", "monsters": false}} — 없으면 설산(story1). monsters 기본 true.
+     * 옛 이름(prologue · expedition)을 쓴 장 파일(서버 config 에 고쳐 둔 것)도 새 이름으로 읽는다(11-22).
+     */
     private static Expedition.Land land(JsonObject o) {
         if (o == null) {
             return Expedition.SNOW;
         }
         JsonArray border = o.getAsJsonArray("border");
         String biome = str(o, "biome", "plains");
-        return new Expedition.Land(o.get("template").getAsString(), border.get(0).getAsDouble(), border.get(1).getAsDouble(),
+        String template = o.get("template").getAsString();
+        return new Expedition.Land(Expedition.OLD_LANDS.getOrDefault(template, template), border.get(0).getAsDouble(), border.get(1).getAsDouble(),
                 border.get(2).getAsDouble(), ResourceKey.create(Registries.BIOME, Identifier.parse(biome.contains(":") ? biome : "minecraft:" + biome)),
                 !o.has("monsters") || o.get("monsters").getAsBoolean());
     }

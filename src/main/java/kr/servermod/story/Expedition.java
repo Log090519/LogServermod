@@ -45,7 +45,9 @@ import java.util.stream.Stream;
 /**
  * 설산 원정 월드(10-28 땅 옮겨 심기, 10-29 판마다 따로 — 사용자 "할거면 이걸 하는게 맞음").
  *
- * <p>땅의 원본은 {@code world/dimensions/log_servermod/expedition}(설산 후보 01, 시드 2531820822585202914 의 다 만들어진 청크를
+ * <p>땅의 원본은 {@code world/dimensions/log_servermod/story<장 번호>}(11-22 사용자 "장마다 구분할 수 있게 story1, story2" — 그 전엔
+ * 프롤로그 {@code prologue} · 1장 {@code expedition}, 켜질 때 {@link #renameOldLands} 가 옮긴다).
+ * 1장 설산 {@code story1} 은 설산 후보 01, 시드 2531820822585202914 의 다 만들어진 청크를
  * {@code tools/world/expedition_transplant.py} 로 좌표 그대로 옮긴 것 — 사용자가 고른 자리 (-1683, 286, 1939)). 이 폴더는 읽기만 한다.
  * 판(싱글 = 한 사람, 멀티 = 한 방)을 시작할 때 원본을 {@code exp_<번호>} 로 복사해 Fantasy 로 그 월드를 띄우고, 판이 끝나면 지운다.
  * 스토리 모드는 모험 모드라 땅이 안 바뀌므로 판의 월드는 남길 필요가 없다(진행은 DB) — 다시 들어오면 새로 복사한다.
@@ -55,7 +57,7 @@ import java.util.stream.Stream;
  */
 public final class Expedition {
 
-    /** 장 파일에서 쓰는 이름 — 진짜 월드가 아니라 "그 사람의 판 월드". 원본 땅 폴더 이름이기도 하다. */
+    /** 장 파일에서 쓰는 이름 — 진짜 월드가 아니라 "그 사람의 판 월드"(11-22 까지는 1장 원본 땅 폴더 이름이기도 했다). */
     public static final ResourceKey<Level> KEY = ResourceKey.create(Registries.DIMENSION,
             Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "expedition"));
 
@@ -71,7 +73,10 @@ public final class Expedition {
      * 설산 — 경계 640칸 정사각형 x -1980..-1340, z 1560..2200. 큰 설산(고른 자리 바로 북쪽)과 서쪽 설산이 다 들어가고, 바깥으로도
      * 땅이 보인다(북서쪽 모서리만 땅이 끝남). 큰 설산의 북쪽 끝 40칸 정도는 밖이다.
      */
-    public static final Land SNOW = new Land("expedition", -1660, 1880, 640, Biomes.SNOWY_SLOPES, true);
+    public static final Land SNOW = new Land("story1", -1660, 1880, 640, Biomes.SNOWY_SLOPES, true);
+
+    /** 옛 원본 땅 폴더 이름 → 새 이름(11-22). 서버에 올린 파일 이름도 이걸 따른다(story1.zip). */
+    public static final Map<String, String> OLD_LANDS = Map.of("prologue", "story0", "expedition", "story1");
 
     private static final String PREFIX = "exp_";
     private static final String[] FOLDERS = {"region", "entities", "poi"};
@@ -118,7 +123,44 @@ public final class Expedition {
     }
 
     static Path template(MinecraftServer server, Land land) {
-        return server.getWorldPath(LevelResource.ROOT).resolve("dimensions").resolve(ServerMod.MOD_ID).resolve(land.template());
+        return lands(server).resolve(land.template());
+    }
+
+    /** 원본 땅 폴더들이 있는 곳 — {@code world/dimensions/log_servermod}. */
+    public static Path lands(MinecraftServer server) {
+        return server.getWorldPath(LevelResource.ROOT).resolve("dimensions").resolve(ServerMod.MOD_ID);
+    }
+
+    /**
+     * 옛 이름의 원본 땅 폴더를 새 이름으로 옮긴다(서버가 켜질 때 — 11-22 prologue → story0 · expedition → story1).
+     * 새 이름 폴더가 이미 있으면 건드리지 않고 알린다(옛 폴더는 지워도 된다). 옮긴 수.
+     */
+    public static int renameOldLands(MinecraftServer server) {
+        return renameOldLands(lands(server), OLD_LANDS);
+    }
+
+    public static int renameOldLands(Path base, Map<String, String> names) {
+        int moved = 0;
+        for (Map.Entry<String, String> each : names.entrySet()) {
+            Path old = base.resolve(each.getKey());
+            Path now = base.resolve(each.getValue());
+            if (!Files.isDirectory(old.resolve("region"))) {
+                continue;
+            }
+            if (Files.exists(now)) {
+                ServerMod.LOGGER.warn("원정 원본 땅 — 옛 이름 폴더 {} 와 새 이름 폴더 {} 가 둘 다 있습니다. 새 이름 것을 씁니다(옛 폴더는 지워도 됨)",
+                        old, now);
+                continue;
+            }
+            try {
+                Files.move(old, now);
+                ServerMod.LOGGER.info("원정 원본 땅 폴더 이름을 바꿨습니다: {} → {}", each.getKey(), each.getValue());
+                moved++;
+            } catch (IOException e) {
+                ServerMod.LOGGER.error("원정 원본 땅 폴더 {} 를 {} 로 옮기지 못했습니다", old, now, e);
+            }
+        }
+        return moved;
     }
 
     /** 설산 원본 땅이 있는지(개발 월드 · 옛 서버에는 없을 수 있다). */
@@ -200,13 +242,14 @@ public final class Expedition {
      * 원본 땅을 그대로 띄운다 — 여기서 바꾼 건 원본에 저장돼 다음 판부터 나온다. 손보는 동안 새 판이 열리면 반쯤 저장된 원본이 복사될 수
      * 있으니 사람이 없을 때 할 것. 원본 폴더가 없으면 null.
      */
-    public static ServerLevel edit(MinecraftServer server, String template) {
+    public static ServerLevel edit(MinecraftServer server, String name) {
+        String template = OLD_LANDS.getOrDefault(name, name);
         Land land = template.equals(SNOW.template()) ? SNOW : new Land(template, 0, 0, 0, Biomes.PLAINS, false);
         if (!hasTemplate(server, land)) {
             return null;
         }
-        RuntimeLevelHandle handle = EDITING.computeIfAbsent(template, name -> Fantasy.get(server).getOrOpenPersistentLevel(
-                Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, name), new RuntimeLevelConfig()
+        RuntimeLevelHandle handle = EDITING.computeIfAbsent(template, folder -> Fantasy.get(server).getOrOpenPersistentLevel(
+                Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, folder), new RuntimeLevelConfig()
                         .setDimensionType(BuiltinDimensionTypes.OVERWORLD)
                         .setGenerator(emptySky(server, land.biome()))
                         .mirrorOverworldGameState()));
@@ -215,7 +258,8 @@ public final class Expedition {
     }
 
     /** 손보던 원본 땅을 저장하고 닫는다(안에 있던 사람은 Fantasy 가 본 월드 스폰으로). 열려 있지 않았으면 false. */
-    public static boolean closeEdit(String template) {
+    public static boolean closeEdit(String name) {
+        String template = OLD_LANDS.getOrDefault(name, name);
         RuntimeLevelHandle handle = EDITING.remove(template);
         if (handle == null) {
             return false;

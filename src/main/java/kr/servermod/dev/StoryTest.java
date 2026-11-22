@@ -49,6 +49,36 @@ final class StoryTest {
     private StoryTest() {
     }
 
+    /**
+     * 원본 땅 폴더 이름(11-22 사용자 "장마다 story1, story2") — 서버가 켜질 때 옛 이름(prologue · expedition)을 옮겼는지, 그리고 옮기기 자체를
+     * 빈 폴더로 한 번 더: 새 이름이 없으면 옮기고, 둘 다 있으면 건드리지 않는다.
+     */
+    private static void landNames(Report report, MinecraftServer server) {
+        java.nio.file.Path lands = Expedition.lands(server);
+        report.check("원본 땅 새 이름 story0 · story1 (옛 이름 폴더 없음)", Files.isDirectory(lands.resolve("story0").resolve("region"))
+                && Files.isDirectory(lands.resolve("story1").resolve("region"))
+                && !Files.exists(lands.resolve("prologue")) && !Files.exists(lands.resolve("expedition")));
+        java.nio.file.Path base = lands.resolve("zz_rename_test");
+        try {
+            Files.createDirectories(base.resolve("old_a").resolve("region"));
+            Files.createDirectories(base.resolve("old_b").resolve("region"));
+            Files.createDirectories(base.resolve("new_b"));
+            int moved = Expedition.renameOldLands(base, java.util.Map.of("old_a", "new_a", "old_b", "new_b", "old_c", "new_c"));
+            report.check("옛 이름만 있으면 옮김 · 둘 다 있으면 그대로 · 없는 건 건너뜀", moved == 1
+                    && Files.isDirectory(base.resolve("new_a").resolve("region")) && !Files.exists(base.resolve("old_a"))
+                    && Files.isDirectory(base.resolve("old_b").resolve("region")) && !Files.exists(base.resolve("new_b").resolve("region"))
+                    && !Files.exists(base.resolve("new_c")));
+        } catch (java.io.IOException e) {
+            report.check("이름 옮기기 시험 폴더 만들기", false);
+        } finally {
+            try (var walk = Files.walk(base)) {
+                walk.sorted(java.util.Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+            } catch (java.io.IOException ignored) {
+                // 지우기 실패는 시험 결과와 상관없다
+            }
+        }
+    }
+
     static int run(CommandSourceStack source, StoryManager story, CoinManager coins) {
 
         StoryFixture.chapterOne(story);
@@ -62,6 +92,7 @@ final class StoryTest {
                 && chapter.npcs().get("captain").gate() && chapter.npcs().get("snow_captain").exit()
                 && chapter.camp().world() == Expedition.KEY);
         report.check("설산 원본 땅이 있음", Expedition.hasTemplate(server));
+        landNames(report, server);
         if (chapter == null || !Expedition.hasTemplate(server)) {
             return report.finish("원정 이야기");
         }

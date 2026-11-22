@@ -1243,7 +1243,7 @@ final class DevPreview {
             // 얼음 바다(10-30 — 마을과 떨어진 곳): 해안 얼음 위 시작 자리에서 돛대 · 얼음 구멍 가까이 · 물속 난파선 · 하늘에서
             double[][] views = {{-62, 64, -86, -90, 5}, {-34, 70, -80, 135, 35}, {-30, 52, -86, 90, 0}, {-44, 130, -10, 180, 40}};
             for (int i = 0; i < views.length; i++) {
-                landShot("prologue", views[i], "prologue_land_" + (i + 1) + ".png", i == 0 ? 260 : 160);
+                landShot("story0", views[i], "prologue_land_" + (i + 1) + ".png", i == 0 ? 260 : 160);
             }
             return;
         }
@@ -1301,7 +1301,7 @@ final class DevPreview {
             command(player, "time set noon");
             command(player, "weather clear");
         })));
-        landShot("prologue", new double[]{-447.5, 64, -958.5, 160, 0}, "watcher_0_house.png", 80);
+        landShot("story0", new double[]{-447.5, 64, -958.5, 160, 0}, "watcher_0_house.png", 80);
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
             // 혼자 하는 월드엔 원정 기능이 안 떠서 장 파일 값을 그대로 적는다(chapter_00.json 의 watcher)
             kr.servermod.story.StoryChapter.Watcher spot = new kr.servermod.story.StoryChapter.Watcher(net.minecraft.world.level.Level.OVERWORLD,
@@ -1321,7 +1321,7 @@ final class DevPreview {
         STEPS.add(new Step(16, CameraType.FIRST_PERSON, 0, "watcher_5_back.png", 15, minecraft -> { }));
         STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "watcher_6_after.png", 29, minecraft -> { }));
         // 밖에서 본 창밖 사람 — 집 쪽에서 그 자리를 본다
-        landShot("prologue", new double[]{-455.5, 64, -984.5, 180, 0}, "watcher_7_figure.png", 40);
+        landShot("story0", new double[]{-455.5, 64, -984.5, 180, 0}, "watcher_7_figure.png", 40);
     }
 
     private static void editLand(Minecraft minecraft) {
@@ -1334,7 +1334,7 @@ final class DevPreview {
             return;
         }
         editWait = -1;
-        String[] p = System.getProperty("servermod.edit", "prologue:-36.5:52:-88.5:90").split(":");
+        String[] p = System.getProperty("servermod.edit", "story0:-36.5:52:-88.5:90").split(":");
         onServer(minecraft, player -> {
             String name = player.getName().getString();
             command(player, "gamemode creative " + name);
