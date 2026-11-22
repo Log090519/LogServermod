@@ -22,7 +22,7 @@ import static kr.servermod.client.LeafUi.*;
  *   [          [   보트   ]              ]
  *   [             승선                   ]
  *   [ 승선 마감까지 4:12                  ]
- *   [ 바다에서는 낚시 속도 2배            ]
+ *   [ 낚시 스팟에서는 입질 2배 · 대어 확률 업 ]
  *   [ 15분 뒤부터 하선 · 30분이면 돌아와요 ]
  * </pre>
  */
@@ -109,7 +109,7 @@ public final class VoyageScreen extends Screen {
         } else {
             centered(g, font, usable ? "승선 마감까지 " + clock(left()) : "이번 배는 이미 떠났어요",
                     left + W / 2, y, usable ? C_TEXT : C_SUB);
-            centered(g, font, "바다에서는 낚시 속도 2배", left + W / 2, y + 11, C_SUB);
+            centered(g, font, "낚시 스팟에서는 입질 2배 · 대어 확률 업", left + W / 2, y + 11, C_SUB);
             centered(g, font, "15분 뒤부터 하선 · 30분이면 돌아와요", left + W / 2, y + 22, C_SUB);
         }
     }

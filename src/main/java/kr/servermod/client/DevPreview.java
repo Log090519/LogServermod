@@ -198,6 +198,8 @@ final class DevPreview {
             storySteps();
         } else if (MODE.equals("voyage")) {
             voyageSteps();
+        } else if (MODE.equals("fishing")) {
+            fishingSteps();
         } else if (MODE.equals("skinsrec")) {
             skinRecordSteps();
             kr.servermod.cosmetic.WeaponSkin.register();
@@ -1912,6 +1914,206 @@ final class DevPreview {
         STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> {
             minecraft.gui.setScreen(null);
         }));
+    }
+
+    // =========================
+    // 낚시(1.7.0) — 새 물고기 · 낚시꾼 창 · 바다 낚시 스팟 · 판정 창 · 진짜로 한 마리 낚기
+    // =========================
+
+    /** 진짜 낚기 — 판정 창이 열려 있으면 물고기가 판정선에 들 때 누른다(사람 대신). */
+    private static boolean fishingAuto;
+    private static String fishingLive;
+
+    private static void fishingSteps() {
+
+        // 혼자 하는 월드엔 서버 기능이 꺼져 있다(ServerMod 가 전용 서버에서만 켬) — 낚시 판 · 스팟만 여기서 켠다
+        double[] deck = {0.5, 63, 0.5};
+        kr.servermod.npc.NpcPosition anchor = new kr.servermod.npc.NpcPosition(deck[0], deck[1], deck[2], 0);
+        kr.servermod.fishing.FishingSpots.VoyageAnchor.set(() -> anchor);
+        kr.servermod.fishing.FishingSpots.register();
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(kr.servermod.fishing.FishingGame::onServerStarted);
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            kr.servermod.fishing.FishingGame.tick();
+            kr.servermod.fishing.FishingSpots.tick(server.getLevel(kr.servermod.event.VoyageEvent.SEA), true, anchor);
+        });
+        net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(kr.servermod.fishing.FishingGame.Press.TYPE,
+                (payload, context) -> kr.servermod.fishing.FishingGame.handle(context.player(), payload));
+        ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
+            if (fishingAuto && minecraft.gui.screen() instanceof FishingScreen game && !game.ended()) {
+                FishingScreen.previewMs = -1;
+                if (game.duel().judge(game.local().round(), game.ms()) == kr.servermod.fishing.FishingDuel.Judgment.PERFECT) {
+                    game.previewPress();
+                }
+            }
+        });
+
+        // 1. 바다 월드로 가 나무 발판(요트 대신)을 깐다 — 스팟은 바다에 누가 있으면 발판 둘레에 저절로 셋
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 10, null, minecraft -> onServer(minecraft, player -> {
+            command(player, "gamemode survival " + player.getName().getString());
+            command(player, "time set noon");
+            command(player, "weather clear");
+            ServerLevel sea = player.level().getServer().getLevel(kr.servermod.event.VoyageEvent.SEA);
+            BlockPos base = BlockPos.containing(deck[0], deck[1] - 1, deck[2]);
+            for (int dx = -3; dx <= 3; dx++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    sea.setBlockAndUpdate(base.offset(dx, 0, dz), Blocks.SPRUCE_PLANKS.defaultBlockState());
+                }
+            }
+            player.teleport(new net.minecraft.world.level.portal.TeleportTransition(sea, new net.minecraft.world.phys.Vec3(deck[0], deck[1], deck[2]),
+                    net.minecraft.world.phys.Vec3.ZERO, 0, 0, net.minecraft.world.level.portal.TeleportTransition.DO_NOTHING));
+            player.getInventory().clearContent();
+            player.getInventory().setItem(0, new ItemStack(Items.FISHING_ROD));
+            player.getInventory().setSelectedSlot(0);
+        })));
+        // 2. 첫 스팟을 바라본다
+        STEPS.add(new Step(50, CameraType.FIRST_PERSON, 12, "fishing_spots.png", minecraft -> onServer(minecraft, player -> {
+            List<net.minecraft.world.phys.Vec3> centers = kr.servermod.fishing.FishingSpots.centers();
+            ServerMod.LOGGER.info("[fishing] {} 바다에 스팟 {}개: {}", centers.size() == kr.servermod.fishing.FishingSpots.COUNT ? "PASS" : "FAIL",
+                    centers.size(), centers);
+            if (!centers.isEmpty()) {
+                face(minecraft, player, deck[0], deck[2], centers.getFirst());
+            }
+        })));
+        // 3. 가까이 — 스팟 앞 세 칸에 발판 한 칸을 놓고 선다
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 18, "fishing_spot_close.png", minecraft -> onServer(minecraft, player -> {
+            List<net.minecraft.world.phys.Vec3> centers = kr.servermod.fishing.FishingSpots.centers();
+            if (centers.isEmpty()) {
+                return;
+            }
+            net.minecraft.world.phys.Vec3 c = centers.getFirst();
+            double dx = deck[0] - c.x;
+            double dz = deck[2] - c.z;
+            double len = Math.max(0.01, Math.hypot(dx, dz));
+            double sx = c.x + dx / len * 4.5;
+            double sz = c.z + dz / len * 4.5;
+            player.level().setBlockAndUpdate(BlockPos.containing(sx, c.y - 1, sz), Blocks.SPRUCE_PLANKS.defaultBlockState());
+            player.teleportTo(Math.floor(sx) + 0.5, c.y, Math.floor(sz) + 0.5);
+            face(minecraft, player, Math.floor(sx) + 0.5, Math.floor(sz) + 0.5, c);
+        })));
+        // 4. 진짜로 낚기 — 스팟에 찌를 던지고(바로 앞이라 스팟 안) 입질을 만든 뒤 당긴다 → 서버가 판정 창을 연다
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 30, null, minecraft ->
+                minecraft.gameMode.useItem(minecraft.player, net.minecraft.world.InteractionHand.MAIN_HAND)));
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 30, null, minecraft -> onServer(minecraft, player -> {
+            boolean inSpot = player.fishing != null && kr.servermod.fishing.FishingSpots.inSpot(player.fishing);
+            ServerMod.LOGGER.info("[fishing] {} 찌를 던짐 · 스팟 안 {}", player.fishing != null ? "PASS" : "FAIL", inSpot);
+            if (player.fishing != null) {
+                ((kr.servermod.mixin.FishingHookAccessor) player.fishing).servermod$setNibble(60);
+            }
+        })));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 30, "fishing_live_open.png", 16, minecraft ->
+                minecraft.gameMode.useItem(minecraft.player, net.minecraft.world.InteractionHand.MAIN_HAND)));
+        STEPS.add(new Step(200, CameraType.FIRST_PERSON, 30, null, minecraft -> {
+            boolean open = minecraft.gui.screen() instanceof FishingScreen;
+            ServerMod.LOGGER.info("[fishing] {} 입질에 당기면 서버가 판정 창을 엶", open ? "PASS" : "FAIL");
+            fishingLive = null;
+            fishingAuto = true;
+        }));
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 30, null, minecraft -> {
+            fishingAuto = false;
+            onServer(minecraft, player -> {
+                int fish = 0;
+                for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                    if (kr.servermod.fishing.FishSpecies.of(player.getInventory().getItem(i).getItem()) != null) {
+                        fish += player.getInventory().getItem(i).getCount();
+                    }
+                }
+                ServerMod.LOGGER.info("[fishing] {} 사람 대신 정확을 눌러 한 마리 낚음 — 가방의 새 물고기 {}마리", fish > 0 ? "PASS" : "FAIL", fish);
+            });
+        }));
+        // 5. 판정 창 — 시각을 정해 두고 상태마다
+        kr.servermod.fishing.FishingDuel common = kr.servermod.fishing.FishingDuel.forTier(kr.servermod.fishing.FishSpecies.Tier.COMMON, 31L);
+        kr.servermod.fishing.FishingDuel big = kr.servermod.fishing.FishingDuel.forTier(kr.servermod.fishing.FishSpecies.Tier.BIG, 57L);
+        kr.servermod.fishing.FishingDuel legend = kr.servermod.fishing.FishingDuel.forTier(kr.servermod.fishing.FishSpecies.Tier.LEGEND, 91L);
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 30, "fishing_game_common.png", minecraft -> {
+            FishingScreen.previewMs = common.nextPerfect(0, 2_000) - 220;
+            minecraft.gui.setScreen(new FishingScreen(new kr.servermod.fishing.FishingGame.Start(0,
+                    kr.servermod.fishing.FishSpecies.Tier.COMMON.ordinal(), common)));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 30, "fishing_game_perfect.png", minecraft -> {
+            FishingScreen game = new FishingScreen(new kr.servermod.fishing.FishingGame.Start(0,
+                    kr.servermod.fishing.FishSpecies.Tier.UNCOMMON.ordinal(), kr.servermod.fishing.FishingDuel.forTier(
+                    kr.servermod.fishing.FishSpecies.Tier.UNCOMMON, 31L)));
+            long at = game.duel().nextPerfect(0, 2_000);
+            FishingScreen.previewMs = at;
+            game.previewPress();
+            FishingScreen.previewMs = at + 160;
+            minecraft.gui.setScreen(game);
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 30, "fishing_game_big.png", minecraft -> {
+            FishingScreen game = new FishingScreen(new kr.servermod.fishing.FishingGame.Start(0,
+                    kr.servermod.fishing.FishSpecies.Tier.BIG.ordinal(), big));
+            game.previewState(2, 1);
+            game.previewPop(kr.servermod.fishing.FishingDuel.Judgment.MISS, 0.3, 3_000);
+            FishingScreen.previewMs = 3_250;
+            minecraft.gui.setScreen(game);
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 30, "fishing_game_legend.png", minecraft -> {
+            FishingScreen.previewMs = 1_400;
+            minecraft.gui.setScreen(new FishingScreen(new kr.servermod.fishing.FishingGame.Start(0,
+                    kr.servermod.fishing.FishSpecies.Tier.LEGEND.ordinal(), legend)));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 30, "fishing_game_caught.png", minecraft -> {
+            FishingScreen game = new FishingScreen(new kr.servermod.fishing.FishingGame.Start(7,
+                    kr.servermod.fishing.FishSpecies.Tier.BIG.ordinal(), big));
+            FishingScreen.previewMs = 5_000;
+            game.accept(new kr.servermod.fishing.FishingGame.Result(7, 3, 0, 3, 2, 1,
+                    BuiltInRegistries.ITEM.getKey(kr.servermod.fishing.FishSpecies.MARLIN.item())));
+            minecraft.gui.setScreen(game);
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 30, "fishing_game_escaped.png", minecraft -> {
+            FishingScreen game = new FishingScreen(new kr.servermod.fishing.FishingGame.Start(8,
+                    kr.servermod.fishing.FishSpecies.Tier.COMMON.ordinal(), common));
+            FishingScreen.previewMs = 9_000;
+            game.accept(new kr.servermod.fishing.FishingGame.Result(8, 4, 2, 0, 0, 2,
+                    BuiltInRegistries.ITEM.getKey(kr.servermod.fishing.FishSpecies.CRUCIAN_CARP.item())));
+            minecraft.gui.setScreen(game);
+        }));
+        // 6. 밤 — 부표 꼭대기 등이 빛난다
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 12, "fishing_spots_night.png", minecraft -> {
+            FishingScreen.previewMs = -1;
+            minecraft.gui.setScreen(null);
+            onServer(minecraft, player -> {
+                command(player, "time set midnight");
+                player.teleportTo(deck[0], deck[1], deck[2]);
+                List<net.minecraft.world.phys.Vec3> centers = kr.servermod.fishing.FishingSpots.centers();
+                if (!centers.isEmpty()) {
+                    face(minecraft, player, deck[0], deck[2], centers.getFirst());
+                }
+            });
+        }));
+        // 7. 새 물고기 — 가방(일반 9 · 대어 5) · 낚시꾼 창
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "fishing_items.png", minecraft -> {
+            onServer(minecraft, player -> {
+                command(player, "time set noon");
+                List<Item> regular = kr.servermod.fishing.FishItems.regular();
+                List<Item> bigs = kr.servermod.fishing.FishItems.big();
+                for (int i = 0; i < 9; i++) {
+                    player.getInventory().setItem(i, new ItemStack(regular.get(i), 1 + i * 3));
+                }
+                for (int i = 0; i < bigs.size(); i++) {
+                    player.getInventory().setItem(9 + i, new ItemStack(bigs.get(i)));
+                }
+            });
+            minecraft.execute(() -> minecraft.gui.setScreen(
+                    new net.minecraft.client.gui.screens.inventory.InventoryScreen(minecraft.player)));
+        }));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "fishing_shop.png", minecraft ->
+                minecraft.gui.setScreen(new ShopScreen(samplePayload(true, true)))));
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> minecraft.gui.setScreen(null)));
+    }
+
+    /** 서 있는 자리(x, z)에서 그 점을 보게(가로 방향만). */
+    private static void face(Minecraft minecraft, ServerPlayer player, double x, double z, net.minecraft.world.phys.Vec3 target) {
+        float yaw = (float) (Math.toDegrees(Math.atan2(target.z - z, target.x - x)) - 90.0);
+        player.setYRot(yaw);
+        player.setYHeadRot(yaw);
+        // 방향은 클라이언트가 쥐고 있다 — 클라이언트 쪽을 돌리면 다음 움직임 신호로 서버도 따라온다
+        minecraft.execute(() -> {
+            if (minecraft.player != null) {
+                minecraft.player.setYRot(yaw);
+                minecraft.player.setYHeadRot(yaw);
+            }
+        });
     }
 
     /** 채팅 맨 아래 줄 글. */

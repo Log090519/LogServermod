@@ -727,7 +727,7 @@ public final class ShopScreen extends Screen {
 
     private List<ItemStack> tabIcons() {
         if (fishing) {
-            return List.of(new ItemStack(mode == Mode.SELL ? Items.COD : Items.FISHING_ROD));
+            return List.of(new ItemStack(mode == Mode.SELL ? kr.servermod.fishing.FishSpecies.CRUCIAN_CARP.item() : Items.FISHING_ROD));
         }
         return switch (mode) {
             case SELL -> sellTabs;

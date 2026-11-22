@@ -67,8 +67,8 @@ final class TutorialFactsTest {
 
         // 11-11 부터 많이 팔아도 값이 안 내려간다(튜토리얼에서도 그 표를 뺐다) — 기본 구간 표가 비어 있다
         report.check("많이 팔아도 값 그대로(11-11): 기본 구간 표가 비어 있음 · 물고기는 여전히 종류마다 따로 셈",
-                ShopCatalog.defaultQuotas().isEmpty() && ShopCatalog.FISH.size() == 4
-                        && ShopCatalog.FISH.stream().map(ShopCatalog::quotaKey).distinct().count() == 4
+                ShopCatalog.defaultQuotas().isEmpty() && ShopCatalog.FISH.size() == 18
+                        && ShopCatalog.FISH.stream().map(ShopCatalog::quotaKey).distinct().count() == 18
                         && ShopCatalog.groupName(Items.COD) == null);
 
         Map<Item, Long> buy = ShopCatalog.defaultBuyPrices();

@@ -64,6 +64,7 @@ public class ServerModClient implements ClientModInitializer {
         TraderScreen.register();
         // 선장 창 — 승선 · 하선(10-24)
         VoyageScreen.register();
+        FishingScreen.register(); // 낚시 판정(1.7.0)
         StoryScreen.register();
         // 이야기 물건 창 — 지도 · 일기장 우클릭(10-29)
         StoryBookScreen.register();

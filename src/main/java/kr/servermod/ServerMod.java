@@ -142,6 +142,8 @@ public class ServerMod implements ModInitializer {
         // 아이템·인챈트 등록은 클라이언트에서도 해야 한다.
         // 서버와 레지스트리가 다르면 접속 자체가 거부된다(알 수 없는 레지스트리 항목).
         ModItems.init();
+        // 모드 물고기(1.7.0 낚시 개편) — 아이템이라 양쪽 다
+        kr.servermod.fishing.FishItems.init();
         // 대결장 트로피 블록(10-24) — 블록 · 아이템이라 양쪽 다
         kr.servermod.pvp.TrophyBlock.init();
         // 파티클 종류도 양쪽이 알아야 한다 — 서버가 보낸 "비눗방울"을 클라이언트가 알아듣게
@@ -190,6 +192,10 @@ public class ServerMod implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(TreeWindow.Payload.TYPE, TreeWindow.Payload.CODEC);
         // 선장 창(10-24)
         PayloadTypeRegistry.clientboundPlay().register(VoyageWindow.Payload.TYPE, VoyageWindow.Payload.CODEC);
+        // 낚시 판정(1.7.0)
+        PayloadTypeRegistry.clientboundPlay().register(kr.servermod.fishing.FishingGame.Start.TYPE, kr.servermod.fishing.FishingGame.Start.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(kr.servermod.fishing.FishingGame.Press.TYPE, kr.servermod.fishing.FishingGame.Press.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(kr.servermod.fishing.FishingGame.Result.TYPE, kr.servermod.fishing.FishingGame.Result.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(VoyageWindow.Action.TYPE, VoyageWindow.Action.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(kr.servermod.story.StoryWindow.Payload.TYPE, kr.servermod.story.StoryWindow.Payload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(kr.servermod.story.StoryWindow.Action.TYPE, kr.servermod.story.StoryWindow.Action.CODEC);
@@ -287,6 +293,7 @@ public class ServerMod implements ModInitializer {
             seasonPass.onServerStarted(server);
             traderEvent.onServerStarted(server);
             voyage.onServerStarted(server);
+            kr.servermod.fishing.FishingGame.onServerStarted(server);
             christmasTree.onServerStarted(server);
             apology.onServerStarted(server);
             leafBoard.onServerStarted(server);
@@ -338,6 +345,7 @@ public class ServerMod implements ModInitializer {
             advancementTally.tick();
             traderEvent.tick();
             voyage.tick();
+            kr.servermod.fishing.FishingGame.tick();
             christmasTree.tick();
             apology.tick();
             story.tick();
@@ -422,6 +430,10 @@ public class ServerMod implements ModInitializer {
         // 월드 2 · 3(1.5.0) — 접속보다 먼저 열려 있어야 거기서 나간 사람이 그 자리로 돌아온다
         ServerLifecycleEvents.SERVER_STARTED.register(kr.servermod.travel.ExtraWorlds::open);
         VoyageWindow.init(voyage);
+        // 낚시 판정 · 바다 낚시 스팟(1.7.0)
+        kr.servermod.fishing.FishingSpots.register();
+        ServerPlayNetworking.registerGlobalReceiver(kr.servermod.fishing.FishingGame.Press.TYPE,
+                (payload, context) -> kr.servermod.fishing.FishingGame.handle(context.player(), payload));
         ServerPlayNetworking.registerGlobalReceiver(VoyageWindow.Action.TYPE,
                 (payload, context) -> Sounds.duringAction(() -> VoyageWindow.handle(context.player(), payload)));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> VoyageWindow.forget(handler.getPlayer()));

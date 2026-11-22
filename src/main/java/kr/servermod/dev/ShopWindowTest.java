@@ -286,7 +286,8 @@ final class ShopWindowTest {
         int fishShop = ShopWindow.begin(fisher, true, true);
         ShopWindowPayload fishing = ShopWindow.payload(fisher, fishShop, true);
         report.check("낚시꾼 창: 판매는 어류 " + fishing.sell().size() + "종뿐 · 구매는 낚시 용품 " + fishing.buy().size() + "개 · 강화석 칸 없음",
-                fishing.fishing() && fishing.sell().size() == 4 && fishing.sell().stream().allMatch(e -> e.category() == 0)
+                fishing.fishing() && fishing.sell().size() == ShopCatalog.FISH.size() && ShopCatalog.FISH.size() == 18
+                        && fishing.sell().stream().allMatch(e -> e.category() == 0)
                         && fishing.buy().size() == kr.servermod.shop.FishingCatalog.offers().size() && fishing.stones() == 0);
         report.check("상점 창 판매 목록엔 어류가 없음", ShopWindow.payload(fisher, ShopWindow.begin(fisher, true), true).sell().stream()
                 .noneMatch(e -> e.item().equals(id(Items.COD))));

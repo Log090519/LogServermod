@@ -20,7 +20,8 @@ import static kr.servermod.dev.ShopTest.fresh;
 
 /**
  * /selftest voyage — 선장 · 바다 낚시 여행(10-24): 부르면 마을 · 요트 선장이 서고, 승선하면 바다 월드로, 15분 전엔 하선이 막히고
- * 뒤엔 마을로, 5분이 지나면 승선 마감 · 마을 선장은 떠남, 끝나면 요트에 남은 사람도 마을로, 바다 월드 블록은 못 부숨.
+ * 뒤엔 마을로, 5분이 지나면 승선 마감 · 마을 선장은 떠남, 끝나면 요트에 남은 사람도 마을로, 바다 월드 블록은 못 부숨,
+ * 낚시 2배는 낚시 스팟 안에서만(1.7.0 — 스팟 자체는 /selftest fishing).
  * 시간은 기다리지 않고 {@link VoyageEvent#backdateForTest} 로 앞당긴다.
  */
 final class VoyageTest {
@@ -131,23 +132,32 @@ final class VoyageTest {
                 firstMin >= 18 * 60 + 30 && firstMin <= 21 * 60 && plan[1] - plan[0] >= VoyageEvent.GAP_MS
                         && secondMin <= 25 * 60);
 
-        report.check("낚시 2배는 바다 월드에서만", VoyageEvent.inSea(sea) && !VoyageEvent.inSea(level));
+        report.check("바다 월드 판별(바다 물고기 · 낚시 스팟이 본다)", VoyageEvent.inSea(sea) && !VoyageEvent.inSea(level));
 
-        // 믹스인이 붙었는지만 보던 것을 효과로 — 입질 기다림(바닐라 100~600틱)을 찌에서 정말 200번 뽑아 본다
+        // 믹스인이 붙었는지만 보던 것을 효과로 — 입질 기다림(바닐라 100~600틱)을 찌에서 정말 200번 뽑아 본다.
+        // 1.7.0 부터 2배는 바다 어디서나가 아니라 낚시 스팟 안에서만 — (20, 62, 20) 에 스팟을 세워 두고 잰다
+        kr.servermod.fishing.FishingSpots.resetForTest(sea);
+        net.minecraft.world.level.ChunkPos spotChunk = net.minecraft.world.level.ChunkPos.containing(new BlockPos(20, 62, 20));
+        sea.setChunkForced(spotChunk.x(), spotChunk.z(), true);
+        kr.servermod.fishing.FishingSpots.addForTest(sea, new net.minecraft.world.phys.Vec3(20.5, 63, 20.5));
         Bot fisher = fresh(level, coins, 0, home);
         int[] seaWait = lureWaits(fisher, sea, new BlockPos(20, 62, 20));
         int[] mainWait = lureWaits(fisher, level, home);
-        report.check("바다 낚시 2배: 입질 기다림 200번 — 바다 " + seaWait[0] + "~" + seaWait[1] + "틱(평균 " + seaWait[2] + ") · 본 월드 "
+        int[] openSea = lureWaits(fisher, sea, new BlockPos(60, 62, 60));
+        report.check("스팟 밖 바다는 보통(입질 기다림 " + openSea[0] + "~" + openSea[1] + "틱)", openSea[1] > 300 && openSea[0] >= 100);
+        report.check("낚시 스팟 2배: 입질 기다림 200번 — 스팟 " + seaWait[0] + "~" + seaWait[1] + "틱(평균 " + seaWait[2] + ") · 본 월드 "
                         + mainWait[0] + "~" + mainWait[1] + "틱(평균 " + mainWait[2] + ")",
                 seaWait[0] >= 50 && seaWait[1] <= 300 && mainWait[0] >= 100 && mainWait[1] > 300 && mainWait[1] <= 600
                         && Math.abs(seaWait[2] * 2 - mainWait[2]) < 60);
         // 미끼 III(한 단계 100틱 → 300) — 다시 뽑느라 지나간 틱까지 센다. 예전엔 바다에서 늘 0 이하라 영영 안 왔다(11-02 사용자)
         int[] seaLure = lureTicks(fisher, sea, new BlockPos(20, 62, 20), 300);
         int[] mainLure = lureTicks(fisher, level, home, 300);
-        report.check("바다 미끼 III: 입질까지 200번 — 바다 평균 " + seaLure[0] + "틱(최대 " + seaLure[1] + ", 못 옴 " + seaLure[2] + ") · 본 월드 평균 "
+        report.check("스팟 미끼 III: 입질까지 200번 — 스팟 평균 " + seaLure[0] + "틱(최대 " + seaLure[1] + ", 못 옴 " + seaLure[2] + ") · 본 월드 평균 "
                         + mainLure[0] + "틱(최대 " + mainLure[1] + ") · 미끼 없는 바다 평균 " + seaWait[2],
                 seaLure[2] == 0 && seaLure[1] <= 160 && Math.abs(seaLure[0] * 2 - mainLure[0]) < 40 && seaLure[0] < seaWait[2]
                         && VoyageEvent.seaLure(600, 300) == 450 && VoyageEvent.seaLure(300, 300) == 300 && VoyageEvent.seaLure(600, 0) == 300);
+        kr.servermod.fishing.FishingSpots.resetForTest(sea);
+        sea.setChunkForced(spotChunk.x(), spotChunk.z(), false);
         report.check("끝난 뒤 바다 월드에 선장이 안 남음", sea.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(Villager.class),
                 each -> each.entityTags().contains(VoyageEvent.TAG)).isEmpty());
 
@@ -162,6 +172,7 @@ final class VoyageTest {
      */
     private static int[] lureTicks(Bot bot, ServerLevel where, BlockPos pos, int lure) {
         FishingHook hook = new FishingHook(bot, where, 0, lure);
+        hook.setPos(pos.getX() + 0.5, pos.getY() + 0.6, pos.getZ() + 0.5);
         FishingHookAccessor access = (FishingHookAccessor) hook;
         int max = 0;
         int never = 0;
@@ -189,6 +200,7 @@ final class VoyageTest {
     /** 찌를 그 월드에 만들어 입질 기다림을 200번 뽑는다 — {최소, 최대, 평균} 틱. 찌는 월드에 넣지 않는다. */
     private static int[] lureWaits(Bot bot, ServerLevel where, BlockPos pos) {
         FishingHook hook = new FishingHook(bot, where, 0, 0);
+        hook.setPos(pos.getX() + 0.5, pos.getY() + 0.6, pos.getZ() + 0.5);
         FishingHookAccessor access = (FishingHookAccessor) hook;
         int min = Integer.MAX_VALUE;
         int max = 0;

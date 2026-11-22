@@ -61,8 +61,8 @@ import java.util.function.Consumer;
 /**
  * 선장 · 바다 낚시 여행(10-24 사용자). 서버는 저녁 6시 ~ 새벽 2시 — 밤마다 두 번, 18:30 ~ 21:00 사이 아무 때 한 번과
  * 그 3시간 뒤 ~ 새벽 1시 사이 아무 때 한 번 마을에 선장이 나타나 "바다로 떠날 시간이 왔습니다!".
- * 나타난 뒤 <b>5분 안에</b> 선장 창에서 "승선"을 누른 사람만 바다 월드({@link #SEA})의 요트로 간다. 요트에서는 낚시가 2배 빠르다
- * ({@code mixin/FishingSpeedMixin}). 승선하고 <b>15분</b>이 지나면 요트 선장 창에서 "하선"할 수 있고, 선장이 온 지 <b>30분</b>이면
+ * 나타난 뒤 <b>5분 안에</b> 선장 창에서 "승선"을 누른 사람만 바다 월드({@link #SEA})의 요트로 간다. 요트 둘레 물에 보이는
+ * 낚시 스팟({@code fishing/FishingSpots}, 1.7.0 — 그 전엔 바다 어디서나)에 찌를 던지면 낚시가 2배 빠르다({@code mixin/FishingSpeedMixin}). 승선하고 <b>15분</b>이 지나면 요트 선장 창에서 "하선"할 수 있고, 선장이 온 지 <b>30분</b>이면
  * 여행이 끝나 요트에 남은 사람은 모두 마을 선장 자리로 돌아온다.
  *
  * <p>바다 월드는 끝없는 평평한 바다(데이터팩 {@code dimension/sea.json}, 물 위가 y 62) — 사용자가 직접 요트를 짓는다.
@@ -124,7 +124,7 @@ public final class VoyageEvent {
     public final Spot arrival = new Spot("yacht_arrival", DEFAULT_ARRIVAL, true,
             new NpcPosition(0.5, 63.0, 2.5, 180.0F), new NpcPosition(1.5, 63.0, 5.5, -164.0F));
 
-    /** 이 월드가 바다 월드인지 — 낚시 2배(믹스인)가 본다. */
+    /** 이 월드가 바다 월드인지 — 낚시 스팟 · 바다 물고기가 본다. */
     public static boolean inSea(Level level) {
         return level.dimension() == SEA;
     }
@@ -210,11 +210,19 @@ public final class VoyageEvent {
         captain.load();
         yachtCaptain.load();
         arrival.load();
+        kr.servermod.fishing.FishingSpots.VoyageAnchor.set(arrival::place);
     }
 
     public void tick() {
 
-        if (server == null || ++sinceCheck < CHECK_TICKS) {
+        if (server == null) {
+            return;
+        }
+
+        // 낚시 스팟(1.7.0) — 여행 중 바다에 누가 있으면 요트 둘레에 보이는 스팟을 세우고 옮긴다. 물결은 반 초마다라 매 틱
+        kr.servermod.fishing.FishingSpots.tick(server.getLevel(SEA), active(), arrival.place());
+
+        if (++sinceCheck < CHECK_TICKS) {
             return;
         }
 
@@ -363,6 +371,10 @@ public final class VoyageEvent {
         }
         boarded.clear();
         ensureCaptains(false);
+        ServerLevel sea = server.getLevel(SEA);
+        if (sea != null) {
+            kr.servermod.fishing.FishingSpots.clear(sea);
+        }
         return true;
     }
 
