@@ -1265,6 +1265,26 @@ final class DevPreview {
      * JAVA_TOOL_OPTIONS=-Dservermod.preview=editland ./gradlew runClient --args="--quickPlaySingleplayer storytest"
      * </pre>
      */
+    /** -Dservermod.edit.notes=파일 — 줄마다 "x y z 글"(# 은 주석). 손보기 땅에 덧붙일 이름표. */
+    private static java.util.List<Object[]> editNotes() {
+        java.util.List<Object[]> out = new java.util.ArrayList<>();
+        String file = System.getProperty("servermod.edit.notes");
+        if (file == null) {
+            return out;
+        }
+        try {
+            for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of(file), java.nio.charset.StandardCharsets.UTF_8)) {
+                String[] part = line.trim().split("\\s+", 4);
+                if (part.length == 4 && !part[0].startsWith("#")) {
+                    out.add(new Object[]{Double.parseDouble(part[0]), Double.parseDouble(part[1]), Double.parseDouble(part[2]), part[3]});
+                }
+            }
+        } catch (java.io.IOException | NumberFormatException e) {
+            kr.servermod.ServerMod.LOGGER.warn("손보기 이름표 파일을 읽지 못했습니다: {}", file);
+        }
+        return out;
+    }
+
     /** 창밖 마네킹 번호(서버에서 세운 것) — 장면 화면에 넘긴다. */
     private static int watcherId = -1;
     private static net.minecraft.world.entity.decoration.Mannequin watcherFigure;
@@ -1317,6 +1337,14 @@ final class DevPreview {
             player.teleport(new net.minecraft.world.level.portal.TeleportTransition(land, new net.minecraft.world.phys.Vec3(
                     Double.parseDouble(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3])), net.minecraft.world.phys.Vec3.ZERO,
                     Float.parseFloat(p[4]), 0, net.minecraft.world.level.portal.TeleportTransition.DO_NOTHING));
+            // -Dservermod.edit.chapter=1 — 그 장의 소품 · 구조물 · 인물 · 단계 이름표를 손보는 동안만 띄운다(끌 때 걷음, 11-22)
+            String chapter = System.getProperty("servermod.edit.chapter");
+            if (chapter != null) {
+                kr.servermod.story.StoryChapter ch = kr.servermod.story.StoryEditMarkers.bundled(Integer.parseInt(chapter));
+                if (ch != null) {
+                    kr.servermod.story.StoryEditMarkers.show(land, ch, editNotes());
+                }
+            }
         });
     }
 

@@ -220,6 +220,7 @@ public final class Expedition {
         if (handle == null) {
             return false;
         }
+        StoryEditMarkers.clear(handle.asLevel());
         handle.unload();
         ServerMod.LOGGER.info("원정 원본 땅 {} 저장하고 닫음", template);
         return true;

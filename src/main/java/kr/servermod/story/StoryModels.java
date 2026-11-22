@@ -59,11 +59,17 @@ final class StoryModels {
 
     /** 이 판에 그 장의 구조물을 맞춘다 — 청크가 열린 곳만, 수가 안 맞으면 지우고 다시 세운다. 세운 수를 돌려준다. */
     int keep(ServerLevel level, StoryChapter chapter) {
+        return keep(level, chapter, false);
+    }
+
+    /** anyLevel = 판 월드가 아니어도 세운다(원본 땅 손보기 표시 {@link StoryEditMarkers}). */
+    int keep(ServerLevel level, StoryChapter chapter, boolean anyLevel) {
         int standing = 0;
         List<StoryChapter.Model> models = chapter.models();
         for (int i = 0; i < models.size(); i++) {
             StoryChapter.Model model = models.get(i);
-            if (!Expedition.matches(model.world(), level.dimension()) || !level.isLoaded(BlockPos.containing(model.x(), model.y(), model.z()))) {
+            if ((!anyLevel && !Expedition.matches(model.world(), level.dimension()))
+                    || !level.isLoaded(BlockPos.containing(model.x(), model.y(), model.z()))) {
                 continue;
             }
             String tag = TAG_AT + chapter.number() + "_" + i;
