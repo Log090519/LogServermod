@@ -192,6 +192,10 @@ public final class FishingGame {
 
         FishTable.Water water = FishTable.water(level, hook.blockPosition());
         RandomSource random = level.getRandom();
+        if (FishingSpots.bigOnly(hook)) {
+            // 시험용 대어 스팟(개발 서버) — 쓰레기 · 보물 없이 대어 하나
+            return new ArrayList<>(List.of(new ItemStack(FishTable.rollBig(water, random).item())));
+        }
         for (int i = 0; i < loot.size(); i++) {
             ItemStack stack = loot.get(i);
             if (isFishPoolCatch(stack)) {

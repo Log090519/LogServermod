@@ -421,10 +421,11 @@ final class FishingTest {
         Vec3 center = new Vec3(40.5, 63, 40.5);
         FishingSpots.addForTest(sea, center);
         Set<UUID> ids = FishingSpots.entityIdsForTest();
-        boolean shown = ids.size() == 2 && ids.stream().allMatch(id -> sea.getEntity(id) != null)
-                && ids.stream().map(sea::getEntity).anyMatch(e -> e instanceof Display.ItemDisplay)
+        boolean shown = ids.size() == 3 && ids.stream().allMatch(id -> sea.getEntity(id) != null)
+                && ids.stream().map(sea::getEntity).filter(e -> e instanceof Display.ItemDisplay).count() == 2
                 && ids.stream().map(sea::getEntity).anyMatch(e -> e instanceof Display.TextDisplay);
-        report.check("스팟을 세우면 부표(아이템 표시) · \"낚시 스팟\" 글자가 섬(" + ids.stream().filter(id -> id != null && sea.getEntity(id) != null).count() + "/2)", shown);
+        report.check("스팟을 세우면 부표 · 둘레 원(아이템 표시 둘) · \"낚시 스팟\" 글자가 섬("
+                + ids.stream().filter(id -> id != null && sea.getEntity(id) != null).count() + "/3)", shown);
 
         Bot bot = fresh(sea, coins, 0, new BlockPos(40, 63, 40));
         FishingHook inside = new FishingHook(bot, sea, 0, 0);
@@ -468,6 +469,26 @@ final class FishingTest {
         report.check("자리 찾기: 셋 다 트인 물 · 도착 자리에서 5~16칸 · 서로 7칸 넘게", placed && centers.size() == 3 && apart && ring
                 && centers.stream().allMatch(c -> c.y == 63));
 
+        // 시험용 대어 스팟 — 대어만 · 스팟 셋과 따로 · 낚아도 안 옮겨 감
+        Vec3 bigAt = FishingSpots.addBigOnlyForTest(sea, anchor);
+        boolean bigOk = bigAt != null;
+        if (bigAt != null) {
+            FishingHook bigHook = new FishingHook(bot, sea, 0, 0);
+            bigHook.setPos(bigAt.x, bigAt.y - 0.4, bigAt.z);
+            bot.fishing = null;
+            for (int i = 0; i < 40; i++) {
+                List<ItemStack> loot = FishingGame.rollForTest(sea, bigHook, 0, true);
+                FishSpecies species = loot.size() == 1 ? FishSpecies.of(loot.getFirst().getItem()) : null;
+                bigOk &= species != null && species.tier.big();
+            }
+            for (int i = 0; i < FishingSpots.CATCHES + 2; i++) {
+                FishingSpots.catchForTest(bigHook);
+            }
+            bigOk &= FishingSpots.bigOnly(bigHook) && FishingSpots.centers().size() == 4
+                    && FishingSpots.centers().stream().anyMatch(c -> c.distanceTo(bigAt) < 0.01);
+        }
+        report.check("시험용 대어 스팟: 40번 다 대어 · 스팟 셋과 따로 · 많이 낚아도 그 자리", bigOk);
+
         FishingSpots.clear(sea);
         report.check("여행이 끝나면 스팟 · 표시가 모두 사라짐", FishingSpots.centers().isEmpty()
                 && sea.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(Display.class),
@@ -503,6 +524,10 @@ final class FishingTest {
         if (!voyage.active()) {
             voyage.start();
         }
+        // 대어가 어떻게 보이는지 볼 수 있게 — 대어만 나오는 금빛 글자 스팟 하나(11-23 사용자)
+        Vec3 bigSpot = FishingSpots.addBigOnlyForTest(sea, at);
+        report.check("시험용 대어 스팟을 세움" + (bigSpot == null ? "" : " (" + (int) Math.floor(bigSpot.x) + ", "
+                + (int) Math.floor(bigSpot.z) + ")"), bigSpot != null);
 
         for (net.minecraft.server.level.ServerPlayer player : source.getServer().getPlayerList().getPlayers()) {
             if (player instanceof net.fabricmc.fabric.api.entity.FakePlayer) {

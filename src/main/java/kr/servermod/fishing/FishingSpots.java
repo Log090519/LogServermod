@@ -46,7 +46,8 @@ import java.util.UUID;
  *
  * <ul>
  *   <li>선장 여행 중 바다 월드의 요트 둘레 물 위에 스팟 셋이 생긴다 — 빨강 · 흰 줄 부표(불 켜진 꼭대기 · 물고기 깃발),
- *       그 위 "낚시 스팟" 글자와 남은 물고기 떼, 둘레의 물고기 물결 · 거품 · 고리, 가끔 물고기가 튀어 오르는 물보라.</li>
+ *       그 위 "낚시 스팟" 글자와 남은 물고기 떼, 물 위에 눕힌 희미한 원(경계 · 11-23), 둘레의 물고기 물결 · 거품 · 고리,
+ *       가끔 물고기가 튀어 오르는 물보라.</li>
  *   <li>찌가 스팟 안(가운데에서 {@link #RADIUS} 칸)에 떨어지면 입질 2배({@code FishingSpeedMixin}) · 대어 확률 +1%p
  *       ({@link FishTable#bigChance}). 스팟 밖 바다는 보통 낚시다.</li>
  *   <li>스팟은 물고기를 {@link #CATCHES} 마리 낚거나 2분 반 ~ 4분 반이 지나면 다른 자리로 옮겨 간다 — 늘 같은 자리에서
@@ -64,6 +65,10 @@ public final class FishingSpots {
     public static final String TAG = ServerMod.MOD_ID + "_fishing_spot";
     /** 부표 모델(아이템 표시 엔티티 — 그림은 {@code tools/fish/buoy.py}). */
     public static final Identifier BUOY_MODEL = Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "fishing_buoy");
+    /** 둘레 원 모델 — 물 위에 눕힌 반투명 고리(그림은 {@code tools/fish/spot_ring.py}). */
+    public static final Identifier RING_MODEL = Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "fishing_spot_ring");
+    /** 원 그림에서 고리 가운데 줄이 반 폭의 몇인지(64 칸 중 60 — spot_ring.py 의 RING_PX). 판 크기를 여기에 맞춘다. */
+    static final float RING_FILL = 60f / 64f;
 
     /** 부표 크기 — 2 면 몸통이 블록 4분의 3 쯤, 등까지 두 칸 남짓(요트에서 한눈에 보이게). */
     static final float BUOY_SCALE = 2.0f;
@@ -88,6 +93,9 @@ public final class FishingSpots {
         int catchesLeft;
         UUID buoy;
         UUID label;
+        UUID ring;
+        /** 시험용 대어 스팟 — 대어만 나오고 옮겨 가지 않는다(개발 서버 /selftest fishstage 만 세운다). */
+        boolean bigOnly;
 
         Spot(Vec3 center, long expiresAt) {
             this.center = center;
@@ -117,7 +125,7 @@ public final class FishingSpots {
 
     private static boolean known(UUID uuid) {
         for (Spot spot : SPOTS) {
-            if (uuid.equals(spot.buoy) || uuid.equals(spot.label)) {
+            if (uuid.equals(spot.buoy) || uuid.equals(spot.label) || uuid.equals(spot.ring)) {
                 return true;
             }
         }
@@ -127,6 +135,15 @@ public final class FishingSpots {
     /** 이 찌가 낚시 스팟 안에 있는지 — 낚시 2배 · 대어 확률. */
     public static boolean inSpot(FishingHook hook) {
         return VoyageEvent.inSea(hook.level()) && at(hook.position()) != null;
+    }
+
+    /** 이 찌가 시험용 대어 스팟 안에 있는지 — 낚시 표 대신 대어 하나. */
+    public static boolean bigOnly(FishingHook hook) {
+        if (!VoyageEvent.inSea(hook.level())) {
+            return false;
+        }
+        Spot spot = at(hook.position());
+        return spot != null && spot.bigOnly;
     }
 
     static Spot at(Vec3 position) {
@@ -187,7 +204,7 @@ public final class FishingSpots {
         }
 
         long now = System.currentTimeMillis();
-        while (SPOTS.size() < COUNT) {
+        while (SPOTS.stream().filter(spot -> !spot.bigOnly).count() < COUNT) {
             Spot spot = place(sea, anchor, now);
             if (spot == null) {
                 break;
@@ -206,7 +223,9 @@ public final class FishingSpots {
         // 찌가 스팟 안에 있으면 알려 준다 — 어디가 좋은 자리인지 손으로 느끼게
         for (ServerPlayer player : fishers) {
             if (player.fishing != null && !FishingGame.fighting(player) && inSpot(player.fishing)) {
-                player.sendOverlayMessage(Component.literal("낚시 스팟 · 입질 2배 · 대어 확률 +1%p").withStyle(ChatFormatting.AQUA));
+                player.sendOverlayMessage(bigOnly(player.fishing)
+                        ? Component.literal("대어 스팟(시험용) · 대어만 나와요").withStyle(ChatFormatting.GOLD)
+                        : Component.literal("낚시 스팟 · 입질 2배 · 대어 확률 +1%p").withStyle(ChatFormatting.AQUA));
             }
         }
     }
@@ -222,7 +241,7 @@ public final class FishingSpots {
     /** 스팟에서 한 마리 낚았다 — 다 낚으면 옮긴다. */
     static void onCatch(FishingHook hook) {
         Spot spot = at(hook.position());
-        if (spot == null || !(hook.level() instanceof ServerLevel sea)) {
+        if (spot == null || spot.bigOnly || !(hook.level() instanceof ServerLevel sea)) {
             return;
         }
         spot.catchesLeft--;
@@ -319,8 +338,9 @@ public final class FishingSpots {
         sea.getChunkAt(BlockPos.containing(spot.center));
 
         Display.ItemDisplay buoy = EntityTypes.ITEM_DISPLAY.create(sea, EntitySpawnReason.COMMAND);
+        Display.ItemDisplay ring = EntityTypes.ITEM_DISPLAY.create(sea, EntitySpawnReason.COMMAND);
         Display.TextDisplay label = EntityTypes.TEXT_DISPLAY.create(sea, EntitySpawnReason.COMMAND);
-        if (buoy == null || label == null) {
+        if (buoy == null || ring == null || label == null) {
             return;
         }
 
@@ -335,6 +355,21 @@ public final class FishingSpots {
                 new Vector3f(BUOY_SCALE, BUOY_SCALE, BUOY_SCALE), new Quaternionf()));
         display.servermod$setViewRange(3.0f);
         display.servermod$setShadowRadius(0);
+
+        // 둘레 원 — 눕힌 반투명 고리, 가운데 줄이 딱 RADIUS(11-23 사용자 "약간 희미하게 원형으로").
+        // 물 표면(물 블록 위 1/9 칸 아래)보다 조금 아래에 둔다 — 반투명 아이템은 물보다 먼저 그려져서, 물 위에 두면 그 밑 물이
+        // 빠지고 바닥이 비쳐 회색 띠가 된다(미리보기로 확인). 물 밑이면 물이 위에 덮여 물 너머로 희미하게 보인다
+        ring.setPos(spot.center.x, spot.center.y - 0.3, spot.center.z);
+        ring.addTag(TAG);
+        ItemStack ringModel = new ItemStack(Items.PAPER);
+        ringModel.set(DataComponents.ITEM_MODEL, RING_MODEL);
+        ((ItemDisplayAccessor) ring).servermod$setItemStack(ringModel);
+        DisplayAccessor ringDisplay = (DisplayAccessor) ring;
+        float side = (float) (RADIUS * 2 / RING_FILL);
+        ringDisplay.servermod$setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
+                new Vector3f(side, 1, side), new Quaternionf()));
+        ringDisplay.servermod$setViewRange(3.0f);
+        ringDisplay.servermod$setShadowRadius(0);
 
         label.setPos(spot.center.x, spot.center.y + 3.0, spot.center.z);
         label.addTag(TAG);
@@ -352,7 +387,9 @@ public final class FishingSpots {
         // UUID 를 먼저 적는다 — 넣는 순간 ENTITY_LOAD 가 "모르는 표시"로 보고 지우지 않게
         spot.buoy = buoy.getUUID();
         spot.label = label.getUUID();
+        spot.ring = ring.getUUID();
         sea.addFreshEntity(buoy);
+        sea.addFreshEntity(ring);
         sea.addFreshEntity(label);
 
         sea.playSound(null, spot.center.x, spot.center.y, spot.center.z, SoundEvents.FISH_SWIM, SoundSource.AMBIENT, 1.0f, 1.0f);
@@ -363,14 +400,15 @@ public final class FishingSpots {
         if (!sea.isPositionEntityTicking(BlockPos.containing(spot.center))) {
             return;
         }
-        if (spot.buoy == null || sea.getEntity(spot.buoy) == null || sea.getEntity(spot.label) == null) {
+        if (spot.buoy == null || sea.getEntity(spot.buoy) == null || sea.getEntity(spot.label) == null
+                || spot.ring == null || sea.getEntity(spot.ring) == null) {
             hide(sea, spot);
             show(sea, spot);
         }
     }
 
     private static void hide(ServerLevel sea, Spot spot) {
-        for (UUID uuid : new UUID[]{spot.buoy, spot.label}) {
+        for (UUID uuid : new UUID[]{spot.buoy, spot.label, spot.ring}) {
             Entity entity = uuid == null ? null : sea.getEntity(uuid);
             if (entity != null) {
                 entity.discard();
@@ -378,6 +416,7 @@ public final class FishingSpots {
         }
         spot.buoy = null;
         spot.label = null;
+        spot.ring = null;
     }
 
     private static void relabel(ServerLevel sea, Spot spot) {
@@ -389,6 +428,10 @@ public final class FishingSpots {
 
     /** "낚시 스팟" + 남은 물고기 떼(● 남음 · ○ 낚음). */
     static Component labelText(Spot spot) {
+        if (spot.bigOnly) {
+            return Component.literal("대어 스팟(시험용)").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                    .append(Component.literal("\n대어만 나와요").withStyle(ChatFormatting.WHITE));
+        }
         MutableComponent text = Component.literal("낚시 스팟").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
         text.append(Component.literal("\n물고기 떼 ").withStyle(ChatFormatting.WHITE));
         text.append(Component.literal("●".repeat(Math.max(0, spot.catchesLeft))).withStyle(ChatFormatting.GOLD));
@@ -470,6 +513,28 @@ public final class FishingSpots {
         return true;
     }
 
+    /**
+     * 시험용 대어 스팟 — 도착 자리 둘레 트인 물에 하나 세운다(있던 것은 치우고). 대어만 나오고 옮겨 가지 않으며 스팟 셋과 따로 센다.
+     * 개발 서버 /selftest fishstage 만 부른다(11-23 사용자 "테스트 환경에서 강제로 대어만 나오게 하는 스팟").
+     */
+    public static Vec3 addBigOnlyForTest(ServerLevel sea, NpcPosition anchor) {
+        for (Spot old : new ArrayList<>(SPOTS)) {
+            if (old.bigOnly) {
+                hide(sea, old);
+                SPOTS.remove(old);
+            }
+        }
+        Spot spot = place(sea, anchor, System.currentTimeMillis());
+        if (spot == null) {
+            return null;
+        }
+        spot.bigOnly = true;
+        spot.expiresAt = Long.MAX_VALUE;
+        SPOTS.add(spot);
+        show(sea, spot);
+        return spot.center;
+    }
+
     /** 시험용 — 한 마리 낚은 것처럼(그 자리의 스팟). */
     public static void catchForTest(FishingHook hook) {
         onCatch(hook);
@@ -489,6 +554,7 @@ public final class FishingSpots {
         for (Spot spot : SPOTS) {
             ids.add(spot.buoy);
             ids.add(spot.label);
+            ids.add(spot.ring);
         }
         return ids;
     }

@@ -32,7 +32,7 @@ import static kr.servermod.client.LeafUi.*;
  *   [ 입질!                         줄 ▮▮▮   연속 ●●○ ]
  *   [ ~~~~~~~~~~[░▓|▓░]~~~~~~~~~~ &lt;물고기 ~~~~~~~~ ]
  *   [ ━━━━━━━━━━━━━━━━━━━━ 남은 시간                 ]
- *   [   물고기가 판정선에 겹칠 때 클릭 · 스페이스        ]
+ *   [        좌, 우클릭 또는 스페이스로 당기기          ]
  * </pre>
  *
  * 판정은 서버가 누른 시각으로 다시 한다 — 여기 보이는 판정은 같은 식으로 먼저 그린 것이고, 끝(낚음 · 도망)은 서버가 정한다.
@@ -249,7 +249,7 @@ public final class FishingScreen extends Screen {
         if (endState >= 0) {
             end(g);
         } else {
-            centered(g, font, "물고기가 판정선에 겹칠 때 클릭 · 스페이스", left + W / 2, top + H - 13, C_SUB);
+            centered(g, font, "좌, 우클릭 또는 스페이스로 당기기", left + W / 2, top + H - 13, C_SUB);
         }
     }
 
@@ -352,7 +352,10 @@ public final class FishingScreen extends Screen {
         } else {
             centered(g, font, caught ? "낚았다!" : "도망갔다…", cx, by + 4, caught ? C_WHITE : 0xFFFFB0A8);
         }
-        centered(g, font, caught ? "물고기가 날아와요" : "다시 던져 보세요", cx, top + H - 13, C_SUB);
+        // 낚았을 땐 아래 줄을 비운다(11-23 사용자 "물고기가 날아와요는 삭제")
+        if (!caught) {
+            centered(g, font, "다시 던져 보세요", cx, top + H - 13, C_SUB);
+        }
     }
 
     private static String josa(String word) {
