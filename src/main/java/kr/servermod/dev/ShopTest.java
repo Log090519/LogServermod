@@ -74,9 +74,9 @@ final class ShopTest {
                 + shop.quota(Items.WHEAT) + ")" + (differ.isEmpty() ? "" : " — 다른 것 " + differ.size() + "개: "
                 + differ.subList(0, Math.min(5, differ.size()))), differ.isEmpty());
         // 11-11 사용자 "제값 삭제, 대신 기존 판매가 30% 하락" — 구간 표가 비어 있고 어느 품목도 구간이 없다
-        report.check("누진 하락 없음(11-11): 기본 구간 표가 비어 있고 파는 품목 모두 구간 0 · 밀 70잎(1.6.0 — 90 에서 22.5% 인하)",
+        report.check("누진 하락 없음(11-11): 기본 구간 표가 비어 있고 파는 품목 모두 구간 0 · 밀 63잎(1.7.0 — 70 에서 10% 인하)",
                 quotas.isEmpty() && ShopCatalog.defaultSellPrices().keySet().stream().allMatch(item -> shop.quota(item) == 0)
-                        && shop.basePrice(Items.WHEAT) == 70);
+                        && shop.basePrice(Items.WHEAT) == 63);
 
         // ---- 첫 화면 ----
         Bot seller = fresh(level, coins, 0, spot);

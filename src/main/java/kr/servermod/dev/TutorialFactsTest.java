@@ -47,17 +47,26 @@ final class TutorialFactsTest {
 
         // ---- 4. 상점 ----
         Map<Item, Long> sell = ShopCatalog.defaultSellPrices();
-        report.check("판매가: 밀 · 당근 · 감자 70 · 양배추 157 · 토마토 130 · 벼 130 · 양파 104(1.6.0 22.5% 인하)",
-                sell.get(Items.WHEAT) == 70 && sell.get(Items.CARROT) == 70 && sell.get(Items.POTATO) == 70
-                        && sell.get(ShopCatalog.CABBAGE) == 157 && sell.get(ShopCatalog.TOMATO) == 130
-                        && sell.get(ShopCatalog.RICE_PANICLE) == 130 && sell.get(ShopCatalog.ONION) == 104);
+        report.check("판매가: 밀 · 당근 · 감자 63 · 양배추 141 · 토마토 117 · 벼 117 · 양파 94(1.7.0 10% 인하)",
+                sell.get(Items.WHEAT) == 63 && sell.get(Items.CARROT) == 63 && sell.get(Items.POTATO) == 63
+                        && sell.get(ShopCatalog.CABBAGE) == 141 && sell.get(ShopCatalog.TOMATO) == 117
+                        && sell.get(ShopCatalog.RICE_PANICLE) == 117 && sell.get(ShopCatalog.ONION) == 94);
         report.check("야생 작물 7종은 안 팖(1.6.0) · 판매 목록에도 없음", ShopCatalog.WILD.size() == 7
                 && ShopCatalog.WILD.stream().noneMatch(sell::containsKey)
                 && ShopCatalog.WILD.stream().noneMatch(ShopCatalog.SELLABLE::contains));
-        report.check("판매가: 대구 · 연어 · 열대어 336 · 복어 672 · 철 202 · 금 280 · 에메랄드 392 · 다이아 672",
+        report.check("판매가: 대구 · 연어 · 열대어 336 · 복어 672 · 철 242 · 금 336 · 에메랄드 470 · 다이아 806(1.7.0 광물 20% 인상)",
                 sell.get(Items.COD) == 336 && sell.get(Items.SALMON) == 336 && sell.get(Items.TROPICAL_FISH) == 336
-                        && sell.get(Items.PUFFERFISH) == 672 && sell.get(Items.IRON_INGOT) == 202
-                        && sell.get(Items.GOLD_INGOT) == 280 && sell.get(Items.EMERALD) == 392 && sell.get(Items.DIAMOND) == 672);
+                        && sell.get(Items.PUFFERFISH) == 672 && sell.get(Items.IRON_INGOT) == 242
+                        && sell.get(Items.GOLD_INGOT) == 336 && sell.get(Items.EMERALD) == 470 && sell.get(Items.DIAMOND) == 806);
+        // 튜토리얼 물고기 줄(1.7.0): "새 물고기 700~2,400 · 대어 15,000~50,000"
+        java.util.function.ToLongFunction<kr.servermod.fishing.FishSpecies> price = f -> sell.get(f.item());
+        long[] regular = java.util.Arrays.stream(kr.servermod.fishing.FishSpecies.values()).filter(f -> !f.tier.big())
+                .mapToLong(price).sorted().toArray();
+        long[] big = java.util.Arrays.stream(kr.servermod.fishing.FishSpecies.values()).filter(f -> f.tier.big())
+                .mapToLong(price).sorted().toArray();
+        report.check("물고기 값(튜토리얼): 새 물고기 " + regular[0] + "~" + regular[regular.length - 1]
+                        + " · 대어 " + big[0] + "~" + big[big.length - 1] + " (튜토리얼: 700~2,400 · 15,000~50,000)",
+                regular[0] == 700 && regular[regular.length - 1] == 2400 && big[0] == 15000 && big[big.length - 1] == 50000);
         List<Item> dishes = ShopCatalog.MEALS.size() + ShopCatalog.TREATS.size() > 0
                 ? java.util.stream.Stream.concat(ShopCatalog.MEALS.stream(), ShopCatalog.TREATS.stream()).toList() : List.of();
         long dishMin = dishes.stream().mapToLong(sell::get).min().orElse(-1);

@@ -38,7 +38,7 @@ public final class ShopConfig {
      * 2 = 10-08(판매가 전부 두 배), 3 = 10-22(판매가 · 요리 또 두 배), 4 = 11-03(귀환 주문서 5천 → 2,500),
      * 5 = 11-08(판매가 · 요리 네 배), 6 = 11-11(누진 구간 비움 · 판매가 · 요리 30% 내림).
      */
-    public static final int DEFAULTS_VERSION = 7; // 7 = 1.6.0 농작물 22.5% 인하 · 야생 작물 판매 뺌
+    public static final int DEFAULTS_VERSION = 8; // 7 = 1.6.0 농작물 22.5% 인하 · 야생 작물 판매 뺌, 8 = 1.7.0 광물 +20% · 농작물 -10% · 새 물고기
 
     private final Map<Item, Long> buyPrices;
     private final Map<Item, Long> sellPrices;
