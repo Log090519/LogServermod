@@ -346,6 +346,7 @@ public class ServerMod implements ModInitializer {
             traderEvent.tick();
             voyage.tick();
             kr.servermod.fishing.FishingGame.tick();
+            kr.servermod.fishing.BigFishHands.tick(server); // 대어는 두 손으로 — 왼손에 못 들고 왼손 물건과 같이 못 듦(11-23)
             christmasTree.tick();
             apology.tick();
             story.tick();

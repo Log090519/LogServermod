@@ -67,6 +67,7 @@ final class FishingTest {
         items(report);
         table(report, level, sea, coins);
         duel(report);
+        hands(report, level, coins);
 
         // 찌 · 부표 같은 엔티티는 청크가 "보이는" 상태여야 찾을 수 있다 — 청크를 붙잡고 2초 뒤에 본다
         BlockPos at = level.getRespawnData().pos().above(40);
@@ -94,6 +95,64 @@ final class FishingTest {
             report.finish("낚시");
         });
         return 1;
+    }
+
+    /** 대어는 두 손으로(11-23) — 왼손에 못 들고, 오른손 대어와 왼손 물건은 같이 못 든다. */
+    private static void hands(Report report, ServerLevel level, CoinManager coins) {
+
+        Bot bot = fresh(level, coins, 0, level.getRespawnData().pos());
+        ItemStack fish = new ItemStack(FishSpecies.MARLIN.item());
+
+        // 왼손에 대어 · 오른손 빈손 → 오른손으로
+        bot.getInventory().clearContent();
+        bot.getInventory().setSelectedSlot(0);
+        bot.setItemInHand(InteractionHand.OFF_HAND, fish.copy());
+        kr.servermod.fishing.BigFishHands.check(bot);
+        boolean toMain = bot.getOffhandItem().isEmpty() && kr.servermod.fishing.BigFishHands.isBig(bot.getMainHandItem());
+
+        // 왼손에 대어 · 오른손에 검 → 가방으로
+        bot.getInventory().clearContent();
+        bot.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+        bot.setItemInHand(InteractionHand.OFF_HAND, fish.copy());
+        kr.servermod.fishing.BigFishHands.check(bot);
+        boolean toBag = bot.getOffhandItem().isEmpty() && bot.getMainHandItem().is(Items.IRON_SWORD)
+                && count(bot, FishSpecies.MARLIN.item()) == 1;
+
+        // 오른손 대어 · 왼손 횃불 — 0.5초 전엔 그대로(단축칸을 넘기다 지나칠 때), 지나면 횃불을 가방으로
+        bot.getInventory().clearContent();
+        kr.servermod.fishing.BigFishHands.resetForTest(bot);
+        bot.setItemInHand(InteractionHand.MAIN_HAND, fish.copy());
+        bot.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TORCH, 5));
+        for (int i = 0; i < kr.servermod.fishing.BigFishHands.GRACE_TICKS - 1; i++) {
+            kr.servermod.fishing.BigFishHands.check(bot);
+        }
+        boolean grace = bot.getOffhandItem().is(Items.TORCH);
+        kr.servermod.fishing.BigFishHands.check(bot);
+        boolean stowed = bot.getOffhandItem().isEmpty() && count(bot, Items.TORCH) == 5
+                && kr.servermod.fishing.BigFishHands.isBig(bot.getMainHandItem());
+
+        // 보통 물고기는 왼손에 들어도 됨
+        bot.getInventory().clearContent();
+        bot.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(FishSpecies.CRUCIAN_CARP.item()));
+        kr.servermod.fishing.BigFishHands.check(bot);
+        boolean small = bot.getOffhandItem().is(FishSpecies.CRUCIAN_CARP.item());
+        bot.getInventory().clearContent();
+
+        report.check("대어는 두 손: 왼손 대어는 빈 오른손으로 " + toMain + " · 오른손이 차면 가방으로 " + toBag
+                + " · 오른손 대어 + 왼손 물건은 0.5초 뒤 왼손을 가방에 " + grace + "/" + stowed + " · 보통 물고기는 왼손 됨 " + small,
+                toMain && toBag && grace && stowed && small);
+    }
+
+    /** 가방 전체(손 포함)에서 그 아이템 수. */
+    private static int count(Bot bot, Item item) {
+        int total = 0;
+        for (int i = 0; i < bot.getInventory().getContainerSize(); i++) {
+            ItemStack stack = bot.getInventory().getItem(i);
+            if (stack.is(item)) {
+                total += stack.getCount();
+            }
+        }
+        return total;
     }
 
     /** 스팟 시험 자리(바다 월드 — 요트에서 떨어진 트인 물). */
