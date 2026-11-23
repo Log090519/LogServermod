@@ -12,6 +12,7 @@
     
     "FarmlandTrampleMixin",
     "FireworkNoDamageMixin",
+    "FishingGameMixin",
     "FishingHookAccessor",
     "FishingSpeedMixin",
     "FluidSpreadMixin",

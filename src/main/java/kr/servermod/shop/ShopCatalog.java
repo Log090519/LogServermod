@@ -125,12 +125,23 @@ public final class ShopCatalog {
             WILD_BEETROOTS
     );
 
-    public static final List<Item> FISH = List.of(
+    /**
+     * 낚시꾼이 사 주는 물고기 — 1.7.0 부터 모드 물고기(일반 9 · 대어 5, {@link kr.servermod.fishing.FishSpecies})가 앞에 오고, 바닐라
+     * 네 종은 맨 뒤에 예전 값 그대로 남겨 뒀다(낚시로는 더 안 나오지만 갖고 있던 것 · 물고기를 잡아 얻은 것을 팔 수 있게).
+     */
+    public static final List<Item> VANILLA_FISH = List.of(
             Items.COD,
             Items.SALMON,
             Items.TROPICAL_FISH,
             Items.PUFFERFISH
     );
+
+    public static final List<Item> FISH = Stream.of(
+                    kr.servermod.fishing.FishItems.regular().stream(),
+                    kr.servermod.fishing.FishItems.big().stream(),
+                    VANILLA_FISH.stream())
+            .flatMap(stream -> stream)
+            .toList();
 
     // =========================
     // 요리 — FD 요리솥 (0.20.0)
@@ -607,6 +618,11 @@ public final class ShopCatalog {
 
         // 야생 작물(덤불 일곱 종)은 1.6.0 부터 안 판다(11-19 사용자 "야생작물 판매 삭제"). 덤불 · 수확물은 게임에 그대로 있다.
 
+        // 1.7.0(11-22 사용자 "낚시로 얻는 어류의 가격 대폭 버프") — 모드 물고기 값은 FishSpecies 에 적었다(흔함 700 ~ 대어 50,000).
+        for (kr.servermod.fishing.FishSpecies species : kr.servermod.fishing.FishSpecies.values()) {
+            prices.put(species.item(), species.price);
+        }
+        // 바닐라 물고기는 낚시로 더 안 나온다 — 갖고 있던 것을 팔 수 있게 예전 값 그대로
         prices.put(Items.COD, 336L);
         prices.put(Items.SALMON, 336L);
         prices.put(Items.TROPICAL_FISH, 336L);

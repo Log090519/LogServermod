@@ -1,0 +1,56 @@
+{
+  "type": "minecraft:fishing",
+  "pools": [
+    {
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "log_servermod:crucian_carp",
+          "weight": 50
+        },
+        {
+          "type": "minecraft:item",
+          "name": "log_servermod:rainbow_trout",
+          "weight": 26
+        },
+        {
+          "type": "minecraft:item",
+          "name": "log_servermod:mandarin_fish",
+          "weight": 11
+        },
+        {
+          "type": "minecraft:item",
+          "name": "log_servermod:eel",
+          "weight": 11
+        },
+        {
+          "type": "minecraft:item",
+          "name": "log_servermod:mackerel",
+          "weight": 50
+        },
+        {
+          "type": "minecraft:item",
+          "name": "log_servermod:red_sea_bream",
+          "weight": 26
+        },
+        {
+          "type": "minecraft:item",
+          "name": "log_servermod:hairtail",
+          "weight": 11
+        },
+        {
+          "type": "minecraft:item",
+          "name": "log_servermod:monkfish",
+          "weight": 11
+        },
+        {
+          "type": "minecraft:item",
+          "name": "log_servermod:smelt",
+          "weight": 20
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "minecraft:gameplay/fishing/fish"
+}

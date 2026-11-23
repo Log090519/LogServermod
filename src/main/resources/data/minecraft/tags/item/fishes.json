@@ -1,0 +1,19 @@
+{
+  "replace": false,
+  "values": [
+    "log_servermod:crucian_carp",
+    "log_servermod:mackerel",
+    "log_servermod:smelt",
+    "log_servermod:rainbow_trout",
+    "log_servermod:red_sea_bream",
+    "log_servermod:mandarin_fish",
+    "log_servermod:hairtail",
+    "log_servermod:eel",
+    "log_servermod:monkfish",
+    "log_servermod:giant_catfish",
+    "log_servermod:sturgeon",
+    "log_servermod:bluefin_tuna",
+    "log_servermod:marlin",
+    "log_servermod:golden_carp"
+  ]
+}
