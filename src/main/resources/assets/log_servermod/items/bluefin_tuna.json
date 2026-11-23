@@ -1,6 +1,19 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "log_servermod:item/bluefin_tuna"
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": "gui",
+        "model": {
+          "type": "minecraft:model",
+          "model": "log_servermod:item/bluefin_tuna"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "log_servermod:item/bluefin_tuna_3d"
+    }
   }
 }

@@ -200,6 +200,8 @@ final class DevPreview {
             voyageSteps();
         } else if (MODE.equals("fishing")) {
             fishingSteps();
+        } else if (MODE.equals("bigfish")) {
+            bigFishSteps();
         } else if (MODE.equals("skinsrec")) {
             skinRecordSteps();
             kr.servermod.cosmetic.WeaponSkin.register();
@@ -2147,6 +2149,91 @@ final class DevPreview {
         STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "fishing_shop.png", minecraft ->
                 minecraft.gui.setScreen(new ShopScreen(samplePayload(true, true)))));
         STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> minecraft.gui.setScreen(null)));
+    }
+
+    /**
+     * 대어 3D 모델(11-23 사용자 "대어 3D만 해봐 일단") — 다섯 마리를 하나씩 들고 1인칭 · 앞에서 본 3인칭, 땅에 떨어진 모습,
+     * 액자, 가방(그림 그대로인지)을 찍는다.
+     * JAVA_TOOL_OPTIONS="-Dservermod.preview=bigfish -Dservermod.hidden=true" ./gradlew runClient --args="--quickPlaySingleplayer wingtest"
+     */
+    private static void bigFishSteps() {
+
+        List<Item> bigs = kr.servermod.fishing.FishItems.big();
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            minecraft.gui.hud.getChat().clearMessages(false);
+            onServer(minecraft, player -> {
+                command(player, "gamemode survival " + player.getName().getString());
+                command(player, "weather clear");
+                player.getInventory().clearContent();
+                clearPreview(player);
+            });
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+        for (Item fish : bigs) {
+            String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(fish).getPath();
+            STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "bigfish_" + id + "_first.png", minecraft -> {
+                minecraft.gui.hud.getChat().clearMessages(false);
+                onServer(minecraft, player -> {
+                    player.getInventory().setItem(0, new ItemStack(fish));
+                    player.getInventory().setSelectedSlot(0);
+                });
+            }));
+            STEPS.add(new Step(25, CameraType.THIRD_PERSON_FRONT, 0, "bigfish_" + id + "_front.png", null));
+            STEPS.add(new Step(25, CameraType.THIRD_PERSON_BACK, 0, "bigfish_" + id + "_back.png", null));
+        }
+        // 땅 — 앞에 한 줄로 떨어뜨린다(안 주워지게)
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 35, "bigfish_ground.png", minecraft -> onServer(minecraft, player -> {
+            player.getInventory().clearContent();
+            for (int i = 0; i < bigs.size(); i++) {
+                net.minecraft.world.entity.item.ItemEntity drop = new net.minecraft.world.entity.item.ItemEntity(player.level(),
+                        player.getX() - 3.2 + i * 1.6, player.getY() + 0.2, player.getZ() + 3.5, new ItemStack(bigs.get(i)), 0, 0, 0);
+                drop.setNeverPickUp();
+                drop.setUnlimitedLifetime();
+                drop.addTag(PREVIEW_TAG);
+                player.level().addFreshEntity(drop);
+            }
+        })));
+        // 액자 — 앞 벽에 다섯 개
+        STEPS.add(new Step(40, CameraType.FIRST_PERSON, 0, "bigfish_frames.png", minecraft -> onServer(minecraft, player -> {
+            clearPreview(player);
+            ServerLevel level = player.level();
+            BlockPos base = BlockPos.containing(player.getX(), player.getY(), player.getZ() + 6);
+            for (int dx = -4; dx <= 4; dx++) {
+                for (int dy = 0; dy <= 3; dy++) {
+                    level.setBlockAndUpdate(base.offset(dx, dy, 0), Blocks.SPRUCE_PLANKS.defaultBlockState());
+                }
+            }
+            for (int i = 0; i < bigs.size(); i++) {
+                BlockPos at = base.offset(-4 + i * 2, i % 2 == 0 ? 1 : 2, -1);
+                net.minecraft.world.entity.decoration.ItemFrame frame = new net.minecraft.world.entity.decoration.ItemFrame(level, at,
+                        net.minecraft.core.Direction.NORTH);
+                frame.setItem(new ItemStack(bigs.get(i)), false);
+                frame.addTag(PREVIEW_TAG);
+                level.addFreshEntity(frame);
+            }
+        })));
+        // 가방 — 그림(평면)이 그대로인지
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "bigfish_gui.png", minecraft -> {
+            onServer(minecraft, player -> {
+                for (int i = 0; i < bigs.size(); i++) {
+                    player.getInventory().setItem(i, new ItemStack(bigs.get(i)));
+                }
+            });
+            minecraft.execute(() -> minecraft.gui.setScreen(new InventoryScreen(minecraft.player)));
+        }));
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            minecraft.gui.setScreen(null);
+            onServer(minecraft, player -> {
+                clearPreview(player);
+                BlockPos base = BlockPos.containing(player.getX(), player.getY(), player.getZ() + 6);
+                for (int dx = -4; dx <= 4; dx++) {
+                    for (int dy = 0; dy <= 3; dy++) {
+                        player.level().setBlockAndUpdate(base.offset(dx, dy, 0), Blocks.AIR.defaultBlockState());
+                    }
+                }
+                player.getInventory().clearContent();
+            });
+        }));
     }
 
     /** 서 있는 자리(x, z)에서 그 점을 보게(가로 방향만). */
