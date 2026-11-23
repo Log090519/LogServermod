@@ -429,13 +429,14 @@ def golden_carp():
 # 손(3인칭): 길이를 몸 옆으로(가로) 세워 든다 — 손 좌표는 x 옆(+ 가 바깥) · y 앞 · z 위라 x 축으로 90도 돌려 등이 위로,
 #   몸 앞 가운데로 옮긴다(첫 미리보기: 0.6 은 작고 손 바깥으로 치우침)
 # 1인칭: 화면 가운데 아래를 가로질러 옆모습이 보이게 — 양팔은 BigFishHandsMixin 이 그려 아래에서 받친다
-# 땅: 1칸 남짓 · 액자: 벽에서 앞으로 띄워 트로피처럼(액자 안 z 는 + 가 벽 쪽 — + 로 두면 벽 안에 묻힘)
+# 땅: 1.5칸 남짓 · 액자: 벽에서 앞으로 띄워 트로피처럼(액자 안 z 는 + 가 벽 쪽 — + 로 두면 벽 안에 묻힘)
+# 11-23 사용자 "물고기 크기좀 더 키워라" — 3인칭 0.85→1.15 · 1인칭 0.42→0.55 · 땅 0.45→0.6 · 액자 0.9→1.2
 # 왼손 값은 안 적는다 — 오른손 값을 좌우로 뒤집어 쓴다
 DISPLAY = {
-    'thirdperson_righthand': {'rotation': [90, 0, 0], 'translation': [-9, 4, 2], 'scale': [0.85, 0.85, 0.85]},
-    'firstperson_righthand': {'rotation': [8, -12, 0], 'translation': [-9.5, 4, -2], 'scale': [0.42, 0.42, 0.42]},
-    'ground': {'rotation': [0, 0, 0], 'translation': [0, 3, 0], 'scale': [0.45, 0.45, 0.45]},
-    'fixed': {'rotation': [0, 180, 0], 'translation': [0, 0, -4], 'scale': [0.9, 0.9, 0.9]},
+    'thirdperson_righthand': {'rotation': [90, 0, 0], 'translation': [-10.2, 5, 2.5], 'scale': [1.15, 1.15, 1.15]},
+    'firstperson_righthand': {'rotation': [8, -12, 0], 'translation': [-10, 3.5, -2], 'scale': [0.55, 0.55, 0.55]},
+    'ground': {'rotation': [0, 0, 0], 'translation': [0, 4, 0], 'scale': [0.6, 0.6, 0.6]},
+    'fixed': {'rotation': [0, 180, 0], 'translation': [0, 0, -6], 'scale': [1.2, 1.2, 1.2]},
     'head': {'rotation': [0, 0, 0], 'translation': [0, 4, 0], 'scale': [0.5, 0.5, 0.5]},
 }
 
