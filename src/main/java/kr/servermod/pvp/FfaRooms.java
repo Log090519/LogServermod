@@ -359,7 +359,7 @@ public final class FfaRooms {
             index++;
             PvpManager.teleport(player, arena, at, PvpArena.ffaSpawnYaw(corner));
             player.sendSystemMessage(PvpManager.prefix("난투장").append(Component.literal(room.size() + "명 난투 — 3초 뒤 시작, "
-                    + "마지막까지 남으면 이겨요. 끝나면 " + (home ? "스폰" : "시작 직전 자리") + "으로 돌아가요")
+                    + "마지막까지 남으면 이겨요. 끝나면 " + (home ? "스폰으로" : "시작 직전 자리로") + " 돌아가요")
                     .withStyle(ChatFormatting.WHITE)));
             next.alive.add(member.getKey());
             next.names.put(member.getKey(), member.getValue().name());

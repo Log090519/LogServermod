@@ -38,12 +38,15 @@ import java.util.UUID;
 public class ReturnScrollManager {
 
     enum Destination {
-        SPAWN("스폰"), BED("침대");
+        SPAWN("스폰", "스폰으로"), BED("침대", "침대로");
 
         final String displayName;
+        /** 조사까지 붙인 꼴 — "(으)로" 대신 받침에 맞게(11-23 어색한 한국어 A2 · A3). */
+        final String toward;
 
-        Destination(String displayName) {
+        Destination(String displayName, String toward) {
             this.displayName = displayName;
+            this.toward = toward;
         }
     }
 
@@ -168,8 +171,8 @@ public class ReturnScrollManager {
 
         casts.put(player.getUUID(), new Cast(destination, player.level(), player.position(), CAST_TICKS));
 
-        player.sendSystemMessage(GuiItems.text(CAST_TICKS / 20 + "초 뒤 " + destination.displayName
-                + "(으)로 이동합니다. 움직이면 취소됩니다.", ChatFormatting.AQUA));
+        player.sendSystemMessage(GuiItems.text(CAST_TICKS / 20 + "초 뒤 " + destination.toward
+                + " 이동합니다. 움직이면 취소됩니다.", ChatFormatting.AQUA));
 
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.6f, 1.6f);
@@ -255,7 +258,7 @@ public class ReturnScrollManager {
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.8f, 1.0f);
 
-        player.sendSystemMessage(GuiItems.text(destination.displayName + "(으)로 돌아왔습니다.", ChatFormatting.GREEN));
+        player.sendSystemMessage(GuiItems.text(destination.toward + " 돌아왔습니다.", ChatFormatting.GREEN));
     }
 
     // =========================
