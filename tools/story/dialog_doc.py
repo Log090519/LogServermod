@@ -28,7 +28,7 @@ def main(number):
     count = 0
     for i, step in enumerate(d["steps"]):
         goal = step["objective"]
-        out.append("\n## %d단계 — 목표: %s\n" % (i, goal.get("text", "")))
+        out.append("\n## %d단계 — 목표: %s\n" % (i, goal.get("text") or "없음, 장면만"))
         out += lines(step.get("dialog"))
         count += len(step.get("dialog") or [])
         ask = goal.get("ask")
@@ -37,6 +37,8 @@ def main(number):
             out += lines(ask.get("dialog"))
             count += len(ask.get("dialog") or [])
             out.append("\n고르기: [%s] / [%s]" % (ask.get("yes"), ask.get("no")))
+            if ask.get("no_goto") is not None:
+                out.append("\n([%s]를 고르면 %d단계로 · [%s]는 다음 단계로)" % (ask.get("no"), ask["no_goto"], ask.get("yes")))
             if ask.get("refuse"):
                 out.append("\n(거절하면)")
                 out += lines(ask["refuse"])
@@ -44,6 +46,10 @@ def main(number):
             out.append("\n(살펴볼 곳 %d — 순서 상관없음)" % (n + 1))
             out += lines(spot.get("dialog"))
             count += len(spot.get("dialog") or [])
+        if step.get("finish"):
+            out.append("\n(이 단계를 마치면 장 끝 — 뒤 단계는 건너뛰고 아래 끝 대사로)")
+        if step.get("back_to") is not None:
+            out.append("\n(대사 · 장면이 끝나면 %d단계로 되돌아감 · 보상 없음)" % step["back_to"])
     out.append("\n## 끝 대사\n")
     out += lines(d.get("end_dialog"))
     count += len(d.get("end_dialog") or [])
