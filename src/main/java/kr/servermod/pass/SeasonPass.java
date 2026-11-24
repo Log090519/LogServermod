@@ -14,7 +14,7 @@ import java.util.Map;
  * <p><b>점수</b>는 새 노가다를 만들지 않고 이미 하는 일에 붙였다. 출석 10, 퀘스트 쉬움 10 · 보통 20 ·
  * 어려움 30, 플레이 1시간마다 10(10-06 사용자 아이디어, 하루 제한 없음 — 처음엔 하루 2번이었는데 사용자가
  * "제한 둘 이유 없다"). 30단계 × 100점이라 매일 출석·퀘스트를 다 하고 2시간 놀면(하루 90) 약 5주(34일)에 끝난다
- * (시즌 10주). 퀘스트를 안 하는 사람도 출석 + 2시간이면 하루 30점이라 주 5일로 절반(15단계)까지는 간다.
+ * (시즌 10주). 1.7.0 에 40단계(4,000점)로 늘었다 — 아래 11-03 점수 길까지 쳐서 하루 110 이면 5주 남짓. 퀘스트를 안 하는 사람도 출석 + 2시간이면 하루 30점이라 주 5일로 절반(15단계)까지는 간다.
  * 잠수로 시간만 채우는 건 {@link #IDLE_SECONDS} 가 막는다.
  *
  * <p><b>11-03 점수 길을 넓혔다</b>(사용자 "점수 지급 방법을 좀더 다양화 시켜봐 너무 안 차") — 역시 이미 하는 일에 붙였다.
@@ -36,7 +36,8 @@ public final class SeasonPass {
 
     public static final int SEASON = 1;
 
-    public static final int TIERS = 30;
+    /** 1.7.0 에 30 → 40(11-24 사용자 "10단계 추가" · 31~40 유료 줄은 겨울 옷 10벌, {@link WinterCloth}). */
+    public static final int TIERS = 40;
     public static final int POINTS_PER_TIER = 100;
     public static final int MAX_POINTS = TIERS * POINTS_PER_TIER;
 
@@ -77,7 +78,10 @@ public final class SeasonPass {
             Map.entry(10, COINS), Map.entry(12, EXP), Map.entry(14, COINS), Map.entry(16, SCROLL),
             Map.entry(18, COINS), Map.entry(20, EXP), Map.entry(22, COINS), Map.entry(24, SCROLL),
             Map.entry(26, COINS), Map.entry(28, new PassReward.Give(ModItems.REINFORCE_HAMMER, 1)),
-            Map.entry(30, new PassReward.TitleReward("pioneer")));
+            Map.entry(30, new PassReward.TitleReward("pioneer")),
+            // 1.7.0 31~40단계(11-24) — 앞 줄과 같은 차례로 잎 · 경험치 · 귀환 주문서, 끝은 망치
+            Map.entry(32, COINS), Map.entry(34, EXP), Map.entry(36, COINS), Map.entry(38, SCROLL),
+            Map.entry(40, new PassReward.Give(ModItems.REINFORCE_HAMMER, 1)));
 
     private static PassReward step(WinterFootstep effect) {
         return new PassReward.Effect(WinterCosmetics.Kind.FOOTSTEP, effect.id());
@@ -103,9 +107,13 @@ public final class SeasonPass {
         return new PassReward.Effect(WinterCosmetics.Kind.HEAD, head.id());
     }
 
+    private static PassReward cloth(WinterCloth cloth) {
+        return new PassReward.Effect(cloth.kind(), cloth.id());
+    }
+
     /**
-     * 1단계부터 30단계까지 하나씩. 종류가 몰리지 않게 섞었다 — 칭호 5 · 이름 색 2 · 발도장 4 · 오라 4 ·
-     * 입장 연출 4 · 등 날개 4 · 손에 드는 것 3 · 머리 장식 4.
+     * 1단계부터 40단계까지 하나씩. 종류가 몰리지 않게 섞었다 — 칭호 5 · 이름 색 2 · 발도장 4 · 오라 4 ·
+     * 입장 연출 4 · 등 날개 4 · 손에 드는 것 3 · 머리 장식 4, 31~40 은 겨울 옷 10(1.7.0).
      *
      * <p>등 날개는 10-05 에 들어왔다. 자리는 손에 드는 것(5 → 3: 오로라 지팡이는 오로라 재탕이라, 겨울 등불)과
      * 머리 장식(6 → 4: 귀마개, 눈사람 모자)에서 둘씩 뺐다(사용자 선택). 손에 드는 것은 같은 날 채웠고
@@ -141,7 +149,18 @@ public final class SeasonPass {
             wings(WinterWings.NIGHT_SKY),                          // 27
             entrance(WinterEntrance.SHOOTING_STAR),                // 28
             head(WinterHead.SNOWFLAKE_CROWN),                      // 29
-            new PassReward.TitleReward("legend"));                 // 30
+            new PassReward.TitleReward("legend"),                  // 30
+            // 1.7.0 겨울 옷(11-24) — 신발 · 바지 · 윗옷을 섞고, 산타 세트(부츠 · 바지 · 코트)를 맨 끝에
+            cloth(WinterCloth.POMPOM_BOOTS),                       // 31
+            cloth(WinterCloth.CANDY_LEGGINGS),                     // 32
+            cloth(WinterCloth.CHRISTMAS_SWEATER),                  // 33
+            cloth(WinterCloth.REINDEER_BOOTS),                     // 34
+            cloth(WinterCloth.SKI_PANTS),                          // 35
+            cloth(WinterCloth.FROST_VEST),                         // 36
+            cloth(WinterCloth.ICE_SKATES),                         // 37
+            cloth(WinterCloth.SANTA_BOOTS),                        // 38
+            cloth(WinterCloth.SANTA_PANTS),                        // 39
+            cloth(WinterCloth.SANTA_COAT));                        // 40
 
     private SeasonPass() {
     }

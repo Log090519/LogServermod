@@ -198,6 +198,45 @@ public final class ModItems {
             List.of("고드름과 눈꽃으로 엮은 얼음 왕관.", "어둠 속에서도 은은하게 빛납니다."));
 
     // =========================
+    // 시즌패스 겨울 옷(1.7.0, 11-24 사용자 "이번에 추가할거 10개만") — 31~40단계. 머리 장식처럼 받은 사람에게 귀속된다
+    // (kr.servermod.pass.WinterCloth). 장식품 칸 몸통 · 다리 · 발에 넣으면 그 부위 갑옷 대신 보이는 "갑옷 모양" 장식품이라
+    // 장비 모양(assets/log_servermod/equipment/<이름>.json)이 있다. 진짜 갑옷 칸에도 입을 수 있지만 막아 주는 힘은 없다.
+    // 그림은 tools/wintercloth/draw.py.
+    // =========================
+
+    public static final Item SANTA_COAT = cloth("santa_coat", multicolor("산타 코트", 0xFF6A6A, 0xFFFFFF),
+            EquipmentSlot.CHEST, "흰 털 깃과 금 버클 허리띠를 단", "빨간 겨울 코트.");
+
+    public static final Item CHRISTMAS_SWEATER = cloth("christmas_sweater",
+            multicolor("크리스마스 니트", 0x6FD08A, 0xFF7A7A, 0xFFFFFF),
+            EquipmentSlot.CHEST, "눈꽃 무늬 띠를 두른 초록 스웨터.", "밑단과 소매는 빨강 · 흰 지그재그.");
+
+    public static final Item FROST_VEST = cloth("frost_vest", multicolor("서리 조끼", 0xBFE6FF, 0xFFFFFF, 0x9FD4FF),
+            EquipmentSlot.CHEST, "얼음 결정 무늬의 하늘색 조끼.", "목둘레에 흰 털을 둘렀습니다.");
+
+    public static final Item SANTA_PANTS = cloth("santa_pants", multicolor("산타 바지", 0xFF6A6A, 0xFFFFFF),
+            EquipmentSlot.LEGS, "흰 털 밑단을 단 빨간 바지.");
+
+    public static final Item CANDY_LEGGINGS = cloth("candy_leggings", multicolor("사탕 줄무늬 레깅스", 0xFF6A6A, 0xFFFFFF),
+            EquipmentSlot.LEGS, "사탕 지팡이 같은 빨강 · 흰 줄무늬.");
+
+    public static final Item SKI_PANTS = cloth("ski_pants", Component.literal("스키 바지").withStyle(style -> style.withColor(0x9AAEF0)),
+            EquipmentSlot.LEGS, "무릎을 덧댄 남색 스키 바지.", "옆선에 흰 줄이 있습니다.");
+
+    public static final Item SANTA_BOOTS = cloth("santa_boots", multicolor("산타 부츠", 0xFF6A6A, 0xFFFFFF),
+            EquipmentSlot.FEET, "흰 털을 두른 검은 장화.");
+
+    public static final Item POMPOM_BOOTS = cloth("pompom_boots", multicolor("방울 털부츠", 0xE8C89A, 0x8FB0FF),
+            EquipmentSlot.FEET, "발목에 하늘색 방울을 단", "포근한 털부츠.");
+
+    public static final Item REINDEER_BOOTS = cloth("reindeer_boots",
+            Component.literal("순록 부츠").withStyle(style -> style.withColor(0xE0A670)),
+            EquipmentSlot.FEET, "앞코가 발굽 모양인 갈색 털부츠.");
+
+    public static final Item ICE_SKATES = cloth("ice_skates", multicolor("스케이트", 0xFFFFFF, 0xBFE6FF),
+            EquipmentSlot.FEET, "은빛 날을 단 흰 스케이트화.");
+
+    // =========================
     // 발자국 부적 — 걸을 때 발밑에 파티클
     //
     // 0.7.0 부터 부적은 아이템이 아니라 사람에게 붙는다 — 상점에서 사면 해금되고, 인벤토리 화면의 발자국 단추에서
@@ -360,6 +399,18 @@ public final class ModItems {
         return register("pinwheel_" + color,
                 Component.literal(name).withStyle(style -> style.withColor(rgb)), 1,
                 List.of("들고 있으면 바람을 받아 돌아갑니다."));
+    }
+
+    /** 시즌패스 겨울 옷 — 장비 모양 이름은 아이템 이름과 같다. 설명 끝에 장식품 칸 안내 한 줄. */
+    private static Item cloth(String path, Component name, EquipmentSlot slot, String... lore) {
+        ResourceKey<net.minecraft.world.item.equipment.EquipmentAsset> asset = ResourceKey.create(
+                net.minecraft.world.item.equipment.EquipmentAssets.ROOT_ID,
+                Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, path));
+        List<String> lines = new java.util.ArrayList<>(List.of(lore));
+        lines.add("장식품 칸에 넣으면 갑옷 대신 보입니다.");
+        return register(path, name, new Item.Properties().component(DataComponents.EQUIPPABLE,
+                net.minecraft.world.item.equipment.Equippable.builder(slot).setAsset(asset)
+                        .setEquipSound(SoundEvents.ARMOR_EQUIP_LEATHER).build()), 1, lines);
     }
 
     /** 동물 귀 머리띠. 이름 색은 귀 털색에서 따왔다(검은 고양이는 읽히게 밝은 회보라). */

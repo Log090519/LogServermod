@@ -112,6 +112,9 @@ final class WinterCosmeticsGui implements GuiPage {
             case WINGS -> "겉날개를 입으면 겉날개가 이 모습으로 바뀝니다";
             case HELD -> "받은 사람 전용 아이템 · 잃어버려도 여기서 다시 꺼냅니다";
             case HEAD -> "머리 칸에 쓰는 받은 사람 전용 아이템 · 잃어버려도 여기서 다시 꺼냅니다";
+            case TOP -> "장식품 칸 몸통에 넣는 받은 사람 전용 옷 · 잃어버려도 여기서 다시 꺼냅니다";
+            case BOTTOM -> "장식품 칸 다리에 넣는 받은 사람 전용 옷 · 잃어버려도 여기서 다시 꺼냅니다";
+            case SHOES -> "장식품 칸 발에 넣는 받은 사람 전용 신발 · 잃어버려도 여기서 다시 꺼냅니다";
         };
     }
 

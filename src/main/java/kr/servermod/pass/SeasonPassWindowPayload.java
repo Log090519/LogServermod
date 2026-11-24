@@ -25,8 +25,8 @@ import java.util.List;
  * @param chosen      종류마다 켠 것의 순서(없으면 -1)
  * @param bag         종류마다 가방에 있는 것(손에 드는 것 · 머리 장식만) — 목록 순서대로 비트
  */
-public record SeasonPassWindowPayload(int session, boolean open, int points, boolean premium, int claimedFree,
-                                      int claimedPaid, int playLeft, List<Integer> owned, List<Integer> chosen,
+public record SeasonPassWindowPayload(int session, boolean open, int points, boolean premium, long claimedFree,
+                                      long claimedPaid, int playLeft, List<Integer> owned, List<Integer> chosen,
                                       List<Integer> bag) implements CustomPacketPayload {
 
     public static final Type<SeasonPassWindowPayload> TYPE =
@@ -51,8 +51,8 @@ public record SeasonPassWindowPayload(int session, boolean open, int points, boo
         ByteBufCodecs.BOOL.encode(buf, open);
         ByteBufCodecs.VAR_INT.encode(buf, points);
         ByteBufCodecs.BOOL.encode(buf, premium);
-        ByteBufCodecs.VAR_INT.encode(buf, claimedFree);
-        ByteBufCodecs.VAR_INT.encode(buf, claimedPaid);
+        ByteBufCodecs.VAR_LONG.encode(buf, claimedFree);   // 1.7.0 40단계 — int 비트(32)로는 모자란다
+        ByteBufCodecs.VAR_LONG.encode(buf, claimedPaid);
         ByteBufCodecs.VAR_INT.encode(buf, playLeft);
         writeInts(buf, owned);
         writeInts(buf, chosen);
@@ -61,8 +61,8 @@ public record SeasonPassWindowPayload(int session, boolean open, int points, boo
 
     private static SeasonPassWindowPayload read(ByteBuf buf) {
         return new SeasonPassWindowPayload(ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.BOOL.decode(buf),
-                ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
-                ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), readInts(buf), readInts(buf),
+                ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf),
+                ByteBufCodecs.VAR_LONG.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), readInts(buf), readInts(buf),
                 readInts(buf));
     }
 
@@ -84,7 +84,7 @@ public record SeasonPassWindowPayload(int session, boolean open, int points, boo
 
     /** 이 단계의 무료(paid=false)·유료 칸을 받았는지. */
     public boolean claimed(int tier, boolean paid) {
-        return ((paid ? claimedPaid : claimedFree) & (1 << (tier - 1))) != 0;
+        return ((paid ? claimedPaid : claimedFree) & (1L << (tier - 1))) != 0;
     }
 
     /** 이 종류의 목록 순서 index 를 가졌는지. */

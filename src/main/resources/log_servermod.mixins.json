@@ -63,7 +63,9 @@
     "OptionInstanceAccessor",
     "SlotAccessor",
     "BigFishPoseMixin",
-    "BigFishCarryMixin"
+    "BigFishCarryMixin",
+    "CosmeticChestStateMixin",
+    "CosmeticChestArmorMixin"
   ],
   "server": [
     "LobbySpawnProtectionMixin"

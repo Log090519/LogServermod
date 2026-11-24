@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * 진짜 아이템인 겨울 꾸미기 — 손에 드는 것({@link WinterHeld})과 머리 장식({@link WinterHead}).
+ * 진짜 아이템인 겨울 꾸미기 — 손에 드는 것({@link WinterHeld}) · 머리 장식({@link WinterHead}) · 옷({@link WinterCloth}, 1.7.0).
  *
  * <p>그래서 <b>받은 사람에게 귀속</b>된다. 아이템에 주인을 적어 두고, 다른 사람 가방(머리 칸 포함)에 들어가면
  * {@link WinterCosmetics#checkItems} 가 1초 안에 지운다. 돈 낸 사람만 갖는 물건이 남에게 퍼지면 값어치가 떨어진다
@@ -86,6 +86,12 @@ public interface WinterItem extends WinterCosmetic {
         }
 
         for (WinterItem each : WinterHead.values()) {
+            if (stack.is(each.item())) {
+                return each;
+            }
+        }
+
+        for (WinterItem each : WinterCloth.values()) {
             if (stack.is(each.item())) {
                 return each;
             }
