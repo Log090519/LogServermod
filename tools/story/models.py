@@ -27,6 +27,9 @@ TEX = {
     "snow": "minecraft:block/snow",
     "canvas": "minecraft:block/white_terracotta",
     "canvas2": "minecraft:block/light_gray_terracotta",
+    "print": "minecraft:block/light_gray_concrete_powder",
+    "tarp": "minecraft:block/brown_terracotta",
+    "black": "minecraft:block/black_wool",
 }
 
 
@@ -180,7 +183,53 @@ def flag_cloth(kind):
     return e
 
 
+def tent_up():
+    """쳐 둔 텐트(2장 — 산 중턱 · 3번 캠프) — 절반 크기로 만들어 두 배로 키워 세운다. 앞(-z)이 트여 있고 안은 어둡다."""
+    e = []
+    # 바닥 천
+    e.append(box(-2, 0, -4, 18, 0.3, 20, "tarp"))
+    # 양쪽 지붕 — 용마루(8, 13)에서 갈라져 내려온다
+    e.append(box(7.6, 0, -4, 8.4, 15, 20, "canvas", ("z", 34, (8, 13, 8))))
+    e.append(box(7.6, 0, -4, 8.4, 15, 20, "canvas", ("z", -34, (8, 13, 8))))
+    # 안쪽 그늘(앞에서 보이는 어둠) · 뒷벽
+    e.append(box(3, 0.3, -2, 13, 8, 19, "black"))
+    e.append(box(1, 0, 19.6, 15, 9, 20, "canvas2"))
+    # 기둥 · 용마루
+    e.append(box(7.5, 0, -4.6, 8.5, 14, -3.6, "log"))
+    e.append(box(7.5, 0, 20, 8.5, 14, 21, "log"))
+    e.append(box(7.6, 13, -4.6, 8.4, 13.8, 21, "log"))
+    # 줄 · 말뚝
+    for x in (-6, 22):
+        e.append(box(x, 0, -6, x + 1, 2, -5, "log"))
+        e.append(box(x, 0, 21, x + 1, 2, 22, "log"))
+    return e
+
+
+def footprints():
+    """눈밭의 발자국 한 줄(2장 동굴 앞) — 왼발 오른발이 엇갈려 +x 쪽으로. 여러 줄을 돌려 세워 여럿이 지나간 것처럼."""
+    e = []
+    for i in range(7):
+        x = -12 + i * 6
+        z = 5 if i % 2 == 0 else 10
+        e.append(box(x, 0, z, x + 3.5, 0.2, z + 1.8, "print"))
+        e.append(box(x + 0.5, 0, z + 0.3, x + 3, 0.25, z + 1.5, "print"))
+    return e
+
+
+def banner_black():
+    """검은 천(2장 동굴 벽) — 막대에 걸린 검은 천 한 장, 아래가 찢겼다."""
+    return [
+        box(1, 30, 7.5, 15, 31, 8.5, "log"),
+        box(2, 6, 7.8, 14, 30, 8.2, "black"),
+        box(2, 2, 7.8, 6, 6, 8.2, "black"),
+        box(9, 0, 7.8, 13, 6, 8.2, "black"),
+    ]
+
+
 if __name__ == "__main__":
+    save("story_tent_up", tent_up())
+    save("story_footprints", footprints())
+    save("story_banner_black", banner_black())
     save("story_sled", sled(False))
     save("story_sled_broken", sled(True))
     save("story_cairn", cairn())

@@ -1,0 +1,2617 @@
+{
+  "_설명": "2장 「3번 캠프」 — 사용자 초안 docs/story/2장_초안.md(11-24)에서 시작한 대사 초안(사용자 확인 전). 1장과 같은 설산 땅(story1). 동굴 · 용암 무대는 fills 로 판 월드에만 판다(원본 땅은 그대로). 갈림길: 10번 단계 고르기 — [계속 간다] 11 → 12(장 끝) · [돌아간다] 13 → 14 → 15(나쁜 결말 장면) → 10으로 되돌림.",
+  "chapter": 2,
+  "title": "3번 캠프",
+  "night": true,
+  "summary": "지난번 산을 내려오던 길에, 한겨울은 산 중턱에 텐트 하나를 쳐 두었다. 다음에 다시 오를 때 쉬어 갈 자리였다.\n\n그 텐트에서 다시 만난 두 사람은 선발대의 3번 캠프로 향한다. 해가 떠도 어둡고, 사나운 것들이 길을 지키는 곳. 싸움은 되도록 피해 가기로 했다.",
+  "opens": "2026-11-25",
+  "start_npc": "captain",
+  "camp": {
+    "world": "expedition",
+    "pos": [
+      -1621.5,
+      162,
+      1874.5
+    ],
+    "yaw": 130
+  },
+  "npcs": [
+    {
+      "id": "sled_tent",
+      "name": "썰매꾼",
+      "profession": "leatherworker",
+      "world": "expedition",
+      "pos": [
+        -1630.5,
+        160,
+        1874.5
+      ],
+      "yaw": -90,
+      "role": "exit"
+    },
+    {
+      "id": "hw_tent",
+      "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
+      "look_at_player": true,
+      "profession": "cartographer",
+      "world": "expedition",
+      "pos": [
+        -1624.5,
+        163,
+        1873.5
+      ],
+      "yaw": -70,
+      "to_step": 2
+    },
+    {
+      "id": "hw_last2",
+      "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
+      "look_at_player": true,
+      "profession": "cartographer",
+      "world": "expedition",
+      "pos": [
+        -1620.5,
+        164,
+        1788.5
+      ],
+      "yaw": 0,
+      "from_step": 2,
+      "to_step": 3
+    },
+    {
+      "id": "hw_trail",
+      "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
+      "look_at_player": true,
+      "profession": "cartographer",
+      "world": "expedition",
+      "pos": [
+        -1637.5,
+        165,
+        1762.5
+      ],
+      "yaw": 160,
+      "from_step": 3,
+      "to_step": 4
+    },
+    {
+      "id": "hw_front",
+      "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
+      "look_at_player": true,
+      "profession": "cartographer",
+      "world": "expedition",
+      "pos": [
+        -1640.5,
+        158,
+        1747.5
+      ],
+      "yaw": 135,
+      "from_step": 4,
+      "to_step": 6
+    },
+    {
+      "id": "hw_cave",
+      "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
+      "look_at_player": true,
+      "profession": "cartographer",
+      "world": "expedition",
+      "pos": [
+        -1656.5,
+        160,
+        1741.5
+      ],
+      "yaw": 30,
+      "from_step": 6,
+      "to_step": 10
+    },
+    {
+      "id": "hw_camp3",
+      "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
+      "look_at_player": true,
+      "profession": "cartographer",
+      "world": "expedition",
+      "pos": [
+        -1713.5,
+        183,
+        1702.5
+      ],
+      "yaw": 90,
+      "from_step": 11,
+      "to_step": 12
+    },
+    {
+      "id": "hw_descent",
+      "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
+      "look_at_player": true,
+      "profession": "cartographer",
+      "world": "expedition",
+      "pos": [
+        -1631.5,
+        164,
+        1773.5
+      ],
+      "yaw": -30,
+      "from_step": 13,
+      "to_step": 14
+    },
+    {
+      "id": "hw_lava",
+      "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
+      "look_at_player": true,
+      "profession": "cartographer",
+      "world": "expedition",
+      "pos": [
+        -1656.5,
+        147,
+        1732.5
+      ],
+      "yaw": -90,
+      "from_step": 15,
+      "to_step": 15
+    },
+    {
+      "id": "hood_lava",
+      "name": "",
+      "skin": "hood",
+      "world": "expedition",
+      "pos": [
+        -1652.5,
+        147,
+        1730.5
+      ],
+      "yaw": 90,
+      "from_step": 15,
+      "to_step": 15
+    }
+  ],
+  "places": [
+    {
+      "id": "ch2_last_camp",
+      "name": "깃발 캠프",
+      "world": "expedition",
+      "pos": [
+        -1620.5,
+        164,
+        1788.5
+      ],
+      "radius": 4.5
+    },
+    {
+      "id": "ch2_trail",
+      "name": "서쪽 비탈",
+      "world": "expedition",
+      "pos": [
+        -1635.5,
+        164,
+        1764.5
+      ],
+      "radius": 4
+    },
+    {
+      "id": "ch2_cave_front",
+      "name": "동굴 입구",
+      "world": "expedition",
+      "pos": [
+        -1642.5,
+        159,
+        1744.5
+      ],
+      "radius": 3.5
+    },
+    {
+      "id": "ch2_cave_in",
+      "name": "동굴 안",
+      "world": "expedition",
+      "pos": [
+        -1658.5,
+        160,
+        1744.5
+      ],
+      "radius": 3
+    },
+    {
+      "id": "ch2_camp3",
+      "name": "3번 캠프",
+      "world": "expedition",
+      "pos": [
+        -1716.5,
+        183,
+        1701.5
+      ],
+      "radius": 3.5
+    },
+    {
+      "id": "ch2_descent",
+      "name": "하산길",
+      "world": "expedition",
+      "pos": [
+        -1629.5,
+        165,
+        1772.5
+      ],
+      "radius": 4
+    }
+  ],
+  "models": [
+    {
+      "world": "expedition",
+      "pos": [
+        -1617.5,
+        158,
+        1820.5
+      ],
+      "model": "stake",
+      "yaw": 0,
+      "scale": 1.8
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1613.5,
+        162,
+        1788.5
+      ],
+      "model": "tent",
+      "yaw": 0,
+      "scale": 2.0
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1619.5,
+        164,
+        1786.5
+      ],
+      "model": "flag",
+      "yaw": 0,
+      "scale": 1.0
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1628.0,
+        163,
+        1869.5
+      ],
+      "model": "tent_up",
+      "yaw": -90,
+      "scale": 2.0
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1632.5,
+        160,
+        1876.5
+      ],
+      "model": "sled",
+      "yaw": 10,
+      "scale": 1.1
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1638.0,
+        157.13,
+        1743.6
+      ],
+      "model": "footprints",
+      "yaw": 180,
+      "scale": 1.0
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1638.6,
+        157.13,
+        1745.3
+      ],
+      "model": "footprints",
+      "yaw": 174,
+      "scale": 1.0
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1637.2,
+        157.13,
+        1741.9
+      ],
+      "model": "footprints",
+      "yaw": 190,
+      "scale": 1.0
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1640.6,
+        157.13,
+        1744.4
+      ],
+      "model": "footprints",
+      "yaw": 182,
+      "scale": 1.0
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1662.85,
+        160,
+        1745.0
+      ],
+      "model": "banner_black",
+      "yaw": 90,
+      "scale": 1.0
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1718.5,
+        183,
+        1700.5
+      ],
+      "model": "tent_up",
+      "yaw": -90,
+      "scale": 1.6
+    }
+  ],
+  "props": [
+    {
+      "world": "expedition",
+      "pos": [
+        -1615,
+        155,
+        1881
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1615,
+        156,
+        1881
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1615,
+        161,
+        1865
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1615,
+        162,
+        1865
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        166,
+        1854
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        167,
+        1854
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        168,
+        1838
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        169,
+        1838
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        159,
+        1822
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        160,
+        1822
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        162,
+        1806
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        163,
+        1806
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        164,
+        1786
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        165,
+        1786
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1620,
+        166,
+        1786
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1616,
+        162,
+        1787
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1616,
+        162,
+        1788
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1616,
+        162,
+        1789
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1615,
+        162,
+        1787
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1615,
+        162,
+        1788
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1615,
+        162,
+        1789
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1614,
+        162,
+        1787
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1614,
+        162,
+        1788
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1614,
+        162,
+        1789
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1613,
+        162,
+        1787
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1613,
+        161,
+        1788
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1613,
+        162,
+        1789
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1612,
+        161,
+        1787
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1612,
+        161,
+        1788
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1612,
+        162,
+        1789
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1616,
+        163,
+        1787
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1616,
+        164,
+        1787
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1612,
+        163,
+        1789
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1619,
+        164,
+        1791
+      ],
+      "block": "campfire[lit=false]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1618,
+        163,
+        1791
+      ],
+      "block": "black_carpet"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1618,
+        158,
+        1820
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1618,
+        163,
+        1792
+      ],
+      "block": "powder_snow_cauldron[level=3]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1621,
+        164,
+        1792
+      ],
+      "block": "spruce_log[axis=x]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1622,
+        163,
+        1789
+      ],
+      "block": "hay_block"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1629,
+        163,
+        1869
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1629,
+        163,
+        1870
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1629,
+        164,
+        1869
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1629,
+        164,
+        1870
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1628,
+        163,
+        1869
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1628,
+        163,
+        1870
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1628,
+        164,
+        1869
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1628,
+        164,
+        1870
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1627,
+        163,
+        1869
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1627,
+        163,
+        1870
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1627,
+        164,
+        1869
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1627,
+        164,
+        1870
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1624,
+        162,
+        1869
+      ],
+      "block": "campfire[lit=true]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        162,
+        1867
+      ],
+      "block": "spruce_log[axis=x]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1622,
+        162,
+        1867
+      ],
+      "block": "spruce_log[axis=x]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1625,
+        163,
+        1871
+      ],
+      "block": "barrel[facing=up]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1659,
+        160,
+        1744
+      ],
+      "block": "campfire[lit=false]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1660,
+        160,
+        1742
+      ],
+      "block": "black_carpet"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1661,
+        160,
+        1742
+      ],
+      "block": "black_carpet"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1662,
+        160,
+        1739
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1662,
+        161,
+        1739
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1662,
+        162,
+        1739
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1661,
+        160,
+        1739
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1661,
+        161,
+        1739
+      ],
+      "block": "blue_ice"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1661,
+        162,
+        1739
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1660,
+        160,
+        1739
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1660,
+        161,
+        1739
+      ],
+      "block": "blue_ice"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1660,
+        162,
+        1739
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1659,
+        160,
+        1739
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1659,
+        161,
+        1739
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1659,
+        162,
+        1739
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1662,
+        160,
+        1740
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1663,
+        160,
+        1747
+      ],
+      "block": "chest[facing=east]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1656,
+        160,
+        1741
+      ],
+      "block": "lantern"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1719,
+        183,
+        1700
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1719,
+        183,
+        1701
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1719,
+        184,
+        1700
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1719,
+        184,
+        1701
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1718,
+        183,
+        1700
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1718,
+        183,
+        1701
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1718,
+        184,
+        1700
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1718,
+        184,
+        1701
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1716,
+        183,
+        1699
+      ],
+      "block": "campfire[lit=false]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1715,
+        183,
+        1702
+      ],
+      "block": "barrel[facing=up]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1657,
+        146,
+        1730
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1657,
+        146,
+        1732
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1658,
+        147,
+        1730
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1656,
+        147,
+        1730
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1657,
+        147,
+        1729
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1657,
+        147,
+        1731
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1658,
+        148,
+        1730
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1656,
+        148,
+        1730
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1657,
+        148,
+        1729
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1657,
+        148,
+        1731
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1657,
+        149,
+        1730
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1657,
+        150,
+        1730
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1657,
+        149,
+        1732
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1657,
+        150,
+        1732
+      ],
+      "block": "iron_chain"
+    }
+  ],
+  "fills": [
+    {
+      "world": "expedition",
+      "from": [
+        -1663,
+        159,
+        1739
+      ],
+      "to": [
+        -1645,
+        159,
+        1749
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1653,
+        160,
+        1743
+      ],
+      "to": [
+        -1645,
+        162,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1663,
+        160,
+        1739
+      ],
+      "to": [
+        -1654,
+        165,
+        1749
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1646,
+        163,
+        1743
+      ],
+      "to": [
+        -1645,
+        163,
+        1745
+      ],
+      "block": "snow_block"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1662,
+        141,
+        1726
+      ],
+      "to": [
+        -1652,
+        150,
+        1734
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1662,
+        141,
+        1726
+      ],
+      "to": [
+        -1655,
+        142,
+        1734
+      ],
+      "block": "lava"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1654,
+        141,
+        1726
+      ],
+      "to": [
+        -1652,
+        146,
+        1734
+      ],
+      "block": "stone"
+    }
+  ],
+  "steps": [
+    {
+      "scenes": [
+        {
+          "at": 0,
+          "shots": [
+            {
+              "from": [
+                -1611.5,
+                168.5,
+                1881.5
+              ],
+              "to": [
+                -1614.5,
+                167.0,
+                1878.5
+              ],
+              "look": [
+                -1627.5,
+                164.5,
+                1870.0
+              ],
+              "look_to": [
+                -1624.0,
+                164.0,
+                1871.0
+              ],
+              "ms": 7000,
+              "fade_in": 1200,
+              "fade_out": 600,
+              "ease": "inout",
+              "text": "2장",
+              "title": "3번 캠프"
+            }
+          ]
+        }
+      ],
+      "dialog": [
+        [
+          "",
+          "산 중턱, 바위 그늘에 텐트 하나가 서 있다."
+        ],
+        [
+          "",
+          "지난번 산을 내려오던 길에 한겨울이 쳐 둔 텐트다. 다음에 다시 오를 때 쉬어 갈 자리라고 했다."
+        ],
+        [
+          "",
+          "텐트 앞 모닥불이 타닥거린다. 한겨울이 먼저 와서 불을 피워 둔 모양이다."
+        ]
+      ],
+      "objective": {
+        "type": "talk",
+        "npc": "hw_tent",
+        "text": "원정대장 한겨울에게 말 걸기"
+      }
+    },
+    {
+      "dialog": [
+        [
+          "원정대장 한겨울",
+          "왔군. 불 쬐라. 장작은 넉넉하다."
+        ],
+        [
+          "원정대장 한겨울",
+          "약속대로 돌려주마."
+        ],
+        [
+          "",
+          "한겨울이 품에서 지도와 일기장을 꺼내 건넨다. 지도 귀퉁이가 손때로 반들반들하다."
+        ],
+        [
+          "원정대장 한겨울",
+          "일기장은 나도 읽어 봤다. 반은 번져서 못 읽겠더군."
+        ],
+        [
+          "원정대장 한겨울",
+          "그래도 몇 줄은 남아 있다. 읽어 봐라."
+        ]
+      ],
+      "objective": {
+        "type": "read",
+        "item": "log_servermod:story_diary",
+        "text": "일기장 펼쳐 보기(우클릭)"
+      }
+    },
+    {
+      "dialog": [
+        [
+          "원정대장 한겨울",
+          "누가 이 길을 쫓아왔다는 줄. 그거 하나는 또렷하더군."
+        ],
+        [
+          "원정대장 한겨울",
+          "지난번 꺼진 불 기억나나. 그날 피운 불이었다. 남 얘기가 아니다."
+        ],
+        [
+          "원정대장 한겨울",
+          "이번엔 3번 캠프까지 간다. 길가 통에 적혀 있던 데다. 「3번 캠프까지 말뚝 스무 개.」"
+        ],
+        [
+          "원정대장 한겨울",
+          "말뚝은 깃발 캠프 위에서 끊겼다. 3번은 그 너머다."
+        ],
+        [
+          "원정대장 한겨울",
+          "그 둘레는 해가 떠도 어둡다. 사나운 것들이 많다. 붙으면 진다."
+        ],
+        [
+          "원정대장 한겨울",
+          "그러니 싸우지 않는다. 피해서 간다. 알겠나."
+        ],
+        [
+          "원정대장 한겨울",
+          "깃발 캠프까지는 길을 안다. 거기서 보자."
+        ]
+      ],
+      "objective": {
+        "type": "go",
+        "place": "ch2_last_camp",
+        "text": "등불 말뚝을 따라 깃발 캠프까지 오르기"
+      }
+    },
+    {
+      "dialog": [
+        [
+          "",
+          "빨간 깃발은 지난번 그대로 바람에 떨고 있다. 꺼진 모닥불 자리엔 눈이 소복이 쌓였다."
+        ],
+        [
+          "원정대장 한겨울",
+          "말뚝은 여기서 끊긴다. 여기부터는 길이 없다."
+        ],
+        [
+          "원정대장 한겨울",
+          "내가 앞장서마. 내 발자국 밟고 따라와라. 서쪽 비탈로 돈다."
+        ]
+      ],
+      "warp": {
+        "world": "expedition",
+        "pos": [
+          -1620.5,
+          164,
+          1788.5
+        ],
+        "yaw": 0
+      },
+      "objective": {
+        "type": "go",
+        "place": "ch2_trail",
+        "text": "한겨울을 따라 서쪽 비탈로 길 내기"
+      }
+    },
+    {
+      "scenes": [
+        {
+          "at": 0,
+          "bars": false,
+          "shots": [
+            {
+              "ms": 350,
+              "fade_out": 350,
+              "color": "white"
+            },
+            {
+              "ms": 1300,
+              "fade_in": 1300,
+              "color": "white"
+            }
+          ]
+        }
+      ],
+      "dialog": [
+        [
+          "",
+          "하늘이 순식간에 하얗게 닫혔다. 눈보라다."
+        ],
+        [
+          "원정대장 한겨울",
+          "바람이 바뀌었다. 이대로 있다간 얼어 죽는다."
+        ],
+        [
+          "원정대장 한겨울",
+          "저 아래 바위 밑에 굴이 있다. 굴로 간다!"
+        ]
+      ],
+      "blizzard": true,
+      "objective": {
+        "type": "go",
+        "place": "ch2_cave_front",
+        "text": "눈보라를 피해 동굴 입구로 가기"
+      }
+    },
+    {
+      "dialog": [
+        [
+          "",
+          "바위 밑에 시커먼 굴 입구가 입을 벌리고 있다."
+        ],
+        [
+          "원정대장 한겨울",
+          "잠깐. 들어가기 전에 발밑부터 봐라."
+        ]
+      ],
+      "blizzard": true,
+      "warp": {
+        "world": "expedition",
+        "pos": [
+          -1642.5,
+          159,
+          1744.5
+        ],
+        "yaw": -90
+      },
+      "objective": {
+        "type": "inspect",
+        "world": "expedition",
+        "pos": [
+          -1638,
+          157,
+          1744
+        ],
+        "also": [
+          [
+            -1641,
+            157,
+            1742
+          ],
+          [
+            -1641,
+            156,
+            1742
+          ],
+          [
+            -1641,
+            157,
+            1743
+          ],
+          [
+            -1641,
+            156,
+            1743
+          ],
+          [
+            -1641,
+            157,
+            1744
+          ],
+          [
+            -1641,
+            156,
+            1744
+          ],
+          [
+            -1641,
+            157,
+            1745
+          ],
+          [
+            -1641,
+            156,
+            1745
+          ],
+          [
+            -1641,
+            157,
+            1746
+          ],
+          [
+            -1641,
+            156,
+            1746
+          ],
+          [
+            -1640,
+            157,
+            1742
+          ],
+          [
+            -1640,
+            156,
+            1742
+          ],
+          [
+            -1640,
+            157,
+            1743
+          ],
+          [
+            -1640,
+            156,
+            1743
+          ],
+          [
+            -1640,
+            157,
+            1744
+          ],
+          [
+            -1640,
+            156,
+            1744
+          ],
+          [
+            -1640,
+            157,
+            1745
+          ],
+          [
+            -1640,
+            156,
+            1745
+          ],
+          [
+            -1640,
+            157,
+            1746
+          ],
+          [
+            -1640,
+            156,
+            1746
+          ],
+          [
+            -1639,
+            157,
+            1742
+          ],
+          [
+            -1639,
+            156,
+            1742
+          ],
+          [
+            -1639,
+            157,
+            1743
+          ],
+          [
+            -1639,
+            156,
+            1743
+          ],
+          [
+            -1639,
+            157,
+            1744
+          ],
+          [
+            -1639,
+            156,
+            1744
+          ],
+          [
+            -1639,
+            157,
+            1745
+          ],
+          [
+            -1639,
+            156,
+            1745
+          ],
+          [
+            -1639,
+            157,
+            1746
+          ],
+          [
+            -1639,
+            156,
+            1746
+          ],
+          [
+            -1638,
+            157,
+            1742
+          ],
+          [
+            -1638,
+            156,
+            1742
+          ],
+          [
+            -1638,
+            157,
+            1743
+          ],
+          [
+            -1638,
+            156,
+            1743
+          ],
+          [
+            -1638,
+            156,
+            1744
+          ],
+          [
+            -1638,
+            157,
+            1745
+          ],
+          [
+            -1638,
+            156,
+            1745
+          ],
+          [
+            -1638,
+            157,
+            1746
+          ],
+          [
+            -1638,
+            156,
+            1746
+          ],
+          [
+            -1637,
+            157,
+            1742
+          ],
+          [
+            -1637,
+            156,
+            1742
+          ],
+          [
+            -1637,
+            157,
+            1743
+          ],
+          [
+            -1637,
+            156,
+            1743
+          ],
+          [
+            -1637,
+            157,
+            1744
+          ],
+          [
+            -1637,
+            156,
+            1744
+          ],
+          [
+            -1637,
+            157,
+            1745
+          ],
+          [
+            -1637,
+            156,
+            1745
+          ],
+          [
+            -1637,
+            157,
+            1746
+          ],
+          [
+            -1637,
+            156,
+            1746
+          ],
+          [
+            -1636,
+            157,
+            1742
+          ],
+          [
+            -1636,
+            156,
+            1742
+          ],
+          [
+            -1636,
+            157,
+            1743
+          ],
+          [
+            -1636,
+            156,
+            1743
+          ],
+          [
+            -1636,
+            157,
+            1744
+          ],
+          [
+            -1636,
+            156,
+            1744
+          ],
+          [
+            -1636,
+            157,
+            1745
+          ],
+          [
+            -1636,
+            156,
+            1745
+          ],
+          [
+            -1636,
+            157,
+            1746
+          ],
+          [
+            -1636,
+            156,
+            1746
+          ]
+        ],
+        "text": "동굴 앞 눈 위의 자국 살펴보기"
+      }
+    },
+    {
+      "dialog": [
+        [
+          "",
+          "눈 위에 발자국이 어지럽게 찍혀 있다. 한두 사람 것이 아니다."
+        ],
+        [
+          "",
+          "눈보라가 아직 다 덮지 못했다. 찍힌 지 얼마 안 됐다."
+        ],
+        [
+          "원정대장 한겨울",
+          "…들어간 발자국만 있다. 나온 발자국은 없다."
+        ],
+        [
+          "원정대장 한겨울",
+          "조용히 들어가라. 뒤는 내가 보마."
+        ]
+      ],
+      "blizzard": true,
+      "objective": {
+        "type": "go",
+        "place": "ch2_cave_in",
+        "text": "동굴 안으로 들어가기"
+      }
+    },
+    {
+      "dialog": [
+        [
+          "",
+          "굴 안은 바람 소리도 닿지 않을 만큼 깊다. 생각보다 넓다."
+        ],
+        [
+          "원정대장 한겨울",
+          "누가 여기서 지냈다. 둘러봐라. 아무것도 건드리지 말고."
+        ],
+        [
+          "",
+          "한겨울이 등불을 바닥에 내려놓는다. 흔들리는 불빛에 굴 벽이 드러난다."
+        ]
+      ],
+      "blizzard": true,
+      "warp": {
+        "world": "expedition",
+        "pos": [
+          -1658.5,
+          160,
+          1744.5
+        ],
+        "yaw": 90
+      },
+      "objective": {
+        "type": "inspect_all",
+        "world": "expedition",
+        "text": "굴 안 둘러보기",
+        "spots": [
+          {
+            "pos": [
+              -1659,
+              160,
+              1744
+            ],
+            "dialog": [
+              [
+                "",
+                "모닥불 자리다. 재 위에 얼음이 얇게 끼었다. 꺼진 지 며칠은 됐다."
+              ],
+              [
+                "",
+                "재 옆에 짐승 뼈 몇 개가 흩어져 있다. 누가 여기서 끼니를 때웠다."
+              ]
+            ]
+          },
+          {
+            "pos": [
+              -1664,
+              161,
+              1745
+            ],
+            "also": [
+              [
+                -1664,
+                160,
+                1745
+              ],
+              [
+                -1664,
+                160,
+                1744
+              ],
+              [
+                -1664,
+                161,
+                1744
+              ],
+              [
+                -1664,
+                160,
+                1746
+              ],
+              [
+                -1664,
+                161,
+                1746
+              ],
+              [
+                -1663,
+                160,
+                1745
+              ]
+            ],
+            "dialog": [
+              [
+                "",
+                "벽에 검은 천이 걸려 있다. 아래쪽이 찢겨 나갔다."
+              ],
+              [
+                "",
+                "천 한가운데 낯선 표식이 그려져 있다."
+              ],
+              [
+                "",
+                "박사의 집 창밖에 서 있던 검은 두건이 떠오른다."
+              ]
+            ]
+          },
+          {
+            "pos": [
+              -1660,
+              161,
+              1739
+            ],
+            "also": [
+              [
+                -1662,
+                160,
+                1739
+              ],
+              [
+                -1662,
+                161,
+                1739
+              ],
+              [
+                -1662,
+                162,
+                1739
+              ],
+              [
+                -1661,
+                160,
+                1739
+              ],
+              [
+                -1661,
+                161,
+                1739
+              ],
+              [
+                -1661,
+                162,
+                1739
+              ],
+              [
+                -1660,
+                160,
+                1739
+              ],
+              [
+                -1660,
+                162,
+                1739
+              ],
+              [
+                -1659,
+                160,
+                1739
+              ],
+              [
+                -1659,
+                161,
+                1739
+              ],
+              [
+                -1659,
+                162,
+                1739
+              ],
+              [
+                -1662,
+                160,
+                1740
+              ]
+            ],
+            "dialog": [
+              [
+                "",
+                "굴 안쪽 벽이 통째로 얼음이다. 등불을 비추자 얼음 깊은 곳에 무언가 비친다."
+              ],
+              [
+                "",
+                "둥글고 커다란 것. 눈동자 같다. …방금, 깜빡이지 않았나?"
+              ],
+              [
+                "원정대장 한겨울",
+                "보지 마라. 잠든 건 깨우는 게 아니다."
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "clue": 7,
+      "dialog": [
+        [
+          "원정대장 한겨울",
+          "여긴 오래 머물 데가 아니다. 눈보라만 잦아들면 나간다."
+        ],
+        [
+          "",
+          "그때, 굴 맨 안쪽 바위틈에 상자 하나가 보인다."
+        ]
+      ],
+      "blizzard": true,
+      "objective": {
+        "type": "inspect",
+        "world": "expedition",
+        "pos": [
+          -1663,
+          160,
+          1747
+        ],
+        "text": "굴 안쪽의 상자 열어 보기"
+      },
+      "reward": {
+        "items": [
+          {
+            "item": "log_servermod:story_attack_map"
+          }
+        ]
+      }
+    },
+    {
+      "dialog": [
+        [
+          "",
+          "상자 안에 둘둘 말린 종이 한 장이 들어 있다. 누군가 손으로 그린 지도다."
+        ],
+        [
+          "원정대장 한겨울",
+          "펼쳐 봐라."
+        ]
+      ],
+      "blizzard": true,
+      "objective": {
+        "type": "read",
+        "item": "log_servermod:story_attack_map",
+        "text": "낯선 지도 펼쳐 보기(우클릭)"
+      }
+    },
+    {
+      "clue": 10,
+      "dialog": [
+        [
+          "원정대장 한겨울",
+          "…3번 캠프다. 맨 위 동그라미."
+        ],
+        [
+          "원정대장 한겨울",
+          "큰길에 그려 둔 건 놈들이다. 길을 지키는 것들. 붉은 화살은 칠 방향이고."
+        ],
+        [
+          "원정대장 한겨울",
+          "「달 없는 밤」, 「불부터 끈다」, 「하나도 내려보내지 말 것」."
+        ],
+        [
+          "원정대장 한겨울",
+          "이건 길 안내가 아니다. 3번 캠프를 치려고 그린 지도다."
+        ],
+        [
+          "",
+          "지도 구석의 표식이 등불 빛에 번들거린다. 벽에 걸린 검은 천의 표식과 같다."
+        ],
+        [
+          "원정대장 한겨울",
+          "어떻게 할지는 너한테 맡기마. 정했으면 말해라."
+        ]
+      ],
+      "blizzard": true,
+      "objective": {
+        "type": "talk",
+        "npc": "hw_cave",
+        "text": "원정대장 한겨울에게 대답하기",
+        "ask": {
+          "dialog": [
+            [
+              "원정대장 한겨울",
+              "여기서 돌아서도 아무도 뭐라 안 한다."
+            ],
+            [
+              "원정대장 한겨울",
+              "…다만 하나. 올라오는 길에 보니 내려가는 쪽에도 그 발자국이 찍혀 있더군."
+            ],
+            [
+              "원정대장 한겨울",
+              "계속 가겠나?"
+            ]
+          ],
+          "yes": "계속 간다",
+          "no": "돌아간다",
+          "no_goto": 13
+        }
+      }
+    },
+    {
+      "clue": 5,
+      "dialog": [
+        [
+          "원정대장 한겨울",
+          "좋다. 지도대로 간다. 큰길은 놈들 차지다."
+        ],
+        [
+          "원정대장 한겨울",
+          "능선을 탄다. 몸을 낮추고, 등불도 끈다."
+        ],
+        [
+          "",
+          "한겨울이 등불 심지를 눌러 끈다. 굴 밖은 어느새 눈보라가 잦아들어 있다."
+        ],
+        [
+          "원정대장 한겨울",
+          "자는 놈들은 깨우지 마라. 웅크리고 지나가라. 붙으면 진다."
+        ],
+        [
+          "원정대장 한겨울",
+          "3번 캠프에서 보자."
+        ]
+      ],
+      "warp": {
+        "world": "expedition",
+        "pos": [
+          -1643.5,
+          159,
+          1744.5
+        ],
+        "yaw": 180
+      },
+      "sleepers": [
+        {
+          "entity": "stray",
+          "pos": [
+            -1650.5,
+            158,
+            1701.5
+          ],
+          "yaw": 40
+        },
+        {
+          "entity": "spider",
+          "pos": [
+            -1669.5,
+            160,
+            1692.5
+          ],
+          "yaw": -120
+        },
+        {
+          "entity": "stray",
+          "pos": [
+            -1675.5,
+            164,
+            1682.5
+          ],
+          "yaw": 10
+        },
+        {
+          "entity": "spider",
+          "pos": [
+            -1688.5,
+            174,
+            1691.5
+          ],
+          "yaw": 160
+        },
+        {
+          "entity": "stray",
+          "pos": [
+            -1702.5,
+            173,
+            1689.5
+          ],
+          "yaw": -70
+        },
+        {
+          "entity": "stray",
+          "pos": [
+            -1707.5,
+            181,
+            1694.5
+          ],
+          "yaw": 100
+        }
+      ],
+      "objective": {
+        "type": "sneak",
+        "place": "ch2_camp3",
+        "text": "웅크린 채 능선을 따라 3번 캠프까지 가기"
+      }
+    },
+    {
+      "dialog": [
+        [
+          "",
+          "능선을 넘자 움푹한 터에 텐트 하나가 나타났다. 3번 캠프다."
+        ],
+        [
+          "",
+          "모닥불은 꺼진 지 오래다. 그런데 텐트 천에는 눈이 쌓여 있지 않다."
+        ],
+        [
+          "원정대장 한겨울",
+          "…누가 털어 냈다. 얼마 안 됐다."
+        ],
+        [
+          "원정대장 한겨울",
+          "조용히 들여다봐라. 뒤는 내가 보마."
+        ]
+      ],
+      "finish": true,
+      "objective": {
+        "type": "inspect",
+        "world": "expedition",
+        "pos": [
+          -1719,
+          183,
+          1700
+        ],
+        "also": [
+          [
+            -1719,
+            183,
+            1701
+          ],
+          [
+            -1719,
+            184,
+            1700
+          ],
+          [
+            -1719,
+            184,
+            1701
+          ],
+          [
+            -1718,
+            183,
+            1700
+          ],
+          [
+            -1718,
+            183,
+            1701
+          ],
+          [
+            -1718,
+            184,
+            1700
+          ],
+          [
+            -1718,
+            184,
+            1701
+          ]
+        ],
+        "text": "3번 캠프 텐트 안 들여다보기"
+      }
+    },
+    {
+      "dialog": [
+        [
+          "원정대장 한겨울",
+          "…그래. 살아서 알리는 것도 일이다."
+        ],
+        [
+          "원정대장 한겨울",
+          "왔던 길로 내려간다. 눈보라도 잦아들었다."
+        ]
+      ],
+      "warp": {
+        "world": "expedition",
+        "pos": [
+          -1643.5,
+          159,
+          1744.5
+        ],
+        "yaw": -60
+      },
+      "objective": {
+        "type": "go",
+        "place": "ch2_descent",
+        "text": "하산길로 내려가기"
+      }
+    },
+    {
+      "dialog": [
+        [
+          "",
+          "한참을 내려왔다. 등 뒤에서 눈 밟는 소리가 들린다."
+        ],
+        [
+          "원정대장 한겨울",
+          "…멈추지 마라. 돌아보지도 말고."
+        ],
+        [
+          "",
+          "소리가 빨라진다. 돌아볼 틈도 없었다."
+        ],
+        [
+          "",
+          "뒤통수에 둔탁한 충격이 왔다."
+        ]
+      ],
+      "scenes": [
+        {
+          "at": "end",
+          "bars": false,
+          "hold": true,
+          "shots": [
+            {
+              "ms": 150,
+              "fade_out": 150
+            }
+          ]
+        }
+      ],
+      "objective": {
+        "type": "none",
+        "text": ""
+      }
+    },
+    {
+      "warp": {
+        "world": "expedition",
+        "pos": [
+          -1656.5,
+          147,
+          1730.5
+        ],
+        "yaw": -90,
+        "first": true
+      },
+      "scenes": [
+        {
+          "at": 0,
+          "bars": false,
+          "shots": [
+            {
+              "ms": 2200,
+              "fade_in": 2200
+            }
+          ]
+        },
+        {
+          "at": 3,
+          "shots": [
+            {
+              "from": [
+                -1655.2,
+                148.3,
+                1728.6
+              ],
+              "to": [
+                -1654.7,
+                148.2,
+                1729.3
+              ],
+              "look": [
+                -1652.5,
+                148.5,
+                1730.5
+              ],
+              "ms": 3500,
+              "fade_in": 300,
+              "fade_out": 300,
+              "zoom": [
+                1,
+                0.8
+              ],
+              "ease": "out"
+            }
+          ]
+        },
+        {
+          "at": "end",
+          "bars": false,
+          "hold": true,
+          "shots": [
+            {
+              "from": [
+                -1656.5,
+                148.6,
+                1730.5
+              ],
+              "to": [
+                -1656.5,
+                143.2,
+                1730.5
+              ],
+              "look": [
+                -1655.0,
+                141.5,
+                1730.5
+              ],
+              "ms": 1300,
+              "fade_out": 900,
+              "ease": "in",
+              "color": "#ff5a1a"
+            },
+            {
+              "from": [
+                -1660.5,
+                149.5,
+                1730.5
+              ],
+              "to": [
+                -1660.0,
+                149.3,
+                1730.5
+              ],
+              "look": [
+                -1656.5,
+                142.0,
+                1730.5
+              ],
+              "ms": 4500,
+              "fade_in": 1000,
+              "fade_out": 1500,
+              "title": "END"
+            }
+          ]
+        }
+      ],
+      "dialog": [
+        [
+          "",
+          "눈을 떴다. 머리가 깨질 듯 아프다."
+        ],
+        [
+          "",
+          "팔다리가 밧줄에 묶여 있다. 발밑에서 뜨거운 바람이 올라온다. 용암이다."
+        ],
+        [
+          "원정대장 한겨울",
+          "…정신 들었나. 움직이지 마라. 밧줄이 버티는 게 용하다."
+        ],
+        [
+          "",
+          "맞은편 바위턱에 검은 두건을 쓴 남자가 서 있다."
+        ],
+        [
+          "",
+          "두건 아래로 얼굴은 보이지 않는다. 손에 든 칼날만 용암 빛에 번들거린다."
+        ],
+        [
+          "검은 두건",
+          "조금 더 노력하지 그랬어."
+        ],
+        [
+          "",
+          "칼날이 밧줄을 그었다."
+        ]
+      ],
+      "back_to": 10,
+      "back_warp": {
+        "world": "expedition",
+        "pos": [
+          -1658.5,
+          160,
+          1744.5
+        ],
+        "yaw": -146
+      },
+      "objective": {
+        "type": "none",
+        "text": ""
+      }
+    }
+  ],
+  "end_dialog": [
+    [
+      "",
+      "텐트 자락을 들추려는 순간, 안에서 무언가 바스락거렸다."
+    ],
+    [
+      "",
+      "한겨울이 손을 들어 멈추라는 신호를 보낸다."
+    ],
+    [
+      "???",
+      "거기 누구 없어요..?"
+    ],
+    [
+      "원정대장 한겨울",
+      "…사람 목소리다."
+    ]
+  ],
+  "end_scenes": [
+    {
+      "at": 2,
+      "bars": false,
+      "shots": [
+        {
+          "ms": 250,
+          "fade_out": 250
+        },
+        {
+          "ms": 700,
+          "fade_in": 700
+        }
+      ]
+    },
+    {
+      "at": "end",
+      "hold": true,
+      "shots": [
+        {
+          "from": [
+            -1711.5,
+            190.5,
+            1708.5
+          ],
+          "to": [
+            -1710.5,
+            192.0,
+            1710.0
+          ],
+          "look": [
+            -1718.5,
+            184.0,
+            1700.5
+          ],
+          "ms": 5000,
+          "fade_in": 800,
+          "fade_out": 1500,
+          "ease": "out",
+          "title": "END"
+        }
+      ]
+    }
+  ],
+  "end_reward": {
+    "leaves": 4000,
+    "title": "shadow_step"
+  }
+}

@@ -1,0 +1,336 @@
+package kr.servermod.dev;
+
+import kr.servermod.ServerMod;
+import kr.servermod.coin.CoinManager;
+import kr.servermod.dev.SelfTest.Bot;
+import kr.servermod.dev.SelfTest.Report;
+import kr.servermod.enchant.ModItems;
+import kr.servermod.name.TitleCatalog;
+import kr.servermod.story.Difficulty;
+import kr.servermod.story.Expedition;
+import kr.servermod.story.StoryChapter;
+import kr.servermod.story.StoryManager;
+import kr.servermod.story.StoryMode;
+import kr.servermod.story.StoryScene;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.decoration.Mannequin;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * /selftest chapter2 — 진짜 2장 장 파일 한 바퀴(11-24, 아직 배포 안 함). 설산 판을 열어 동굴 · 용암 무대가 파이는지(fills), 소품 · 주민이
+ * 땅 위에 서는지, 단계를 처음부터 지나는지, 갈림길 [돌아간다] → 나쁜 결말 → 갈림길로 되돌아오는지, [계속 간다] → 잠든 몹이 서서 다가오면
+ * 깨고 웅크리면 안 깨는지, 3번 캠프에서 장이 끝나는지(뒤의 나쁜 결말 단계는 건너뜀) 본다.
+ */
+final class ChapterTwoTest {
+
+    /** 청크를 붙잡아 둘 곳 — 텐트 · 깃발 캠프 · 비탈 · 동굴 · 용암 무대 · 잠든 몹 길 · 3번 캠프 · 하산길. */
+    private static final int[][] CHUNK_AREAS = {{-1622, 1874}, {-1620, 1788}, {-1636, 1764}, {-1655, 1744}, {-1657, 1730},
+            {-1651, 1701}, {-1670, 1692}, {-1676, 1682}, {-1689, 1691}, {-1703, 1689}, {-1708, 1694}, {-1716, 1701}, {-1630, 1772}};
+
+    private ChapterTwoTest() {
+    }
+
+    static int run(CommandSourceStack source, StoryManager story, CoinManager coins) {
+
+        // config 에 고쳐 보던 2장이 있으면 모드 안 진짜 2장보다 먼저 읽힌다 — 치우고 읽는다
+        try {
+            Files.deleteIfExists(FabricLoader.getInstance().getConfigDir().resolve(ServerMod.MOD_ID + "-story").resolve("chapter_02.json"));
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        StoryFixture.realChapterOne(story);
+        Report report = new Report(source);
+        StoryMode mode = story.mode();
+        StoryChapter chapter = story.chapter(2);
+
+        report.check("진짜 2장 읽음 — 3번 캠프 · 16단계 · 11-25 · 설산 땅 · 밤",
+                chapter != null && chapter.title().equals("3번 캠프") && chapter.steps().size() == 16
+                        && chapter.opens().toString().equals("2026-11-25") && chapter.land() == Expedition.SNOW && chapter.night());
+        if (chapter == null) {
+            return report.finish("2장 한 바퀴");
+        }
+        List<StoryChapter.Step> steps = chapter.steps();
+        report.check("갈림길 — 10번 고르기 [계속 간다] / [돌아간다] → 13번",
+                steps.get(10).objective().ask() != null && steps.get(10).objective().ask().noGoto() == 13
+                        && steps.get(10).objective().ask().yes().equals("계속 간다") && steps.get(10).objective().ask().no().equals("돌아간다"));
+        report.check("3번 캠프(12) 에서 장 끝 · 나쁜 결말(15)은 10번으로 되돌림 · 14 · 15는 목표 없음",
+                steps.get(12).finish() && !steps.get(11).finish() && steps.get(15).flow().backTo() == 10
+                        && steps.get(15).flow().backWarp() != null && steps.get(15).warp() != null && steps.get(15).warp().first()
+                        && steps.get(14).objective().type().equals("none") && steps.get(15).objective().type().equals("none")
+                        && steps.get(14).flow().backTo() < 0);
+        report.check("몰래 지나가기(11) — 잠든 몹 6 · 3번 캠프까지", steps.get(11).objective().type().equals("sneak")
+                && steps.get(11).flow().sleepers().size() == 6 && "ch2_camp3".equals(steps.get(11).objective().place()));
+        boolean storm = true;
+        for (int i = 0; i < steps.size(); i++) {
+            storm &= steps.get(i).flow().blizzard() == (i >= 4 && i <= 10);
+        }
+        report.check("눈보라는 비탈(4)부터 갈림길(10)까지", storm);
+        report.check("단서 — 상자(8) 7번 얼음 속의 눈 · 갈림길(10) 10번 검은 두건 · 능선(11) 5번 거꾸로 선 횃불",
+                steps.get(8).clue() == 7 && steps.get(10).clue() == 10 && steps.get(11).clue() == 5
+                        && steps.stream().filter(s -> s.clue() > 0).count() == 3);
+        report.check("장면 — 도착 제목 「3번 캠프」 · 나쁜 결말 끝은 END 로 어두운 채 · 장 끝도 END",
+                steps.get(0).scenes().getFirst().shots().getFirst().title().equals("3번 캠프")
+                        && StoryScene.holds(steps.get(14).scenes()) && StoryScene.holds(steps.get(15).scenes())
+                        && steps.get(15).scenes().getLast().shots().getLast().title().equals("END")
+                        && StoryScene.holds(chapter.endScenes()) && chapter.endScenes().getLast().shots().getLast().title().equals("END"));
+        report.check("낯선 지도 — 상자(8) 보상 · 9번에 펼쳐 보기",
+                steps.get(8).reward().items().stream().anyMatch(i -> i.item().equals("log_servermod:story_attack_map"))
+                        && steps.get(9).objective().type().equals("read"));
+        report.check("끝 보상 잎 4,000 · 칭호 [그림자 걸음]이 원정 칭호에 있음", chapter.endReward().leaves() == 4000
+                && "shadow_step".equals(chapter.endReward().title())
+                && TitleCatalog.STORY.stream().anyMatch(t -> t.id().equals("shadow_step")));
+        report.check("채우기 7 — 동굴(바닥 · 굴길 · 방 · 처마) · 용암 무대(방 · 용암 · 바위턱)", chapter.fills().size() == 7);
+        report.check("목소리 대사 그대로 — 「거기 누구 없어요..?」 · 「조금 더 노력하지 그랬어.」",
+                chapter.endDialog().stream().anyMatch(l -> l.text().equals("거기 누구 없어요..?"))
+                        && steps.get(15).dialog().stream().anyMatch(l -> l.speaker().equals("검은 두건") && l.text().equals("조금 더 노력하지 그랬어.")));
+
+        if (!Expedition.hasTemplate(source.getServer())) {
+            return report.finish("2장 한 바퀴");
+        }
+        story.forceOpen(2);
+        mode.standIn(null);
+
+        UUID id = UUID.randomUUID();
+        Bot outside = new Bot(source.getServer().overworld(), id, "ChapterTwoBot");
+        coins.createPlayer(id, "ChapterTwoBot");
+        StoryFixture.fresh(story, id);
+        story.finishForTest(id, 1);
+
+        StoryMode.Run run = mode.enter(List.of(outside), 2, Difficulty.NORMAL, false);
+        report.check("시작 → 판이 열리고 텐트 앞 캠프로 · 첫 단계", run != null && run.level() != null && story.step(id, 2) == 0
+                && !outside.teleports.isEmpty() && outside.teleports.getLast().position().distanceTo(
+                new Vec3(chapter.camp().x(), chapter.camp().y(), chapter.camp().z())) < 0.01);
+        if (run == null || run.level() == null) {
+            return report.finish("2장 한 바퀴");
+        }
+        ServerLevel snow = run.level();
+        force(snow, true);
+        SelfTest.later(40, () -> flow(report, story, coins, chapter, run, snow, id));
+        return report.finish("2장 한 바퀴(준비)");
+    }
+
+    private static void flow(Report report, StoryManager story, CoinManager coins, StoryChapter chapter, StoryMode.Run run,
+                             ServerLevel snow, UUID id) {
+
+        StoryMode mode = story.mode();
+        long before = coins.getCoins(id);
+        Bot climber = new Bot(snow, id, "ChapterTwoBot");
+        mode.standIn(climber);
+        climber.snapTo(chapter.camp().x(), chapter.camp().y(), chapter.camp().z(), chapter.camp().yaw(), 0);
+        SelfTest.online(climber, true);
+
+        // ---- 채우기 · 소품 · 주민 · 구조물
+        story.keepNpcsAndProps();
+        report.check("동굴이 파임 — 굴길 · 방은 비고 바닥은 돌, 입구 처마",
+                snow.getBlockState(new BlockPos(-1650, 161, 1744)).isAir() && snow.getBlockState(new BlockPos(-1658, 164, 1744)).isAir()
+                        && snow.getBlockState(new BlockPos(-1658, 159, 1744)).is(Blocks.STONE)
+                        && snow.getBlockState(new BlockPos(-1645, 163, 1744)).is(Blocks.SNOW_BLOCK)
+                        && !snow.getBlockState(new BlockPos(-1658, 166, 1744)).isAir());
+        report.check("용암 무대 — 바닥은 용암 · 두건의 바위턱 · 묶인 자리 발판(안 보이는 블록)",
+                snow.getBlockState(new BlockPos(-1658, 142, 1730)).is(Blocks.LAVA)
+                        && snow.getBlockState(new BlockPos(-1653, 146, 1730)).is(Blocks.STONE)
+                        && snow.getBlockState(new BlockPos(-1657, 146, 1730)).is(Blocks.BARRIER)
+                        && snow.getBlockState(new BlockPos(-1657, 147, 1730)).isAir()
+                        && snow.getBlockState(new BlockPos(-1657, 150, 1730)).is(Blocks.IRON_CHAIN));
+        int props = 0;
+        List<String> wrong = new ArrayList<>();
+        for (StoryChapter.Prop prop : chapter.props()) {
+            BlockState state = snow.getBlockState(prop.pos());
+            BlockState under = snow.getBlockState(prop.pos().below());
+            boolean hangs = prop.block().equals("barrier") || prop.block().equals("iron_chain");
+            if (state.isAir()) {
+                wrong.add("빈칸 " + prop.pos().toShortString());
+            } else if (!hangs && under.isAir()) {
+                wrong.add("공중 " + prop.pos().toShortString() + " " + prop.block());
+            } else {
+                props++;
+            }
+        }
+        report.check("소품 " + props + "/" + chapter.props().size() + " 이 땅 위에 놓임 " + wrong, wrong.isEmpty());
+        report.check("소품 — 텐트 앞 켜진 모닥불 · 동굴의 꺼진 모닥불 · 상자 · 얼음벽 · 3번 캠프의 꺼진 모닥불",
+                lit(snow, new BlockPos(-1624, 162, 1869), true) && lit(snow, new BlockPos(-1659, 160, 1744), false)
+                        && snow.getBlockState(new BlockPos(-1663, 160, 1747)).is(Blocks.CHEST)
+                        && snow.getBlockState(new BlockPos(-1660, 161, 1739)).is(Blocks.BLUE_ICE)
+                        && lit(snow, new BlockPos(-1716, 183, 1699), false));
+        story.keepNpcsAndProps();
+        long shown = snow.getEntities(EntityTypeTest.forClass(Display.ItemDisplay.class),
+                d -> d.entityTags().contains(ServerMod.MOD_ID + "_story_model")).size();
+        report.check("3D 구조물 11개 = 표시 엔티티 17개(" + shown + ", 깃발은 7)", chapter.models().size() == 11 && shown == 17);
+        for (StoryChapter.Npc npc : chapter.npcs().values()) {
+            BlockPos feet = npc.blockPos();
+            report.check("주민 " + npc.id() + " 발밑이 단단하고 머리 위가 비어 있음 (" + feet.toShortString() + ")",
+                    snow.getBlockState(feet.below()).isSolid() && !snow.getBlockState(feet).isSolid()
+                            && !snow.getBlockState(feet.above()).isSolid());
+        }
+        report.check("처음엔 텐트의 한겨울 · 썰매꾼만", count(snow, "hw_tent") == 1 && count(snow, "sled_tent") == 1
+                && count(snow, "hw_cave") == 0 && count(snow, "hood_lava") == 0);
+
+        // ---- 텐트 — 지도 · 일기장
+        story.talk(climber, "hw_tent");
+        report.check("한겨울 → 일기장 펼쳐 보기", story.step(id, 2) == 1);
+        story.onRead(climber, ModItems.STORY_MAP);
+        report.check("지도를 펼쳐선 안 넘어감", story.step(id, 2) == 1);
+        story.onRead(climber, ModItems.STORY_DIARY);
+        report.check("일기장 → 깃발 캠프로", story.step(id, 2) == 2);
+        go(climber, story, chapter, "ch2_last_camp");
+        report.check("깃발 캠프 → 서쪽 비탈 길 내기", story.step(id, 2) == 3);
+        go(climber, story, chapter, "ch2_trail");
+        report.check("비탈 → 눈보라 · 동굴 입구로", story.step(id, 2) == 4);
+        story.keepNpcsAndProps();
+        report.check("눈보라 단계엔 동굴 앞에 한겨울이 먼저 와 있음", count(snow, "hw_front") == 1 && count(snow, "hw_tent") == 0);
+        go(climber, story, chapter, "ch2_cave_front");
+        report.check("동굴 입구 → 발자국 살펴보기", story.step(id, 2) == 5);
+        click(climber, snow, steps(chapter).get(5).objective().also().get(7));
+        report.check("발자국 아무 칸이나 → 동굴 안으로", story.step(id, 2) == 6);
+        go(climber, story, chapter, "ch2_cave_in");
+        report.check("동굴 안 → 둘러보기(셋)", story.step(id, 2) == 7);
+        List<StoryChapter.Spot> spots = steps(chapter).get(7).objective().spots();
+        click(climber, snow, spots.get(2).at().get(3));
+        click(climber, snow, spots.get(0).at().getFirst());
+        report.check("얼음 · 모닥불만 봐선 아직", story.step(id, 2) == 7);
+        click(climber, snow, spots.get(1).at().getLast());
+        report.check("검은 천까지 셋 다 → 상자 · 단서 7", story.step(id, 2) == 8 && story.unlockedClues(id).contains(7));
+        click(climber, snow, steps(chapter).get(8).objective().pos());
+        report.check("상자 → 낯선 지도를 받고 펼쳐 보기", story.step(id, 2) == 9 && has(climber, ModItems.STORY_ATTACK_MAP));
+        story.onRead(climber, ModItems.STORY_ATTACK_MAP);
+        report.check("낯선 지도 → 갈림길 · 단서 10", story.step(id, 2) == 10 && story.unlockedClues(id).contains(10));
+
+        // ---- [돌아간다] — 나쁜 결말 → 갈림길로
+        story.talk(climber, "hw_cave");
+        story.answer(climber, 1);
+        report.check("[돌아간다] → 하산길(13)", story.step(id, 2) == 13 && !story.done(id, 2));
+        int warps = climber.teleports.size();
+        go(climber, story, chapter, "ch2_descent");
+        StoryChapter.Warp back = steps(chapter).get(15).flow().backWarp();
+        Vec3 lava = new Vec3(-1656.5, 147, 1730.5);
+        boolean wentLava = climber.teleports.subList(warps, climber.teleports.size()).stream()
+                .anyMatch(t -> t.position().distanceTo(lava) < 0.01);
+        report.check("하산길 → 용암 무대로 갔다가(" + wentLava + ") → 갈림길(10)로 되돌아와 동굴 안에 섬",
+                story.step(id, 2) == 10 && wentLava && !story.done(id, 2)
+                        && climber.position().distanceTo(new Vec3(back.x(), back.y(), back.z())) < 0.01);
+        report.check("나쁜 결말은 보상 없음", coins.getCoins(id) == before);
+        story.keepNpcsAndProps();
+        report.check("되돌아오면 동굴의 한겨울이 다시 서 있음 · 두건은 없음", count(snow, "hw_cave") == 1 && count(snow, "hood_lava") == 0);
+
+        // ---- [계속 간다] — 몰래 지나가기
+        story.talk(climber, "hw_cave");
+        story.answer(climber, 0);
+        report.check("다시 묻기 → [계속 간다] → 능선 몰래 지나가기(11) · 단서 5", story.step(id, 2) == 11 && story.unlockedClues(id).contains(5));
+        story.keepSpawns();
+        List<Mob> sleepers = sleepers(snow);
+        report.check("잠든 몹 6 마리가 섬(움직이지 않음)", sleepers.size() == 6 && sleepers.stream().allMatch(Mob::isNoAi));
+        story.keepSpawns();
+        report.check("다시 맞춰도 더 안 늘어남", sleepers(snow).size() == 6);
+
+        Mob first = byIndex(snow, 0);
+        if (first != null) {
+            climber.setPose(Pose.CROUCHING);
+            climber.snapTo(first.getX() + 4, first.getY(), first.getZ(), 0, 0);
+            story.checkSneak(climber);
+            report.check("웅크려 4칸 — 안 깸", first.isNoAi());
+            climber.setPose(Pose.STANDING);
+            story.checkSneak(climber);
+            report.check("서서 4칸 — 깸 · 나를 노림", !first.isNoAi() && first.getTarget() == climber);
+            Mob far = byIndex(snow, 5);
+            report.check("멀리 있는 몹은 그대로 잠", far != null && far.isNoAi());
+            first.discard();
+        }
+
+        go(climber, story, chapter, "ch2_camp3");
+        report.check("3번 캠프 도착 → 텐트 들여다보기", story.step(id, 2) == 12);
+        story.keepSpawns();
+        report.check("몰래 지나가기가 끝나면 잠든 몹을 치움", sleepers(snow).isEmpty());
+        story.keepNpcsAndProps();
+        report.check("3번 캠프의 한겨울", count(snow, "hw_camp3") == 1 && count(snow, "hw_cave") == 0);
+        click(climber, snow, steps(chapter).get(12).objective().also().getLast());
+        report.check("텐트 → 2장 끝(나쁜 결말 단계는 건너뜀) · 잎 4,000", story.done(id, 2) && coins.getCoins(id) == before + 4000);
+        click(climber, snow, steps(chapter).get(12).objective().pos());
+        report.check("끝난 뒤 또 눌러도 잎을 또 주지 않음", coins.getCoins(id) == before + 4000);
+
+        mode.standIn(null);
+        force(snow, false);
+        mode.exit(climber, StoryMode.Reason.LEFT);
+        SelfTest.online(climber, false);
+        report.finish("2장 한 바퀴");
+    }
+
+    private static List<StoryChapter.Step> steps(StoryChapter chapter) {
+        return chapter.steps();
+    }
+
+    private static void force(ServerLevel level, boolean on) {
+        for (int[] at : CHUNK_AREAS) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    level.setChunkForced((at[0] >> 4) + dx, (at[1] >> 4) + dz, on);
+                }
+            }
+        }
+    }
+
+    private static boolean lit(ServerLevel level, BlockPos pos, boolean on) {
+        BlockState state = level.getBlockState(pos);
+        return state.is(Blocks.CAMPFIRE) && state.getValue(CampfireBlock.LIT) == on;
+    }
+
+    private static boolean has(Bot bot, net.minecraft.world.item.Item item) {
+        // 이야기 물건은 주인 표시 등이 붙어 있어 contains(ItemStack) 로는 안 맞는다 — 물건 종류만 본다
+        for (int i = 0; i < bot.getInventory().getContainerSize(); i++) {
+            if (bot.getInventory().getItem(i).is(item)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void go(Bot bot, StoryManager story, StoryChapter chapter, String place) {
+        StoryChapter.Place to = chapter.places().get(place);
+        bot.snapTo(to.x(), to.y(), to.z(), 0, 0);
+        story.checkGo(bot);
+    }
+
+    private static void click(Bot bot, ServerLevel level, BlockPos pos) {
+        UseBlockCallback.EVENT.invoker().interact(bot, level, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+    }
+
+    private static final String SLEEPER = ServerMod.MOD_ID + "_story_sleeper";
+
+    private static List<Mob> sleepers(ServerLevel level) {
+        return new ArrayList<>(level.getEntities(EntityTypeTest.forClass(Mob.class), m -> m.isAlive() && m.entityTags().contains(SLEEPER)));
+    }
+
+    private static Mob byIndex(ServerLevel level, int index) {
+        List<Mob> found = new ArrayList<>(level.getEntities(EntityTypeTest.forClass(Mob.class),
+                m -> m.isAlive() && m.entityTags().contains(SLEEPER + "_" + index)));
+        return found.isEmpty() ? null : found.getFirst();
+    }
+
+    private static long count(ServerLevel level, String npc) {
+        String tag = StoryManager.npcTag(npc);
+        return level.getEntities(EntityTypeTest.forClass(net.minecraft.world.entity.npc.villager.Villager.class),
+                v -> v.entityTags().contains(tag)).size()
+                + level.getEntities(EntityTypeTest.forClass(Mannequin.class), v -> v.entityTags().contains(tag)).size();
+    }
+
+}

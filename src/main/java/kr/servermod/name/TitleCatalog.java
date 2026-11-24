@@ -71,7 +71,9 @@ public final class TitleCatalog {
 
     /** 설산 원정 보상 — 장 끝 보상으로만 받는다(장 파일 end_reward 의 title). 칭호 창에서 업적 뒤에 놓인다. */
     public static final List<Title> STORY = List.of(
-            new Title("explorer", "탐험가", 0x81D4FA, Items.COMPASS, 0, "설산 원정 1장 끝내기")
+            new Title("explorer", "탐험가", 0x81D4FA, Items.COMPASS, 0, "설산 원정 1장 끝내기"),
+            // 2장 이름은 임시(11-24) — 잠든 몹 곁을 웅크려 지나가는 장. 사용자가 이름을 정하면 바꿀 것(id 는 그대로)
+            new Title("shadow_step", "그림자 걸음", 0x90A4AE, Items.LEATHER_BOOTS, 0, "설산 원정 2장 끝내기")
     );
 
     /**

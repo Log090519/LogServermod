@@ -424,6 +424,9 @@ public final class SelfTest {
                                 () -> ChapterOneTest.run(ctx.getSource(), m.story(), m.coins()))))
                 .then(Commands.literal("chapter1land")
                         .executes(ctx -> ChapterOneTest.land(ctx.getSource(), m.story(), m.coins())))
+                .then(Commands.literal("chapter2")
+                        .executes(ctx -> guarded(ctx.getSource(), "2장 한 바퀴",
+                                () -> ChapterTwoTest.run(ctx.getSource(), m.story(), m.coins()))))
                 .then(Commands.literal("storyscan")
                         .executes(ctx -> ChapterTwoScan.run(ctx.getSource(), m.story(), m.coins())))
                 .then(Commands.literal("storybox")

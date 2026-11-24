@@ -197,7 +197,14 @@ final class StoryTest {
         report.check("끝 → 본 월드 시작 자리로 · 원래 모드", !StoryMode.active(back) && back.gameMode() == GameType.SURVIVAL
                 && !back.teleports.isEmpty() && back.teleports.getLast().newLevel() == level
                 && back.teleports.getLast().position().distanceToSqr(-60.5, 70, 150.5) < 0.01);
-        report.check("끝낸 장은 창에서 또 시작 안 됨", story.chapterFor(bot) == null);
+        report.check("끝낸 장은 창에서 또 시작 안 됨", story.chapterFor(bot) == null || story.chapterFor(bot).number() != 1);
+        // 2장부터는 열린 날이 지나면 다음 장이 된다(11-25 2장) — "할 장이 없을 때"를 보려면 뒤의 장도 끝낸 사람으로
+        for (int n = 2; n <= 12; n++) {
+            if (story.chapter(n) != null) {
+                story.finishForTest(id, n);
+            }
+        }
+        report.check("뒤의 장까지 끝내면 할 장이 없음", story.chapterFor(bot) == null);
         // 할 장이 없을 때 "들려줄 이야기가 없네"는 시작하는 주민만(11-02 사용자 — 썰매꾼에게서 나왔다)
         StoryChapter.Npc gateNpc = null;
         StoryChapter.Npc otherNpc = null;
