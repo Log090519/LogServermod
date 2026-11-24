@@ -359,7 +359,7 @@ public final class FfaRooms {
             index++;
             PvpManager.teleport(player, arena, at, PvpArena.ffaSpawnYaw(corner));
             player.sendSystemMessage(PvpManager.prefix("난투장").append(Component.literal(room.size() + "명 난투 — 3초 뒤 시작, "
-                    + "마지막까지 남으면 이겨요. 끝나면 " + (home ? "스폰으로" : "시작 직전 자리로") + " 돌아가요")
+                    + "마지막까지 남으면 이깁니다. 끝나면 " + (home ? "스폰으로" : "시작 직전 자리로") + " 돌아갑니다")
                     .withStyle(ChatFormatting.WHITE)));
             next.alive.add(member.getKey());
             next.names.put(member.getKey(), member.getValue().name());
@@ -432,7 +432,7 @@ public final class FfaRooms {
         if (match == null || !match.alive.remove(player.getUUID())) {
             return;
         }
-        player.sendSystemMessage(PvpManager.prefix("난투장").append(Component.literal("기권하고 나왔어요")
+        player.sendSystemMessage(PvpManager.prefix("난투장").append(Component.literal("기권하고 나왔습니다")
                 .withStyle(ChatFormatting.WHITE)));
         pvp.sendBack(player);
         onChange.run();
@@ -458,12 +458,12 @@ public final class FfaRooms {
             }
             if (id.equals(winner)) {
                 pvp.record(id, player.getName().getString(), LAST_BONUS, 0, 0, 0, 0);
-                player.sendSystemMessage(PvpManager.prefix("난투장").append(Component.literal("마지막까지 남아 이겼어요! ")
+                player.sendSystemMessage(PvpManager.prefix("난투장").append(Component.literal("마지막까지 남아 이겼습니다! ")
                         .withStyle(ChatFormatting.WHITE)).append(Component.literal("PVP 코인 +" + LAST_BONUS)
                         .withStyle(ChatFormatting.GOLD)));
                 Sounds.achievement(player);
             } else {
-                player.sendSystemMessage(PvpManager.prefix("난투장").append(Component.literal("5분이 지나 무승부예요")
+                player.sendSystemMessage(PvpManager.prefix("난투장").append(Component.literal("5분이 지나 무승부입니다")
                         .withStyle(ChatFormatting.WHITE)));
             }
             pvp.sendBack(player);

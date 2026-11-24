@@ -202,7 +202,7 @@ final class DiscordGateway implements WebSocket.Listener {
             if (FATAL.contains(statusCode)) {
                 connected = false;
                 cancelHeartbeat();
-                problem = "디스코드가 연결을 거절했습니다(" + statusCode + " " + reason + ") — 4004 면 봇 토큰이 틀렸어요";
+                problem = "디스코드가 연결을 거절했습니다(" + statusCode + " " + reason + ") — 4004 면 봇 토큰이 틀렸습니다";
                 LOG.error("{} · 다시 붙지 않습니다.", problem);
                 return;
             }

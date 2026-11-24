@@ -51,7 +51,7 @@ public final class PvpCommand {
                             UUID from = find(ctx.getSource(), StringArgumentType.getString(ctx, "이름"), pvp, player);
                             boolean done = from != null && pvp.decline(player, from);
                             player.sendSystemMessage(PvpManager.prefix("결투").append(Component.literal(done
-                                    ? "거절했어요" : "신청이 없거나 시간이 지났어요").withStyle(ChatFormatting.GRAY)));
+                                    ? "거절했습니다" : "신청이 없거나 시간이 지났습니다").withStyle(ChatFormatting.GRAY)));
                             return 1;
                         }))));
 

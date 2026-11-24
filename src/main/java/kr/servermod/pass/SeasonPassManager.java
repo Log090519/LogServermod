@@ -375,7 +375,7 @@ public class SeasonPassManager {
 
         if (player != null && premium) {
             player.sendSystemMessage(Component.literal("[시즌패스] ").withStyle(ChatFormatting.GOLD)
-                    .append(Component.literal("유료 줄이 열렸습니다. 구매해 주셔서 감사합니다! /부지 로 전용 부지에 갈 수 있어요.").withStyle(ChatFormatting.YELLOW)));
+                    .append(Component.literal("유료 줄이 열렸습니다. 구매해 주셔서 감사합니다! /부지 로 전용 부지에 갈 수 있습니다.").withStyle(ChatFormatting.YELLOW)));
             Sounds.achievement(player);
         }
 

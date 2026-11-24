@@ -86,61 +86,61 @@ public final class TutorialRun {
     }
 
     private static final List<String> INTRO = List.of(
-            "어서 오세요, %s님! 여기는 튜토리얼 무대예요.",
-            "Log Server 에만 있는 기능을 하나씩 직접 해 볼 거예요. 5분쯤 걸려요.",
-            "가지고 있던 물건 · 잎 · 경험치는 잘 맡아 뒀다가 끝나면 그대로 돌려드려요. 여기서 벌거나 쓴 잎도 없던 일이 돼요.",
-            "위쪽 막대에 지금 할 일이 나와요. 가방의 귀환 주문서를 쓰면 언제든 끝내고 돌아갈 수 있어요.",
+            "어서 오세요, %s님! 여기는 튜토리얼 무대입니다.",
+            "Log Server 에만 있는 기능을 하나씩 직접 해 보겠습니다. 5분쯤 걸립니다.",
+            "가지고 있던 물건 · 잎 · 경험치는 잘 맡아 뒀다가 끝나면 그대로 돌려드립니다. 여기서 벌거나 쓴 잎도 없던 일이 됩니다.",
+            "위쪽 막대에 지금 할 일이 나옵니다. 가방의 귀환 주문서를 쓰면 언제든 끝내고 돌아갈 수 있습니다.",
             "먼저 동쪽(앞쪽)의 상점 주민에게 가서 말을 걸어 보세요.");
 
     static final List<Step> STEPS = List.of(
             new Step(Goal.TALK, Station.SHOP, "상점 주민에게 말 걸기", List.of(
-                    "이 서버의 돈은 \"잎\"이에요. 인벤토리(E)를 열면 위쪽에 내 잎이 보여요.",
-                    "농작물 · 광물 · 요리를 저에게 팔아 잎을 벌어요. 물고기는 낚시터의 낚시꾼에게 팔아요.",
-                    "가방에 당근을 넣어 드렸어요. 창이 열리면 \"판매\"에서 당근을 팔아 보세요."), List.of()),
+                    "이 서버의 돈은 \"잎\"입니다. 인벤토리(E)를 열면 위쪽에 내 잎이 보입니다.",
+                    "농작물 · 광물 · 요리를 저에게 팔아 잎을 법니다. 물고기는 낚시터의 낚시꾼에게 팝니다.",
+                    "가방에 당근을 넣어 드렸습니다. 창이 열리면 \"판매\"에서 당근을 팔아 보세요."), List.of()),
             new Step(Goal.SELL, Station.SHOP, "상점에서 당근 팔기", List.of(), List.of()),
             new Step(Goal.BUY, Station.SHOP, "상점에서 아무거나 하나 사기", List.of(), List.of(
-                    "잘했어요! 이번엔 \"구매\"에서 아무거나 하나 사 보세요.",
-                    "건축 자재 · 씨앗 · 오늘의 음식 · 특수 아이템(배낭 · 귀환 주문서 · 강화 망치 …)을 팔아요.")),
+                    "잘했습니다! 이번엔 \"구매\"에서 아무거나 하나 사 보세요.",
+                    "건축 자재 · 씨앗 · 오늘의 음식 · 특수 아이템(배낭 · 귀환 주문서 · 강화 망치 …)을 팝니다.")),
             new Step(Goal.TALK, Station.QUEST, "퀘스트 주민에게 말 걸기", List.of(
-                    "하루에 퀘스트 세 개(쉬움 · 보통 · 어려움)를 받을 수 있어요. 매일 밤 12시에 새로 바뀌어요.",
-                    "모아 오기 퀘스트는 창에서 \"납품\"을 누르면 가방에서 빠지고 잎을 받아요.",
-                    "세 개를 다 끝내면 시즌패스 점수를 더 받고, 그런 날이 모두 합쳐 30일이면 [삼시세퀘] 칭호도 받아요.",
-                    "여기서는 창만 구경할 수 있어요. 진짜 퀘스트는 마을의 퀘스트 주민에게서 받으세요."), List.of(
-                    "좋아요! 다음은 옆의 퀘스트 주민에게 가 보세요.")),
+                    "하루에 퀘스트 세 개(쉬움 · 보통 · 어려움)를 받을 수 있습니다. 매일 밤 12시에 새로 바뀝니다.",
+                    "모아 오기 퀘스트는 창에서 \"납품\"을 누르면 가방에서 빠지고 잎을 받습니다.",
+                    "세 개를 다 끝내면 시즌패스 점수를 더 받고, 그런 날이 모두 합쳐 30일이면 [삼시세퀘] 칭호도 받습니다.",
+                    "여기서는 창만 구경할 수 있습니다. 진짜 퀘스트는 마을의 퀘스트 주민에게서 받으세요."), List.of(
+                    "좋습니다! 다음은 옆의 퀘스트 주민에게 가 보세요.")),
             new Step(Goal.TALK, Station.SMITH, "대장장이에게 말 걸기", List.of(
-                    "여기서는 도구를 더 세게 만드는 두 가지를 해 볼 거예요.",
-                    "첫째는 특별 마법 부여예요. 마법부여대를 열고 창 오른쪽의 강화석 탭을 누르면 돼요. 강화석 하나와 10레벨이 들어요.",
-                    "강화석은 이미 가방에 넣어 드렸어요. 서쪽(왼쪽)의 마법부여대를 열어 강화석 탭을 누르고, 철 검에 부여해 보세요.",
-                    "강화석은 여러 광물로 만든 강화석 파편으로 제작대에서 만들어요. 레시피북에 조합법이 있어요."), List.of(
+                    "여기서는 도구를 더 세게 만드는 두 가지를 해 보겠습니다.",
+                    "첫째는 특별 마법 부여입니다. 마법부여대를 열고 창 오른쪽의 강화석 탭을 누르면 됩니다. 강화석 하나와 10레벨이 듭니다.",
+                    "강화석은 이미 가방에 넣어 드렸습니다. 서쪽(왼쪽)의 마법부여대를 열어 강화석 탭을 누르고, 철 검에 부여해 보세요.",
+                    "강화석은 여러 광물로 만든 강화석 파편으로 제작대에서 만듭니다. 레시피북에 조합법이 있습니다."), List.of(
                     "다음은 대장장이에게 가 보세요.")),
             new Step(Goal.ENCHANT, Station.SMITH, "강화석으로 특별 마법 부여하기", List.of(), List.of()),
             new Step(Goal.REINFORCE, Station.SMITH, "강화 망치로 추가 강화하기", List.of(), List.of(
-                    "검에 특별한 힘이 붙었어요! 둘째는 추가 강화예요 — 마법을 원래 최대 레벨보다 높게 올려요.",
-                    "동쪽(오른쪽)의 모루를 열고 창 오른쪽의 망치 탭을 눌러 보세요. 가방의 검을 골라 강화해요.",
-                    "성공 확률이 있어서 실패해도 괜찮아요. 망치와 경험치는 그대로 들어가요.")),
+                    "검에 특별한 힘이 붙었습니다! 둘째는 추가 강화입니다 — 마법을 원래 최대 레벨보다 높게 올립니다.",
+                    "동쪽(오른쪽)의 모루를 열고 창 오른쪽의 망치 탭을 눌러 보세요. 가방의 검을 골라 강화합니다.",
+                    "성공 확률이 있어서 실패해도 괜찮습니다. 망치와 경험치는 그대로 들어갑니다.")),
             new Step(Goal.TALK, Station.BUTTONS, "시즌패스 안내원에게 말 걸기", List.of(
-                    "인벤토리(E)를 열면 위쪽 오른쪽에 단추가 있어요.",
-                    "선물 상자 단추는 시즌패스예요. 출석 · 퀘스트 · 플레이 시간 · 발전 과제 등으로 점수를 모으면 단계마다 보상을 받아요.",
-                    "상점에서 배낭을 사면 배낭 단추, 발자국을 사면 발자국 단추가 생겨요. 배낭은 27칸 보관함이고 죽어도 안의 물건이 남아요.",
+                    "인벤토리(E)를 열면 위쪽 오른쪽에 단추가 있습니다.",
+                    "선물 상자 단추는 시즌패스입니다. 출석 · 퀘스트 · 플레이 시간 · 발전 과제 등으로 점수를 모으면 단계마다 보상을 받습니다.",
+                    "상점에서 배낭을 사면 배낭 단추, 발자국을 사면 발자국 단추가 생깁니다. 배낭은 27칸 보관함이고 죽어도 안의 물건이 남습니다.",
                     "인벤토리를 열어 시즌패스 단추를 눌러 보세요."), List.of(
-                    "강화 망치는 상점에서 사요. 마법 하나를 끝까지 올리면 [대장장이] 칭호를 받아요.",
+                    "강화 망치는 상점에서 삽니다. 마법 하나를 끝까지 올리면 [대장장이] 칭호를 받습니다.",
                     "다음은 시즌패스 안내원에게 가 보세요.")),
             new Step(Goal.PASS, Station.BUTTONS, "인벤토리(E)에서 시즌패스 단추 누르기", List.of(), List.of()),
             new Step(Goal.BACKPACK, Station.BUTTONS, "인벤토리(E)에서 배낭 단추 누르기", List.of(), List.of(
-                    "여기서는 시즌패스 보상을 받을 수 없어요(구경만).",
-                    "이번엔 배낭 단추를 눌러 보세요. 튜토리얼 동안만 연습용 배낭을 빌려 드렸어요.")),
+                    "여기서는 시즌패스 보상을 받을 수 없습니다(구경만).",
+                    "이번엔 배낭 단추를 눌러 보세요. 튜토리얼 동안만 연습용 배낭을 빌려 드렸습니다.")),
             new Step(Goal.TALK, Station.PVP, "대결장 관리인에게 말 걸기", List.of(
-                    "마을의 대결장 관리인에게 말을 걸면 대결장으로 갈 수 있어요.",
-                    "난투장은 여럿이 마지막 한 명이 남을 때까지, 1대1 결투는 신청한 상대와 싸워요. 대결장에서는 쓰러져도 물건을 잃지 않아요.",
-                    "이기면 PVP 코인을 받아요. 잎과는 따로이고, 대결장 상점에서 칭호 · 무기 겉모습 · 트로피를 사요.",
-                    "대결장 안에서는 귀환 주문서 · 배낭을 쓸 수 없어요. 마지막으로 귀환 안내원에게 가 보세요."), List.of(
-                    "좋아요! 다음은 대결장 관리인에게 가 보세요.")),
+                    "마을의 대결장 관리인에게 말을 걸면 대결장으로 갈 수 있습니다.",
+                    "난투장은 여럿이 마지막 한 명이 남을 때까지, 1대1 결투는 신청한 상대와 싸웁니다. 대결장에서는 쓰러져도 물건을 잃지 않습니다.",
+                    "이기면 PVP 코인을 받습니다. 잎과는 따로이고, 대결장 상점에서 칭호 · 무기 겉모습 · 트로피를 삽니다.",
+                    "대결장 안에서는 귀환 주문서 · 배낭을 쓸 수 없습니다. 마지막으로 귀환 안내원에게 가 보세요."), List.of(
+                    "좋습니다! 다음은 대결장 관리인에게 가 보세요.")),
             new Step(Goal.TALK, Station.EXIT, "귀환 안내원에게 말 걸기", List.of(
-                    "귀환 주문서를 우클릭하면 스폰이나 내 침대로 돌아가요. 3초 동안 움직이거나 맞으면 취소돼요. 상점에서 팔아요.",
-                    "스폰 마을은 보호 구역이라 블록을 부수거나 놓을 수 없어요. 내 집은 마을 밖에 지어요.",
-                    "마을 서쪽 낚시터에는 물고기를 사 주는 낚시꾼과 밤에 바다로 가는 배의 선장이 있어요.",
-                    "원정 기지의 소문 많은 어부에게 가면 설산 원정 이야기가 시작돼요.",
-                    "이제 가방의 귀환 주문서를 우클릭해 보세요. 튜토리얼이 끝나고 원래 자리로 돌아가요."), List.of()),
+                    "귀환 주문서를 우클릭하면 스폰이나 내 침대로 돌아갑니다. 3초 동안 움직이거나 맞으면 취소됩니다. 상점에서 팝니다.",
+                    "스폰 마을은 보호 구역이라 블록을 부수거나 놓을 수 없습니다. 내 집은 마을 밖에 짓습니다.",
+                    "마을 서쪽 낚시터에는 물고기를 사 주는 낚시꾼과 밤에 바다로 가는 배의 선장이 있습니다.",
+                    "원정 기지의 소문 많은 어부에게 가면 설산 원정 이야기가 시작됩니다.",
+                    "이제 가방의 귀환 주문서를 우클릭해 보세요. 튜토리얼이 끝나고 원래 자리로 돌아갑니다."), List.of()),
             new Step(Goal.SCROLL, Station.EXIT, "귀환 주문서 쓰기(우클릭)", List.of(), List.of()));
 
     private static TutorialRun instance;
@@ -301,12 +301,12 @@ public final class TutorialRun {
     /** 튜토리얼을 시작한다. 못 하면 까닭을 알리고 false. */
     public boolean start(ServerPlayer player) {
 
-        String denied = active.containsKey(player.getUUID()) ? "이미 튜토리얼 중이에요."
-                : kr.servermod.story.StoryMode.active(player) ? "설산 원정 중에는 튜토리얼을 시작할 수 없어요."
-                : kr.servermod.pvp.PvpArena.inWorld(player.level()) ? "대결장에서는 튜토리얼을 시작할 수 없어요."
-                : kr.servermod.plot.PlotManager.busy(player) ? "부지에서는 튜토리얼을 시작할 수 없어요. 「부지 나가기」 주민으로 나간 뒤에 해 주세요."
-                : TutorialStage.inWorld(player.level()) ? "이미 튜토리얼 무대에 있어요."
-                : server == null || server.getLevel(TutorialStage.KEY) == null ? "튜토리얼 무대를 찾지 못했어요." : null;
+        String denied = active.containsKey(player.getUUID()) ? "이미 튜토리얼 중입니다."
+                : kr.servermod.story.StoryMode.active(player) ? "설산 원정 중에는 튜토리얼을 시작할 수 없습니다."
+                : kr.servermod.pvp.PvpArena.inWorld(player.level()) ? "대결장에서는 튜토리얼을 시작할 수 없습니다."
+                : kr.servermod.plot.PlotManager.busy(player) ? "부지에서는 튜토리얼을 시작할 수 없습니다. 「부지 나가기」 주민으로 나간 뒤에 해 주세요."
+                : TutorialStage.inWorld(player.level()) ? "이미 튜토리얼 무대에 있습니다."
+                : server == null || server.getLevel(TutorialStage.KEY) == null ? "튜토리얼 무대를 찾지 못했습니다." : null;
 
         if (denied != null) {
             player.sendSystemMessage(Component.literal(denied).withStyle(ChatFormatting.RED));
@@ -317,7 +317,7 @@ public final class TutorialRun {
         player.closeContainer();
 
         if (!stash(player)) {
-            player.sendSystemMessage(Component.literal("물건을 맡기지 못해 튜토리얼을 시작하지 못했어요.").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal("물건을 맡기지 못해 튜토리얼을 시작하지 못했습니다.").withStyle(ChatFormatting.RED));
             Sounds.deny(player);
             return false;
         }
@@ -364,8 +364,8 @@ public final class TutorialRun {
         kr.servermod.backpack.Backpack.sync(player);
 
         player.sendSystemMessage(Component.literal(completed
-                ? "튜토리얼을 마쳤어요! 맡겨 둔 물건 · 잎 · 경험치를 그대로 돌려드렸어요."
-                : "튜토리얼을 끝냈어요. 맡겨 둔 물건 · 잎 · 경험치를 그대로 돌려드렸어요.").withStyle(ChatFormatting.GREEN));
+                ? "튜토리얼을 마쳤습니다! 맡겨 둔 물건 · 잎 · 경험치를 그대로 돌려드렸습니다."
+                : "튜토리얼을 끝냈습니다. 맡겨 둔 물건 · 잎 · 경험치를 그대로 돌려드렸습니다.").withStyle(ChatFormatting.GREEN));
         ServerMod.LOGGER.info("{} 님이 튜토리얼을 {}.", player.getName().getString(), completed ? "마쳤습니다" : "중간에 끝냈습니다");
     }
 
@@ -428,7 +428,7 @@ public final class TutorialRun {
         if (station == Station.SHOP || station == Station.QUEST) {
             openWindow(player, station);
         } else {
-            StoryDialog.show(player, lines(station, List.of("지금 할 일은 \"" + current.bar() + "\"예요.")), List.of());
+            StoryDialog.show(player, lines(station, List.of("지금 할 일은 \"" + current.bar() + "\"입니다.")), List.of());
         }
     }
 

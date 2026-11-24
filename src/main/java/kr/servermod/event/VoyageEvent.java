@@ -430,12 +430,12 @@ public final class VoyageEvent {
     void tell(ServerPlayer player, Result result, boolean yacht) {
         player.sendSystemMessage(switch (result) {
             case OK -> Component.literal(yacht ? "하선했습니다. 마을로 돌아왔습니다."
-                    : "요트에 올랐습니다. 15분 뒤부터 하선할 수 있어요.").withStyle(ChatFormatting.AQUA);
+                    : "요트에 올랐습니다. 15분 뒤부터 하선할 수 있습니다.").withStyle(ChatFormatting.AQUA);
             case NO_VOYAGE -> Component.literal("지금은 배가 없습니다.").withStyle(ChatFormatting.RED);
             case CLOSED -> Component.literal("이번 배는 이미 떠났습니다.").withStyle(ChatFormatting.RED);
-            case TOO_EARLY -> Component.literal("하선은 " + clock(leaveSecondsLeft(player)) + " 뒤부터 할 수 있어요.")
+            case TOO_EARLY -> Component.literal("하선은 " + clock(leaveSecondsLeft(player)) + " 뒤부터 할 수 있습니다.")
                     .withStyle(ChatFormatting.RED);
-            case BUSY -> Component.literal("지금은 배에 오를 수 없어요.").withStyle(ChatFormatting.RED);
+            case BUSY -> Component.literal("지금은 배에 오를 수 없습니다.").withStyle(ChatFormatting.RED);
         });
     }
 

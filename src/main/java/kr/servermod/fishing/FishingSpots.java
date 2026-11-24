@@ -224,7 +224,7 @@ public final class FishingSpots {
         for (ServerPlayer player : fishers) {
             if (player.fishing != null && !FishingGame.fighting(player) && inSpot(player.fishing)) {
                 player.sendOverlayMessage(bigOnly(player.fishing)
-                        ? Component.literal("대어 스팟(시험용) · 대어만 나와요").withStyle(ChatFormatting.GOLD)
+                        ? Component.literal("대어 스팟(시험용) · 대어만 나옵니다").withStyle(ChatFormatting.GOLD)
                         : Component.literal("낚시 스팟 · 입질 2배 · 대어 확률 +1%p").withStyle(ChatFormatting.AQUA));
             }
         }
@@ -267,8 +267,8 @@ public final class FishingSpots {
             show(sea, next);
         }
         for (ServerPlayer player : sea.players()) {
-            player.sendSystemMessage(Component.literal(emptied ? "물고기 떼를 다 낚았어요! 새 낚시 스팟이 생겼어요."
-                    : "물고기 떼가 자리를 옮겼어요! 새 낚시 스팟을 찾아보세요.").withStyle(ChatFormatting.AQUA));
+            player.sendSystemMessage(Component.literal(emptied ? "물고기 떼를 다 낚았습니다! 새 낚시 스팟이 생겼습니다."
+                    : "물고기 떼가 자리를 옮겼습니다! 새 낚시 스팟을 찾아보세요.").withStyle(ChatFormatting.AQUA));
         }
     }
 
@@ -430,7 +430,7 @@ public final class FishingSpots {
     static Component labelText(Spot spot) {
         if (spot.bigOnly) {
             return Component.literal("대어 스팟(시험용)").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
-                    .append(Component.literal("\n대어만 나와요").withStyle(ChatFormatting.WHITE));
+                    .append(Component.literal("\n대어만 나옵니다").withStyle(ChatFormatting.WHITE));
         }
         MutableComponent text = Component.literal("낚시 스팟").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
         text.append(Component.literal("\n물고기 떼 ").withStyle(ChatFormatting.WHITE));

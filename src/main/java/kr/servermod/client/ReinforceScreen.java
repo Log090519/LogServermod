@@ -249,10 +249,10 @@ public final class ReinforceScreen extends Screen {
     /** 이 단계를 지금 할 수 있는지 — 안 되면 이유, 되면 null. */
     private String blocker(ReinforceWindowPayload.Entry entry) {
         if (hammers < entry.stepHammers()) {
-            return "강화 망치가 " + (entry.stepHammers() - hammers) + "개 모자라요";
+            return "강화 망치가 " + (entry.stepHammers() - hammers) + "개 모자랍니다";
         }
         if (levels < entry.stepLevels()) {
-            return "경험치 레벨이 " + (entry.stepLevels() - levels) + " 모자라요";
+            return "경험치 레벨이 " + (entry.stepLevels() - levels) + " 모자랍니다";
         }
         return null;
     }
@@ -287,14 +287,14 @@ public final class ReinforceScreen extends Screen {
         }
 
         int[] s = stripBox();
-        strip.draw(g, font, s[0], s[1], s[2], tools, slot, "강화할 인챈트가 붙은 것이 없어요",
+        strip.draw(g, font, s[0], s[1], s[2], tools, slot, "강화할 인챈트가 붙은 것이 없습니다",
                 confirming == null ? mouseX : -1, mouseY);
 
         // 아래 줄 — 평소엔 안내, 방금 성공했으면 잠깐 그 소식(목록 위에 띄우면 첫 줄을 가린다)
         if (bannerTicks > 0 && banner != null) {
             g.text(font, banner, left + PAD + 2, top + H - 17, C_GOOD, false);
         } else {
-            g.text(font, "실패해도 인챈트는 그대로 · 망치와 경험치만 사라져요", left + PAD + 2, top + H - 17, C_SUB, false);
+            g.text(font, "실패해도 인챈트는 그대로 · 망치와 경험치만 사라집니다", left + PAD + 2, top + H - 17, C_SUB, false);
         }
 
         if (confirming != null) {
@@ -356,7 +356,7 @@ public final class ReinforceScreen extends Screen {
         int x = listX();
         int y = listY();
         box(g, x, y, listW(), listH(), 3, C_CARD, C_CARD_EDGE);
-        g.text(font, "강화할 수 있는 인챈트가 없어요", x + 8, y + 8, C_BAD, false);
+        g.text(font, "강화할 수 있는 인챈트가 없습니다", x + 8, y + 8, C_BAD, false);
         g.text(font, "올릴 수 있는 것(최대):", x + 8, y + 24, C_SUB, false);
 
         int line = 0;
@@ -491,9 +491,9 @@ public final class ReinforceScreen extends Screen {
         segment(g, " (보유 " + levels + ")", lx, cy + 22, C_SUB);
 
         if (failedOnce) {
-            g.text(font, "실패했어요 — 한 번 더 해 볼까요?", x + 8, cy + 36, C_BAD, false);
+            g.text(font, "실패했습니다 — 한 번 더 해 보시겠습니까?", x + 8, cy + 36, C_BAD, false);
         } else {
-            g.text(font, "실패하면 망치와 경험치만 사라져요", x + 8, cy + 36, C_SUB, false);
+            g.text(font, "실패하면 망치와 경험치만 사라집니다", x + 8, cy + 36, C_SUB, false);
         }
 
         String blocked = blocker(entry);

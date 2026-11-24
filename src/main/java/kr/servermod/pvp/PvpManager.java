@@ -262,7 +262,7 @@ public final class PvpManager {
         }
         for (Duel duel : rooms) {
             if (duel != null) {
-                finish(duel, null, "서버가 꺼져 결투가 무승부로 끝났어요", false);
+                finish(duel, null, "서버가 꺼져 결투가 무승부로 끝났습니다", false);
             }
         }
         active = null;
@@ -411,7 +411,7 @@ public final class PvpManager {
                 killRewards.put(key, now);
             }
             record(killer.getUUID(), killer.getName().getString(), paid ? FFA_KILL : 0, 1, 0, 0, 0);
-            killer.sendSystemMessage(prefix("난투장").append(Component.literal(victim.getName().getString() + "님을 쓰러뜨렸어요! ")
+            killer.sendSystemMessage(prefix("난투장").append(Component.literal(victim.getName().getString() + "님을 쓰러뜨렸습니다! ")
                     .withStyle(ChatFormatting.WHITE)).append(paid
                     ? Component.literal("PVP 코인 +" + FFA_KILL).withStyle(ChatFormatting.GOLD)
                     : Component.literal("(같은 사람은 10분에 한 번만 코인)").withStyle(ChatFormatting.GRAY)));
@@ -419,7 +419,7 @@ public final class PvpManager {
         }
 
         victim.sendSystemMessage(prefix("난투장").append(Component.literal(
-                (killer == null ? "쓰러졌어요." : killer.getName().getString() + "님에게 쓰러졌어요.") + " 대결장 밖으로 나왔어요")
+                (killer == null ? "쓰러졌습니다." : killer.getName().getString() + "님에게 쓰러졌습니다.") + " 대결장 밖으로 나왔습니다")
                 .withStyle(ChatFormatting.WHITE)));
         ffa.knockedOut(victim);
         return true;
@@ -466,7 +466,7 @@ public final class PvpManager {
                 if (ffa.inMatch(id)) {
                     ffa.forfeit(player);
                 } else {
-                    player.sendSystemMessage(prefix("난투장").append(Component.literal("나왔어요").withStyle(ChatFormatting.WHITE)));
+                    player.sendSystemMessage(prefix("난투장").append(Component.literal("나왔습니다").withStyle(ChatFormatting.WHITE)));
                     sendBack(player);
                 }
             }
@@ -509,13 +509,13 @@ public final class PvpManager {
         challenges.add(new Challenge(from.getUUID(), fromName, to.getUUID(), to.getName().getString(), safeMode,
                 now() + CHALLENGE_MS));
 
-        from.sendSystemMessage(prefix("결투").append(Component.literal(to.getName().getString() + "님에게 결투를 신청했어요 ("
-                + modeName(safeMode) + ") — 1분 안에 받으면 시작해요").withStyle(ChatFormatting.WHITE)));
-        to.sendSystemMessage(prefix("결투").append(Component.literal(fromName + "님이 결투를 신청했어요 (" + modeName(safeMode)
+        from.sendSystemMessage(prefix("결투").append(Component.literal(to.getName().getString() + "님에게 결투를 신청했습니다 ("
+                + modeName(safeMode) + ") — 1분 안에 받으면 시작합니다").withStyle(ChatFormatting.WHITE)));
+        to.sendSystemMessage(prefix("결투").append(Component.literal(fromName + "님이 결투를 신청했습니다 (" + modeName(safeMode)
                 + ") ").withStyle(ChatFormatting.WHITE))
-                .append(button("[수락]", ChatFormatting.GREEN, "/대결 수락 " + fromName, "누르면 결투장으로 가요"))
+                .append(button("[수락]", ChatFormatting.GREEN, "/대결 수락 " + fromName, "누르면 결투장으로 갑니다"))
                 .append(Component.literal(" "))
-                .append(button("[거절]", ChatFormatting.RED, "/대결 거절 " + fromName, "누르면 거절해요")));
+                .append(button("[거절]", ChatFormatting.RED, "/대결 거절 " + fromName, "누르면 거절합니다")));
         Sounds.ding(to);
         return ChallengeResult.SENT;
     }
@@ -570,7 +570,7 @@ public final class PvpManager {
         ServerPlayer challenger = server.getPlayerList().getPlayer(from);
         if (challenger != null) {
             challenger.sendSystemMessage(prefix("결투").append(Component.literal(to.getName().getString()
-                    + "님이 결투를 거절했어요").withStyle(ChatFormatting.GRAY)));
+                    + "님이 결투를 거절했습니다").withStyle(ChatFormatting.GRAY)));
         }
         return true;
     }
@@ -720,7 +720,7 @@ public final class PvpManager {
             // 결투장을 벗어나면(진주 등) 기권
             for (ServerPlayer player : new ServerPlayer[]{a, b}) {
                 if (player != null && PvpArena.roomAt(player.level(), player.position()) != duel.room) {
-                    player.sendSystemMessage(prefix("결투").append(Component.literal("결투장을 벗어나 기권했어요")
+                    player.sendSystemMessage(prefix("결투").append(Component.literal("결투장을 벗어나 기권했습니다")
                             .withStyle(ChatFormatting.GRAY)));
                     finish(duel, duel.other(player.getUUID()), null, false);
                     break;
@@ -732,7 +732,7 @@ public final class PvpManager {
             }
 
             if (now >= duel.endsAt) {
-                finish(duel, null, "3분이 지나 무승부예요", false);
+                finish(duel, null, "3분이 지나 무승부입니다", false);
             }
         }
     }
@@ -782,7 +782,7 @@ public final class PvpManager {
             if (winner == null) {
                 line.append(Component.literal(note).withStyle(ChatFormatting.WHITE));
             } else if (id.equals(winner)) {
-                line.append(Component.literal(loserName + "님을 이겼어요! ").withStyle(ChatFormatting.WHITE))
+                line.append(Component.literal(loserName + "님을 이겼습니다! ").withStyle(ChatFormatting.WHITE))
                         .append(paid ? Component.literal("PVP 코인 +" + DUEL_WIN).withStyle(ChatFormatting.GOLD)
                                 : Component.literal("(같은 상대와는 하루 " + PAIR_DAILY + "번까지만 코인)").withStyle(ChatFormatting.GRAY));
                 Sounds.achievement(player);
@@ -790,7 +790,7 @@ public final class PvpManager {
                     onDuelWon.accept(player);
                 }
             } else {
-                line.append(Component.literal(winnerName + "님에게 졌어요").withStyle(ChatFormatting.WHITE));
+                line.append(Component.literal(winnerName + "님에게 졌습니다").withStyle(ChatFormatting.WHITE));
                 if (paid && knockedOut) {
                     line.append(Component.literal(" PVP 코인 +" + DUEL_LOSE).withStyle(ChatFormatting.GOLD));
                 }
@@ -1121,7 +1121,7 @@ public final class PvpManager {
         // 결투 중에 서버가 꺼졌으면 — 맡긴 것 돌려주기, 대결장 안이면 밖으로
         boolean restored = restore(player);
         if (restored) {
-            player.sendSystemMessage(prefix("결투").append(Component.literal("결투 때 맡긴 인벤토리를 돌려받았어요")
+            player.sendSystemMessage(prefix("결투").append(Component.literal("결투 때 맡긴 인벤토리를 돌려받았습니다")
                     .withStyle(ChatFormatting.WHITE)));
         }
         if (duelOf(player.getUUID()) == null && PvpArena.inWorld(player.level())) {
@@ -1171,7 +1171,7 @@ public final class PvpManager {
             if (vitals != null) {
                 vitals.apply(stay);
             }
-            stay.sendSystemMessage(prefix("결투").append(Component.literal(leftName + "님이 나가서 이겼어요 ")
+            stay.sendSystemMessage(prefix("결투").append(Component.literal(leftName + "님이 나가서 이겼습니다 ")
                     .withStyle(ChatFormatting.WHITE)).append(paid ? Component.literal("PVP 코인 +" + DUEL_WIN)
                     .withStyle(ChatFormatting.GOLD) : Component.empty()));
             sendBack(stay);

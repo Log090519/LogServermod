@@ -89,12 +89,12 @@ public final class ReturnScrollScreen extends Screen {
 
         int y = card(0)[1] + CARD_H + 7;
         centered(g, font, "3초 뒤 이동 · 움직이거나 맞으면 취소", left + W / 2, y, C_SUB);
-        centered(g, font, "도착하면 주문서 한 장을 써요", left + W / 2, y + 11, C_SUB);
+        centered(g, font, "도착하면 주문서 한 장을 씁니다", left + W / 2, y + 11, C_SUB);
 
         int[] bed = card(1);
         if (!hasBed && inside(mouseX, mouseY, bed[0], bed[1], bed[2], bed[3])) {
             g.setComponentTooltipForNextFrame(font, List.of(Component.literal("저장된 침대 없음"),
-                    gray("침대에서 한 번 자면 저장돼요")), mouseX, mouseY);
+                    gray("침대에서 한 번 자면 저장됩니다")), mouseX, mouseY);
         }
     }
 

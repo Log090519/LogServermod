@@ -61,7 +61,7 @@ public final class StoryScreen extends Screen {
     private static final int LINE = 12;
 
     private static final String[] DIFFICULTY = {"쉬움", "보통", "어려움", "하드코어"};
-    private static final String[] DESCRIPTION = {"몹이 약해요", "기본 세기예요", "몹이 세고 단단해요",
+    private static final String[] DESCRIPTION = {"몹이 약합니다", "기본 세기입니다", "몹이 세고 단단합니다",
             "이 난이도는 전투에 관한 난이도가 일반 월드에 비해 최소 3배 이상 강해집니다."};
     /** 하드코어 설명 글씨 크기(사용자 "아주 살짝 키워서") — 그릴 땐 {@link #snapped} 로 화면 점에 맞춘다. */
     private static final float HARD_SCALE = 1.12F;
@@ -398,9 +398,9 @@ public final class StoryScreen extends Screen {
 
     private static String status(StoryWindow.ChapterEntry entry) {
         return switch (entry.state()) {
-            case StoryWindow.ChapterEntry.DONE -> "이미 끝낸 장이에요";
-            case StoryWindow.ChapterEntry.LATER -> "앞 장을 먼저 끝내야 해요";
-            case StoryWindow.ChapterEntry.LOCKED -> entry.month() + "월 " + entry.day() + "일에 열려요";
+            case StoryWindow.ChapterEntry.DONE -> "이미 끝낸 장입니다";
+            case StoryWindow.ChapterEntry.LATER -> "앞 장을 먼저 끝내야 합니다";
+            case StoryWindow.ChapterEntry.LOCKED -> entry.month() + "월 " + entry.day() + "일에 열립니다";
             default -> "";
         };
     }
@@ -615,7 +615,7 @@ public final class StoryScreen extends Screen {
         if (multi && myRoom < 0 && joining) {
             g.text(font, "참여할 방 (2~4명)", rightX(), bodyY() + 3, C_SUB, false);
             if (rooms.isEmpty()) {
-                g.text(font, "아직 열린 방이 없어요", rightX() + 3, bodyY() + 17, C_SUB, false);
+                g.text(font, "아직 열린 방이 없습니다", rightX() + 3, bodyY() + 17, C_SUB, false);
             }
             for (int i = 0; i < Math.min(roomRows(), rooms.size()); i++) {
                 StoryWindow.RoomEntry room = rooms.get(i);
@@ -737,13 +737,13 @@ public final class StoryScreen extends Screen {
         List<String> lines = new ArrayList<>();
 
         if (mode == StoryWindow.EXIT) {
-            g.text(font, "본 월드로 돌아갈까요?", x, y, C_TEXT, false);
+            g.text(font, "본 월드로 돌아가시겠습니까?", x, y, C_TEXT, false);
             y += 15;
-            lines.add("진행은 그대로 남아 있어요.");
-            lines.add("다음에 마을 원정대장에게 가면 이어서 해요.");
+            lines.add("진행은 그대로 남아 있습니다.");
+            lines.add("다음에 마을 원정대장에게 가면 이어서 합니다.");
         } else {
             if (mode == StoryWindow.CONFIRM) {
-                g.text(font, "방장이 원정을 시작했어요", x, y, C_TEXT, false);
+                g.text(font, "방장이 원정을 시작했습니다", x, y, C_TEXT, false);
                 y += 13;
             }
             // 10-31 사용자: 빨간색 · 조금 크게

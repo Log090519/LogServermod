@@ -36,7 +36,7 @@ public final class StoryBook {
     /** 창을 연다. 우리 모드가 없는 클라이언트면 안내만. */
     static boolean open(ServerPlayer player, int kind, StoryManager story) {
         if (!ServerPlayNetworking.canSend(player, Payload.TYPE)) {
-            player.sendSystemMessage(Component.literal("서버 모드팩으로 접속해야 볼 수 있어요.").withStyle(ChatFormatting.GRAY));
+            player.sendSystemMessage(Component.literal("서버 모드팩으로 접속해야 볼 수 있습니다.").withStyle(ChatFormatting.GRAY));
             return false;
         }
         Sounds.click(player);

@@ -53,7 +53,7 @@ public class ReturnScrollManager {
     private static final int CAST_TICKS = 60;
 
     /** 대결장 월드에서 쓰려 할 때. */
-    public static final String ARENA_DENIED = "대결장에서는 귀환 주문서를 쓸 수 없어요";
+    public static final String ARENA_DENIED = "대결장에서는 귀환 주문서를 쓸 수 없습니다";
 
     /** 시작 자리에서 이만큼(블록) 벗어나면 움직인 것으로 친다. 고개 돌리기는 괜찮다. */
     private static final double MAX_MOVE = 0.5;
@@ -141,7 +141,7 @@ public class ReturnScrollManager {
         }
         if (kr.servermod.plot.PlotManager.busy(player)) {
             // 시즌패스 부지(1.5.0) — 나가는 길은 「부지 나가기」 주민(맡긴 물건을 그 자리에서 돌려준다)
-            player.sendOverlayMessage(Component.literal("부지에서는 귀환 주문서를 쓸 수 없어요 — 「부지 나가기」 주민으로 나가세요")
+            player.sendOverlayMessage(Component.literal("부지에서는 귀환 주문서를 쓸 수 없습니다 — 「부지 나가기」 주민으로 나가세요")
                     .withStyle(ChatFormatting.RED));
             Sounds.deny(player);
             return true;

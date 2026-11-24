@@ -316,7 +316,7 @@ public final class LobbyProtection {
             if (!protects(level, pos) || isAdmin(player)) {
                 return true;
             }
-            deny(player, "로비에서는 블록을 부술 수 없어요.");
+            deny(player, "로비에서는 블록을 부술 수 없습니다.");
             return false;
         });
 
@@ -349,11 +349,11 @@ public final class LobbyProtection {
             }
             boolean food = stack.has(DataComponents.CONSUMABLE);
             if (stack.getItem() instanceof BlockItem && !food) {
-                deny(player, "로비에서는 블록을 놓을 수 없어요.");
+                deny(player, "로비에서는 블록을 놓을 수 없습니다.");
             } else if (changesBlocks(stack)) {
-                deny(player, "로비에서는 할 수 없어요.");
+                deny(player, "로비에서는 할 수 없습니다.");
             } else if (reacts(level, clicked)) {
-                deny(player, "로비의 블록은 쓸 수 없어요.");
+                deny(player, "로비의 블록은 쓸 수 없습니다.");
             }
             // 그 밖(빈손으로 땅 · 벽 누르기 등)은 조용히 막기만 — 눌러도 아무 일 없던 것과 같게
             resync(player, level, List.of(clicked, placed, head));
@@ -377,7 +377,7 @@ public final class LobbyProtection {
                 return InteractionResult.PASS;
             }
 
-            deny(player, stack.getItem() instanceof BucketItem ? "로비에서는 양동이를 쓸 수 없어요." : "로비에서는 할 수 없어요.");
+            deny(player, stack.getItem() instanceof BucketItem ? "로비에서는 양동이를 쓸 수 없습니다." : "로비에서는 할 수 없습니다.");
             // 클라이언트는 서버 답을 기다리지 않고 물을 그리고 손의 양동이를 빈 양동이로 바꿔 둔다 — 막고 나서 안 되돌리면 "놓였는데
             // 회수가 안 되는" 것처럼 보였다(11-01). Fabric 도 쓰기를 막을 때 손을 되돌려 주지 않는다
             resync(player, level, aimed);
@@ -396,7 +396,7 @@ public final class LobbyProtection {
             return InteractionResult.PASS;
         }
 
-        deny(player, "로비의 꾸밈은 만질 수 없어요.");
+        deny(player, "로비의 꾸밈은 만질 수 없습니다.");
         return InteractionResult.FAIL;
     }
 

@@ -137,8 +137,8 @@ public final class ProcessScreen extends Screen {
         drawButton(g, font, b[0], b[1], b[2], b[3], "가공하기", ok ? BUTTON_ON : BUTTON_OFF, hover);
 
         if (!ok && inside(mouseX, mouseY, b[0], b[1], b[2], b[3])) {
-            g.setTooltipForNextFrame(font, Component.literal(stones <= 0 ? "강화석이 없어요"
-                    : String.format("잎이 %,d 부족해요", cost - coins)), mouseX, mouseY);
+            g.setTooltipForNextFrame(font, Component.literal(stones <= 0 ? "강화석이 없습니다"
+                    : String.format("잎이 %,d 부족합니다", cost - coins)), mouseX, mouseY);
         }
     }
 

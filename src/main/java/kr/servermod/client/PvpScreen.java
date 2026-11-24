@@ -391,7 +391,7 @@ public final class PvpScreen extends Screen {
 
         List<PvpWindow.RoomEntry> rooms = state.rooms();
         if (rooms.isEmpty()) {
-            centered(g, font, "아직 방이 없어요 — 방을 만들어 보세요", x + ffaW() / 2, roomY() + 20, C_SUB);
+            centered(g, font, "아직 방이 없습니다 — 방을 만들어 보세요", x + ffaW() / 2, roomY() + 20, C_SUB);
         }
         for (int row = roomScroll; row < Math.min(rooms.size(), roomScroll + ROOM_ROWS); row++) {
 
@@ -462,7 +462,7 @@ public final class PvpScreen extends Screen {
             line = box[1] + 66;
         }
         g.text(font, "2명 이상 모이면 10초 뒤 시작", box[0] + 10, line, C_SUB, false);
-        g.text(font, createToSpawn ? "끝나면 스폰으로 돌아가요" : "끝나면 시작 직전 자리로 돌아가요", box[0] + 10, line + 12,
+        g.text(font, createToSpawn ? "끝나면 스폰으로 돌아갑니다" : "끝나면 시작 직전 자리로 돌아갑니다", box[0] + 10, line + 12,
                 C_GOOD, false);
 
         int[] ok = createConfirm(0);
@@ -497,7 +497,7 @@ public final class PvpScreen extends Screen {
         List<PvpWindow.Entry> players = state.players();
 
         if (players.isEmpty()) {
-            centered(g, font, "지금 접속한 다른 사람이 없어요", left + W / 2, listY() + 36, C_SUB);
+            centered(g, font, "지금 접속한 다른 사람이 없습니다", left + W / 2, listY() + 36, C_SUB);
         }
 
         for (int row = scroll; row < Math.min(players.size(), scroll + listRows()); row++) {
@@ -537,7 +537,7 @@ public final class PvpScreen extends Screen {
 
         if (maxScroll() > 0) {
             g.text(font, (scroll + 1) + "~" + Math.min(players.size(), scroll + listRows()) + " / " + players.size()
-                    + "명 · 바퀴로 넘겨요", left + PAD + 2, listY() + listRows() * ROW_H + 1, C_SUB, false);
+                    + "명 · 바퀴로 넘깁니다", left + PAD + 2, listY() + listRows() * ROW_H + 1, C_SUB, false);
         }
 
         String record = "내 기록 " + state.wins() + "승 " + state.losses() + "패";
@@ -667,8 +667,8 @@ public final class PvpScreen extends Screen {
         int cx = left + W - PAD - 2 - font.width(coins);
         if (inside(mouseX, mouseY, cx - 20 - font.width("PVP 코인"), top + 4, font.width(coins) + 20 + font.width("PVP 코인"), 16)) {
             g.setComponentTooltipForNextFrame(font, List.of(Component.literal(String.format("PVP 코인 %,d", state.coins()))
-                            .withStyle(ChatFormatting.RED), gray("대결장에서만 벌고 대결장 상점에서만 써요"),
-                    gray("잎과는 따로예요")), mouseX, mouseY);
+                            .withStyle(ChatFormatting.RED), gray("대결장에서만 벌고 대결장 상점에서만 씁니다"),
+                    gray("잎과는 따로입니다")), mouseX, mouseY);
             return;
         }
 
@@ -678,11 +678,11 @@ public final class PvpScreen extends Screen {
                 if (inside(mouseX, mouseY, m[0], m[1], m[2], m[3])) {
                     g.setComponentTooltipForNextFrame(font, i == PvpManager.MODE_OWN
                             ? List.of(Component.literal("내 장비").withStyle(ChatFormatting.YELLOW),
-                                    gray("가진 장비 그대로 싸워요"), gray("쓴 화살 · 먹은 것은 진짜로 줄어요"),
-                                    gray("쓰러져도 아이템은 안 잃어요"))
+                                    gray("가진 장비 그대로 싸웁니다"), gray("쓴 화살 · 먹은 것은 진짜로 줄어듭니다"),
+                                    gray("쓰러져도 아이템은 안 잃습니다"))
                             : List.of(Component.literal("같은 장비").withStyle(ChatFormatting.YELLOW),
-                                    gray("내 인벤토리는 잠시 맡기고"), gray("둘 다 똑같은 장비로 싸워요"),
-                                    gray("다이아 검 · 사슬 갑옷 · 활"), gray("끝나면 그대로 돌려받아요")), mouseX, mouseY);
+                                    gray("내 인벤토리는 잠시 맡기고"), gray("둘 다 똑같은 장비로 싸웁니다"),
+                                    gray("다이아 검 · 사슬 갑옷 · 활"), gray("끝나면 그대로 돌려받습니다")), mouseX, mouseY);
                     return;
                 }
             }
@@ -697,7 +697,7 @@ public final class PvpScreen extends Screen {
                     List<Component> lines = new ArrayList<>(List.of(Component.literal(room.owner() + "의 방")
                             .withStyle(ChatFormatting.YELLOW), gray(room.size() + "명 / " + room.capacity() + "명까지")));
                     if (room.mine()) {
-                        lines.add(gray("끝나면 " + (room.toSpawn() ? "스폰으로" : "시작 직전 자리로") + " 돌아가요"));
+                        lines.add(gray("끝나면 " + (room.toSpawn() ? "스폰으로" : "시작 직전 자리로") + " 돌아갑니다"));
                     }
                     g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
                     return;
@@ -705,8 +705,8 @@ public final class PvpScreen extends Screen {
             }
             int[] c = createButton();
             if ((state.inDuel() || state.inMatch()) && inside(mouseX, mouseY, c[0], c[1], c[2], c[3])) {
-                g.setTooltipForNextFrame(font, Component.literal(state.inDuel() ? "결투가 끝나면 할 수 있어요"
-                        : "난투가 끝나면 할 수 있어요").withStyle(ChatFormatting.RED), mouseX, mouseY);
+                g.setTooltipForNextFrame(font, Component.literal(state.inDuel() ? "결투가 끝나면 할 수 있습니다"
+                        : "난투가 끝나면 할 수 있습니다").withStyle(ChatFormatting.RED), mouseX, mouseY);
             }
         }
 
@@ -714,8 +714,8 @@ public final class PvpScreen extends Screen {
             for (int index = 0; index < PvpSkins.COUNT; index++) {
                 int[] first = skinButton(index, 0);
                 if (owned(index) && !heldFits(index) && inside(mouseX, mouseY, first[0], first[1], first[2], first[3])) {
-                    g.setTooltipForNextFrame(font, Component.literal(PvpSkins.bow(index) ? "활을 손에 들고 눌러요"
-                            : "검을 손에 들고 눌러요").withStyle(ChatFormatting.RED), mouseX, mouseY);
+                    g.setTooltipForNextFrame(font, Component.literal(PvpSkins.bow(index) ? "활을 손에 들고 누릅니다"
+                            : "검을 손에 들고 누릅니다").withStyle(ChatFormatting.RED), mouseX, mouseY);
                     return;
                 }
                 int[] c = skinCard(index);
@@ -723,14 +723,14 @@ public final class PvpScreen extends Screen {
                     boolean bow = PvpSkins.bow(index);
                     List<Component> lines = new ArrayList<>(List.of(
                             Component.literal(PvpWindow.skinName(index) + " 겉모습").withStyle(ChatFormatting.YELLOW),
-                            gray(bow ? "활에 입혀요" : "검이면 다 입혀요(나무 ~ 네더라이트)"),
-                            gray("성능은 그대로 · 남에게 줘도 겉모습이 따라가요"),
-                            gray(bow ? "맞히면 " + subject(effectName(index)) + " 터지고 화살에 꼬리가 남아요"
-                                    : "때리면 " + subject(effectName(index)) + " 터져요"),
-                            gray("한 번 사면 몇 번이고 입혔다 벗겼다 해요")));
+                            gray(bow ? "활에 입힙니다" : "검이면 다 입힙니다(나무 ~ 네더라이트)"),
+                            gray("성능은 그대로 · 남에게 줘도 겉모습이 따라갑니다"),
+                            gray(bow ? "맞히면 " + subject(effectName(index)) + " 터지고 화살에 꼬리가 남습니다"
+                                    : "때리면 " + subject(effectName(index)) + " 터집니다"),
+                            gray("한 번 사면 몇 번이고 입혔다 벗겼다 합니다")));
                     if (owned(index)) {
-                        lines.add(gray(kitOn(index) ? "같은 장비 결투에 이 겉모습을 써요(다시 누르면 안 써요)"
-                                : "[결투]를 누르면 같은 장비 결투에 이 겉모습을 써요"));
+                        lines.add(gray(kitOn(index) ? "같은 장비 결투에 이 겉모습을 씁니다(다시 누르면 안 씁니다)"
+                                : "[결투]를 누르면 같은 장비 결투에 이 겉모습을 씁니다"));
                     }
                     g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
                     return;
@@ -744,10 +744,10 @@ public final class PvpScreen extends Screen {
                 int[] c = trophyCard(tier);
                 if (inside(mouseX, mouseY, c[0], c[1], c[2], c[3])) {
                     List<Component> lines = new ArrayList<>(List.of(Component.literal(tiers[tier].displayName())
-                                    .withStyle(ChatFormatting.YELLOW), gray("집에 놓는 장식이에요"), gray("놓는 사람을 보고 서요"),
-                            gray("여러 개 살 수 있어요")));
+                                    .withStyle(ChatFormatting.YELLOW), gray("집에 놓는 장식입니다"), gray("놓는 사람을 보고 섭니다"),
+                            gray("여러 개 살 수 있습니다")));
                     if (state.coins() < tiers[tier].price()) {
-                        lines.add(Component.literal("PVP 코인이 " + (tiers[tier].price() - state.coins()) + " 모자라요")
+                        lines.add(Component.literal("PVP 코인이 " + (tiers[tier].price() - state.coins()) + " 모자랍니다")
                                 .withStyle(ChatFormatting.RED));
                     }
                     g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
@@ -762,7 +762,7 @@ public final class PvpScreen extends Screen {
                 int[] b = buyButton(i);
                 if (!offer.owned() && state.coins() < offer.price() && inside(mouseX, mouseY, b[0], b[1], b[2], b[3])) {
                     g.setTooltipForNextFrame(font, Component.literal("PVP 코인이 " + (offer.price() - state.coins())
-                            + " 모자라요").withStyle(ChatFormatting.RED), mouseX, mouseY);
+                            + " 모자랍니다").withStyle(ChatFormatting.RED), mouseX, mouseY);
                 }
             }
         }

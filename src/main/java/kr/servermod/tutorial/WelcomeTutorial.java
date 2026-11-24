@@ -160,7 +160,7 @@ public final class WelcomeTutorial {
                 .then(Commands.literal("다시짓기").executes(ctx -> {
                     var stage = ctx.getSource().getServer().getLevel(TutorialStage.KEY);
                     if (stage == null) {
-                        ctx.getSource().sendFailure(Component.literal("튜토리얼 무대 월드가 없어요."));
+                        ctx.getSource().sendFailure(Component.literal("튜토리얼 무대 월드가 없습니다."));
                         return 0;
                     }
                     TutorialStage.build(stage);
@@ -183,7 +183,7 @@ public final class WelcomeTutorial {
                 .then(Commands.literal("설명").executes(ctx -> {
                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                     if (!open(player, false)) {
-                        ctx.getSource().sendFailure(Component.literal("서버 모드팩으로 들어와야 볼 수 있어요.").withStyle(ChatFormatting.RED));
+                        ctx.getSource().sendFailure(Component.literal("서버 모드팩으로 들어와야 볼 수 있습니다.").withStyle(ChatFormatting.RED));
                         return 0;
                     }
                     return 1;
@@ -198,7 +198,7 @@ public final class WelcomeTutorial {
     public static boolean stage(ServerPlayer player) {
         TutorialRun run = TutorialRun.instance();
         if (run == null) {
-            player.sendSystemMessage(Component.literal("튜토리얼 무대를 찾지 못했어요.").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal("튜토리얼 무대를 찾지 못했습니다.").withStyle(ChatFormatting.RED));
             return false;
         }
         String danger = kr.servermod.plot.PlotManager.dangerOf(player);

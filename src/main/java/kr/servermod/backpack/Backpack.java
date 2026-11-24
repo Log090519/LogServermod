@@ -39,7 +39,7 @@ public final class Backpack {
     public static final Component TITLE = Component.literal("배낭");
 
     /** 대결장 월드에서 열려 할 때. */
-    public static final String ARENA_DENIED = "대결장에서는 배낭을 열 수 없어요";
+    public static final String ARENA_DENIED = "대결장에서는 배낭을 열 수 없습니다";
 
     public static final AttachmentType<ItemContainerContents> CONTENTS = AttachmentRegistry.create(
             Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "backpack"),
@@ -116,7 +116,7 @@ public final class Backpack {
 
         // 시즌패스 부지(1.5.0) — 배낭은 본 월드 보관함이라 부지 물건이 새는 길
         if (kr.servermod.plot.PlotManager.busy(player)) {
-            player.sendOverlayMessage(Component.literal("부지에서는 배낭을 열 수 없어요").withStyle(ChatFormatting.RED));
+            player.sendOverlayMessage(Component.literal("부지에서는 배낭을 열 수 없습니다").withStyle(ChatFormatting.RED));
             Sounds.deny(player);
             return;
         }

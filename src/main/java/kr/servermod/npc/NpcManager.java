@@ -193,20 +193,20 @@ public class NpcManager {
             }
             case FISHING -> {
                 if (!ShopWindow.openFishing(player)) {
-                    player.sendSystemMessage(Component.literal("낚시꾼 창은 서버 모드팩으로 접속해야 열 수 있어요.")
+                    player.sendSystemMessage(Component.literal("낚시꾼 창은 서버 모드팩으로 접속해야 열 수 있습니다.")
                             .withStyle(ChatFormatting.RED));
                 }
             }
             case WORLD -> {
                 if (!kr.servermod.travel.WorldTravel.open(player)) {
-                    player.sendSystemMessage(Component.literal("월드 이동은 서버 모드팩으로 접속해야 쓸 수 있어요.")
+                    player.sendSystemMessage(Component.literal("월드 이동은 서버 모드팩으로 접속해야 쓸 수 있습니다.")
                             .withStyle(ChatFormatting.GRAY));
                 }
             }
             case PVP -> {
                 // 대결장(10-14) — 상자 창이 없어서 새 창을 못 열면 안내만
                 if (!PvpWindow.open(player)) {
-                    player.sendSystemMessage(Component.literal("대결장은 서버 모드팩으로 접속해야 쓸 수 있어요")
+                    player.sendSystemMessage(Component.literal("대결장은 서버 모드팩으로 접속해야 쓸 수 있습니다")
                             .withStyle(ChatFormatting.GRAY));
                 }
             }

@@ -121,7 +121,7 @@ public final class StoryManager {
     private static final double SPAWN_RANGE = 32;
     /** 원정을 떠나려면 이 도전 과제(「다이아몬드로 날 감싸줘」 — 다이아몬드 갑옷 아무거나)를 해야 한다(10-31 사용자). */
     public static final Identifier UNLOCK = Identifier.withDefaultNamespace("story/shiny_gear");
-    public static final String LOCKED_TEXT = "도전 과제 [다이아몬드로 날 감싸줘]를 달성해야 원정을 떠날 수 있어요";
+    public static final String LOCKED_TEXT = "도전 과제 [다이아몬드로 날 감싸줘]를 달성해야 원정을 떠날 수 있습니다";
     /** 같은 사람이 이야기 주민을 이만큼(틱) 안에 또 누르면 버린다 — 오른쪽 단추를 누르고 있거나 서버가 늦으면 한 번에 두 번 와서
      *  대사 상자를 창이 밀어내거나 같은 대사가 두 번 붙었다. */
     private static final int TALK_GUARD = 10;
@@ -1588,7 +1588,7 @@ public final class StoryManager {
                 || !(level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.DecoratedPotBlock)) {
             return false;
         }
-        player.sendOverlayMessage(Component.literal("스토리 모드에서는 항아리에 물건을 넣을 수 없어요").withStyle(ChatFormatting.RED));
+        player.sendOverlayMessage(Component.literal("스토리 모드에서는 항아리에 물건을 넣을 수 없습니다").withStyle(ChatFormatting.RED));
         return true;
     }
 
@@ -2219,8 +2219,8 @@ public final class StoryManager {
                     StoryChapter chapter = chapterFor(player);
                     if (chapter == null) {
                         StoryChapter next = nextLocked(player.getUUID());
-                        player.sendSystemMessage(Component.literal(next == null ? "지금 할 수 있는 원정 이야기가 없어요."
-                                : "다음 이야기(" + next.label() + ")는 " + next.opens() + " 에 열려요.").withStyle(ChatFormatting.GRAY));
+                        player.sendSystemMessage(Component.literal(next == null ? "지금 할 수 있는 원정 이야기가 없습니다."
+                                : "다음 이야기(" + next.label() + ")는 " + next.opens() + " 에 열립니다.").withStyle(ChatFormatting.GRAY));
                         return 1;
                     }
                     Progress p = progressOf(player.getUUID(), chapter.number());

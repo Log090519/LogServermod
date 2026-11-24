@@ -155,7 +155,7 @@ public final class FishingGame {
 
         if (!ServerPlayNetworking.canSend(player, Start.TYPE) && clock == null) {
             // 판정 창이 없는 클라이언트(옛 모드) — 바닐라처럼 바로 주면 판정을 건너뛰는 길이 된다. 도망간 것으로
-            player.sendOverlayMessage(Component.literal("모드를 업데이트해야 낚시를 할 수 있어요").withStyle(ChatFormatting.RED));
+            player.sendOverlayMessage(Component.literal("모드를 업데이트해야 낚시를 할 수 있습니다").withStyle(ChatFormatting.RED));
             hook.discard();
             return true;
         }
@@ -331,7 +331,7 @@ public final class FishingGame {
             deliver(player, session);
         } else {
             player.sendOverlayMessage(Component.literal(session.species != null && session.species.tier.big()
-                    ? "대어가 줄을 끊고 달아났어요…" : "물고기가 도망갔어요").withStyle(ChatFormatting.GRAY));
+                    ? "대어가 줄을 끊고 달아났습니다…" : "물고기가 도망갔습니다").withStyle(ChatFormatting.GRAY));
             if (!session.hook.isRemoved()) {
                 session.hook.level().playSound(null, session.hook.getX(), session.hook.getY(), session.hook.getZ(),
                         SoundEvents.FISHING_BOBBER_SPLASH, SoundSource.NEUTRAL, 0.4f, 1.4f);
@@ -388,7 +388,7 @@ public final class FishingGame {
         }
 
         if (session.species != null) {
-            player.sendOverlayMessage(Component.literal(session.species.koreanName + object(session.species.koreanName) + " 낚았어요!")
+            player.sendOverlayMessage(Component.literal(session.species.koreanName + object(session.species.koreanName) + " 낚았습니다!")
                     .withStyle(style -> style.withColor(session.species.color)));
         }
 

@@ -851,7 +851,7 @@ public final class BuyGui {
 
         // 튜토리얼 무대에선 잎을 되돌려서 해금(배낭 · 발자국)은 못 산다
         if (ShopManager.unlockItem(item) && kr.servermod.tutorial.TutorialRun.inStage(player)) {
-            player.sendSystemMessage(GuiItems.text("튜토리얼에서는 살 수 없어요.", ChatFormatting.RED));
+            player.sendSystemMessage(GuiItems.text("튜토리얼에서는 살 수 없습니다.", ChatFormatting.RED));
             Sounds.deny(player);
             return;
         }
@@ -868,7 +868,7 @@ public final class BuyGui {
         int left = shop.dailyLeft(player, item);
         if (left >= 0 && amount > left) {
             player.sendSystemMessage(GuiItems.text(item != DailyFood.today() ? "오늘은 팔지 않는 음식입니다."
-                    : "오늘의 음식은 하루 " + ShopCatalog.DAILY_FOOD_LIMIT + "개까지예요. (오늘 " + left + "개 남음)",
+                    : "오늘의 음식은 하루 " + ShopCatalog.DAILY_FOOD_LIMIT + "개까지입니다. (오늘 " + left + "개 남음)",
                     ChatFormatting.RED));
             Sounds.deny(player);
             return;

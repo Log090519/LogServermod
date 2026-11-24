@@ -345,7 +345,7 @@ public final class ShopScreen extends Screen {
 
     private Popup sellPopup(Row row, ShopWindowPayload.SellEntry entry) {
 
-        Popup pop = new Popup(row, "몇 개 팔까요?");
+        Popup pop = new Popup(row, "몇 개 파시겠습니까?");
 
         for (int i = 0; i < ShopWindowPayload.SELL_AMOUNTS.length; i++) {
 
@@ -357,7 +357,7 @@ public final class ShopScreen extends Screen {
             // 팔고 나면 시세가 내려가는 단추에만 알린다 — 안 내려가면 말할 게 없다
             List<Component> tip = ok && after < entry.percent()
                     ? List.of(gray("판 뒤 시세: ").append(Component.literal(after + "%").withStyle(tierFormat(after))),
-                    gray("시세는 자정에 제값으로 돌아와요"))
+                    gray("시세는 자정에 제값으로 돌아옵니다"))
                     : List.of();
 
             pop.options.add(new Option(
@@ -453,7 +453,7 @@ public final class ShopScreen extends Screen {
 
     private Popup buyPopup(Row row, ShopWindowPayload.BuyEntry entry) {
 
-        Popup pop = new Popup(row, "몇 개 살까요?");
+        Popup pop = new Popup(row, "몇 개 사시겠습니까?");
 
         for (int amount : ShopWindowPayload.BUY_AMOUNTS) {
             // 오늘의 음식은 남은 만큼까지만 — 그 위 단추는 빼고, 남은 수가 단추에 없으면 "남은 n개"를 붙인다
@@ -536,14 +536,14 @@ public final class ShopScreen extends Screen {
             } else {
                 row.button = "구매";
                 row.onClick = () -> popup = nameBuyPopup(row, "이름 색 " + each.displayName(), price,
-                        ShopActionPayload.BUY_COLOR, each.id(), "사면 바로 이 색으로 바뀌어요");
+                        ShopActionPayload.BUY_COLOR, each.id(), "사면 바로 이 색으로 바뀝니다");
             }
 
             List<Component> tip = new ArrayList<>();
             tip.add(each == null ? Component.literal("기본") : each.paint(each.displayName()));
             tip.add(gray("미리보기: ").append(row.plate));
             if (!owned) {
-                tip.add(price > 0 ? priceLine(price) : Component.literal("시즌패스 보상 — 시즌패스 유료 줄에서 받아요")
+                tip.add(price > 0 ? priceLine(price) : Component.literal("시즌패스 보상 — 시즌패스 유료 줄에서 받습니다")
                         .withStyle(ChatFormatting.GOLD));
             }
             row.tooltip = tip;
@@ -604,7 +604,7 @@ public final class ShopScreen extends Screen {
             } else if (each.purchasable()) {
                 row.button = "구매";
                 row.onClick = () -> popup = nameBuyPopup(row, "칭호 [" + each.text() + "]", each.price(),
-                        ShopActionPayload.BUY_TITLE, each.id(), "사면 바로 이 칭호를 달아요");
+                        ShopActionPayload.BUY_TITLE, each.id(), "사면 바로 이 칭호를 답니다");
             } else {
                 row.button = "잠김";
                 row.buttonStyle = BUTTON_OFF;
@@ -665,7 +665,7 @@ public final class ShopScreen extends Screen {
         pop.info.add(Component.literal(String.format("가격 %,d 잎", price)).withColor(C_TEXT));
         pop.info.add(coins >= price
                 ? Component.literal(String.format("사고 나면 %,d 잎", coins - price)).withColor(C_SUB)
-                : Component.literal(String.format("%,d 잎이 부족해요", price - coins)).withColor(C_BAD));
+                : Component.literal(String.format("%,d 잎이 부족합니다", price - coins)).withColor(C_BAD));
     }
 
     /** 미리보기에 쓰는 내 이름 — 디스코드를 연동했으면 디스코드 이름. */
@@ -685,11 +685,11 @@ public final class ShopScreen extends Screen {
         Row row = new Row(new ItemStack(Items.WRITABLE_BOOK), "디스코드 닉네임");
         List<Component> tip = new ArrayList<>();
         tip.add(Component.literal("디스코드 닉네임으로 보이기"));
-        tip.add(gray("연동하면 채팅 · 머리 위 · 탭 목록 · 순위판에 디스코드 이름이 보여요."));
-        tip.add(gray("디스코드 서버 별명이 있으면 별명, 없으면 디스코드 이름이에요."));
+        tip.add(gray("연동하면 채팅 · 머리 위 · 탭 목록 · 순위판에 디스코드 이름이 보입니다."));
+        tip.add(gray("디스코드 서버 별명이 있으면 별명, 없으면 디스코드 이름입니다."));
 
         if (discord.channel().isEmpty()) {
-            row.second = Component.literal("지금은 연동할 수 없어요");
+            row.second = Component.literal("지금은 연동할 수 없습니다");
             row.secondColor = C_SUB;
             row.button = "잠김";
             row.buttonStyle = BUTTON_OFF;
@@ -697,14 +697,14 @@ public final class ShopScreen extends Screen {
             row.plate = NameStyleManager.compose(discord.name(), color, title);
             row.button = "해제";
             row.onClick = () -> send(ShopActionPayload.name(session, ShopActionPayload.DISCORD_UNLINK, ""));
-            tip.add(gray("해제하면 다시 마크 닉으로 보여요."));
+            tip.add(gray("해제하면 다시 마크 닉으로 보입니다."));
         } else {
             row.second = Component.literal("디스코드 " + discord.channel() + " 단추 → /연동 숫자");
             row.secondColor = C_SUB;
             row.button = "연동하기";
             row.onClick = () -> send(ShopActionPayload.name(session, ShopActionPayload.DISCORD_LINK, ""));
-            tip.add(Component.literal("1. 디스코드 " + discord.channel() + " 채널의 [Minecraft 연동하기] 단추를 눌러요.").withStyle(ChatFormatting.GOLD));
-            tip.add(Component.literal("2. 나만 보이는 숫자가 나오면 게임 채팅에 /연동 숫자 를 쳐요(10분).").withStyle(ChatFormatting.GOLD));
+            tip.add(Component.literal("1. 디스코드 " + discord.channel() + " 채널의 [Minecraft 연동하기] 단추를 누릅니다.").withStyle(ChatFormatting.GOLD));
+            tip.add(Component.literal("2. 나만 보이는 숫자가 나오면 게임 채팅에 /연동 숫자 를 칩니다(10분).").withStyle(ChatFormatting.GOLD));
         }
 
         row.tooltip = tip;
@@ -1104,7 +1104,7 @@ public final class ShopScreen extends Screen {
         g.disableScissor();
 
         if (rows.isEmpty()) {
-            String empty = mode == Mode.SELL ? "팔 수 있는 것이 없어요" : "살 수 있는 것이 없어요";
+            String empty = mode == Mode.SELL ? "팔 수 있는 것이 없습니다" : "살 수 있는 것이 없습니다";
             g.text(font, empty, x + (w - font.width(empty)) / 2, listY() + 30, C_SUB, false);
         }
     }

@@ -67,7 +67,7 @@ public final class StoryWindow {
 
     private static boolean send(ServerPlayer player, int mode, String note, boolean good, boolean open) {
         if (!ServerPlayNetworking.canSend(player, Payload.TYPE)) {
-            player.sendSystemMessage(Component.literal("원정은 서버 모드팩으로 접속해야 할 수 있어요.").withStyle(ChatFormatting.GRAY));
+            player.sendSystemMessage(Component.literal("원정은 서버 모드팩으로 접속해야 할 수 있습니다.").withStyle(ChatFormatting.GRAY));
             return false;
         }
         if (open) {
@@ -105,7 +105,7 @@ public final class StoryWindow {
             line = chapter.label() + " · " + chapter.title();
         } else {
             StoryChapter next = story.nextLockedFor(player.getUUID());
-            line = next == null ? "지금 할 이야기가 없어요" : "다음 이야기는 " + next.opens().getMonthValue() + "월 " + next.opens().getDayOfMonth() + "일";
+            line = next == null ? "지금 할 이야기가 없습니다" : "다음 이야기는 " + next.opens().getMonthValue() + "월 " + next.opens().getDayOfMonth() + "일";
         }
 
         StoryRooms.Room mine = story.rooms().roomOf(player.getUUID());
@@ -164,11 +164,11 @@ public final class StoryWindow {
         switch (action.action()) {
             case Action.START -> {
                 if (story.rooms().roomOf(player.getUUID()) != null) {
-                    why = "방에 들어가 있으면 혼자 시작할 수 없어요";
+                    why = "방에 들어가 있으면 혼자 시작할 수 없습니다";
                 } else if (StoryMode.active(player)) {
-                    why = "이미 원정 중이에요";
+                    why = "이미 원정 중입니다";
                 } else if (story.chapterFor(player) == null) {
-                    why = "지금 할 이야기가 없어요";
+                    why = "지금 할 이야기가 없습니다";
                 } else if (!story.unlocked(player)) {
                     why = StoryManager.LOCKED_TEXT;
                 } else {

@@ -266,7 +266,7 @@ public final class SeasonPassGui implements GuiPage {
         if (where == null) {
             return false;
         }
-        player.sendSystemMessage(net.minecraft.network.chat.Component.literal(where + " 보상을 받을 수 없어요 — 본 월드에서 받아 주세요")
+        player.sendSystemMessage(net.minecraft.network.chat.Component.literal(where + " 보상을 받을 수 없습니다 — 본 월드에서 받아 주세요")
                 .withStyle(net.minecraft.ChatFormatting.RED));
         Sounds.deny(player);
         return true;

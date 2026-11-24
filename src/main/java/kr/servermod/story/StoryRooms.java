@@ -114,20 +114,20 @@ public final class StoryRooms {
     String join(ServerPlayer player, int id) {
         Room room = rooms.get(id);
         if (room == null) {
-            return "없어진 방이에요";
+            return "없어진 방입니다";
         }
         String why = canGo(player);
         if (why != null) {
             return why;
         }
         if (room.starting()) {
-            return "이미 시작한 방이에요";
+            return "이미 시작한 방입니다";
         }
         if (room.size() >= MAX) {
-            return "꽉 찬 방이에요";
+            return "꽉 찬 방입니다";
         }
         if (story.chapterFor(player).number() != room.chapter) {
-            return "지금 할 장이 달라요(" + StoryChapter.label(room.chapter) + " 방)";
+            return "지금 할 장이 다릅니다(" + StoryChapter.label(room.chapter) + " 방)";
         }
         room.members.put(player.getUUID(), player.getName().getString());
         return null;
@@ -136,13 +136,13 @@ public final class StoryRooms {
     /** 들어갈 수 있는 사람인지 — 할 장이 있고 · 스토리 모드가 아니고 · 다른 방이 아님. */
     private String canGo(ServerPlayer player) {
         if (StoryMode.active(player)) {
-            return "이미 원정 중이에요";
+            return "이미 원정 중입니다";
         }
         if (roomOf(player.getUUID()) != null) {
-            return "이미 방에 들어가 있어요";
+            return "이미 방에 들어가 있습니다";
         }
         if (story.chapterFor(player) == null) {
-            return "지금 할 이야기가 없어요";
+            return "지금 할 이야기가 없습니다";
         }
         if (!story.unlocked(player)) {
             return StoryManager.LOCKED_TEXT;
@@ -170,13 +170,13 @@ public final class StoryRooms {
     String start(ServerPlayer owner) {
         Room room = roomOf(owner.getUUID());
         if (room == null || !room.owner.equals(owner.getUUID())) {
-            return "방장만 시작할 수 있어요";
+            return "방장만 시작할 수 있습니다";
         }
         if (room.starting()) {
-            return "이미 시작했어요";
+            return "이미 시작했습니다";
         }
         if (room.size() < MIN) {
-            return MIN + "명 이상 모여야 시작해요";
+            return MIN + "명 이상 모여야 시작합니다";
         }
         room.confirmed = new LinkedHashSet<>();
         room.deadline = System.currentTimeMillis() + CONFIRM_MS;
@@ -191,7 +191,7 @@ public final class StoryRooms {
         }
         if (!yes) {
             leave(player.getUUID());
-            player.sendSystemMessage(Component.literal("원정 파티에서 빠졌어요.").withStyle(ChatFormatting.GRAY));
+            player.sendSystemMessage(Component.literal("원정 파티에서 빠졌습니다.").withStyle(ChatFormatting.GRAY));
         } else {
             room.confirmed.add(player.getUUID());
         }

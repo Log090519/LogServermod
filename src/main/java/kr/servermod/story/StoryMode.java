@@ -186,7 +186,7 @@ public final class StoryMode {
 
     /** 막을 때 한 줄. */
     public static void deny(ServerPlayer player) {
-        player.sendOverlayMessage(Component.literal("스토리 모드에서는 쓸 수 없어요").withStyle(ChatFormatting.RED));
+        player.sendOverlayMessage(Component.literal("스토리 모드에서는 쓸 수 없습니다").withStyle(ChatFormatting.RED));
     }
 
     public Run runOf(ServerPlayer player) {
@@ -267,7 +267,7 @@ public final class StoryMode {
         ServerLevel level = Expedition.open(server, run.id, chapter.land(), chapter.night());
         if (level == null) {
             for (ServerPlayer player : going) {
-                player.sendSystemMessage(Component.literal("원정 땅을 열지 못했어요. 관리자에게 알려 주세요.").withStyle(ChatFormatting.RED));
+                player.sendSystemMessage(Component.literal("원정 땅을 열지 못했습니다. 관리자에게 알려 주세요.").withStyle(ChatFormatting.RED));
             }
             return null;
         }
@@ -327,13 +327,13 @@ public final class StoryMode {
         }
 
         String text = switch (reason) {
-            case DONE -> "원정을 마치고 돌아왔어요.";
-            case LEFT -> "본 월드로 돌아왔어요. 진행은 그대로 남아 있어요.";
-            case HARDCORE -> "쓰러졌어요… 하드코어라 이 장을 처음부터 다시 해야 해요.";
-            case STRAY -> "설산 밖이라 스토리 모드를 끝냈어요.";
-            case TIMEOUT -> "접속이 10분 넘게 끊겨서 스토리 모드를 끝냈어요. 진행은 그대로 남아 있어요.";
-            case DECLINED -> "원정을 떠나지 않기로 했어요. 스토리 모드를 끝냈어요.";
-            case EXPIRED -> "썰매꾼이 더 기다리지 않았어요. 스토리 모드를 끝냈어요. 진행은 그대로 남아 있어요.";
+            case DONE -> "원정을 마치고 돌아왔습니다.";
+            case LEFT -> "본 월드로 돌아왔습니다. 진행은 그대로 남아 있습니다.";
+            case HARDCORE -> "쓰러졌습니다… 하드코어라 이 장을 처음부터 다시 해야 합니다.";
+            case STRAY -> "설산 밖이라 스토리 모드를 끝냈습니다.";
+            case TIMEOUT -> "접속이 10분 넘게 끊겨서 스토리 모드를 끝냈습니다. 진행은 그대로 남아 있습니다.";
+            case DECLINED -> "원정을 떠나지 않기로 했습니다. 스토리 모드를 끝냈습니다.";
+            case EXPIRED -> "썰매꾼이 더 기다리지 않았습니다. 스토리 모드를 끝냈습니다. 진행은 그대로 남아 있습니다.";
         };
         player.sendSystemMessage(Component.literal(text).withStyle(reason == Reason.HARDCORE ? ChatFormatting.RED : ChatFormatting.AQUA));
 
@@ -348,7 +348,7 @@ public final class StoryMode {
     /** 장을 끝냄 — 끝 대사를 읽을 시간을 두고 내보낸다. */
     void finishLater(ServerPlayer player) {
         leaving.put(player.getUUID(), ticks + DONE_DELAY);
-        player.sendSystemMessage(Component.literal("잠시 뒤 본 월드로 돌아가요.").withStyle(ChatFormatting.GRAY));
+        player.sendSystemMessage(Component.literal("잠시 뒤 본 월드로 돌아갑니다.").withStyle(ChatFormatting.GRAY));
     }
 
     /** 장 끝 장면이 어두운 채로 끝났을 때 — 화면이 어두운 동안 바로 본 월드로(11-10). */
@@ -464,7 +464,7 @@ public final class StoryMode {
     private static void cancelQuest(ServerPlayer player) {
         kr.servermod.quest.QuestManager quests = kr.servermod.quest.QuestManager.instance();
         if (quests != null && quests.cancelActive(player)) {
-            player.sendSystemMessage(Component.literal("진행 중이던 퀘스트를 취소했어요. 같은 퀘스트를 다시 받을 수 있어요.")
+            player.sendSystemMessage(Component.literal("진행 중이던 퀘스트를 취소했습니다. 같은 퀘스트를 다시 받을 수 있습니다.")
                     .withStyle(ChatFormatting.GRAY));
         }
     }
@@ -550,7 +550,7 @@ public final class StoryMode {
             if (run != null && run.level() != null && chapter != null) {
                 story.toCamp(player, chapter, run.level());
             }
-            player.sendSystemMessage(Component.literal("쓰러졌어요… 캠프에서 다시 일어났어요.").withStyle(ChatFormatting.GRAY));
+            player.sendSystemMessage(Component.literal("쓰러졌습니다… 캠프에서 다시 일어났습니다.").withStyle(ChatFormatting.GRAY));
         }
         return true;
     }

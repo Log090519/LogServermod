@@ -116,24 +116,24 @@ public final class WorldTravel {
     public static String travel(ServerPlayer player, int number) {
 
         if (!ExtraWorlds.NUMBERS.contains(number)) {
-            return "없는 월드예요.";
+            return "없는 월드입니다.";
         }
         if (!hasScroll(player)) {
-            return "귀환 주문서가 있어야 다른 월드로 갈 수 있어요. 돌아올 때 쓰는 거라 가지고만 있으면 돼요(쓰지 않아요).";
+            return "귀환 주문서가 있어야 다른 월드로 갈 수 있습니다. 돌아올 때 쓰는 거라 가지고만 있으면 됩니다(쓰지 않습니다).";
         }
         if (kr.servermod.story.StoryMode.active(player) || kr.servermod.tutorial.TutorialRun.active(player)) {
-            return "원정 · 튜토리얼 중에는 갈 수 없어요.";
+            return "원정 · 튜토리얼 중에는 갈 수 없습니다.";
         }
         if (ExtraWorlds.number(player.level()) == number) {
-            return "이미 " + ExtraWorlds.name(number) + "에 있어요.";
+            return "이미 " + ExtraWorlds.name(number) + "에 있습니다.";
         }
         if (!SEARCHING.add(player.getUUID())) {
-            return "자리를 찾는 중이에요. 잠시만 기다려 주세요.";
+            return "자리를 찾는 중입니다. 잠시만 기다려 주세요.";
         }
 
         MinecraftServer server = player.level().getServer();
         ServerLevel level = ExtraWorlds.level(server, number);
-        player.sendSystemMessage(Component.literal(ExtraWorlds.name(number) + "에서 내릴 자리를 찾는 중이에요…").withStyle(ChatFormatting.GRAY));
+        player.sendSystemMessage(Component.literal(ExtraWorlds.name(number) + "에서 내릴 자리를 찾는 중입니다…").withStyle(ChatFormatting.GRAY));
         attempt(player, player.level(), level, number, 1);
         return null;
     }
@@ -160,7 +160,7 @@ public final class WorldTravel {
                     attempt(player, from, level, number, tries + 1);
                 } else {
                     SEARCHING.remove(player.getUUID());
-                    player.sendSystemMessage(Component.literal("내릴 만한 땅을 찾지 못했어요. 다시 해 주세요.").withStyle(ChatFormatting.RED));
+                    player.sendSystemMessage(Component.literal("내릴 만한 땅을 찾지 못했습니다. 다시 해 주세요.").withStyle(ChatFormatting.RED));
                     Sounds.deny(player);
                 }
                 return;
@@ -169,12 +169,12 @@ public final class WorldTravel {
             SEARCHING.remove(player.getUUID());
             // 찾는 몇 초 사이에 주문서를 버렸거나, 다른 곳으로 옮겨졌으면(원정 · 튜토리얼 · 부지 · 결투 등) 안 보낸다
             if (!hasScroll(player)) {
-                player.sendSystemMessage(Component.literal("귀환 주문서가 없어 이동하지 않았어요.").withStyle(ChatFormatting.RED));
+                player.sendSystemMessage(Component.literal("귀환 주문서가 없어 이동하지 않았습니다.").withStyle(ChatFormatting.RED));
                 return;
             }
             if (player.level() != from || kr.servermod.story.StoryMode.active(player) || kr.servermod.tutorial.TutorialRun.active(player)
                     || kr.servermod.tutorial.TutorialRun.inStage(player)) {
-                player.sendSystemMessage(Component.literal("자리를 찾는 사이에 다른 곳으로 옮겨져서 이동하지 않았어요.").withStyle(ChatFormatting.GRAY));
+                player.sendSystemMessage(Component.literal("자리를 찾는 사이에 다른 곳으로 옮겨져서 이동하지 않았습니다.").withStyle(ChatFormatting.GRAY));
                 return;
             }
 
@@ -186,7 +186,7 @@ public final class WorldTravel {
             lastSpot.put(player.getUUID(), new Spot(number, spot));
             ServerMod.LOGGER.info("월드 이동: {} → {} ({}, {}, {}) · {}번째 자리", player.getName().getString(), ExtraWorlds.name(number),
                     spot.getX(), spot.getY(), spot.getZ(), tries);
-            player.sendSystemMessage(Component.literal(ExtraWorlds.name(number) + "에 도착했어요. ").withStyle(ChatFormatting.GREEN)
+            player.sendSystemMessage(Component.literal(ExtraWorlds.name(number) + "에 도착했습니다. ").withStyle(ChatFormatting.GREEN)
                     .append(Component.literal("돌아갈 땐 귀환 주문서 → 스폰으로.").withStyle(ChatFormatting.GRAY)));
         }, server);
     }

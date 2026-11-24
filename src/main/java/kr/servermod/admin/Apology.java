@@ -333,11 +333,11 @@ public final class Apology {
                                     int id = IntegerArgumentType.getInteger(ctx, "번호");
                                     int removed = cancel(id);
                                     if (removed < 0) {
-                                        ctx.getSource().sendFailure(Component.literal("취소하지 못했어요. 서버 기록을 봐 주세요."));
+                                        ctx.getSource().sendFailure(Component.literal("취소하지 못했습니다. 서버 기록을 봐 주세요."));
                                         return 0;
                                     }
                                     ctx.getSource().sendSuccess(() -> Component.literal("[사과보상] #" + id + " — 아직 안 받은 "
-                                            + removed + "명 몫을 지웠어요. 이미 받은 잎은 그대로예요.").withStyle(ChatFormatting.YELLOW), true);
+                                            + removed + "명 몫을 지웠습니다. 이미 받은 잎은 그대로입니다.").withStyle(ChatFormatting.YELLOW), true);
                                     return removed;
                                 })))
                 .then(Commands.argument("잎", LongArgumentType.longArg(1, MAX_COINS))
@@ -351,14 +351,14 @@ public final class Apology {
         long amount = LongArgumentType.getLong(ctx, "잎");
         String text = message.strip().isEmpty() ? DEFAULT_MESSAGE : message.strip();
         if (text.length() > MAX_MESSAGE) {
-            source.sendFailure(Component.literal("내용은 " + MAX_MESSAGE + "자까지예요(지금 " + text.length() + "자)."));
+            source.sendFailure(Component.literal("내용은 " + MAX_MESSAGE + "자까지입니다(지금 " + text.length() + "자)."));
             return 0;
         }
         drafts.put(source.getTextName(), new Draft(amount, text, System.currentTimeMillis()));
 
         int targets = countPlayers();
         int online = source.getServer().getPlayerList().getPlayerCount();
-        source.sendSuccess(() -> Component.literal("[사과보상] 아직 안 줬어요 — 확인해 주세요").withStyle(ChatFormatting.GOLD), false);
+        source.sendSuccess(() -> Component.literal("[사과보상] 아직 안 줬습니다 — 확인해 주세요").withStyle(ChatFormatting.GOLD), false);
         source.sendSuccess(() -> Component.literal("  한 사람당 " + String.format("%,d", amount) + " 잎 · 대상 " + targets
                 + "명(지금 접속 " + online + "명) · 합계 " + String.format("%,d", amount * Math.max(0, targets)) + " 잎")
                 .withStyle(ChatFormatting.YELLOW), false);
@@ -376,16 +376,16 @@ public final class Apology {
         CommandSourceStack source = ctx.getSource();
         Draft draft = drafts.remove(source.getTextName());
         if (draft == null || System.currentTimeMillis() - draft.at() > DRAFT_MILLIS) {
-            source.sendFailure(Component.literal("확인할 사과 보상이 없어요. /사과보상 <잎> [내용] 부터 쳐 주세요."));
+            source.sendFailure(Component.literal("확인할 사과 보상이 없습니다. /사과보상 <잎> [내용] 부터 쳐 주세요."));
             return 0;
         }
         Issued issued = issue(draft.coins(), draft.message(), source.getTextName());
         if (issued == null) {
-            source.sendFailure(Component.literal("사과 보상을 넣지 못했어요. 서버 기록을 봐 주세요."));
+            source.sendFailure(Component.literal("사과 보상을 넣지 못했습니다. 서버 기록을 봐 주세요."));
             return 0;
         }
         source.sendSuccess(() -> Component.literal("[사과보상] #" + issued.id() + " — " + issued.targets() + "명에게 "
-                + String.format("%,d", draft.coins()) + " 잎. 접속 중인 사람은 바로, 나머지는 다음 접속 때 받아요.")
+                + String.format("%,d", draft.coins()) + " 잎. 접속 중인 사람은 바로, 나머지는 다음 접속 때 받습니다.")
                 .withStyle(ChatFormatting.GREEN), true);
         return issued.targets();
     }
@@ -409,11 +409,11 @@ public final class Apology {
             }
         } catch (SQLException e) {
             ServerMod.LOGGER.error("사과 보상 목록을 읽지 못했습니다.", e);
-            source.sendFailure(Component.literal("목록을 읽지 못했어요."));
+            source.sendFailure(Component.literal("목록을 읽지 못했습니다."));
             return 0;
         }
         if (lines.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("[사과보상] 아직 준 적이 없어요.").withStyle(ChatFormatting.GRAY), false);
+            source.sendSuccess(() -> Component.literal("[사과보상] 아직 준 적이 없습니다.").withStyle(ChatFormatting.GRAY), false);
             return 0;
         }
         source.sendSuccess(() -> Component.literal("[사과보상] 최근 " + lines.size() + "개 (받음 / 대상)").withStyle(ChatFormatting.GOLD), false);

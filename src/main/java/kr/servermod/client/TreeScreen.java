@@ -167,7 +167,7 @@ public final class TreeScreen extends Screen {
         centered(g, font, stage + "/" + last + "단계", left + PAD + TREE_W / 2, ty + 66, C_TEXT);
         centered(g, font, ChristmasTree.STAGE_NAMES[stage], left + PAD + TREE_W / 2, ty + 78, C_SUB);
         if (stage >= last) {
-            centered(g, font, "다 꾸몄어요!", left + PAD + TREE_W / 2, ty + 90, C_GOOD);
+            centered(g, font, "다 꾸몄습니다!", left + PAD + TREE_W / 2, ty + 90, C_GOOD);
         }
 
         // 오른쪽 — 모두의 기부 · 다음 단계 · 단계 표
@@ -189,7 +189,7 @@ public final class TreeScreen extends Screen {
                     + String.format("%,d 잎", to - total), rx, ty + 27, C_TEXT, false);
         } else {
             round(g, rx + 1, ty + 16, rw - 2, 6, 1, C_OK);
-            g.text(font, "트리를 다 꾸몄어요! 모두 고마워요", rx, ty + 27, C_GOOD, false);
+            g.text(font, "트리를 다 꾸몄습니다! 모두 감사합니다", rx, ty + 27, C_GOOD, false);
         }
 
         for (int i = 1; i <= last; i++) {
@@ -208,7 +208,7 @@ public final class TreeScreen extends Screen {
                     canDonate(i) ? BUTTON_ON : BUTTON_OFF, inside(mouseX, mouseY, b[0], b[1], b[2], b[3]));
         }
         if (!donating) {
-            g.text(font, "기부가 끝났어요", left + W - PAD - 2 - font.width("기부가 끝났어요"), first[1] - 11, C_BAD, false);
+            g.text(font, "기부가 끝났습니다", left + W - PAD - 2 - font.width("기부가 끝났습니다"), first[1] - 11, C_BAD, false);
         }
 
         // 내 기부 · 칭호
@@ -231,7 +231,7 @@ public final class TreeScreen extends Screen {
     /** "기부 1등 Steve 420,000 잎" — 아직 아무도 없으면 비었다고. "내 기부" 와 겹치면 금액부터 뺀다(긴 이름). */
     private String topLine() {
         if (topName.isEmpty()) {
-            return "기부 1등 — 아직 없어요";
+            return "기부 1등 — 아직 없습니다";
         }
         int room = W - PAD * 2 - 14 - font.width("내 기부 " + String.format("%,d 잎", mine));
         String full = "기부 1등 " + topName + " " + String.format("%,d 잎", topAmount);
@@ -244,8 +244,8 @@ public final class TreeScreen extends Screen {
         int topX = left + W - PAD - 2 - font.width(top1);
         if (inside(mouseX, mouseY, topX, top + 162, font.width(top1), 10)) {
             Title santa = TitleCatalog.byId(TitleCatalog.TREE_TOP);
-            List<Component> lines = new ArrayList<>(List.of(santa.tag(), gray("트리 기부 1등만 갖는 칭호예요"),
-                    gray("더 많이 기부한 사람이 나오면 넘어가요"), gray("12월 25일 기부가 끝나면 그대로 남아요")));
+            List<Component> lines = new ArrayList<>(List.of(santa.tag(), gray("트리 기부 1등만 갖는 칭호입니다"),
+                    gray("더 많이 기부한 사람이 나오면 넘어갑니다"), gray("12월 25일 기부가 끝나면 그대로 남습니다")));
             if (!topName.isEmpty()) {
                 lines.add(Component.literal("지금 1등: " + topName + " " + String.format("%,d 잎", topAmount))
                         .withStyle(ChatFormatting.YELLOW));
@@ -260,10 +260,10 @@ public final class TreeScreen extends Screen {
                 long amount = ChristmasTree.DONATE_STEPS[i];
                 g.setComponentTooltipForNextFrame(font, List.of(
                         Component.literal(String.format("%,d 잎 기부", amount)).withStyle(ChatFormatting.YELLOW),
-                        !donating ? Component.literal("기부가 끝났어요").withStyle(ChatFormatting.RED)
-                                : coins < amount ? Component.literal("잎이 모자라요").withStyle(ChatFormatting.RED)
+                        !donating ? Component.literal("기부가 끝났습니다").withStyle(ChatFormatting.RED)
+                                : coins < amount ? Component.literal("잎이 모자랍니다").withStyle(ChatFormatting.RED)
                                 : gray("클릭 - 기부하기"),
-                        gray("/트리 기부 <금액> 으로 원하는 만큼도 낼 수 있어요")), mouseX, mouseY);
+                        gray("/트리 기부 <금액> 으로 원하는 만큼도 낼 수 있습니다")), mouseX, mouseY);
                 return;
             }
         }
@@ -273,7 +273,7 @@ public final class TreeScreen extends Screen {
             if (inside(mouseX, mouseY, t[0], t[1] - 1, t[2], 10)) {
                 Title title = TitleCatalog.EVENT.get(i);
                 g.setComponentTooltipForNextFrame(font, List.of(title.tag(),
-                        gray("내 기부가 " + String.format("%,d", ChristmasTree.TITLE_STEPS[i]) + " 잎이 되면 받아요")),
+                        gray("내 기부가 " + String.format("%,d", ChristmasTree.TITLE_STEPS[i]) + " 잎이 되면 받습니다")),
                         mouseX, mouseY);
                 return;
             }

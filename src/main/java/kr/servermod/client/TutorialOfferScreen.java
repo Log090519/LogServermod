@@ -40,9 +40,9 @@ public final class TutorialOfferScreen extends Screen {
     private static final int IDLE_TICKS = 40;
 
     private static final List<String> LINES = List.of(
-            "튜토리얼 무대에서 우리 서버만의 기능(상점 · 퀘스트 · 강화 · 시즌패스 · 대결장)을 직접 해 볼 수 있어요. 5분쯤 걸려요.",
-            "가지고 있는 물건 · 잎 · 경험치는 맡겨 두었다가 끝나면 그대로 돌려드려요.",
-            "건너뛰면 다시 묻지 않아요.");
+            "튜토리얼 무대에서 우리 서버만의 기능(상점 · 퀘스트 · 강화 · 시즌패스 · 대결장)을 직접 해 볼 수 있습니다. 5분쯤 걸립니다.",
+            "가지고 있는 물건 · 잎 · 경험치는 맡겨 두었다가 끝나면 그대로 돌려드립니다.",
+            "건너뛰면 다시 묻지 않습니다.");
 
     private static boolean pending;
     private static int idle;
@@ -122,7 +122,7 @@ public final class TutorialOfferScreen extends Screen {
         }
 
         panel(g, left, top, W, height2, HEADER, PAD);
-        g.text(font, "Log Server 에 오신 것을 환영해요!", left + PAD + 2, top + 8, C_TEXT, false);
+        g.text(font, "Log Server 에 오신 것을 환영합니다!", left + PAD + 2, top + 8, C_TEXT, false);
 
         int y = top + HEADER + 10;
         box(g, left + PAD + 2, y, 40, 40, 3, C_PANEL_LIGHT, C_CARD_EDGE);

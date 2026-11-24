@@ -171,14 +171,14 @@ public final class QuestScreen extends Screen {
 
         return switch (card.state()) {
             case NONE -> {
-                String reason = accepted >= limit ? "오늘 수락할 수 있는 퀘스트를 모두 수락했어요" : null;
+                String reason = accepted >= limit ? "오늘 수락할 수 있는 퀘스트를 모두 수락했습니다" : null;
                 yield new Action("수락", reason == null ? BUTTON_ON : BUTTON_OFF, QuestActionPayload.ACCEPT, reason);
             }
             case ACTIVE -> card.type() == DELIVER
                     ? new Action("납품", card.inBag() > 0 ? BUTTON_ON : BUTTON_OFF, QuestActionPayload.DELIVER,
-                    card.inBag() > 0 ? null : "가방에 낼 물건이 없어요")
+                    card.inBag() > 0 ? null : "가방에 낼 물건이 없습니다")
                     : new Action("진행 중", BUTTON_OFF, -1,
-                    card.type() == BREAK ? "직접 캐면 저절로 올라요" : "직접 처치하면 저절로 올라요");
+                    card.type() == BREAK ? "직접 캐면 저절로 오릅니다" : "직접 처치하면 저절로 오릅니다");
             case COMPLETABLE -> new Action("보상 받기", BUTTON_ON, QuestActionPayload.CLAIM, null);
             default -> new Action("완료 ✔", BUTTON_USED, -1, null);
         };
@@ -195,7 +195,7 @@ public final class QuestScreen extends Screen {
 
     private String allReason() {
         boolean any = cards.stream().anyMatch(card -> card.assigned() && card.state() == NONE);
-        return !any ? "새로 받을 퀘스트가 없어요" : accepted >= limit ? "오늘 수락할 수 있는 퀘스트를 모두 수락했어요" : null;
+        return !any ? "새로 받을 퀘스트가 없습니다" : accepted >= limit ? "오늘 수락할 수 있는 퀘스트를 모두 수락했습니다" : null;
     }
 
     // =========================
@@ -251,7 +251,7 @@ public final class QuestScreen extends Screen {
 
         if (!card.assigned()) {
             centered(g, font, "오늘 배정된", x + CARD_W / 2, y + 52, C_SUB);
-            centered(g, font, "퀘스트가 없어요", x + CARD_W / 2, y + 63, C_SUB);
+            centered(g, font, "퀘스트가 없습니다", x + CARD_W / 2, y + 63, C_SUB);
             return;
         }
 
@@ -296,7 +296,7 @@ public final class QuestScreen extends Screen {
         int[] all = allButton();
         if (inside(mouseX, mouseY, all[0], all[1], all[2], all[3])) {
             String reason = allReason();
-            g.setTooltipForNextFrame(font, Component.literal(reason != null ? reason : "아직 안 받은 퀘스트를 한꺼번에 받아요"),
+            g.setTooltipForNextFrame(font, Component.literal(reason != null ? reason : "아직 안 받은 퀘스트를 한꺼번에 받습니다"),
                     mouseX, mouseY);
             return;
         }

@@ -267,7 +267,7 @@ public final class DiscordLink {
         String token = text(d, "token");
 
         if (!settings.guildId().equals(text(d, "guild_id")) || !d.has("member")) {
-            respondLater(interactionId, token, "이 디스코드 서버에서는 마크 연동을 할 수 없어요.");
+            respondLater(interactionId, token, "이 디스코드 서버에서는 마크 연동을 할 수 없습니다.");
             return;
         }
 
@@ -280,7 +280,7 @@ public final class DiscordLink {
 
         UUID owner = owner(discordId);
         if (owner != null) {
-            respondLater(interactionId, token, "이미 마크 계정 " + nameOf(owner) + " 와(과) 연동돼 있어요. "
+            respondLater(interactionId, token, "이미 마크 계정 " + nameOf(owner) + " 와(과) 연동돼 있습니다. "
                     + "바꾸려면 게임에서 `/연동해제` 를 친 뒤 다시 눌러 주세요.");
             return;
         }
@@ -304,30 +304,30 @@ public final class DiscordLink {
 
         long minutes = Math.max(1, (expires - now + 59_999) / 60_000);
         respondLater(interactionId, token, "연동 숫자: **" + code + "**\n게임 채팅에 `/연동 " + code + "` 을(를) 쳐 주세요. "
-                + minutes + "분 동안 쓸 수 있어요.\n(이 글은 나만 보여요. 숫자를 다른 사람에게 알려 주지 마세요.)");
+                + minutes + "분 동안 쓸 수 있습니다.\n(이 글은 나만 보입니다. 숫자를 다른 사람에게 알려 주지 마세요.)");
     }
 
     /** 채널에 연동 단추 글을 올린다(관리자 명령). 끝나면 done 에 결과 한 줄(서버 스레드). */
     public void postButton(Consumer<String> done) {
 
         if (!enabled()) {
-            done.accept("디스코드 연동이 꺼져 있어요(봇 설정 없음).");
+            done.accept("디스코드 연동이 꺼져 있습니다(봇 설정 없음).");
             return;
         }
 
         DiscordBot.Api current = api;
         String channel = settings.channelId();
         String content = "**Minecraft와 Discord 계정 연동**\n"
-                + "\"연동하기\" 버튼을 누르면 6자리 코드가 나와요. `/연동 숫자` 를 치면 Minecraft에서 Discord 별명이 표시 돼요.\n"
+                + "\"연동하기\" 버튼을 누르면 6자리 코드가 나옵니다. `/연동 숫자` 를 치면 Minecraft에서 Discord 별명이 표시 됩니다.\n"
                 + "해제를 원한다면 Minecraft에서 `/연동해제` 를 입력해 주세요.";
         io.execute(() -> {
             String result;
             try {
                 current.postButton(channel, content, "Minecraft 연동하기", BUTTON_ID);
-                result = "연동 채널에 단추를 올렸어요. 디스코드에서 그 글을 고정해 주세요.";
+                result = "연동 채널에 단추를 올렸습니다. 디스코드에서 그 글을 고정해 주세요.";
             } catch (IOException | RuntimeException e) {
                 ServerMod.LOGGER.warn("디스코드 연동 단추를 올리지 못했습니다: {}", e.toString());
-                result = "단추를 올리지 못했어요 — 서버 로그를 보세요(봇이 채널을 볼 수 있는지 · 메시지 보내기 권한).";
+                result = "단추를 올리지 못했습니다 — 서버 로그를 보세요(봇이 채널을 볼 수 있는지 · 메시지 보내기 권한).";
             }
             String line = result;
             main.execute(() -> done.accept(line));
@@ -360,17 +360,17 @@ public final class DiscordLink {
         UUID uuid = player.getUUID();
 
         if (!enabled()) {
-            return bad("지금은 디스코드 연동이 꺼져 있어요.");
+            return bad("지금은 디스코드 연동이 꺼져 있습니다.");
         }
         if (links.containsKey(uuid)) {
-            return bad("이미 디스코드와 연동돼 있어요. 다른 디스코드로 바꾸려면 /연동해제 를 먼저 쳐 주세요.");
+            return bad("이미 디스코드와 연동돼 있습니다. 다른 디스코드로 바꾸려면 /연동해제 를 먼저 쳐 주세요.");
         }
 
         long now = clock.getAsLong();
         Attempts tries = attempts.computeIfAbsent(uuid, key -> new Attempts());
         if (tries.lockedUntil > now) {
             long minutes = Math.max(1, (tries.lockedUntil - now + 59_999) / 60_000);
-            return bad("숫자를 너무 많이 틀렸어요. " + minutes + "분 뒤에 다시 해 주세요.");
+            return bad("숫자를 너무 많이 틀렸습니다. " + minutes + "분 뒤에 다시 해 주세요.");
         }
 
         Pending found = code.matches("\\d{6}") ? pending.get(code) : null;
@@ -379,16 +379,16 @@ public final class DiscordLink {
             if (tries.wrong >= MAX_WRONG) {
                 tries.wrong = 0;
                 tries.lockedUntil = now + LOCK_MILLIS;
-                return bad("숫자가 맞지 않아요. " + MAX_WRONG + "번 틀려서 " + LOCK_MILLIS / 60_000 + "분 동안 막혀요.");
+                return bad("숫자가 맞지 않습니다. " + MAX_WRONG + "번 틀려서 " + LOCK_MILLIS / 60_000 + "분 동안 막힙니다.");
             }
-            return bad("숫자가 맞지 않거나 시간이 지났어요. 디스코드에서 단추를 다시 눌러 주세요(" + (MAX_WRONG - tries.wrong)
-                    + "번 더 틀리면 잠깐 막혀요).");
+            return bad("숫자가 맞지 않거나 시간이 지났습니다. 디스코드에서 단추를 다시 눌러 주세요(" + (MAX_WRONG - tries.wrong)
+                    + "번 더 틀리면 잠깐 막힙니다).");
         }
 
         pending.remove(code);
         UUID other = owner(found.discordId());
         if (other != null && !other.equals(uuid)) {
-            return bad("그 디스코드 계정은 이미 다른 마크 계정과 연동돼 있어요.");
+            return bad("그 디스코드 계정은 이미 다른 마크 계정과 연동돼 있습니다.");
         }
 
         attempts.remove(uuid);
@@ -399,12 +399,12 @@ public final class DiscordLink {
         String shown = discordName == null ? mcName : discordName;
         // 이름이 남과 겹쳐 마크 닉으로 보일 때 — 왜 그런지 알린다(1.6.0)
         String clash = found.name() != null && discordName == null
-                ? " 디스코드 이름 \"" + found.name() + "\" 이(가) 다른 사람 이름과 같아서 마크 닉으로 보여요. 디스코드 별명을 바꾸면 10분 안에 따라 바뀌어요."
+                ? " 디스코드 이름 \"" + found.name() + "\" 이(가) 다른 사람 이름과 같아서 마크 닉으로 보입니다. 디스코드 별명을 바꾸면 10분 안에 따라 바뀝니다."
                 : "";
-        editLater(found, "✅ 마크 계정 " + mcName + " 와(과) 연동됐어요. 게임에서 \"" + shown + "\"(으)로 보여요." + clash);
+        editLater(found, "✅ 마크 계정 " + mcName + " 와(과) 연동됐습니다. 게임에서 \"" + shown + "\"(으)로 보입니다." + clash);
         ServerMod.LOGGER.info("디스코드 연동: {} ↔ {}{}", mcName, shown, clash.isEmpty() ? "" : " (디스코드 이름 " + found.name() + " 겹침)");
         return Component.literal("[디스코드] ").withStyle(ChatFormatting.BLUE)
-                .append(Component.literal("연동됐어요! 이제 \"" + shown + "\"(으)로 보여요." + clash).withStyle(ChatFormatting.GREEN));
+                .append(Component.literal("연동됐습니다! 이제 \"" + shown + "\"(으)로 보입니다." + clash).withStyle(ChatFormatting.GREEN));
     }
 
     private static Component bad(String text) {
@@ -635,8 +635,8 @@ public final class DiscordLink {
             boolean done = unlink(player.getUUID());
             player.sendSystemMessage(done
                     ? Component.literal("[디스코드] ").withStyle(ChatFormatting.BLUE)
-                            .append(Component.literal("연동을 풀었어요. 다시 마크 닉으로 보여요.").withStyle(ChatFormatting.WHITE))
-                    : bad("디스코드와 연동돼 있지 않아요."));
+                            .append(Component.literal("연동을 풀었습니다. 다시 마크 닉으로 보입니다.").withStyle(ChatFormatting.WHITE))
+                    : bad("디스코드와 연동돼 있지 않습니다."));
             return done ? 1 : 0;
         }));
 
@@ -662,7 +662,7 @@ public final class DiscordLink {
                     ServerPlayer target = EntityArgument.getPlayer(ctx, "플레이어");
                     boolean done = unlink(target.getUUID());
                     ctx.getSource().sendSuccess(() -> Component.literal("[디스코드 연동] " + target.getName().getString()
-                            + (done ? " 님의 연동을 풀었습니다." : " 님은 연동돼 있지 않아요.")).withStyle(ChatFormatting.GREEN), true);
+                            + (done ? " 님의 연동을 풀었습니다." : " 님은 연동돼 있지 않습니다.")).withStyle(ChatFormatting.GREEN), true);
                     return done ? 1 : 0;
                 })))
                 .then(Commands.literal("새로고침").executes(ctx -> {

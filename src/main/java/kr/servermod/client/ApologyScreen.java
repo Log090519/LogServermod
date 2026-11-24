@@ -137,7 +137,7 @@ public final class ApologyScreen extends Screen {
         int rx = left + PAD + 2;
         int rw = W - (PAD + 2) * 2;
         box(g, rx, ry, rw, REWARD_H, 3, C_CARD, C_CARD_EDGE);
-        g.text(font, notice.preview() ? "받을 보상 (아직 안 줬어요)" : "받은 보상", rx + 8, ry + 8, C_SUB, false);
+        g.text(font, notice.preview() ? "받을 보상 (아직 안 줬습니다)" : "받은 보상", rx + 8, ry + 8, C_SUB, false);
         String amount = "+" + String.format("%,d", notice.coins()) + " 잎";
         int ax = rx + rw - 8 - font.width(amount);
         g.text(font, amount, ax, ry + 8, C_GOOD, false);

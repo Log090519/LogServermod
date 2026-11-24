@@ -3244,13 +3244,13 @@ final class DevPreview {
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_myroom.png", minecraft -> {
             PvpScreen screen = pvp(minecraft);
             pressAt(screen, screen.previewCreateConfirm(1));
-            screen.update(samplePvp(46, "방을 만들었어요 — 2명 이상 모이면 10초 뒤 시작해요", true));
+            screen.update(samplePvp(46, "방을 만들었습니다 — 2명 이상 모이면 10초 뒤 시작합니다", true));
             hover(screen.previewRoom(4));
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_duel.png", minecraft -> {
             PvpScreen screen = pvp(minecraft);
             pressAt(screen, screen.previewTab(1));
-            screen.update(samplePvp(46, "Steve님에게 신청했어요 — 1분 안에 받으면 시작해요", false));
+            screen.update(samplePvp(46, "Steve님에게 신청했습니다 — 1분 안에 받으면 시작합니다", false));
             hover(screen.previewRow("Moonlight99", 1));
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_mode.png", minecraft -> {
@@ -3266,13 +3266,13 @@ final class DevPreview {
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_bought.png", minecraft -> {
             PvpScreen screen = pvp(minecraft);
-            screen.update(samplePvp(16, "검투사 칭호를 샀어요 — 상점 이름 꾸미기에서 바꿔 달 수 있어요", false));
+            screen.update(samplePvp(16, "검투사 칭호를 샀습니다 — 상점 이름 꾸미기에서 바꿔 달 수 있습니다", false));
             hover(new int[]{0, 0});
         }));
         // 상점의 무기 겉모습 · 트로피(10-24) — 예시: 서리 검(결투) · 벚꽃 검 · 용암 활(결투)을 가졌고 서리 검을 든 채
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pvp_shop_skins.png", minecraft -> {
             PvpScreen screen = pvp(minecraft);
-            screen.update(samplePvp(150, "서리 검을 손에 든 무기에 입혔어요", false));
+            screen.update(samplePvp(150, "서리 검을 손에 든 무기에 입혔습니다", false));
             pressAt(screen, screen.previewPage(1));
             hover(new int[]{0, 0});
         }));

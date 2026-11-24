@@ -103,14 +103,14 @@ public final class VoyageScreen extends Screen {
 
         int y = c[1] + CARD_H + 7;
         if (yacht) {
-            centered(g, font, usable ? "하선하면 마을로 돌아가요" : "하선은 " + clock(left()) + " 뒤부터 할 수 있어요",
+            centered(g, font, usable ? "하선하면 마을로 돌아갑니다" : "하선은 " + clock(left()) + " 뒤부터 할 수 있습니다",
                     left + W / 2, y, usable ? C_TEXT : C_SUB);
-            centered(g, font, "30분이 되면 모두 마을로 돌아가요", left + W / 2, y + 11, C_SUB);
+            centered(g, font, "30분이 되면 모두 마을로 돌아갑니다", left + W / 2, y + 11, C_SUB);
         } else {
-            centered(g, font, usable ? "승선 마감까지 " + clock(left()) : "이번 배는 이미 떠났어요",
+            centered(g, font, usable ? "승선 마감까지 " + clock(left()) : "이번 배는 이미 떠났습니다",
                     left + W / 2, y, usable ? C_TEXT : C_SUB);
             centered(g, font, "낚시 스팟에서는 입질 2배 · 대어 확률 업", left + W / 2, y + 11, C_SUB);
-            centered(g, font, "15분 뒤부터 하선 · 30분이면 돌아와요", left + W / 2, y + 22, C_SUB);
+            centered(g, font, "15분 뒤부터 하선 · 30분이면 돌아옵니다", left + W / 2, y + 22, C_SUB);
         }
     }
 

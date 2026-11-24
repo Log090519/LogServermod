@@ -89,7 +89,7 @@ public final class WorldTravelScreen extends Screen {
         }
 
         panel(g, left, top, W, H, HEADER, PAD);
-        g.text(font, "어느 월드로 갈까요?", left + PAD + 2, top + 8, C_TEXT, false);
+        g.text(font, "어느 월드로 가시겠습니까?", left + PAD + 2, top + 8, C_TEXT, false);
 
         for (int i = 0; i < 3; i++) {
             int[] c = card(i);
@@ -106,8 +106,8 @@ public final class WorldTravelScreen extends Screen {
         }
 
         int y = card(0)[1] + CARD_H + 7;
-        centered(g, font, "X · Z -1024 ~ 1024 사이 무작위 땅 위로 가요", left + W / 2, y, C_SUB);
-        centered(g, font, hasScroll ? "귀환 주문서가 있어야 가요(쓰지 않음)" : "귀환 주문서가 없어서 갈 수 없어요",
+        centered(g, font, "X · Z -1024 ~ 1024 사이 무작위 땅 위로 갑니다", left + W / 2, y, C_SUB);
+        centered(g, font, hasScroll ? "귀환 주문서가 있어야 갑니다(쓰지 않음)" : "귀환 주문서가 없어서 갈 수 없습니다",
                 left + W / 2, y + 11, hasScroll ? C_SUB : C_BAD);
 
         int[] first = card(0);

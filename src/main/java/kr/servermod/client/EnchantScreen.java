@@ -173,13 +173,13 @@ public final class EnchantScreen extends Screen {
     /** 부여를 지금 누를 수 있는지 — 안 되면 이유, 되면 null. */
     private String blocker() {
         if (category < 0) {
-            return "가방에서 곡괭이, 검, 도끼, 괭이를 골라야 해요";
+            return "가방에서 곡괭이, 검, 도끼, 괭이를 골라야 합니다";
         }
         if (levels < cost) {
-            return String.format("경험치 레벨이 %d 모자라요", cost - levels);
+            return String.format("경험치 레벨이 %d 모자랍니다", cost - levels);
         }
         if (nextStone == 0) {
-            return "강화석이 없어요";
+            return "강화석이 없습니다";
         }
         return null;
     }
@@ -222,7 +222,7 @@ public final class EnchantScreen extends Screen {
             drawBooks(g, mouseX, mouseY);
             drawInfo(g);
             int[] s = stripBox();
-            strip.draw(g, font, s[0], s[1], s[2], tools, slot, "부여할 수 있는 도구가 없어요", mouseX, mouseY);
+            strip.draw(g, font, s[0], s[1], s[2], tools, slot, "부여할 수 있는 도구가 없습니다", mouseX, mouseY);
         }
 
         int[] b = catalogButton();
@@ -257,7 +257,7 @@ public final class EnchantScreen extends Screen {
         drawBig(g, category < 0 ? new ItemStack(Items.BARRIER) : tool, x + (TOOL_W - 32) / 2, y + 8);
 
         if (category < 0) {
-            centered(g, font, "도구가 없어요", x + TOOL_W / 2, y + 46, C_BAD);
+            centered(g, font, "도구가 없습니다", x + TOOL_W / 2, y + 46, C_BAD);
             centered(g, font, "검·곡괭이·도끼·괭이", x + TOOL_W / 2, y + 58, C_SUB);
             return;
         }
@@ -316,7 +316,7 @@ public final class EnchantScreen extends Screen {
         if (result == EnchantManager.EnchantResult.SUCCESS.ordinal() + 1) {
             g.text(font, "알 수 없는 힘이 도구에 깃들었습니다...!", x, y + 24, C_MAGIC, false);
         } else if (now != null) {
-            g.text(font, "지금 붙은 특별 인챈트는 덮어씌워져요", x, y + 24, C_BAD, false);
+            g.text(font, "지금 붙은 특별 인챈트는 덮어씌워집니다", x, y + 24, C_BAD, false);
         }
     }
 

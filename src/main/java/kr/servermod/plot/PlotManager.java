@@ -260,7 +260,7 @@ public final class PlotManager {
             boolean denied = block instanceof EnderChestBlock || block instanceof RespawnAnchorBlock || block instanceof BedBlock;
             // 손님은 구경만 — 상자에서 꺼낸 물건은 나갈 때 사라져서 주인 것이 없어진다
             if (denied || (isGuest(player) && !guestMayUse(block))) {
-                player.sendOverlayMessage(Component.literal("부지에서는 쓸 수 없어요.").withStyle(ChatFormatting.RED));
+                player.sendOverlayMessage(Component.literal("부지에서는 쓸 수 없습니다.").withStyle(ChatFormatting.RED));
                 return InteractionResult.FAIL;
             }
             ItemStack stack = player.getItemInHand(hand);
@@ -349,7 +349,7 @@ public final class PlotManager {
                     }
                 }
                 exit(player, true);
-                player.sendSystemMessage(text("시즌패스 유료 줄이 없어 부지가 잠겼어요. 지은 것은 그대로 남아 있어요.", ChatFormatting.YELLOW));
+                player.sendSystemMessage(text("시즌패스 유료 줄이 없어 부지가 잠겼습니다. 지은 것은 그대로 남아 있습니다.", ChatFormatting.YELLOW));
             }
         }
     }
@@ -361,21 +361,21 @@ public final class PlotManager {
     /** {@code /부지} — 3초 기다린 뒤 {@link #enter}. 못 가면 까닭을 알리고 false. */
     public boolean requestEnter(ServerPlayer player) {
         SeasonPassManager pass = SeasonPassManager.instance();
-        String denied = pass == null || !pass.premium(player) ? "시즌패스 유료 줄을 구매한 사람만 쓸 수 있는 부지예요."
+        String denied = pass == null || !pass.premium(player) ? "시즌패스 유료 줄을 구매한 사람만 쓸 수 있는 부지입니다."
                 : notHere(player);
         return startWait(player, denied, () -> enter(player));
     }
 
     /** [수락] — 3초 기다린 뒤 {@link #accept}. 못 가면 까닭을 알리고 false. */
     public boolean requestAccept(ServerPlayer target, String ownerName) {
-        String denied = findInvite(target, ownerName) == null ? "받을 초대가 없어요(1분이 지났거나 이미 받았어요)." : notHere(target);
+        String denied = findInvite(target, ownerName) == null ? "받을 초대가 없습니다(1분이 지났거나 이미 받았습니다)." : notHere(target);
         return startWait(target, denied, () -> accept(target, ownerName));
     }
 
     private boolean startWait(ServerPlayer player, String denied, Runnable action) {
 
         if (denied == null) {
-            denied = waits.containsKey(player.getUUID()) ? "이미 부지로 가는 중이에요." : danger(player);
+            denied = waits.containsKey(player.getUUID()) ? "이미 부지로 가는 중입니다." : danger(player);
         }
         if (denied != null) {
             player.sendSystemMessage(text(denied, ChatFormatting.RED));
@@ -397,7 +397,7 @@ public final class PlotManager {
     private String danger(ServerPlayer player) {
         Integer hurt = lastHurt.get(player.getUUID());
         if (hurt != null && server != null && server.getTickCount() - hurt < HURT_TICKS) {
-            return "피해를 입은 지 얼마 안 돼서 지금은 갈 수 없어요.";
+            return "피해를 입은 지 얼마 안 돼서 지금은 갈 수 없습니다.";
         }
         return surroundings(player);
     }
@@ -413,13 +413,13 @@ public final class PlotManager {
     /** 피해 기록을 뺀 나머지 — 불 · 공중 · 몬스터 곁. */
     private static String surroundings(ServerPlayer player) {
         if (player.isOnFire() || player.isInLava()) {
-            return "불이 붙어 있으면 갈 수 없어요.";
+            return "불이 붙어 있으면 갈 수 없습니다.";
         }
         if (!player.onGround()) {
-            return "땅에 서 있을 때만 갈 수 있어요.";
+            return "땅에 서 있을 때만 갈 수 있습니다.";
         }
         if (!player.level().getEntitiesOfClass(Monster.class, player.getBoundingBox().inflate(8.0, 5.0, 8.0)).isEmpty()) {
-            return "주변에 몬스터가 있어서 갈 수 없어요.";
+            return "주변에 몬스터가 있어서 갈 수 없습니다.";
         }
         return null;
     }
@@ -440,7 +440,7 @@ public final class PlotManager {
             String danger = danger(player);
             if (danger != null || player.level() != wait.level() || player.position().distanceTo(wait.start()) > MAX_MOVE) {
                 waits.remove(uuid);
-                player.sendSystemMessage(text(danger != null ? danger : "움직여서 부지로 가는 것이 취소됐어요.", ChatFormatting.RED));
+                player.sendSystemMessage(text(danger != null ? danger : "움직여서 부지로 가는 것이 취소됐습니다.", ChatFormatting.RED));
                 Sounds.cancel(player);
                 continue;
             }
@@ -465,11 +465,11 @@ public final class PlotManager {
     public boolean enter(ServerPlayer player) {
 
         SeasonPassManager pass = SeasonPassManager.instance();
-        String denied = pass == null || !pass.premium(player) ? "시즌패스 유료 줄을 구매한 사람만 쓸 수 있는 부지예요."
+        String denied = pass == null || !pass.premium(player) ? "시즌패스 유료 줄을 구매한 사람만 쓸 수 있는 부지입니다."
                 : notHere(player);
 
         if (denied == null && (server == null || server.getLevel(PlotWorld.KEY) == null)) {
-            denied = "부지 월드를 찾지 못했어요.";
+            denied = "부지 월드를 찾지 못했습니다.";
         }
         if (denied != null) {
             player.sendSystemMessage(text(denied, ChatFormatting.RED));
@@ -484,7 +484,7 @@ public final class PlotManager {
 
         int index = assign(player.getUUID());
         if (index < 0) {
-            player.sendSystemMessage(text("부지를 정하지 못했어요. 관리자에게 알려 주세요.", ChatFormatting.RED));
+            player.sendSystemMessage(text("부지를 정하지 못했습니다. 관리자에게 알려 주세요.", ChatFormatting.RED));
             return false;
         }
 
@@ -510,7 +510,7 @@ public final class PlotManager {
         teleport(player, level, at, 0.0F);
         PlotWorld.ensureNpc(level, index);
 
-        player.sendSystemMessage(text("내 부지예요(100 × 100). /부지 창작 · /부지 서바이벌 로 모드를 바꾸고, /부지 초대 <이름> 으로 구경시킬 수 있어요."
+        player.sendSystemMessage(text("내 부지입니다(100 × 100). /부지 창작 · /부지 서바이벌 로 모드를 바꾸고, /부지 초대 <이름> 으로 구경시킬 수 있습니다."
                 + " 나갈 땐 북서쪽 모서리의 「부지 나가기」 주민을 우클릭하세요.", ChatFormatting.GREEN));
         ServerMod.LOGGER.info("{} 님이 부지 {}번에 들어갔습니다.", player.getName().getString(), index);
         saveNow();
@@ -525,7 +525,7 @@ public final class PlotManager {
 
         CompoundTag stash = new CompoundTag();
         if (!writeInventory(player, stash)) {
-            player.sendSystemMessage(text("물건을 맡기지 못해 부지에 들어가지 못했어요.", ChatFormatting.RED));
+            player.sendSystemMessage(text("물건을 맡기지 못해 부지에 들어가지 못했습니다.", ChatFormatting.RED));
             Sounds.deny(player);
             return false;
         }
@@ -551,7 +551,7 @@ public final class PlotManager {
         stash.putBoolean("Guest", guest);
 
         if (!writeRow("plot_stash", player.getUUID(), stash)) {
-            player.sendSystemMessage(text("물건을 맡기지 못해 부지에 들어가지 못했어요.", ChatFormatting.RED));
+            player.sendSystemMessage(text("물건을 맡기지 못해 부지에 들어가지 못했습니다.", ChatFormatting.RED));
             Sounds.deny(player);
             return false;
         }
@@ -635,7 +635,7 @@ public final class PlotManager {
             }
         }
 
-        player.sendSystemMessage(text(guest ? "부지에서 나왔어요." : "부지에서 나왔어요. 맡겨 둔 물건 · 경험치를 그대로 돌려드렸어요.",
+        player.sendSystemMessage(text(guest ? "부지에서 나왔습니다." : "부지에서 나왔습니다. 맡겨 둔 물건 · 경험치를 그대로 돌려드렸습니다.",
                 ChatFormatting.GREEN));
 
         // 기록은 위에서 지웠다 — 플레이어 파일이 옛 상태(부지 · 창작)로 남은 채 서버가 죽으면 돌려받은 것이 없어지고 창작 모드로 깨어난다.
@@ -657,7 +657,7 @@ public final class PlotManager {
     public boolean leave(ServerPlayer player) {
 
         if (!PlotWorld.inWorld(player.level())) {
-            player.sendSystemMessage(text("부지에 있을 때만 쓸 수 있어요.", ChatFormatting.RED));
+            player.sendSystemMessage(text("부지에 있을 때만 쓸 수 있습니다.", ChatFormatting.RED));
             Sounds.deny(player);
             return false;
         }
@@ -721,24 +721,24 @@ public final class PlotManager {
     private static String notHere(ServerPlayer player) {
         Level level = player.level();
         if (PlotWorld.inWorld(level)) {
-            return "이미 부지에 있어요.";
+            return "이미 부지에 있습니다.";
         }
         // 죽어 있는 동안(되살아나기 화면) — 맡기기만 되고 옮겨지지 않았다(11-05 진짜 접속 시험)
         if (!player.isAlive()) {
             return "되살아난 뒤에 해 주세요.";
         }
         if (kr.servermod.story.StoryMode.active(player)) {
-            return "설산 원정 중에는 부지에 갈 수 없어요.";
+            return "설산 원정 중에는 부지에 갈 수 없습니다.";
         }
         if (kr.servermod.tutorial.TutorialRun.active(player) || kr.servermod.tutorial.TutorialRun.inStage(player)) {
-            return "튜토리얼 중에는 부지에 갈 수 없어요.";
+            return "튜토리얼 중에는 부지에 갈 수 없습니다.";
         }
         if (kr.servermod.pvp.PvpArena.inWorld(level)) {
-            return "대결장에서는 부지에 갈 수 없어요.";
+            return "대결장에서는 부지에 갈 수 없습니다.";
         }
         if (level.dimension() != Level.OVERWORLD && level.dimension() != Level.NETHER && level.dimension() != Level.END
                 && !kr.servermod.travel.ExtraWorlds.isExtra(level)) {
-            return "여기서는 부지에 갈 수 없어요.";
+            return "여기서는 부지에 갈 수 없습니다.";
         }
         return null;
     }
@@ -751,7 +751,7 @@ public final class PlotManager {
     public boolean setMode(ServerPlayer player, GameType mode) {
         Visit visit = visits.get(player.getUUID());
         if (visit == null || visit.guest()) {
-            player.sendSystemMessage(text("내 부지 안에서만 바꿀 수 있어요.", ChatFormatting.RED));
+            player.sendSystemMessage(text("내 부지 안에서만 바꿀 수 있습니다.", ChatFormatting.RED));
             Sounds.deny(player);
             return false;
         }
@@ -789,12 +789,12 @@ public final class PlotManager {
 
         String ownerName = owner.getName().getString();
         invites.add(new Invite(owner.getUUID(), ownerName, target.getUUID(), now + INVITE_MS));
-        owner.sendSystemMessage(prefix().append(text(target.getName().getString() + "님을 부지에 초대했어요 — 1분 안에 받으면 와요.",
+        owner.sendSystemMessage(prefix().append(text(target.getName().getString() + "님을 부지에 초대했습니다 — 1분 안에 받으면 옵니다.",
                 ChatFormatting.WHITE)));
-        target.sendSystemMessage(prefix().append(text(ownerName + "님이 부지에 초대했어요 ", ChatFormatting.WHITE))
-                .append(button("[수락]", ChatFormatting.GREEN, "/부지 수락 " + ownerName, "누르고 3초 가만히 있으면 그 부지로 가요(구경만 · 모험 모드)"))
+        target.sendSystemMessage(prefix().append(text(ownerName + "님이 부지에 초대했습니다 ", ChatFormatting.WHITE))
+                .append(button("[수락]", ChatFormatting.GREEN, "/부지 수락 " + ownerName, "누르고 3초 가만히 있으면 그 부지로 갑니다(구경만 · 모험 모드)"))
                 .append(Component.literal(" "))
-                .append(button("[거절]", ChatFormatting.RED, "/부지 거절 " + ownerName, "누르면 거절해요")));
+                .append(button("[거절]", ChatFormatting.RED, "/부지 거절 " + ownerName, "누르면 거절합니다")));
         Sounds.ding(target);
         return InviteResult.SENT;
     }
@@ -817,13 +817,13 @@ public final class PlotManager {
         Invite invite = findInvite(target, ownerName);
 
         if (invite == null) {
-            target.sendSystemMessage(text("받을 초대가 없어요(1분이 지났거나 이미 받았어요).", ChatFormatting.RED));
+            target.sendSystemMessage(text("받을 초대가 없습니다(1분이 지났거나 이미 받았습니다).", ChatFormatting.RED));
             Sounds.deny(target);
             return false;
         }
 
         int index = plotOf(invite.from());
-        String denied = index < 0 ? "아직 부지가 없는 사람이에요." : notHere(target);
+        String denied = index < 0 ? "아직 부지가 없는 사람입니다." : notHere(target);
         if (denied != null) {
             target.sendSystemMessage(text(denied, ChatFormatting.RED));
             Sounds.deny(target);
@@ -840,11 +840,11 @@ public final class PlotManager {
         teleport(target, level, PlotWorld.safeSpawn(level, index), 0.0F);
         PlotWorld.ensureNpc(level, index);
 
-        target.sendSystemMessage(text(invite.fromName() + "님의 부지에 왔어요(구경만). 나갈 땐 북서쪽 모서리의 「부지 나가기」 주민을 우클릭하세요.",
+        target.sendSystemMessage(text(invite.fromName() + "님의 부지에 왔습니다(구경만). 나갈 땐 북서쪽 모서리의 「부지 나가기」 주민을 우클릭하세요.",
                 ChatFormatting.GREEN));
         ServerPlayer owner = server.getPlayerList().getPlayer(invite.from());
         if (owner != null) {
-            owner.sendSystemMessage(prefix().append(text(target.getName().getString() + "님이 부지에 왔어요.", ChatFormatting.WHITE)));
+            owner.sendSystemMessage(prefix().append(text(target.getName().getString() + "님이 부지에 왔습니다.", ChatFormatting.WHITE)));
         }
         saveNow();
         return true;
@@ -857,10 +857,10 @@ public final class PlotManager {
             return false;
         }
         invites.remove(invite);
-        target.sendSystemMessage(text("초대를 거절했어요.", ChatFormatting.GRAY));
+        target.sendSystemMessage(text("초대를 거절했습니다.", ChatFormatting.GRAY));
         ServerPlayer owner = server.getPlayerList().getPlayer(invite.from());
         if (owner != null) {
-            owner.sendSystemMessage(prefix().append(text(target.getName().getString() + "님이 초대를 거절했어요.", ChatFormatting.GRAY)));
+            owner.sendSystemMessage(prefix().append(text(target.getName().getString() + "님이 초대를 거절했습니다.", ChatFormatting.GRAY)));
         }
         return true;
     }
@@ -872,7 +872,7 @@ public final class PlotManager {
             return false;
         }
         exit(target, true);
-        target.sendSystemMessage(text(owner.getName().getString() + "님이 부지에서 내보냈어요.", ChatFormatting.YELLOW));
+        target.sendSystemMessage(text(owner.getName().getString() + "님이 부지에서 내보냈습니다.", ChatFormatting.YELLOW));
         return true;
     }
 
@@ -1086,12 +1086,12 @@ public final class PlotManager {
                     InviteResult result = invite(owner, server.getPlayerList().getPlayerByName(name));
                     if (result != InviteResult.SENT) {
                         owner.sendSystemMessage(text(switch (result) {
-                            case NO_PLOT -> "시즌패스 유료 줄을 구매한 사람만 초대할 수 있어요.";
-                            case OFFLINE -> name + "님은 지금 접속해 있지 않아요.";
-                            case SELF -> "나를 초대할 수는 없어요.";
-                            case BUSY -> name + "님은 지금 올 수 없는 곳에 있어요(원정 · 튜토리얼 · 대결장 · 다른 부지).";
-                            case ALREADY -> "이미 초대했어요. 1분 동안 기다려 주세요.";
-                            default -> "초대하지 못했어요.";
+                            case NO_PLOT -> "시즌패스 유료 줄을 구매한 사람만 초대할 수 있습니다.";
+                            case OFFLINE -> name + "님은 지금 접속해 있지 않습니다.";
+                            case SELF -> "나를 초대할 수는 없습니다.";
+                            case BUSY -> name + "님은 지금 올 수 없는 곳에 있습니다(원정 · 튜토리얼 · 대결장 · 다른 부지).";
+                            case ALREADY -> "이미 초대했습니다. 1분 동안 기다려 주세요.";
+                            default -> "초대하지 못했습니다.";
                         }, ChatFormatting.RED));
                         Sounds.deny(owner);
                     }
@@ -1105,7 +1105,7 @@ public final class PlotManager {
                     ServerPlayer owner = ctx.getSource().getPlayerOrException();
                     String name = StringArgumentType.getString(ctx, "이름");
                     boolean done = kick(owner, server.getPlayerList().getPlayerByName(name));
-                    owner.sendSystemMessage(text(done ? name + "님을 내보냈어요." : name + "님은 내 부지의 손님이 아니에요.",
+                    owner.sendSystemMessage(text(done ? name + "님을 내보냈습니다." : name + "님은 내 부지의 손님이 아닙니다.",
                             done ? ChatFormatting.GREEN : ChatFormatting.RED));
                     return done ? 1 : 0;
                 })))
@@ -1121,7 +1121,7 @@ public final class PlotManager {
                             UUID owner = ownerByName(name);
                             ServerLevel level = server.getLevel(PlotWorld.KEY);
                             if (owner == null || level == null) {
-                                ctx.getSource().sendFailure(text(name + "님의 부지를 찾지 못했어요.", ChatFormatting.RED));
+                                ctx.getSource().sendFailure(text(name + "님의 부지를 찾지 못했습니다.", ChatFormatting.RED));
                                 return 0;
                             }
                             // 관리자는 맡기지 않는다 — 지울 것을 지우러 가는 것(창작 모드로 가서 지우면 된다)

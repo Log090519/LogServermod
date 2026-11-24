@@ -195,7 +195,7 @@ final class DiscordLinkTest {
         link.onInteraction(click("1", "111", "hong", "홍길동", null, "something:else"));
         report.check("다른 단추 누름은 모른 척", fake.responses.size() == answered);
         link.onInteraction(click("5", "333", "x", null, null, button));
-        report.check("다른 디스코드 서버에서 누르면 거절(숫자 없음)", fake.lastResponse().contains("할 수 없어요")
+        report.check("다른 디스코드 서버에서 누르면 거절(숫자 없음)", fake.lastResponse().contains("할 수 없습니다")
                 && codeIn(fake.lastResponse()).isEmpty() && link.pendingForTest().size() == 1);
 
         // 틀린 숫자 — 네 번은 안내, 다섯 번째에 10분 막힘(맞는 숫자도 안 됨), 10분 뒤 풀림
@@ -209,7 +209,7 @@ final class DiscordLinkTest {
         String fifth = link.link(bot, "abc").getString();
         String locked = link.link(bot, code).getString();
         report.check("다섯 번째(글자도 틀린 것) → 10분 막힘 · 막힌 동안은 맞는 숫자도 안 됨",
-                fifth.contains("막혀") && locked.contains("너무 많이") && DiscordLink.displayName(bot.getUUID()) == null);
+                fifth.contains("막힙니다") && locked.contains("너무 많이") && DiscordLink.displayName(bot.getUUID()) == null);
         link.advanceForTest(DiscordLink.LOCK_MILLIS + 1000);
         // 시계를 10분 넘게 앞당겨서 그 숫자도 만료 — 다시 눌러 새 숫자
         String expired = link.link(bot, code).getString();
@@ -221,7 +221,7 @@ final class DiscordLinkTest {
         // 맞는 숫자 → 연동
         String ok = link.link(bot, fresh).getString();
         report.check("/연동 맞는 숫자 → 연동 · 서버 별명(이모지 뺌) \"" + DiscordLink.displayName(bot.getUUID()) + "\"",
-                "길동이".equals(DiscordLink.displayName(bot.getUUID())) && ok.contains("연동됐어요") && link.pendingForTest().isEmpty());
+                "길동이".equals(DiscordLink.displayName(bot.getUUID())) && ok.contains("연동됐습니다") && link.pendingForTest().isEmpty());
         report.check("디스코드의 나만 보이는 답을 ✅ 로 고침(마지막 누름의 답)", fake.edits.size() == 1
                 && fake.edits.getFirst()[0].equals(fake.responses.getLast()[0])
                 && fake.edits.getFirst()[1].contains(mcName) && fake.edits.getFirst()[1].contains("길동이"));

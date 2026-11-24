@@ -170,7 +170,7 @@ public final class QuestHud {
         }
 
         if (lines.isEmpty()) {
-            g.text(font, "오늘 받을 퀘스트가 없어요", left + PAD, top + HEAD + 4, LeafUi.C_SUB, false);
+            g.text(font, "오늘 받을 퀘스트가 없습니다", left + PAD, top + HEAD + 4, LeafUi.C_SUB, false);
             return;
         }
 

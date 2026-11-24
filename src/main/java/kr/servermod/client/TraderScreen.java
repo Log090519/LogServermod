@@ -79,7 +79,7 @@ public final class TraderScreen extends Screen {
         g.text(font, "떠돌이 상인", left + PAD + 2, top + 8, C_TEXT, false);
 
         if (!state.active()) {
-            centered(g, font, "상인이 떠났어요", left + W / 2, top + H / 2 - 4, C_SUB);
+            centered(g, font, "상인이 떠났습니다", left + W / 2, top + H / 2 - 4, C_SUB);
             return;
         }
 
@@ -110,9 +110,9 @@ public final class TraderScreen extends Screen {
         // 상태 · 해낸 사람
         int sy = cy + ch + 7;
         String status = switch (state.status()) {
-            case TraderWindow.Payload.DONE -> "해냈어요! 보상을 받았어요";
-            case TraderWindow.Payload.DONE_BEFORE -> "예전에 이미 깬 도전 과제라 오늘은 할 수 없어요";
-            default -> "오늘 자정 전에 깨면 바로 보상이 들어와요";
+            case TraderWindow.Payload.DONE -> "해냈습니다! 보상을 받았습니다";
+            case TraderWindow.Payload.DONE_BEFORE -> "예전에 이미 깬 도전 과제라 오늘은 할 수 없습니다";
+            default -> "오늘 자정 전에 깨면 바로 보상이 들어옵니다";
         };
         int color = switch (state.status()) {
             case TraderWindow.Payload.DONE -> C_GOOD;
