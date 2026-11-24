@@ -323,7 +323,7 @@ public class WinterCosmetics {
         if (kind.byId(id) instanceof WinterItem item) {
             giveItem(player, item);
             player.sendSystemMessage(Component.literal("[겨울 꾸미기] ").withStyle(ChatFormatting.AQUA)
-                    .append(Component.literal(item.displayName() + "을(를) 받았습니다. ").withStyle(ChatFormatting.WHITE))
+                    .append(Component.literal(item.displayName() + kr.servermod.Josa.eulReul(item.displayName()) + " 받았습니다. ").withStyle(ChatFormatting.WHITE))
                     .append(Component.literal("잃어버려도 시즌패스 창의 \"겨울 꾸미기\"에서 다시 꺼낼 수 있습니다.")
                             .withStyle(ChatFormatting.GRAY)));
             return true;
@@ -331,9 +331,9 @@ public class WinterCosmetics {
 
         if (kind == Kind.FOOTSTEP) {
             player.sendSystemMessage(Component.literal("[겨울 꾸미기] ").withStyle(ChatFormatting.AQUA)
-                    .append(Component.literal("발도장 " + kind.byId(id).displayName() + "을(를) 받았습니다. ")
+                    .append(Component.literal("발도장 " + kind.byId(id).displayName() + kr.servermod.Josa.eulReul(kind.byId(id).displayName()) + " 받았습니다. ")
                             .withStyle(ChatFormatting.WHITE))
-                    .append(Component.literal("발자국 창(인벤토리의 발자국 단추)의 \"시즌패스\" 줄에서 고를 수 있습니다.")
+                    .append(Component.literal("인벤토리의 발자국 단추로 여는 창의 \"시즌패스\" 줄에서 고를 수 있습니다.")
                             .withStyle(ChatFormatting.GRAY)));
             return true;
         }
@@ -348,7 +348,7 @@ public class WinterCosmetics {
         }
 
         player.sendSystemMessage(Component.literal("[겨울 꾸미기] ").withStyle(ChatFormatting.AQUA)
-                .append(Component.literal(kind.displayName + " " + kind.byId(id).displayName() + "을(를) 받았습니다. ")
+                .append(Component.literal(kind.displayName + " " + kind.byId(id).displayName() + kr.servermod.Josa.eulReul(kind.byId(id).displayName()) + " 받았습니다. ")
                         .withStyle(ChatFormatting.WHITE))
                 .append(Component.literal("시즌패스 창의 \"겨울 꾸미기\"에서 바꿀 수 있습니다.")
                         .withStyle(ChatFormatting.GRAY)));
@@ -445,7 +445,7 @@ public class WinterCosmetics {
         if (removed > 0) {
             player.sendSystemMessage(Component.literal("다른 사람의 시즌패스 물건이라 사라졌습니다. ")
                     .withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal("(주인은 겨울 꾸미기에서 다시 꺼낼 수 있습니다)")
+                    .append(Component.literal("주인은 겨울 꾸미기에서 다시 꺼낼 수 있습니다.")
                             .withStyle(ChatFormatting.DARK_GRAY)));
         }
 

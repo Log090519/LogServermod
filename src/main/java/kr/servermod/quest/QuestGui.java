@@ -138,7 +138,7 @@ public final class QuestGui {
 
         @Override
         public Component title() {
-            return Component.literal("퀘스트 - " + difficulty.displayName());
+            return Component.literal(difficulty.displayName() + " 퀘스트");
         }
 
         @Override
@@ -185,7 +185,7 @@ public final class QuestGui {
                     .literal(quest.reward() + " 잎").withStyle(ChatFormatting.YELLOW)));
             lore.add(GuiItems.blank());
             lore.add(data.state(difficulty) == QuestState.ACTIVE && quest.type() == Quest.Type.DELIVER
-                    ? GuiItems.text("클릭하여 납품 (가방에서 가져갑니다)", ChatFormatting.GREEN)
+                    ? GuiItems.text("누르면 가방에서 가져가 납품합니다", ChatFormatting.GREEN)
                     : stateLine(data.state(difficulty)));
 
             return GuiItems.of(quest.icon(),
@@ -197,9 +197,9 @@ public final class QuestGui {
         private static Component countingRule(Quest.Type type) {
 
             return switch (type) {
-                case DELIVER -> GuiItems.gray("(모아 와서 여기서 누르면 낸 만큼 오릅니다)");
-                case BREAK -> GuiItems.gray("(직접 캐야 인정됩니다 · 놓았던 블록은 제외)");
-                case KILL -> GuiItems.gray("(직접 처치해야 인정됩니다)");
+                case DELIVER -> GuiItems.gray("모아 와서 여기서 누르면 낸 만큼 오릅니다");
+                case BREAK -> GuiItems.gray("직접 캐야 인정됩니다. 놓았던 블록은 빼고 셉니다");
+                case KILL -> GuiItems.gray("직접 처치해야 인정됩니다");
             };
         }
 
@@ -362,7 +362,7 @@ public final class QuestGui {
         return switch (state) {
             case NONE -> GuiItems.text("클릭하여 수락", ChatFormatting.GREEN);
             case ACTIVE -> GuiItems.text("진행 중", ChatFormatting.YELLOW);
-            case COMPLETABLE -> GuiItems.text("✔ 완료 - 클릭하여 보상 수령", ChatFormatting.GREEN);
+            case COMPLETABLE -> GuiItems.text("✔ 완료! 누르면 보상을 받습니다", ChatFormatting.GREEN);
             case COMPLETED -> GuiItems.gray("✔ 오늘 이미 완료함");
         };
     }

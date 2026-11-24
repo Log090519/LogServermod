@@ -206,8 +206,8 @@ final class WinterCosmeticsGui implements GuiPage {
                          WinterCosmetic cosmetic) {
 
         if (!cosmetics.owns(player, kind, cosmetic)) {
-            player.sendSystemMessage(GuiItems.text("시즌패스 " + SeasonPass.tierOf(kind, cosmetic)
-                    + "단계(유료)에서 얻을 수 있습니다.", ChatFormatting.RED));
+            player.sendSystemMessage(GuiItems.text("시즌패스 유료 " + SeasonPass.tierOf(kind, cosmetic)
+                    + "단계에서 얻을 수 있습니다.", ChatFormatting.RED));
             Sounds.deny(player);
             return false;
         }
@@ -233,7 +233,7 @@ final class WinterCosmeticsGui implements GuiPage {
                 return true;
             }
             case ALREADY_HAVE -> {
-                player.sendSystemMessage(GuiItems.text(item.displayName() + "은(는) 이미 가방에 있습니다.", ChatFormatting.YELLOW));
+                player.sendSystemMessage(GuiItems.text(item.displayName() + kr.servermod.Josa.eunNeun(item.displayName()) + " 이미 가방에 있습니다.", ChatFormatting.YELLOW));
                 Sounds.deny(player);
             }
             case FULL -> {

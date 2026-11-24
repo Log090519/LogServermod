@@ -99,7 +99,7 @@ public final class Backpack {
         // 튜토리얼 무대 — 진짜 배낭 대신 빈 연습용(연습 물건이 진짜 배낭으로 새지 않게, 닫으면 사라짐)
         if (kr.servermod.tutorial.TutorialRun.inStage(player)) {
             player.openMenu(new SimpleMenuProvider((id, inventory, user) -> ChestMenu.threeRows(id, inventory,
-                    new SimpleContainer(SIZE)), Component.literal("배낭 (연습용)")));
+                    new SimpleContainer(SIZE)), Component.literal("연습용 배낭")));
             kr.servermod.tutorial.TutorialRun.reached(player, kr.servermod.tutorial.TutorialRun.Goal.BACKPACK);
             return;
         }

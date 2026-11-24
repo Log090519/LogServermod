@@ -138,12 +138,12 @@ public final class ModItems {
     public static final Item FIREWORK_WAND = register(
             "firework_wand", multicolor("폭죽 지팡이", 0xFF7070, 0xFFEC78, 0x7CC2FF),
             new Item.Properties().durability(WAND_USES), 1,
-            List.of("우클릭 - 머리 위로 불꽃놀이", "터져도 아무도 다치지 않습니다.", "100번 쓰면 사라집니다."));
+            List.of("우클릭하면 머리 위로 불꽃놀이가 터집니다", "터져도 아무도 다치지 않습니다.", "100번 쓰면 사라집니다."));
 
     public static final Item BUBBLE_WAND = register(
             "bubble_wand", Component.literal("비눗방울 막대").withStyle(style -> style.withColor(0x9AD8FF)),
             new Item.Properties().durability(WAND_USES), 1,
-            List.of("우클릭 - 비눗방울을 붑니다", "100번 쓰면 사라집니다."));
+            List.of("우클릭하면 비눗방울을 붑니다", "100번 쓰면 사라집니다."));
 
     // =========================
     // 시즌패스 손에 드는 것 — 유료 줄에서만 얻고, 받은 사람에게 귀속된다
@@ -166,7 +166,7 @@ public final class ModItems {
 
     public static final Item SNOWMAN_WAND = register(
             "snowman_wand", Component.literal("눈사람 지팡이").withStyle(style -> style.withColor(0xE8F4FF)), 1,
-            List.of("우클릭 - 바라본 곳에 작은 눈사람", "10초 뒤 녹습니다. 눈·얼음 위에서는 녹지 않습니다.",
+            List.of("우클릭하면 바라본 곳에 작은 눈사람이 생깁니다", "10초 뒤 녹습니다. 눈·얼음 위에서는 녹지 않습니다.",
                     "받침이 사라지면 떨어지고, 눈·얼음이 아닌 곳에 떨어지면 찌그러집니다.",
                     "몇 번이든 쓸 수 있습니다."));
 
@@ -248,7 +248,7 @@ public final class ModItems {
 
     public static final Item FOOTSTEP_CHARM = register(
             "footstep_charm", Component.literal("발자국").withStyle(ChatFormatting.GOLD),
-            1, List.of("걸을 때 발밑에 발자국이 남습니다.", "인벤토리의 발자국 단추 - 모양 고르기 · 켜고 끄기"));
+            1, List.of("걸을 때 발밑에 발자국이 남습니다.", "인벤토리의 발자국 단추로 모양을 고르고 켜고 끕니다"));
 
     // =========================
     // 배낭(11-03 테스터 요청) — 발자국처럼 사람에게 붙는 해금. 상점에서 사면 인벤토리 화면에 배낭 단추가 생긴다.
@@ -257,7 +257,7 @@ public final class ModItems {
 
     public static final Item BACKPACK = register(
             "backpack", Component.literal("배낭").withStyle(style -> style.withColor(0xC8925A)),
-            1, List.of("27칸짜리 보관함입니다. 죽어도 안의 물건은 그대로 남습니다.", "인벤토리의 배낭 단추 - 열기"));
+            1, List.of("27칸짜리 보관함입니다. 죽어도 안의 물건은 그대로 남습니다.", "인벤토리의 배낭 단추로 엽니다"));
 
     // =========================
     // 강화 망치 — 인챈트를 바닐라 최대 레벨 너머로 올린다
@@ -277,7 +277,7 @@ public final class ModItems {
     /** 기능은 kr.servermod.consumable.ReturnScrollManager (우클릭 → 스폰/침대 고르기 → 3초 뒤 이동). */
     public static final Item RETURN_SCROLL = register(
             "return_scroll", Component.literal("귀환 주문서").withStyle(style -> style.withColor(0x8FA8FF)), 64,
-            List.of("우클릭 - 스폰이나 내 침대로 돌아갑니다", "3초 동안 움직이거나 맞으면 취소됩니다."));
+            List.of("우클릭하면 스폰이나 내 침대로 돌아갑니다", "3초 동안 움직이거나 맞으면 취소됩니다."));
 
     /** 구슬 하나에 오르는 레벨. 강화·마법부여대·모루 비용이 전부 레벨이라 점수가 아니라 레벨로 준다. */
     public static final int EXP_BOTTLE_LEVELS = 5;
@@ -293,7 +293,7 @@ public final class ModItems {
     public static final Item EXP_BOTTLE = register(
             "exp_bottle", Component.literal("경험치 구슬").withStyle(style -> style.withColor(0x9CFF5A)),
             new Item.Properties(),
-            64, List.of("우클릭 - 레벨이 " + EXP_BOTTLE_LEVELS + " 오릅니다."),
+            64, List.of("우클릭하면 레벨이 " + EXP_BOTTLE_LEVELS + " 오릅니다."),
             ExpOrbItem::new);
 
     /**
@@ -321,11 +321,11 @@ public final class ModItems {
 
     public static final Item STORY_MAP = register(
             "story_map", Component.literal("미상의 지도").withStyle(style -> style.withColor(0xE8C987)), 1,
-            List.of("우클릭 - 지도를 펼칩니다", "기호를 누르면 풀린 단서를 볼 수 있습니다."));
+            List.of("우클릭하면 지도를 펼칩니다", "기호를 누르면 풀린 단서를 볼 수 있습니다."));
 
     public static final Item STORY_DIARY = register(
             "story_diary", Component.literal("젖은 일기장").withStyle(style -> style.withColor(0xC9A46A)), 1,
-            List.of("우클릭 - 일기장을 읽습니다", "물에 젖어 군데군데 번지고 찢겨 있습니다."));
+            List.of("우클릭하면 일기장을 읽습니다", "물에 젖어 군데군데 번지고 찢겨 있습니다."));
 
     public static final Item HARVEST_SHEARS = register(
             "harvest_shears", Component.literal("채집 가위").withStyle(style -> style.withColor(0x9FD8B0)),

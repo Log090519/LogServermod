@@ -292,8 +292,8 @@ public final class InventoryLayout {
 
             if (!tooltipSet || armorShown != lastArmorShown) {
                 setTooltip(Tooltip.create(Component.literal(armorShown
-                        ? "갑옷 보이기 (누르면 장식품)"
-                        : "장식품 보이기 (누르면 갑옷)")));
+                        ? "갑옷 보이는 중 · 누르면 장식품"
+                        : "장식품 보이는 중 · 누르면 갑옷")));
                 lastArmorShown = armorShown;
                 tooltipSet = true;
             }

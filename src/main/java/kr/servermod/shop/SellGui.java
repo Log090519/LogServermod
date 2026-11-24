@@ -33,11 +33,11 @@ public final class SellGui {
      * <p>한 줄은 아홉 칸이라 요리(열여섯)만 두 줄로 나눠 깐다.
      */
     private enum Category {
-        ORES("판매 - 광물", ShopCatalog.ORES),
-        CROPS("판매 - 농작물", ShopCatalog.CROPS),
-        FISH("판매 - 어류", ShopCatalog.FISH),
-        MEALS("판매 - 요리", ShopCatalog.MEALS),
-        TREATS("판매 - 음료·간식", ShopCatalog.TREATS);
+        ORES("광물 판매", ShopCatalog.ORES),
+        CROPS("농작물 판매", ShopCatalog.CROPS),
+        FISH("어류 판매", ShopCatalog.FISH),
+        MEALS("요리 판매", ShopCatalog.MEALS),
+        TREATS("음료·간식 판매", ShopCatalog.TREATS);
 
         private final String title;
         private final List<Item> items;
@@ -214,7 +214,7 @@ public final class SellGui {
 
         @Override
         public Component title() {
-            return Component.literal("판매 수량 - ").append(ShopCatalog.name(item));
+            return Component.empty().append(ShopCatalog.name(item)).append(" 몇 개 파시겠습니까?");
         }
 
         @Override

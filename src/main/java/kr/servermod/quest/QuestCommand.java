@@ -124,7 +124,7 @@ public final class QuestCommand {
 
         source.sendSuccess(() -> GuiItems.gray("진행 중: ").copy()
                 .append(working.isEmpty()
-                        ? GuiItems.text("없음 (수락한 퀘스트가 없습니다)", ChatFormatting.RED)
+                        ? GuiItems.text("수락한 퀘스트가 없습니다", ChatFormatting.RED)
                         : GuiItems.text(working.stream().map(Difficulty::displayName)
                                 .collect(java.util.stream.Collectors.joining(" · ")), ChatFormatting.GREEN))
                 .append(GuiItems.gray("  /  오늘 수락 "))

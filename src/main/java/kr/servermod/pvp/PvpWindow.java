@@ -122,12 +122,12 @@ public final class PvpWindow {
             case Action.CREATE -> {
                 // value = 인원 × 10 + (스폰으로 1 · 시작 직전 자리 0)
                 FfaRooms.Result result = manager.ffa().create(player, action.value() / 10, action.value() % 10 == 1);
-                roomNote(player, session.id(), result, "방을 만들었습니다 — 2명 이상 모이면 10초 뒤 시작합니다");
+                roomNote(player, session.id(), result, "방을 만들었습니다. 2명 이상 모이면 10초 뒤 시작합니다");
             }
             case Action.JOIN -> {
                 // value = 방 번호 × 10 + (스폰으로 1 · 시작 직전 자리 0) — 참가하는 사람도 돌아갈 곳을 고른다(10-15)
                 FfaRooms.Result result = manager.ffa().join(player, action.value() / 10, action.value() % 10 == 1);
-                roomNote(player, session.id(), result, "방에 들어갔습니다 — 시작하면 난투장으로 갑니다");
+                roomNote(player, session.id(), result, "방에 들어갔습니다. 시작하면 난투장으로 갑니다");
             }
             case Action.LEAVE -> {
                 boolean left = manager.ffa().leave(player);
@@ -143,7 +143,7 @@ public final class PvpWindow {
                     Sounds.deny(player);
                 }
                 send(player, session.id(), switch (result) {
-                    case SENT -> action.name() + "님에게 신청했습니다 — 1분 안에 받으면 시작합니다";
+                    case SENT -> action.name() + "님에게 신청했습니다. 1분 안에 받으면 시작합니다";
                     case SELF -> "나 자신에게는 신청할 수 없습니다";
                     case OFFLINE -> "그 사람은 접속해 있지 않습니다";
                     case BUSY -> "결투 중엔 신청할 수 없습니다";
@@ -188,22 +188,22 @@ public final class PvpWindow {
                     Sounds.deny(player);
                 }
                 send(player, session.id(), switch (result) {
-                    case BOUGHT -> PvpManager.SHOP.get(action.value()).title().text() + " 칭호를 샀습니다 — 상점 이름 꾸미기에서 바꿔 달 수 있습니다";
+                    case BOUGHT -> PvpManager.SHOP.get(action.value()).title().text() + " 칭호를 샀습니다. 상점 이름 꾸미기에서 바꿔 달 수 있습니다";
                     case OWNED -> "이미 가진 칭호입니다";
                     case NOT_ENOUGH -> "PVP 코인이 모자랍니다";
                     case UNKNOWN, FAILED -> "살 수 없습니다";
                 }, result == PvpManager.BuyResult.BOUGHT);
             }
             case Action.BUY_SKIN -> skinNote(player, session.id(), manager.skins().buy(player, action.value()), action.value(),
-                    "을(를) 샀습니다 — 손에 든 무기에 [입히기]로 입힙니다");
+                    " 샀습니다. [입히기]를 누르면 손에 든 무기에 입힙니다");
             case Action.APPLY_SKIN -> skinNote(player, session.id(), manager.skins().apply(player, action.value()), action.value(),
-                    "을(를) 손에 든 무기에 입혔습니다");
+                    " 손에 든 무기에 입혔습니다");
             case Action.KIT_SKIN -> {
                 PvpSkins.Result result = manager.skins().toggleKit(player, action.value());
                 boolean on = result == PvpSkins.Result.OK
                         && manager.skins().kit(player.getUUID(), PvpSkins.bow(action.value())) == action.value();
-                skinNote(player, session.id(), result, action.value(), on ? "을(를) 같은 장비 결투에 씁니다"
-                        : "을(를) 결투에 안 씁니다 — 바닐라 모습으로 싸웁니다");
+                skinNote(player, session.id(), result, action.value(), on ? " 같은 장비 결투에 씁니다"
+                        : " 결투에 안 씁니다. 바닐라 모습으로 싸웁니다");
             }
             case Action.STRIP_SKIN -> {
                 PvpSkins.Result result = PvpSkins.strip(player);
@@ -219,7 +219,7 @@ public final class PvpWindow {
                     Sounds.deny(player);
                 }
                 send(player, session.id(), switch (result) {
-                    case OK -> TrophyBlock.Tier.values()[action.value()].displayName() + "를 샀습니다 — 가방에 넣었습니다";
+                    case OK -> TrophyBlock.Tier.values()[action.value()].displayName() + "를 샀습니다. 가방에 넣었습니다";
                     case NOT_ENOUGH -> "PVP 코인이 모자랍니다";
                     default -> "살 수 없습니다";
                 }, result == PvpSkins.Result.OK);
@@ -239,7 +239,7 @@ public final class PvpWindow {
         }
         boolean bow = index % 2 == 1;
         send(player, session, switch (result) {
-            case OK -> skinName(index) + ok;
+            case OK -> skinName(index) + kr.servermod.Josa.eulReul(skinName(index)) + ok;
             case OWNED -> "이미 가진 겉모습입니다";
             case NOT_OWNED -> "먼저 사야 합니다";
             case NOT_ENOUGH -> "PVP 코인이 모자랍니다";
@@ -271,7 +271,7 @@ public final class PvpWindow {
             case NONE -> "신청이 없거나 시간이 지났습니다";
             case OFFLINE -> "신청한 사람이 나갔습니다";
             case BUSY -> "둘 중 한 사람이 결투 중입니다";
-            case FULL -> "결투장이 다 차 있습니다 — 잠시 뒤에 다시 받아 주세요";
+            case FULL -> "결투장이 다 차 있습니다. 잠시 뒤에 다시 받아 주세요";
             case NO_WORLD -> "대결장을 열 수 없습니다";
             case FAILED -> "인벤토리를 맡기지 못해 시작하지 않았습니다";
         };

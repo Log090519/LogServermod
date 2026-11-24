@@ -358,7 +358,7 @@ public final class FfaRooms {
             Vec3 at = PvpArena.ffaSpawn(corner).add(index / 4 == 0 ? 0 : (corner & 1) == 0 ? 2 : -2, 0, 0);
             index++;
             PvpManager.teleport(player, arena, at, PvpArena.ffaSpawnYaw(corner));
-            player.sendSystemMessage(PvpManager.prefix("난투장").append(Component.literal(room.size() + "명 난투 — 3초 뒤 시작, "
+            player.sendSystemMessage(PvpManager.prefix("난투장").append(Component.literal(room.size() + "명 난투가 3초 뒤 시작합니다. "
                     + "마지막까지 남으면 이깁니다. 끝나면 " + (home ? "스폰으로" : "시작 직전 자리로") + " 돌아갑니다")
                     .withStyle(ChatFormatting.WHITE)));
             next.alive.add(member.getKey());

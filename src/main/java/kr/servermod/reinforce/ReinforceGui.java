@@ -241,7 +241,7 @@ final class ReinforceGui implements GuiPage {
 
             case FAILURE -> {
                 player.sendSystemMessage(GuiItems.text(
-                        "강화 실패 — 망치 " + step.hammers() + "개와 경험치 " + step.levels()
+                        "강화에 실패해서 망치 " + step.hammers() + "개와 경험치 " + step.levels()
                                 + "레벨이 사라졌습니다.", ChatFormatting.RED));
                 sound(player, false);
             }
@@ -305,9 +305,9 @@ final class ReinforceGui implements GuiPage {
 
         @Override
         public Component title() {
-            return Component.literal("추가 강화 - ")
-                    .append(Enchantment.getFullname(enchantment, level + 1).copy()
-                            .withStyle(ChatFormatting.DARK_GRAY));
+            return Enchantment.getFullname(enchantment, level + 1).copy()
+                    .withStyle(ChatFormatting.DARK_GRAY)
+                    .append(Component.literal(" 추가 강화"));
         }
 
         @Override

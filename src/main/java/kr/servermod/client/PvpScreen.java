@@ -282,9 +282,7 @@ public final class PvpScreen extends Screen {
 
     /** "눈송이가" · "불꽃이" — 받침이 있으면 이, 없으면 가. */
     private static String subject(String word) {
-        char last = word.charAt(word.length() - 1);
-        boolean batchim = last >= 0xAC00 && last <= 0xD7A3 && (last - 0xAC00) % 28 != 0;
-        return word + (batchim ? "이" : "가");
+        return word + kr.servermod.Josa.iGa(word);
     }
 
     /** 겉모습마다 효과 이름 — 툴팁. */
@@ -391,7 +389,7 @@ public final class PvpScreen extends Screen {
 
         List<PvpWindow.RoomEntry> rooms = state.rooms();
         if (rooms.isEmpty()) {
-            centered(g, font, "아직 방이 없습니다 — 방을 만들어 보세요", x + ffaW() / 2, roomY() + 20, C_SUB);
+            centered(g, font, "아직 방이 없습니다. 방을 만들어 보세요", x + ffaW() / 2, roomY() + 20, C_SUB);
         }
         for (int row = roomScroll; row < Math.min(rooms.size(), roomScroll + ROOM_ROWS); row++) {
 
@@ -602,8 +600,8 @@ public final class PvpScreen extends Screen {
             default -> "무기 없음";
         };
         if (state.heldKind() != 0) {
-            held += state.heldSkin() >= 0 ? " — " + kr.servermod.cosmetic.WeaponSkin.values()[state.heldSkin()].displayName()
-                    + " 겉모습" : " — 바닐라 모습";
+            held += state.heldSkin() >= 0 ? " · " + kr.servermod.cosmetic.WeaponSkin.values()[state.heldSkin()].displayName()
+                    + " 겉모습" : " · 바닐라 모습";
         }
         g.text(font, fit(font, "손에 든 것: " + held, strip[0] - left - PAD - 8), left + PAD + 2, strip[1] + 3, C_SUB, false);
         drawButton(g, font, strip[0], strip[1], strip[2], strip[3], "벗기기", state.heldSkin() >= 0 ? BUTTON_ON : BUTTON_OFF,
@@ -723,13 +721,13 @@ public final class PvpScreen extends Screen {
                     boolean bow = PvpSkins.bow(index);
                     List<Component> lines = new ArrayList<>(List.of(
                             Component.literal(PvpWindow.skinName(index) + " 겉모습").withStyle(ChatFormatting.YELLOW),
-                            gray(bow ? "활에 입힙니다" : "검이면 다 입힙니다(나무 ~ 네더라이트)"),
+                            gray(bow ? "활에 입힙니다" : "나무 검부터 네더라이트 검까지 다 입힙니다"),
                             gray("성능은 그대로 · 남에게 줘도 겉모습이 따라갑니다"),
                             gray(bow ? "맞히면 " + subject(effectName(index)) + " 터지고 화살에 꼬리가 남습니다"
                                     : "때리면 " + subject(effectName(index)) + " 터집니다"),
                             gray("한 번 사면 몇 번이고 입혔다 벗겼다 합니다")));
                     if (owned(index)) {
-                        lines.add(gray(kitOn(index) ? "같은 장비 결투에 이 겉모습을 씁니다(다시 누르면 안 씁니다)"
+                        lines.add(gray(kitOn(index) ? "같은 장비 결투에 이 겉모습을 씁니다. 다시 누르면 안 씁니다"
                                 : "[결투]를 누르면 같은 장비 결투에 이 겉모습을 씁니다"));
                     }
                     g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);

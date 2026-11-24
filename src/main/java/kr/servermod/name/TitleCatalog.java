@@ -62,11 +62,11 @@ public final class TitleCatalog {
             new Title(BLACKSMITH, "대장장이", 0xFF7043, Items.ANVIL, 0,
                     "강화 망치로 인챈트 하나를 끝까지 강화"),
             new Title(LEAF_RICH, "잎 부자", 0xFFC400, Items.OAK_LEAVES, 0,
-                    "잎 순위 1위 — 다른 사람이 10분 동안 1위면 넘어갑니다"),
+                    "잎 순위 1위. 다른 사람이 10분 동안 1위를 지키면 넘어갑니다"),
             new Title(THREE_QUESTS, "삼시세퀘", 0x7986CB, Items.MUSHROOM_STEW, 0,
-                    "하루 퀘스트 세 개를 다 깬 날 30일 (모두 합쳐)"),
+                    "하루 퀘스트 세 개를 다 깬 날이 모두 30일"),
             // 아이콘은 농부의 기쁨 양배추 — 나중에 찾는다({@link #lateIcon})
-            new Title(CABBAGE, "양배추", 0x9CCC65, Items.AIR, 0, "상점에 양배추 " + CABBAGE_SOLD + "개 팔기 (모두 합쳐)")
+            new Title(CABBAGE, "양배추", 0x9CCC65, Items.AIR, 0, "상점에 양배추를 모두 합쳐 " + CABBAGE_SOLD + "개 팔기")
     );
 
     /** 설산 원정 보상 — 장 끝 보상으로만 받는다(장 파일 end_reward 의 title). 칭호 창에서 업적 뒤에 놓인다. */
@@ -92,12 +92,12 @@ public final class TitleCatalog {
      * (업적은 셋째 줄 왼쪽, 특별 칭호는 셋째 줄 오른쪽 끝 — 10-08 [삼시세퀘]로 업적이 넷이 되며 바꿨다).
      */
     public static final List<Title> PASS = List.of(
-            new Title("pioneer", "서버 개척자", 0x8BC34A, Items.FILLED_MAP, 0, "시즌패스 30단계 (무료)"),
-            new Title("vanguard", "선구자", 0x4FC3F7, Items.SPYGLASS, 0, "시즌패스 3단계 (유료)"),
-            new Title("stargazer", "별지기", 0xB39DDB, Items.AMETHYST_SHARD, 0, "시즌패스 12단계 (유료)"),
-            new Title("dawn", "여명", 0xFFAB91, Items.SUNFLOWER, 0, "시즌패스 17단계 (유료)"),
-            new Title("voyager", "항해자", 0x4DB6AC, Items.HEART_OF_THE_SEA, 0, "시즌패스 24단계 (유료)"),
-            new Title("legend", "전설", 0xFFD54F, Items.NETHER_STAR, 0, "시즌패스 30단계 (유료)")
+            new Title("pioneer", "서버 개척자", 0x8BC34A, Items.FILLED_MAP, 0, "시즌패스 무료 30단계"),
+            new Title("vanguard", "선구자", 0x4FC3F7, Items.SPYGLASS, 0, "시즌패스 유료 3단계"),
+            new Title("stargazer", "별지기", 0xB39DDB, Items.AMETHYST_SHARD, 0, "시즌패스 유료 12단계"),
+            new Title("dawn", "여명", 0xFFAB91, Items.SUNFLOWER, 0, "시즌패스 유료 17단계"),
+            new Title("voyager", "항해자", 0x4DB6AC, Items.HEART_OF_THE_SEA, 0, "시즌패스 유료 24단계"),
+            new Title("legend", "전설", 0xFFD54F, Items.NETHER_STAR, 0, "시즌패스 유료 30단계")
     );
 
     /**
@@ -105,9 +105,9 @@ public final class TitleCatalog {
      * 놓는다 — 둘 다 이번 시즌 보상이다.
      */
     public static final List<Title> EVENT = List.of(
-            new Title("tree_ornament", "첫 장식", 0x66BB6A, Items.SPRUCE_SAPLING, 0, "트리 기부 누적 2만 잎 (12월 25일까지)"),
-            new Title("tree_sparkle", "반짝이 요정", 0xFFD54F, Items.GLOWSTONE_DUST, 0, "트리 기부 누적 10만 잎 (12월 25일까지)"),
-            new Title("tree_angel", "크리스마스 천사", 0xF8BBD0, Items.FEATHER, 0, "트리 기부 누적 40만 잎 (12월 25일까지)")
+            new Title("tree_ornament", "첫 장식", 0x66BB6A, Items.SPRUCE_SAPLING, 0, "12월 25일까지 트리에 모두 2만 잎 기부"),
+            new Title("tree_sparkle", "반짝이 요정", 0xFFD54F, Items.GLOWSTONE_DUST, 0, "12월 25일까지 트리에 모두 10만 잎 기부"),
+            new Title("tree_angel", "크리스마스 천사", 0xF8BBD0, Items.FEATHER, 0, "12월 25일까지 트리에 모두 40만 잎 기부")
     );
 
     /** 트리 기부 1등만 갖는다(10-14 사용자 "트리 기부 1등 만들기") — 더 많이 낸 사람이 나오면 넘어간다({@code event.ChristmasTree}). */
@@ -118,7 +118,7 @@ public final class TitleCatalog {
      * (EVENT 는 {@code ChristmasTree.TITLE_STEPS} 와 순서가 맞물려 있다). 칭호 창 셋째 줄 뒤로 단추 오른쪽에 놓인다.
      */
     public static final List<Title> EVENT_TOP = List.of(
-            new Title(TREE_TOP, "산타", 0xE53935, Items.BELL, 0, "트리 기부 1등 — 더 많이 기부한 사람이 나오면 넘어갑니다 (12월 25일까지)")
+            new Title(TREE_TOP, "산타", 0xE53935, Items.BELL, 0, "12월 25일까지 트리 기부 1등. 더 많이 기부한 사람이 나오면 넘어갑니다")
     );
 
     /**
@@ -126,9 +126,9 @@ public final class TitleCatalog {
      * 여기 값(잎)은 0 이라 상점 이름 꾸미기 탭에선 얻는 법만 보인다. 칭호 창 넷째 줄에 놓인다.
      */
     public static final List<Title> PVP = List.of(
-            new Title("pvp_gladiator", "검투사", 0xB0BEC5, Items.IRON_SWORD, 0, "대결장 상점 — PVP 코인 30개"),
-            new Title("pvp_duelist", "결투가", 0x4DD0E1, Items.DIAMOND_SWORD, 0, "대결장 상점 — PVP 코인 80개"),
-            new Title("pvp_champion", "투기장의 왕", 0xFF7043, Items.NETHERITE_SWORD, 0, "대결장 상점 — PVP 코인 200개")
+            new Title("pvp_gladiator", "검투사", 0xB0BEC5, Items.IRON_SWORD, 0, "대결장 상점에서 PVP 코인 30개"),
+            new Title("pvp_duelist", "결투가", 0x4DD0E1, Items.DIAMOND_SWORD, 0, "대결장 상점에서 PVP 코인 80개"),
+            new Title("pvp_champion", "투기장의 왕", 0xFF7043, Items.NETHERITE_SWORD, 0, "대결장 상점에서 PVP 코인 200개")
     );
 
     public static final List<Title> SPECIAL = List.of(

@@ -148,7 +148,7 @@ public final class BuyGui {
 
         @Override
         public Component title() {
-            return Component.literal("구매 - 건축자재");
+            return Component.literal("건축자재 구매");
         }
 
         @Override
@@ -210,7 +210,7 @@ public final class BuyGui {
 
         @Override
         public Component title() {
-            return Component.literal("구매 - " + name);
+            return Component.literal(name + " 구매");
         }
 
         @Override
@@ -260,7 +260,7 @@ public final class BuyGui {
 
         @Override
         public Component title() {
-            return Component.literal("구매 - 색 블록");
+            return Component.literal("색 블록 구매");
         }
 
         @Override
@@ -320,7 +320,7 @@ public final class BuyGui {
 
         @Override
         public Component title() {
-            return Component.literal("구매 - 색 블록");
+            return Component.literal("색 블록 구매");
         }
 
         @Override
@@ -397,7 +397,7 @@ public final class BuyGui {
                                 GuiItems.blank(),
                                 selected
                                         ? GuiItems.text("선택됨", ChatFormatting.GREEN)
-                                        : GuiItems.gray("클릭 - 이 색으로")
+                                        : GuiItems.gray("누르면 이 색으로 바꿉니다")
                         ));
 
                 // 지금 색만 반짝이게 — 발자국 부적 설정 창과 같은 표시
@@ -454,7 +454,7 @@ public final class BuyGui {
 
         @Override
         public Component title() {
-            return Component.literal("구매 - 특수 아이템");
+            return Component.literal("특수 아이템 구매");
         }
 
         @Override
@@ -544,7 +544,7 @@ public final class BuyGui {
 
         @Override
         public Component title() {
-            return Component.literal("구매 - " + group.name());
+            return Component.literal(group.name() + " 구매");
         }
 
         @Override
@@ -699,7 +699,7 @@ public final class BuyGui {
 
         @Override
         public Component title() {
-            return Component.literal("구매 수량 - ").append(ShopCatalog.buyName(item));
+            return Component.empty().append(ShopCatalog.buyName(item)).append(" 몇 개 사시겠습니까?");
         }
 
         @Override

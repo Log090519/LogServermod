@@ -107,7 +107,7 @@ public final class WorldTravelScreen extends Screen {
 
         int y = card(0)[1] + CARD_H + 7;
         centered(g, font, "X · Z -1024 ~ 1024 사이 무작위 땅 위로 갑니다", left + W / 2, y, C_SUB);
-        centered(g, font, hasScroll ? "귀환 주문서가 있어야 갑니다(쓰지 않음)" : "귀환 주문서가 없어서 갈 수 없습니다",
+        centered(g, font, hasScroll ? "귀환 주문서가 있어야 갑니다. 쓰지는 않습니다" : "귀환 주문서가 없어서 갈 수 없습니다",
                 left + W / 2, y + 11, hasScroll ? C_SUB : C_BAD);
 
         int[] first = card(0);

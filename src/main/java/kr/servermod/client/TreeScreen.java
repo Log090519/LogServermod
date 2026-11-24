@@ -231,7 +231,7 @@ public final class TreeScreen extends Screen {
     /** "기부 1등 Steve 420,000 잎" — 아직 아무도 없으면 비었다고. "내 기부" 와 겹치면 금액부터 뺀다(긴 이름). */
     private String topLine() {
         if (topName.isEmpty()) {
-            return "기부 1등 — 아직 없습니다";
+            return "기부 1등은 아직 없습니다";
         }
         int room = W - PAD * 2 - 14 - font.width("내 기부 " + String.format("%,d 잎", mine));
         String full = "기부 1등 " + topName + " " + String.format("%,d 잎", topAmount);
@@ -262,7 +262,7 @@ public final class TreeScreen extends Screen {
                         Component.literal(String.format("%,d 잎 기부", amount)).withStyle(ChatFormatting.YELLOW),
                         !donating ? Component.literal("기부가 끝났습니다").withStyle(ChatFormatting.RED)
                                 : coins < amount ? Component.literal("잎이 모자랍니다").withStyle(ChatFormatting.RED)
-                                : gray("클릭 - 기부하기"),
+                                : gray("누르면 기부합니다"),
                         gray("/트리 기부 <금액> 으로 원하는 만큼도 낼 수 있습니다")), mouseX, mouseY);
                 return;
             }

@@ -543,7 +543,7 @@ public final class ShopScreen extends Screen {
             tip.add(each == null ? Component.literal("기본") : each.paint(each.displayName()));
             tip.add(gray("미리보기: ").append(row.plate));
             if (!owned) {
-                tip.add(price > 0 ? priceLine(price) : Component.literal("시즌패스 보상 — 시즌패스 유료 줄에서 받습니다")
+                tip.add(price > 0 ? priceLine(price) : Component.literal("시즌패스 유료 줄에서 받는 보상입니다")
                         .withStyle(ChatFormatting.GOLD));
             }
             row.tooltip = tip;
@@ -615,7 +615,7 @@ public final class ShopScreen extends Screen {
             tip.add(gray("미리보기: ").append(NameStyleManager.compose(myName(), color, each)));
             if (each != null && !owned) {
                 tip.add(each.purchasable() ? priceLine(each.price())
-                        : Component.literal(row.tag + " 칭호 — 획득 방법: " + each.hint()).withStyle(ChatFormatting.GOLD));
+                        : Component.literal(row.tag + " 칭호 얻는 법: " + each.hint()).withStyle(ChatFormatting.GOLD));
                 if (isThreeQuests(each)) {
                     tip.add(gray("세 개를 다 깬 날: ").append(Component.literal(questDaysText()).withStyle(ChatFormatting.WHITE)));
                 }
@@ -704,7 +704,7 @@ public final class ShopScreen extends Screen {
             row.button = "연동하기";
             row.onClick = () -> send(ShopActionPayload.name(session, ShopActionPayload.DISCORD_LINK, ""));
             tip.add(Component.literal("1. 디스코드 " + discord.channel() + " 채널의 [Minecraft 연동하기] 단추를 누릅니다.").withStyle(ChatFormatting.GOLD));
-            tip.add(Component.literal("2. 나만 보이는 숫자가 나오면 게임 채팅에 /연동 숫자 를 칩니다(10분).").withStyle(ChatFormatting.GOLD));
+            tip.add(Component.literal("2. 나만 보이는 숫자가 나오면 10분 안에 게임 채팅에 「/연동 숫자」라고 칩니다.").withStyle(ChatFormatting.GOLD));
         }
 
         row.tooltip = tip;
@@ -1296,7 +1296,7 @@ public final class ShopScreen extends Screen {
         lines.add(gray("보유: ").append(Component.literal(String.format("%,d개", entry.held()))
                 .withStyle(ChatFormatting.WHITE)));
         if (entry.left() >= 0) {
-            lines.add(gray("오늘의 음식 — 날마다 바뀝니다"));
+            lines.add(gray("오늘의 음식은 날마다 바뀝니다"));
             lines.add(gray("하루 " + ShopCatalog.DAILY_FOOD_LIMIT + "개까지 · 오늘 " + entry.left() + "개 남음"));
         }
 

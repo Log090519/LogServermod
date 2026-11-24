@@ -325,9 +325,9 @@ public final class QuestScreen extends Screen {
         lines.add(Component.literal(card.title()).withStyle(ChatFormatting.WHITE));
         lines.add(gray(card.target()));
         lines.add(gray(switch (card.type()) {
-            case DELIVER -> "(모아 와서 여기서 누르면 낸 만큼 오릅니다)";
-            case BREAK -> "(직접 캐야 인정됩니다 · 놓았던 블록은 제외)";
-            default -> "(직접 처치해야 인정됩니다)";
+            case DELIVER -> "모아 와서 여기서 누르면 낸 만큼 오릅니다";
+            case BREAK -> "직접 캐야 인정됩니다. 놓았던 블록은 빼고 셉니다";
+            default -> "직접 처치해야 인정됩니다";
         }));
         if (card.type() == DELIVER && card.state() != COMPLETED) {
             lines.add(gray("가방에 있는 수: ").append(Component.literal(String.format("%,d개", card.inBag()))

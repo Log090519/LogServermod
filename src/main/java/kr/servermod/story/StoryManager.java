@@ -640,7 +640,7 @@ public final class StoryManager {
                     .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             showStep(player, chapter, p);
         } else {
-            player.sendSystemMessage(Component.literal("━━ " + chapter.label() + " · " + chapter.title() + " (이어서) ━━")
+            player.sendSystemMessage(Component.literal("━━ " + chapter.label() + " · " + chapter.title() + " · 이어서 ━━")
                     .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             objective(player, chapter, p);
         }
@@ -1297,7 +1297,7 @@ public final class StoryManager {
         if (goal.item() != null) {
             Item needed = item(goal.item());
             if (count(player, needed) < goal.count()) {
-                player.sendOverlayMessage(Component.literal("잠겨 있다. " + new ItemStack(needed).getHoverName().getString() + "이(가) 필요할 것 같다.")
+                player.sendOverlayMessage(Component.literal("잠겨 있다. " + new ItemStack(needed).getHoverName().getString() + kr.servermod.Josa.iGa(new ItemStack(needed).getHoverName().getString()) + " 필요할 것 같다.")
                         .withStyle(ChatFormatting.GRAY));
                 return true;
             }
@@ -1377,7 +1377,7 @@ public final class StoryManager {
                     var door = level.getBlockState(pair.door());
                     if (!door.hasProperty(BlockStateProperties.OPEN) || !door.getValue(BlockStateProperties.OPEN)) {
                         openDoor(level, pair.door());
-                        player.sendSystemMessage(Component.literal("철컥 — 화물칸 문이 열렸다.").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+                        player.sendSystemMessage(Component.literal("철컥, 화물칸 문이 열렸다.").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
                     }
                 }
                 return true;
@@ -1399,7 +1399,7 @@ public final class StoryManager {
                     leverLook(level, each, true);
                 }
                 for (ServerPlayer member : mode.party(player)) {
-                    member.sendSystemMessage(Component.literal("철컥 — 화물칸 문이 열렸다.").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+                    member.sendSystemMessage(Component.literal("철컥, 화물칸 문이 열렸다.").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
                 }
             }
             return true;
@@ -2225,7 +2225,7 @@ public final class StoryManager {
                     }
                     Progress p = progressOf(player.getUUID(), chapter.number());
                     player.sendSystemMessage(Component.literal(chapter.label() + " · " + chapter.title()
-                            + (p.step < 0 ? " — 아직 시작 안 함" : " — " + (p.step + 1) + "/" + chapter.steps().size() + "단계"))
+                            + (p.step < 0 ? " · 아직 시작 안 함" : " · " + (p.step + 1) + "/" + chapter.steps().size() + "단계"))
                             .withStyle(ChatFormatting.AQUA));
                     if (p.step < 0) {
                         player.sendSystemMessage(Component.literal("▶ 마을의 " + gateName(chapter) + "에게 가서 시작하세요.")

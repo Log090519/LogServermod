@@ -280,7 +280,7 @@ public final class DiscordLink {
 
         UUID owner = owner(discordId);
         if (owner != null) {
-            respondLater(interactionId, token, "이미 마크 계정 " + nameOf(owner) + " 와(과) 연동돼 있습니다. "
+            respondLater(interactionId, token, "이미 마크 계정 「" + nameOf(owner) + "」에 연동돼 있습니다. "
                     + "바꾸려면 게임에서 `/연동해제` 를 친 뒤 다시 눌러 주세요.");
             return;
         }
@@ -303,15 +303,15 @@ public final class DiscordLink {
         pending.put(code, new Pending(discordId, name, text(d, "application_id"), token, expires));
 
         long minutes = Math.max(1, (expires - now + 59_999) / 60_000);
-        respondLater(interactionId, token, "연동 숫자: **" + code + "**\n게임 채팅에 `/연동 " + code + "` 을(를) 쳐 주세요. "
-                + minutes + "분 동안 쓸 수 있습니다.\n(이 글은 나만 보입니다. 숫자를 다른 사람에게 알려 주지 마세요.)");
+        respondLater(interactionId, token, "연동 숫자: **" + code + "**\n게임 채팅에 이렇게 쳐 주세요: `/연동 " + code + "` "
+                + minutes + "분 동안 쓸 수 있습니다.\n이 글은 나만 보입니다. 숫자를 다른 사람에게 알려 주지 마세요.");
     }
 
     /** 채널에 연동 단추 글을 올린다(관리자 명령). 끝나면 done 에 결과 한 줄(서버 스레드). */
     public void postButton(Consumer<String> done) {
 
         if (!enabled()) {
-            done.accept("디스코드 연동이 꺼져 있습니다(봇 설정 없음).");
+            done.accept("디스코드 연동이 꺼져 있습니다.");
             return;
         }
 
@@ -399,12 +399,12 @@ public final class DiscordLink {
         String shown = discordName == null ? mcName : discordName;
         // 이름이 남과 겹쳐 마크 닉으로 보일 때 — 왜 그런지 알린다(1.6.0)
         String clash = found.name() != null && discordName == null
-                ? " 디스코드 이름 \"" + found.name() + "\" 이(가) 다른 사람 이름과 같아서 마크 닉으로 보입니다. 디스코드 별명을 바꾸면 10분 안에 따라 바뀝니다."
+                ? " 디스코드 이름 「" + found.name() + "」" + kr.servermod.Josa.eulReul(found.name()) + " 다른 사람도 쓰고 있어서 마크 닉으로 보입니다. 디스코드 별명을 바꾸면 10분 안에 따라 바뀝니다."
                 : "";
-        editLater(found, "✅ 마크 계정 " + mcName + " 와(과) 연동됐습니다. 게임에서 \"" + shown + "\"(으)로 보입니다." + clash);
+        editLater(found, "✅ 마크 계정 「" + mcName + "」에 연동됐습니다. 게임에서는 「" + shown + "」" + (kr.servermod.Josa.hasFinal(shown) ? "이라는" : "라는") + " 이름으로 보입니다." + clash);
         ServerMod.LOGGER.info("디스코드 연동: {} ↔ {}{}", mcName, shown, clash.isEmpty() ? "" : " (디스코드 이름 " + found.name() + " 겹침)");
         return Component.literal("[디스코드] ").withStyle(ChatFormatting.BLUE)
-                .append(Component.literal("연동됐습니다! 이제 \"" + shown + "\"(으)로 보입니다." + clash).withStyle(ChatFormatting.GREEN));
+                .append(Component.literal("연동됐습니다! 이제 「" + shown + "」" + (kr.servermod.Josa.hasFinal(shown) ? "이라는" : "라는") + " 이름으로 보입니다." + clash).withStyle(ChatFormatting.GREEN));
     }
 
     private static Component bad(String text) {

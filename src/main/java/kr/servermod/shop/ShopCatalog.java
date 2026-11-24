@@ -188,7 +188,7 @@ public final class ShopCatalog {
 
     /** 음료·디저트·가벼운 것 — 비싼 순. 한 줄. */
     private static final List<Dish> TREAT_DISHES = List.of(
-            new Dish(fd("dumplings"), 336, "반죽 · 양배추 · 양파 · 고기나 갈색 버섯 (한 번에 2개)"),
+            new Dish(fd("dumplings"), 336, "반죽 · 양배추 · 양파 · 고기나 갈색 버섯, 한 번에 2개"),
             new Dish(fd("glow_berry_custard"), 336, "발광 열매 · 우유병 · 달걀 · 설탕"),
             new Dish(fd("apple_cider"), 280, "사과 2 · 설탕"),
             new Dish(fd("cabbage_rolls"), 280, "양배추 · 고기·생선·채소·버섯 중 하나"),

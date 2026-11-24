@@ -119,7 +119,7 @@ public final class WorldTravel {
             return "없는 월드입니다.";
         }
         if (!hasScroll(player)) {
-            return "귀환 주문서가 있어야 다른 월드로 갈 수 있습니다. 돌아올 때 쓰는 거라 가지고만 있으면 됩니다(쓰지 않습니다).";
+            return "귀환 주문서가 있어야 다른 월드로 갈 수 있습니다. 돌아올 때 쓰는 거라 가지고만 있으면 되고, 쓰지는 않습니다.";
         }
         if (kr.servermod.story.StoryMode.active(player) || kr.servermod.tutorial.TutorialRun.active(player)) {
             return "원정 · 튜토리얼 중에는 갈 수 없습니다.";

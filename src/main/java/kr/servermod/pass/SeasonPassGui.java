@@ -117,7 +117,7 @@ public final class SeasonPassGui implements GuiPage {
 
         gui.set(SLOT_COSMETICS, GuiItems.of(Items.SNOWBALL, GuiItems.text("겨울 꾸미기", ChatFormatting.AQUA),
                 List.of(GuiItems.blank(), GuiItems.gray("유료 줄에서 받은 오라 · 입장 연출 · 겉날개 스킨을"),
-                        GuiItems.gray("켜고 끕니다 (발도장은 발자국 창에서)"))));
+                        GuiItems.gray("켜고 끕니다. 발도장은 발자국 창에서 고릅니다"))));
     }
 
     private ItemStack status(ServerPlayer player) {
@@ -140,10 +140,10 @@ public final class SeasonPassGui implements GuiPage {
 
         lore.add(GuiItems.gray("유료 줄: ").copy().append(pass.premium(player)
                 ? GuiItems.text("열림", ChatFormatting.GREEN)
-                : GuiItems.text("잠김 — 구매하면 열립니다", ChatFormatting.RED)));
+                : GuiItems.text("잠김. 구매하면 열립니다", ChatFormatting.RED)));
         lore.add(GuiItems.blank());
         lore.add(GuiItems.gray("점수 획득 방법"));
-        lore.add(GuiItems.gray(" 출석(하루 첫 접속) +" + SeasonPass.ATTENDANCE_POINTS));
+        lore.add(GuiItems.gray(" 하루 첫 접속 +" + SeasonPass.ATTENDANCE_POINTS));
         lore.add(GuiItems.gray(" 퀘스트 쉬움 +10 · 보통 +20 · 어려움 +30"));
         lore.add(GuiItems.gray(" 오늘 퀘스트 셋 다 끝내면 +" + SeasonPass.FULL_DAY_POINTS + " 더"));
         lore.add(GuiItems.gray(" 플레이 1시간마다 +" + SeasonPass.PLAY_POINTS));
@@ -190,7 +190,7 @@ public final class SeasonPassGui implements GuiPage {
             case SUCCESS -> GuiItems.text("클릭해서 받기", ChatFormatting.GREEN);
             case ALREADY -> GuiItems.gray("✔ 받음");
             case NOT_REACHED -> GuiItems.gray(tier + "단계에 닿으면 받을 수 있습니다");
-            case NEED_PREMIUM -> GuiItems.text("유료 줄 — 구매하면 열립니다", ChatFormatting.RED);
+            case NEED_PREMIUM -> GuiItems.text("유료 줄은 구매하면 열립니다", ChatFormatting.RED);
             case NOT_READY -> GuiItems.text("다음 패치에서 받을 수 있습니다", ChatFormatting.LIGHT_PURPLE);
             case NO_REWARD, FAILED -> GuiItems.blank();
         });
@@ -266,7 +266,7 @@ public final class SeasonPassGui implements GuiPage {
         if (where == null) {
             return false;
         }
-        player.sendSystemMessage(net.minecraft.network.chat.Component.literal(where + " 보상을 받을 수 없습니다 — 본 월드에서 받아 주세요")
+        player.sendSystemMessage(net.minecraft.network.chat.Component.literal(where + " 보상을 받을 수 없습니다. 본 월드에서 받아 주세요")
                 .withStyle(net.minecraft.ChatFormatting.RED));
         Sounds.deny(player);
         return true;

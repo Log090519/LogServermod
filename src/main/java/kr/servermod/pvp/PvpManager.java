@@ -414,7 +414,7 @@ public final class PvpManager {
             killer.sendSystemMessage(prefix("난투장").append(Component.literal(victim.getName().getString() + "님을 쓰러뜨렸습니다! ")
                     .withStyle(ChatFormatting.WHITE)).append(paid
                     ? Component.literal("PVP 코인 +" + FFA_KILL).withStyle(ChatFormatting.GOLD)
-                    : Component.literal("(같은 사람은 10분에 한 번만 코인)").withStyle(ChatFormatting.GRAY)));
+                    : Component.literal("같은 사람에게서는 10분에 한 번만 코인을 받습니다").withStyle(ChatFormatting.GRAY)));
             Sounds.ding(killer);
         }
 
@@ -509,10 +509,10 @@ public final class PvpManager {
         challenges.add(new Challenge(from.getUUID(), fromName, to.getUUID(), to.getName().getString(), safeMode,
                 now() + CHALLENGE_MS));
 
-        from.sendSystemMessage(prefix("결투").append(Component.literal(to.getName().getString() + "님에게 결투를 신청했습니다 ("
-                + modeName(safeMode) + ") — 1분 안에 받으면 시작합니다").withStyle(ChatFormatting.WHITE)));
-        to.sendSystemMessage(prefix("결투").append(Component.literal(fromName + "님이 결투를 신청했습니다 (" + modeName(safeMode)
-                + ") ").withStyle(ChatFormatting.WHITE))
+        from.sendSystemMessage(prefix("결투").append(Component.literal(to.getName().getString() + "님에게 "
+                + modeName(safeMode) + " 결투를 신청했습니다. 1분 안에 받으면 시작합니다").withStyle(ChatFormatting.WHITE)));
+        to.sendSystemMessage(prefix("결투").append(Component.literal(fromName + "님이 " + modeName(safeMode)
+                + " 결투를 신청했습니다 ").withStyle(ChatFormatting.WHITE))
                 .append(button("[수락]", ChatFormatting.GREEN, "/대결 수락 " + fromName, "누르면 결투장으로 갑니다"))
                 .append(Component.literal(" "))
                 .append(button("[거절]", ChatFormatting.RED, "/대결 거절 " + fromName, "누르면 거절합니다")));
@@ -675,7 +675,7 @@ public final class PvpManager {
             teleport(player, level, PvpArena.spot(room, first), PvpArena.spotYaw(first));
             player.sendSystemMessage(prefix("결투").append(Component.literal(duel.other(player.getUUID()).equals(duel.a)
                     ? duel.aName : duel.bName).withStyle(ChatFormatting.YELLOW))
-                    .append(Component.literal("님과 결투 (" + modeName(mode) + ") — 3초 뒤 시작, 3분이 지나면 무승부")
+                    .append(Component.literal("님과 " + modeName(mode) + " 결투를 3초 뒤 시작합니다. 3분이 지나면 무승부입니다")
                             .withStyle(ChatFormatting.WHITE)));
         }
         ServerMod.LOGGER.info("결투 시작: {} vs {} ({}번 결투장, {})", duel.aName, duel.bName, room, modeName(mode));

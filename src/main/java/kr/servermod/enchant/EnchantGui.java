@@ -82,7 +82,7 @@ public final class EnchantGui {
 
             lore.add(GuiItems.blank());
             lore.add(GuiItems.gray("주손 도구: ").copy().append(category == null
-                    ? GuiItems.text("없음 (곡괭이/검/도끼/괭이)", ChatFormatting.RED)
+                    ? GuiItems.text("없음 · 곡괭이 · 검 · 도끼 · 괭이 중 하나를 드세요", ChatFormatting.RED)
                     : GuiItems.text(category.displayName(), ChatFormatting.GREEN)));
 
             lore.add(GuiItems.gray("경험치 레벨: ").copy().append(Component

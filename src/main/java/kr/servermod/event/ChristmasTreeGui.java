@@ -105,8 +105,8 @@ public final class ChristmasTreeGui implements GuiPage {
         // 기부 1등 — [산타](10-14)
         ChristmasTree.Donor santa = tree.santa();
         lore.add(Component.literal("  ").append(TitleCatalog.byId(TitleCatalog.TREE_TOP).tag())
-                .append(GuiItems.gray(" — 기부 1등" + (santa == null ? " (아직 없음)"
-                        : ": " + santa.name() + " " + String.format("%,d", santa.amount()) + " 잎"))));
+                .append(GuiItems.gray(" 기부 1등" + (santa == null ? " · 아직 없습니다"
+                        : " · " + santa.name() + " " + String.format("%,d", santa.amount()) + " 잎"))));
         lore.add(GuiItems.blank());
         lore.add(GuiItems.gray("/트리 기부 <금액> 으로 원하는 만큼도 낼 수 있습니다"));
 
@@ -131,7 +131,7 @@ public final class ChristmasTreeGui implements GuiPage {
         switch (result) {
             case DONATED -> {
             }
-            case CLOSED -> deny(player, "기부가 끝났습니다(12월 25일까지).");
+            case CLOSED -> deny(player, "기부는 12월 25일에 끝났습니다.");
             case NOT_ENOUGH -> deny(player, "잎이 모자랍니다.");
             case INVALID -> deny(player, "1 잎 이상 기부할 수 있습니다.");
             case FAILED -> deny(player, "기부하지 못했습니다. 잎은 그대로입니다.");

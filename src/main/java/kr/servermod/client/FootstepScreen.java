@@ -194,7 +194,7 @@ public final class FootstepScreen extends Screen {
         }
 
         if (!owned) {
-            centered(g, font, String.format("발자국이 없습니다 — 상점의 특수 아이템에서 %,d 잎", price),
+            centered(g, font, String.format("발자국이 없습니다. 상점 특수 아이템에서 %,d 잎에 살 수 있습니다", price),
                     left + W / 2, seasonCard(0)[1] + CARD_H + 6, C_BAD);
         }
 
@@ -253,7 +253,7 @@ public final class FootstepScreen extends Screen {
 
         int[] t = toggle();
         if (owned && inside(mouseX, mouseY, t[0], t[1], t[2], t[3])) {
-            g.setTooltipForNextFrame(font, Component.literal(on ? "클릭 - 끄기" : "클릭 - 켜기"), mouseX, mouseY);
+            g.setTooltipForNextFrame(font, Component.literal(on ? "누르면 꺼집니다" : "누르면 켜집니다"), mouseX, mouseY);
             return;
         }
 
@@ -265,7 +265,7 @@ public final class FootstepScreen extends Screen {
                 lines.add(Component.literal(effects[i].displayName()));
                 lines.add(!owned ? gray("발자국을 사면 고를 수 있습니다")
                         : effects[i].id().equals(selected) ? Component.literal("선택됨").withStyle(ChatFormatting.GREEN)
-                        : gray("클릭 - 이걸로 바꾸기"));
+                        : gray("누르면 이걸로 바꿉니다"));
                 g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
                 return;
             }
@@ -281,7 +281,7 @@ public final class FootstepScreen extends Screen {
                         ? Component.literal("시즌패스 " + tier(steps[i]) + "단계 (유료)").withStyle(ChatFormatting.GOLD)
                         : !owned ? gray("발자국을 사면 쓸 수 있습니다")
                         : steps[i].id().equals(selected) ? Component.literal("선택됨").withStyle(ChatFormatting.GREEN)
-                        : gray("클릭 - 이걸로 바꾸기"));
+                        : gray("누르면 이걸로 바꿉니다"));
                 g.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
                 return;
             }

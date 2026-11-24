@@ -357,7 +357,7 @@ public final class ReinforceScreen extends Screen {
         int y = listY();
         box(g, x, y, listW(), listH(), 3, C_CARD, C_CARD_EDGE);
         g.text(font, "강화할 수 있는 인챈트가 없습니다", x + 8, y + 8, C_BAD, false);
-        g.text(font, "올릴 수 있는 것(최대):", x + 8, y + 24, C_SUB, false);
+        g.text(font, "최대로 올릴 수 있는 것:", x + 8, y + 24, C_SUB, false);
 
         int line = 0;
         StringBuilder row = new StringBuilder();
@@ -491,7 +491,7 @@ public final class ReinforceScreen extends Screen {
         segment(g, " (보유 " + levels + ")", lx, cy + 22, C_SUB);
 
         if (failedOnce) {
-            g.text(font, "실패했습니다 — 한 번 더 해 보시겠습니까?", x + 8, cy + 36, C_BAD, false);
+            g.text(font, "실패했습니다. 한 번 더 해 보시겠습니까?", x + 8, cy + 36, C_BAD, false);
         } else {
             g.text(font, "실패하면 망치와 경험치만 사라집니다", x + 8, cy + 36, C_SUB, false);
         }

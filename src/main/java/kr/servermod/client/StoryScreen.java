@@ -758,7 +758,7 @@ public final class StoryScreen extends Screen {
             lines.add("스토리 모드에서는 지정된 행동 외에는 상호작용이 제한되며,");
             lines.add("현재 진행 중인 퀘스트가 취소되고, 기타 서버 내의 상호작용 아이템도 제한됩니다.");
             if (difficulty == 3 && !noDifficulty) {
-                lines.add("하드코어 — 쓰러지면 이 장을 처음부터 합니다.");
+                lines.add("하드코어에서는 쓰러지면 이 장을 처음부터 합니다.");
             }
             lines.add("스토리 모드로 전환하시겠습니까?");
             if (mode == StoryWindow.CONFIRM) {

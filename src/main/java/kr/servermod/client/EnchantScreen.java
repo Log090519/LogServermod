@@ -345,7 +345,7 @@ public final class EnchantScreen extends Screen {
         }
 
         int y = categoryCard(0)[1] + BODY_H + 14 + 7;
-        g.text(font, "✦ " + SpecialEnchant.MENDING.displayName() + " — 도구 종류와 무관하게 낮은 확률로 등장합니다",
+        g.text(font, "✦ " + SpecialEnchant.MENDING.displayName() + "은 도구 종류와 상관없이 낮은 확률로 붙습니다",
                 left + PAD + 2, y, C_MAGIC, false);
         g.text(font, SpecialEnchant.MENDING.description(), left + PAD + 2, y + 11, C_SUB, false);
     }

@@ -368,7 +368,7 @@ public final class PlotManager {
 
     /** [수락] — 3초 기다린 뒤 {@link #accept}. 못 가면 까닭을 알리고 false. */
     public boolean requestAccept(ServerPlayer target, String ownerName) {
-        String denied = findInvite(target, ownerName) == null ? "받을 초대가 없습니다(1분이 지났거나 이미 받았습니다)." : notHere(target);
+        String denied = findInvite(target, ownerName) == null ? "받을 초대가 없습니다. 1분이 지났거나 이미 받았습니다." : notHere(target);
         return startWait(target, denied, () -> accept(target, ownerName));
     }
 
@@ -789,10 +789,10 @@ public final class PlotManager {
 
         String ownerName = owner.getName().getString();
         invites.add(new Invite(owner.getUUID(), ownerName, target.getUUID(), now + INVITE_MS));
-        owner.sendSystemMessage(prefix().append(text(target.getName().getString() + "님을 부지에 초대했습니다 — 1분 안에 받으면 옵니다.",
+        owner.sendSystemMessage(prefix().append(text(target.getName().getString() + "님을 부지에 초대했습니다. 1분 안에 받으면 옵니다.",
                 ChatFormatting.WHITE)));
         target.sendSystemMessage(prefix().append(text(ownerName + "님이 부지에 초대했습니다 ", ChatFormatting.WHITE))
-                .append(button("[수락]", ChatFormatting.GREEN, "/부지 수락 " + ownerName, "누르고 3초 가만히 있으면 그 부지로 갑니다(구경만 · 모험 모드)"))
+                .append(button("[수락]", ChatFormatting.GREEN, "/부지 수락 " + ownerName, "누르고 3초 가만히 있으면 그 부지로 구경 갑니다. 모험 모드라 블록은 못 건드립니다"))
                 .append(Component.literal(" "))
                 .append(button("[거절]", ChatFormatting.RED, "/부지 거절 " + ownerName, "누르면 거절합니다")));
         Sounds.ding(target);
@@ -817,7 +817,7 @@ public final class PlotManager {
         Invite invite = findInvite(target, ownerName);
 
         if (invite == null) {
-            target.sendSystemMessage(text("받을 초대가 없습니다(1분이 지났거나 이미 받았습니다).", ChatFormatting.RED));
+            target.sendSystemMessage(text("받을 초대가 없습니다. 1분이 지났거나 이미 받았습니다.", ChatFormatting.RED));
             Sounds.deny(target);
             return false;
         }
@@ -840,7 +840,7 @@ public final class PlotManager {
         teleport(target, level, PlotWorld.safeSpawn(level, index), 0.0F);
         PlotWorld.ensureNpc(level, index);
 
-        target.sendSystemMessage(text(invite.fromName() + "님의 부지에 왔습니다(구경만). 나갈 땐 북서쪽 모서리의 「부지 나가기」 주민을 우클릭하세요.",
+        target.sendSystemMessage(text(invite.fromName() + "님의 부지에 구경 왔습니다. 나갈 땐 북서쪽 모서리의 「부지 나가기」 주민을 우클릭하세요.",
                 ChatFormatting.GREEN));
         ServerPlayer owner = server.getPlayerList().getPlayer(invite.from());
         if (owner != null) {
@@ -1089,7 +1089,7 @@ public final class PlotManager {
                             case NO_PLOT -> "시즌패스 유료 줄을 구매한 사람만 초대할 수 있습니다.";
                             case OFFLINE -> name + "님은 지금 접속해 있지 않습니다.";
                             case SELF -> "나를 초대할 수는 없습니다.";
-                            case BUSY -> name + "님은 지금 올 수 없는 곳에 있습니다(원정 · 튜토리얼 · 대결장 · 다른 부지).";
+                            case BUSY -> name + "님은 지금 원정 · 튜토리얼 · 대결장 · 다른 부지에 있어서 올 수 없습니다.";
                             case ALREADY -> "이미 초대했습니다. 1분 동안 기다려 주세요.";
                             default -> "초대하지 못했습니다.";
                         }, ChatFormatting.RED));

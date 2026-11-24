@@ -561,7 +561,7 @@ public final class NameStyleGui {
 
                 case SUCCESS -> player.sendSystemMessage(Component.empty().withStyle(ChatFormatting.GREEN)
                         .append(product.name())
-                        .append(Component.literal("을(를) 샀습니다. "))
+                        .append(Component.literal(kr.servermod.Josa.eulReul(product.name().getString()) + " 샀습니다. "))
                         .append(Component.literal("-" + product.price() + " 잎")
                                 .withStyle(ChatFormatting.YELLOW))
                         .append(Component.literal("\n지금 이름: ").withStyle(ChatFormatting.GRAY))

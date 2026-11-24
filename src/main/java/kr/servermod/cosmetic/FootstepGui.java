@@ -73,7 +73,7 @@ final class FootstepGui implements GuiPage {
         gui.set(SLOT_TOGGLE, owned
                 ? GuiItems.of(Items.DYE.pick(on ? DyeColor.LIME : DyeColor.GRAY),
                         on ? GuiItems.text("켜짐", ChatFormatting.GREEN) : GuiItems.text("꺼짐", ChatFormatting.GRAY),
-                        List.of(GuiItems.blank(), GuiItems.gray(on ? "클릭 - 끄기" : "클릭 - 켜기")))
+                        List.of(GuiItems.blank(), GuiItems.gray(on ? "누르면 꺼집니다" : "누르면 켜집니다")))
                 : GuiItems.icon(ModItems.FOOTSTEP_CHARM, GuiItems.text("발자국 (잠김)", ChatFormatting.GRAY),
                         List.of(GuiItems.blank(), GuiItems.gray("상점의 특수 아이템에서 살 수 있습니다"))));
 
@@ -91,7 +91,7 @@ final class FootstepGui implements GuiPage {
                             ? GuiItems.gray("발자국을 사면 고를 수 있습니다")
                             : selected
                             ? GuiItems.text("선택됨", ChatFormatting.GREEN)
-                            : GuiItems.gray("클릭 - 이걸로 바꾸기")));
+                            : GuiItems.gray("누르면 이걸로 바꿉니다")));
 
             gui.set(slots[i], selected(icon, selected));
         }
@@ -127,7 +127,7 @@ final class FootstepGui implements GuiPage {
                 GuiItems.text(step.displayName(), selected ? ChatFormatting.GOLD : ChatFormatting.AQUA),
                 List.of(GuiItems.blank(), selected
                         ? GuiItems.text("선택됨", ChatFormatting.GREEN)
-                        : GuiItems.gray("클릭 - 이걸로 바꾸기")));
+                        : GuiItems.gray("누르면 이걸로 바꿉니다")));
 
         return selected(icon, selected);
     }
@@ -214,7 +214,7 @@ final class FootstepGui implements GuiPage {
         }
 
         if (!manager.setSeasonStep(player, step)) {
-            player.sendSystemMessage(GuiItems.text("시즌패스 " + tier(step) + "단계(유료)에서 얻을 수 있습니다.",
+            player.sendSystemMessage(GuiItems.text("시즌패스 유료 " + tier(step) + "단계에서 얻을 수 있습니다.",
                     ChatFormatting.RED));
             Sounds.deny(player);
             return false;

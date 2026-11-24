@@ -98,7 +98,7 @@ public final class SeasonPassWindow {
                 && (kr.servermod.tutorial.TutorialRun.inStage(player) || kr.servermod.plot.PlotManager.busy(player))) {
             // 시즌패스 부지(1.5.0)도 — 받은 물건이 부지 가방에 남아 본 월드로 못 나온다
             player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(kr.servermod.plot.PlotManager.busy(player)
-                    ? "부지에서는 보상을 받을 수 없습니다 — 본 월드에서 받아 주세요" : "튜토리얼에서는 보상을 받을 수 없습니다")
+                    ? "부지에서는 보상을 받을 수 없습니다. 본 월드에서 받아 주세요" : "튜토리얼에서는 보상을 받을 수 없습니다")
                     .withStyle(net.minecraft.ChatFormatting.RED));
             Sounds.deny(player);
             return;

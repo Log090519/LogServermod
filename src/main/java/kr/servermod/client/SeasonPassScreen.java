@@ -535,11 +535,11 @@ public final class SeasonPassScreen extends Screen {
         for (boolean paid : new boolean[]{false, true}) {
             PassReward reward = reward(next, paid);
             if (reward != null) {
-                labels.add((paid ? "유료: " : "무료: ") + reward.label().getString());
+                labels.add((paid ? "유료 " : "무료 ") + reward.label().getString());
             }
         }
 
-        String head = "다음 " + next + "단계 — ";
+        String head = "다음 " + next + "단계 보상: ";
         g.text(font, head, x, nextY(), C_SUB, false);
         g.text(font, fit(font, String.join(" · ", labels), W - PAD * 2 - 4 - font.width(head)),
                 x + font.width(head), nextY(), C_TEXT, false);
@@ -646,7 +646,7 @@ public final class SeasonPassScreen extends Screen {
         if (inside(mouseX, mouseY, h[0], h[1], h[2], h[3])) {
             g.setComponentTooltipForNextFrame(font, List.of(
                     Component.literal("점수 얻는 법").withStyle(ChatFormatting.GOLD),
-                    gray("출석(하루 첫 접속) +" + SeasonPass.ATTENDANCE_POINTS),
+                    gray("하루 첫 접속 +" + SeasonPass.ATTENDANCE_POINTS),
                     gray("퀘스트 쉬움 +" + SeasonPass.questPoints(Difficulty.EASY) + " · 보통 +"
                             + SeasonPass.questPoints(Difficulty.NORMAL) + " · 어려움 +"
                             + SeasonPass.questPoints(Difficulty.HARD)),
@@ -658,7 +658,7 @@ public final class SeasonPassScreen extends Screen {
                             + SeasonPass.advancementPoints(AdvancementType.CHALLENGE)),
                     gray("선장 배 승선 +" + SeasonPass.VOYAGE_POINTS),
                     gray("설산 원정 한 장 끝 +" + SeasonPass.CHAPTER_POINTS),
-                    gray("대결장 결투 승리 +" + SeasonPass.DUEL_POINTS + " (PVP 코인을 받는 판)"),
+                    gray("대결장 결투 승리 +" + SeasonPass.DUEL_POINTS + " · PVP 코인을 받는 판만"),
                     gray("떠돌이 상인의 부탁 +" + SeasonPass.EVENT_POINTS)), mouseX, mouseY);
             return;
         }
@@ -678,7 +678,7 @@ public final class SeasonPassScreen extends Screen {
                     gray("누르고 3초 동안 가만히 있으면 내 부지(100 × 100)로 갑니다"),
                     gray("나올 땐 부지 북서쪽 모서리의 「부지 나가기」 주민"))
                     : List.of(Component.literal("내 부지").withStyle(ChatFormatting.AQUA),
-                    gray("유료 줄은 구매하면 열립니다 — 구매하면 나만의 건축 부지가 생깁니다")), mouseX, mouseY);
+                    gray("유료 줄은 구매하면 열립니다. 나만의 건축 부지도 생깁니다")), mouseX, mouseY);
             return;
         }
 
@@ -686,7 +686,7 @@ public final class SeasonPassScreen extends Screen {
         if (inside(mouseX, mouseY, c[0], c[1], c[2], c[3])) {
             g.setComponentTooltipForNextFrame(font, List.of(Component.literal("겨울 꾸미기").withStyle(ChatFormatting.AQUA),
                     gray("유료 줄에서 받은 오라 · 입장 연출 · 겉날개 스킨을 켜고 끄거나"),
-                    gray("손에 드는 것 · 머리 장식 · 옷을 다시 꺼냅니다 (발도장은 발자국 창에서)")), mouseX, mouseY);
+                    gray("손에 드는 것 · 머리 장식 · 옷을 다시 꺼냅니다. 발도장은 발자국 창에서 고릅니다")), mouseX, mouseY);
         }
     }
 
@@ -695,7 +695,7 @@ public final class SeasonPassScreen extends Screen {
             case CLAIMABLE -> Component.literal("클릭해서 받기").withStyle(ChatFormatting.GREEN);
             case CLAIMED -> gray("✔ 받음");
             case NOT_REACHED -> gray(tier + "단계에 닿으면 받을 수 있습니다");
-            case NEED_PREMIUM -> Component.literal("유료 줄 — 구매하면 열립니다").withStyle(ChatFormatting.RED);
+            case NEED_PREMIUM -> Component.literal("유료 줄은 구매하면 열립니다").withStyle(ChatFormatting.RED);
             case NOT_READY -> Component.literal("다음 패치에서 받을 수 있습니다").withStyle(ChatFormatting.LIGHT_PURPLE);
             case NONE -> Component.empty();
         };
@@ -731,7 +731,7 @@ public final class SeasonPassScreen extends Screen {
 
             int[] p = offPill(row);
             if (!kind.isItem() && state.chosen(kind) >= 0 && inside(mouseX, mouseY, p[0], p[1], p[2], p[3])) {
-                g.setTooltipForNextFrame(font, Component.literal("클릭 - 끄기"), mouseX, mouseY);
+                g.setTooltipForNextFrame(font, Component.literal("누르면 꺼집니다"), mouseX, mouseY);
                 return;
             }
 
@@ -745,9 +745,9 @@ public final class SeasonPassScreen extends Screen {
                             .withStyle(ChatFormatting.GOLD)
                             : kind.isItem() ? (state.inBag(kind, index)
                             ? Component.literal("가방에 있습니다").withStyle(ChatFormatting.GREEN)
-                            : gray("클릭 - 가방으로 꺼내기"))
+                            : gray("누르면 가방으로 꺼냅니다"))
                             : state.chosen(kind) == index ? Component.literal("사용 중").withStyle(ChatFormatting.GREEN)
-                            : gray("클릭 - 켜기");
+                            : gray("누르면 켜집니다");
                     g.setComponentTooltipForNextFrame(font, List.of(
                             Component.literal(cosmetic.displayName()).withStyle(ChatFormatting.AQUA), line), mouseX, mouseY);
                     return;
