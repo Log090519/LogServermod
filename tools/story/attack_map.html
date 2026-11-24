@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>공격 지도 텍스처</title>
+<!--
+  2장 「3번 캠프 지도」 그림(11-24). 동굴에서 줍는 검은 두건 무리의 지도 — 3번 캠프를 치려고 그린 것.
+  Edge 헤드리스로 찍는다: bash tools/story/make_attack_map.sh → textures/gui/story/attack_map.png (680x420 의 2배)
+  오른쪽 아래 표식은 임시(지도 단서 10 「검은 두건」 모양) — 사용자가 무리의 표식을 정하면 바꿀 것.
+-->
+<style>html,body{margin:0;background:transparent}svg{display:block}</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="420" viewBox="0 0 680 420">
+<defs>
+  <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter>
+  <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 0.24  0 0 0 0 0.16  0 0 0 0 0.09  0 0 0 0.10 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+  <radialGradient id="age" cx="50%" cy="50%" r="70%"><stop offset="55%" stop-color="#e4cf9f" stop-opacity="0"/><stop offset="100%" stop-color="#8a6a3a" stop-opacity=".55"/></radialGradient>
+  <marker id="head" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L3 5 Z" fill="#8e2a20"/></marker>
+  <symbol id="hood" viewBox="-16 -16 32 32"><path d="M0 -14 C-8 -14 -11 -6 -11 2 L-13 14 L13 14 L11 2 C11 -6 8 -14 0 -14 Z" fill="#1d140b"/><path d="M0 -7 C-4 -7 -5.5 -3 -5.5 1 L-4.5 6 L4.5 6 L5.5 1 C5.5 -3 4 -7 0 -7 Z" fill="none" stroke="#b89a68" stroke-width="1"/></symbol>
+  <symbol id="beast" viewBox="-10 -10 20 20"><path d="M-6 6 L-4 -3 Q0 -8 4 -3 L6 6 Z" fill="none" stroke="#3d2a17" stroke-width="1.4"/><circle cx="-2" cy="-1" r="1.1" fill="#3d2a17"/><circle cx="2" cy="-1" r="1.1" fill="#3d2a17"/><path d="M-3 3 L-1.5 4.5 L0 3 L1.5 4.5 L3 3" fill="none" stroke="#3d2a17" stroke-width="1"/></symbol>
+  <symbol id="tent" viewBox="-12 -10 24 20"><path d="M-11 8 L0 -8 L11 8 Z" fill="#d9c08a" stroke="#3d2a17" stroke-width="1.5" stroke-linejoin="round"/><path d="M0 -8 L0 8 M-3 8 L0 2 L3 8" fill="none" stroke="#3d2a17" stroke-width="1.2"/></symbol>
+</defs>
+
+<!-- 종이 -->
+<g filter="url(#rough)">
+  <path d="M14 18 L640 10 L668 34 L664 402 L40 410 L12 380 Z" fill="#e4cf9f" stroke="#6b4f2a" stroke-width="2"/>
+</g>
+<rect x="0" y="0" width="680" height="420" fill="url(#age)" style="mix-blend-mode:multiply" clip-path="url(#paperclip)"/>
+<clipPath id="paperclip"><path d="M14 18 L640 10 L668 34 L664 402 L40 410 L12 380 Z"/></clipPath>
+<rect x="0" y="0" width="680" height="420" filter="url(#grain)" clip-path="url(#paperclip)"/>
+
+<g filter="url(#rough)" font-family="'Malgun Gothic', sans-serif" fill="#3d2a17">
+  <!-- 산줄기 -->
+  <g fill="none" stroke="#5a4222" stroke-width="1.4" stroke-linejoin="round" opacity=".8">
+    <path d="M60 300 L110 230 L140 260 L190 170 L230 220 L270 150 L320 200 L350 160"/>
+    <path d="M380 170 L420 120 L460 160 L500 110 L540 170 L590 140 L630 200"/>
+    <path d="M90 360 L150 320 L200 345 L260 300 L310 330"/>
+  </g>
+
+  <!-- 3번 캠프 -->
+  <g transform="translate(340 92)">
+    <circle r="40" fill="none" stroke="#3d2a17" stroke-width="1.6" stroke-dasharray="5 3"/>
+    <use href="#tent" x="-30" y="-18" width="26" height="22"/>
+    <use href="#tent" x="2" y="-24" width="26" height="22"/>
+    <use href="#tent" x="-12" y="2" width="26" height="22"/>
+  </g>
+  <text x="340" y="38" font-size="26" text-anchor="middle" font-family="serif" font-weight="bold">III</text>
+
+  <!-- 큰길 — 강한 놈들이 지킴 -->
+  <path d="M200 395 C230 330 270 280 300 230 C315 200 325 170 330 135" fill="none" stroke="#3d2a17" stroke-width="2.4"/>
+  <use href="#beast" x="226" y="320" width="22" height="22"/>
+  <use href="#beast" x="262" y="262" width="22" height="22"/>
+  <use href="#beast" x="292" y="206" width="22" height="22"/>
+  <use href="#beast" x="306" y="160" width="22" height="22"/>
+  <text x="120" y="282" font-size="13">큰길 · 놈들이 지킨다</text>
+
+  <!-- 능선길 — 점선 -->
+  <path d="M470 395 C520 330 560 260 520 200 C495 160 430 120 382 100" fill="none" stroke="#3d2a17" stroke-width="1.6" stroke-dasharray="3 5"/>
+  <text x="560" y="270" font-size="13">능선</text>
+
+  <!-- 동굴 -->
+  <g transform="translate(470 395)"><path d="M-16 0 Q0 -22 16 0" fill="#1d140b"/></g>
+  <text x="494" y="392" font-size="12">굴</text>
+
+  <!-- 칠 방향 · 붉은 화살 -->
+  <g fill="none" stroke="#8e2a20" stroke-width="2.6" marker-end="url(#head)">
+    <path d="M120 120 C190 100 250 95 292 92"/>
+    <path d="M600 70 C520 60 440 70 386 82"/>
+    <path d="M360 230 C355 190 350 160 346 140"/>
+  </g>
+  <g stroke="#8e2a20" stroke-width="2.4">
+    <path d="M330 80 L350 104 M350 80 L330 104"/>
+  </g>
+  <text x="96" y="112" font-size="13" fill="#8e2a20">달 없는 밤</text>
+  <text x="560" y="58" font-size="13" fill="#8e2a20">불부터 끈다</text>
+  <text x="372" y="240" font-size="13" fill="#8e2a20">하나도 내려보내지 말 것</text>
+</g>
+
+<!-- 무리의 표식(임시) -->
+<g transform="translate(612 352)">
+  <circle r="30" fill="none" stroke="#1d140b" stroke-width="2.4"/>
+  <use href="#hood" x="-22" y="-22" width="44" height="44"/>
+</g>
+</svg>
+</body>
+</html>

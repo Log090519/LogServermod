@@ -27,7 +27,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                            Map<String, Place> places, List<Prop> props, List<Step> steps, List<Line> endDialog,
                            Reward endReward, Warp camp, boolean difficulty, List<BreakRule> breaks, Expedition.Land land,
                            List<LeverPair> leverPairs, List<Bonus> bonuses, String summary, Watcher watcher,
-                           List<StoryScene.Scene> endScenes, boolean night, List<Model> models) {
+                           List<StoryScene.Scene> endScenes, boolean night, List<Model> models, List<Fill> fills) {
 
     /** 보이는 이름 — 0장은 프롤로그(10-29 사용자: 오픈 뒤 첫 주 11-08 까지는 프롤로그만). */
     public static String label(int number) {
@@ -112,6 +112,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * 목표 — type: talk(npc) · go(place) · deliver(item, count, npc) · kill(entity, count, place 선택) · inspect(pos 의 블록 우클릭 —
      * 그 자리에 선 갑옷 거치대도 된다. item 이 있으면 그걸 가지고 있어야 하고 쓴다 · 그 블록이 문이면 열린다) · read(item 의 창 열기 —
      * 지도 · 일기장). text 는 플레이어에게 보일 설명. also = inspect 에서 pos 와 같이 쳐 주는 자리(장작더미처럼 여러 칸인 것).
+     * 2장(11-24): sneak(place — go 처럼 닿으면 끝, 가는 길에 단계의 sleepers 가 잠들어 있다) · none(목표 없음 — 대사 · 장면만 보이고
+     * 단계의 back_to 로 되돌리거나 다음 단계로).
      */
     public record Objective(String type, String text, String npc, String place, String item, String entity, int count,
                             ResourceKey<Level> world, BlockPos pos, Ask ask, List<BlockPos> also, List<Spot> spots) {
@@ -127,10 +129,11 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     /**
      * talk 목표의 묻기(10-31 사용자 — 소문 많은 어부 "한 번 시도해보는 것 어떤가?" [수락 / 거절]). 말 걸면 dialog 끝에 고르는 단추 둘.
      * 수락 = 목표를 함(다음 단계 대사), 거절 = refuse 대사 뒤 스토리 모드를 끝내고 그 장을 처음으로.
+     * noGoto(장 파일 "no_goto", 없으면 -1) = 거절해도 끝내지 않고 그 단계로 간다(2장 갈림길 — "돌아간다"는 나쁜 결말 단계로).
      * waitSeconds(초, 장 파일 "wait")가 있으면 거절해도 끝내지 않고 그만큼 기다린다 — 그 안에 다시 말 걸어 수락하지 않으면 스토리 모드를 끝낸다(진행은 그대로,
      * 10-31 밤 사용자 썰매꾼 "알겠어, 기다릴게. 3분 안에는 와야 해.").
      */
-    public record Ask(List<Line> dialog, String yes, String no, List<Line> refuse, int waitSeconds) {
+    public record Ask(List<Line> dialog, String yes, String no, List<Line> refuse, int waitSeconds, int noGoto) {
     }
 
     public record ItemReward(String item, int count) {
@@ -154,7 +157,38 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * scenes = 대사 사이사이의 장면(카메라 이동 · 어두워지기, {@link StoryScene}).
      */
     public record Step(List<Line> dialog, Objective objective, Reward reward, Warp warp, int clue, boolean home, Spawn spawn,
-                       List<StoryScene.Scene> scenes) {
+                       List<StoryScene.Scene> scenes, Flow flow) {
+
+        /** 이 단계를 마치면 장 끝인지. */
+        public boolean finish() {
+            return flow.finish();
+        }
+    }
+
+    /**
+     * 단계의 흐름 · 무대(2장, 11-24 사용자 초안 — 갈림길 · 나쁜 결말 · 몰래 지나가기).
+     * <ul>
+     *   <li>finish(장 파일 "finish") = 이 단계를 마치면 장 끝(끝 대사 · 보상) — 뒤 단계(다른 갈래)는 건너뛴다</li>
+     *   <li>backTo(장 파일 "back_to", 없으면 -1) = 목표 없는 단계(objective type "none")가 대사 · 장면을 다 보이면 그 단계로 되돌린다
+     *       — 되돌린 단계는 대사 없이 목표만 다시(나쁜 결말 → 갈림길). backWarp(장 파일 "back_warp") = 되돌릴 때 데려다줄 자리</li>
+     *   <li>blizzard(장 파일 "blizzard") = 이 단계 동안 눈보라(잡기 단계처럼 그 사람 화면에만)</li>
+     *   <li>sleepers(장 파일 "sleepers") = sneak 목표의 잠든 몹 — 단계가 시작되면 그 자리에 세우고, 웅크리지 않고 가까이 오면 깨어난다</li>
+     * </ul>
+     */
+    public record Flow(boolean finish, int backTo, Warp backWarp, boolean blizzard, List<Sleeper> sleepers) {
+
+        static final Flow NONE = new Flow(false, -1, null, false, List.of());
+    }
+
+    /** 잠든 몹 한 마리 — 판 월드 자리 · 바라보는 쪽. */
+    public record Sleeper(String entity, double x, double y, double z, float yaw) {
+    }
+
+    /**
+     * 판 월드를 열 때 한 번 채우는 상자(장 파일 "fills") — from ~ to 를 block 으로(동굴 파기는 "air"). 원본 땅을 고치지 않고 판마다 깎거나 짓는다
+     * (2장 동굴 · 용암 무대 — 서버에 땅을 다시 올리지 않게). 차례대로 채우니 뒤의 것이 앞의 것을 덮는다.
+     */
+    public record Fill(ResourceKey<Level> world, BlockPos from, BlockPos to, String block) {
     }
 
     /** 잡기 단계의 몹 — 자연 스폰은 밤에만이라 낮에 막히지 않게(1장). pos 둘레 radius 칸 안의 땅 위. */
@@ -232,7 +266,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             JsonObject o = each.getAsJsonObject();
             steps.add(new Step(lines(o, "dialog"), objective(o.getAsJsonObject("objective")), reward(o.getAsJsonObject("reward")),
                     warp(o.getAsJsonObject("warp")), o.has("clue") ? o.get("clue").getAsInt() : 0,
-                    o.has("home") && o.get("home").getAsBoolean(), spawn(o.getAsJsonObject("spawn")), StoryScene.list(o, "scene")));
+                    o.has("home") && o.get("home").getAsBoolean(), spawn(o.getAsJsonObject("spawn")), StoryScene.list(o, "scene"),
+                    flow(o)));
         }
 
         List<BreakRule> breaks = new ArrayList<>();
@@ -260,13 +295,20 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                     str(o, "text", null)));
         }
 
+        List<Fill> fills = new ArrayList<>();
+        for (JsonElement each : array(json, "fills")) {
+            JsonObject o = each.getAsJsonObject();
+            fills.add(new Fill(world(str(o, "world", "expedition")), pos(o.getAsJsonArray("from")), pos(o.getAsJsonArray("to")),
+                    o.get("block").getAsString()));
+        }
+
         return new StoryChapter(json.get("chapter").getAsInt(), json.get("title").getAsString(),
                 LocalDate.parse(json.get("opens").getAsString()), json.get("start_npc").getAsString(), npcs, places, props, steps,
                 lines(json, "end_dialog"), reward(json.getAsJsonObject("end_reward")),
                 json.has("camp") ? warp(json.getAsJsonObject("camp")) : DEFAULT_CAMP,
                 !json.has("difficulty") || json.get("difficulty").getAsBoolean(), breaks, land(json.getAsJsonObject("land")),
                 leverPairs, bonuses, str(json, "summary", ""), watcher(json.getAsJsonObject("watcher")),
-                StoryScene.list(json, "end_scene"), json.has("night") && json.get("night").getAsBoolean(), models);
+                StoryScene.list(json, "end_scene"), json.has("night") && json.get("night").getAsBoolean(), models, List.copyOf(fills));
     }
 
     /**
@@ -324,7 +366,22 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             return null;
         }
         return new Ask(lines(o, "dialog"), str(o, "yes", "수락"), str(o, "no", "거절"), lines(o, "refuse"),
-                o.has("wait") ? o.get("wait").getAsInt() : 0);
+                o.has("wait") ? o.get("wait").getAsInt() : 0, o.has("no_goto") ? o.get("no_goto").getAsInt() : -1);
+    }
+
+    private static Flow flow(JsonObject o) {
+        List<Sleeper> sleepers = new ArrayList<>();
+        for (JsonElement each : array(o, "sleepers")) {
+            JsonObject s = each.getAsJsonObject();
+            double[] at = xyz(s.getAsJsonArray("pos"));
+            sleepers.add(new Sleeper(s.get("entity").getAsString(), at[0], at[1], at[2], s.has("yaw") ? s.get("yaw").getAsFloat() : 0F));
+        }
+        boolean finish = o.has("finish") && o.get("finish").getAsBoolean();
+        int backTo = o.has("back_to") ? o.get("back_to").getAsInt() : -1;
+        boolean blizzard = o.has("blizzard") && o.get("blizzard").getAsBoolean();
+        Warp backWarp = warp(o.getAsJsonObject("back_warp"));
+        return !finish && backTo < 0 && !blizzard && sleepers.isEmpty() && backWarp == null ? Flow.NONE
+                : new Flow(finish, backTo, backWarp, blizzard, List.copyOf(sleepers));
     }
 
     private static Warp warp(JsonObject o) {

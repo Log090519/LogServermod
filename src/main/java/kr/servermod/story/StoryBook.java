@@ -29,6 +29,8 @@ public final class StoryBook {
 
     public static final int MAP = 0;
     public static final int DIARY = 1;
+    /** 2장 낯선 지도 — 3번 캠프를 치려고 그린 그림 한 장(11-24). */
+    public static final int ATTACK = 2;
 
     private StoryBook() {
     }

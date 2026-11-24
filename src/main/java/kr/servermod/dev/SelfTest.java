@@ -424,6 +424,10 @@ public final class SelfTest {
                                 () -> ChapterOneTest.run(ctx.getSource(), m.story(), m.coins()))))
                 .then(Commands.literal("chapter1land")
                         .executes(ctx -> ChapterOneTest.land(ctx.getSource(), m.story(), m.coins())))
+                .then(Commands.literal("storyscan")
+                        .executes(ctx -> ChapterTwoScan.run(ctx.getSource(), m.story(), m.coins())))
+                .then(Commands.literal("storybox")
+                        .executes(ctx -> ChapterTwoScan.box(ctx.getSource(), m.story(), m.coins())))
                 .then(Commands.literal("chapter1trial")
                         .executes(ctx -> {
                             List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();

@@ -46,7 +46,7 @@ public final class StoryItems {
     /** 본 월드 사람의 가방을 훑는 간격 — 상자에서 옛 지도를 꺼낸 것도 곧 사라지게. */
     private static final int SWEEP_TICKS = 40;
 
-    static final Set<Item> KEEP = Set.of(ModItems.STORY_MAP, ModItems.STORY_DIARY);
+    static final Set<Item> KEEP = Set.of(ModItems.STORY_MAP, ModItems.STORY_DIARY, ModItems.STORY_ATTACK_MAP);
     static final Set<Item> RUN_ONLY = Set.of(ModItems.HARVEST_SHEARS);
     /** 판 안에서 모으고 쓰는 것(등불 기름 · 녹슨 열쇠) — 스토리 모드가 아니면 걷는다. 열쇠처럼 앞 단계 보상인데 지금 목표에 쓰면 다시 준다. */
     static final Set<Item> CONSUMABLE = Set.of(ModItems.LAMP_OIL, ModItems.RUSTY_KEY);
@@ -101,12 +101,13 @@ public final class StoryItems {
 
         UseItemCallback.EVENT.register((player, level, hand) -> {
             ItemStack held = player.getItemInHand(hand);
-            int kind = held.is(ModItems.STORY_MAP) ? StoryBook.MAP : held.is(ModItems.STORY_DIARY) ? StoryBook.DIARY : -1;
+            int kind = held.is(ModItems.STORY_MAP) ? StoryBook.MAP : held.is(ModItems.STORY_DIARY) ? StoryBook.DIARY
+                    : held.is(ModItems.STORY_ATTACK_MAP) ? StoryBook.ATTACK : -1;
             if (kind < 0) {
                 return InteractionResult.PASS;
             }
             if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer && StoryBook.open(serverPlayer, kind, story)) {
-                story.onRead(serverPlayer, kind == StoryBook.MAP ? ModItems.STORY_MAP : ModItems.STORY_DIARY);
+                story.onRead(serverPlayer, held.getItem());
             }
             return InteractionResult.SUCCESS;
         });

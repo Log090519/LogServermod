@@ -32,6 +32,10 @@ public final class StoryBookScreen extends Screen {
     private static final Identifier MAP = Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "textures/gui/story/map.png");
     private static final Identifier SYMBOLS = Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "textures/gui/story/symbols.png");
     private static final Identifier DIARY = Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "textures/gui/story/diary.png");
+    /** 2장 낯선 지도(3번 캠프를 치려는 그림) — tools/story/make_attack_map.sh. */
+    private static final Identifier ATTACK = Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, "textures/gui/story/attack_map.png");
+    private static final int ATTACK_TEX_W = 1360;
+    private static final int ATTACK_TEX_H = 840;
 
     private static final int MAP_TEX_W = 1360;
     private static final int MAP_TEX_H = 840;
@@ -68,7 +72,7 @@ public final class StoryBookScreen extends Screen {
     private int mapH;
 
     StoryBookScreen(StoryBook.Payload payload) {
-        super(Component.literal(payload.kind() == StoryBook.MAP ? "미상의 지도" : "젖은 일기장"));
+        super(Component.literal(payload.kind() == StoryBook.MAP ? "미상의 지도" : payload.kind() == StoryBook.ATTACK ? "낯선 지도" : "젖은 일기장"));
         kind = payload.kind();
         clues = payload.clues();
     }
@@ -90,11 +94,13 @@ public final class StoryBookScreen extends Screen {
             w = mapW + PAD * 2;
             h = HEADER + mapH + PAD + DETAIL + PAD;
         } else {
-            h = Math.min(320, height - 16);
-            w = Math.round(h * (float) DIARY_TEX_W / DIARY_TEX_H);
+            int texW = kind == StoryBook.ATTACK ? ATTACK_TEX_W : DIARY_TEX_W;
+            int texH = kind == StoryBook.ATTACK ? ATTACK_TEX_H : DIARY_TEX_H;
+            h = Math.min(kind == StoryBook.ATTACK ? 280 : 320, height - 16);
+            w = Math.round(h * (float) texW / texH);
             if (w > width - 16) {
                 w = width - 16;
-                h = Math.round(w * (float) DIARY_TEX_H / DIARY_TEX_W);
+                h = Math.round(w * (float) texH / texW);
             }
         }
         left = (width - w) / 2;
@@ -140,6 +146,10 @@ public final class StoryBookScreen extends Screen {
             mouseY = previewMouseY;
         }
 
+        if (kind == StoryBook.ATTACK) {
+            g.blit(RenderPipelines.GUI_TEXTURED, ATTACK, left, top, 0, 0, w, h, ATTACK_TEX_W, ATTACK_TEX_H, ATTACK_TEX_W, ATTACK_TEX_H);
+            return;
+        }
         if (kind != StoryBook.MAP) {
             g.blit(RenderPipelines.GUI_TEXTURED, DIARY, left, top, 0, 0, w, h, DIARY_TEX_W, DIARY_TEX_H, DIARY_TEX_W, DIARY_TEX_H);
             return;

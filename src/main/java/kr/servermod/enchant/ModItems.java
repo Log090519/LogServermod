@@ -327,6 +327,11 @@ public final class ModItems {
             "story_diary", Component.literal("젖은 일기장").withStyle(style -> style.withColor(0xC9A46A)), 1,
             List.of("우클릭하면 일기장을 읽습니다", "물에 젖어 군데군데 번지고 찢겨 있습니다."));
 
+    /** 2장 동굴에서 줍는 검은 두건 무리의 지도(11-24) — 우클릭하면 3번 캠프를 치려고 그린 그림. */
+    public static final Item STORY_ATTACK_MAP = register(
+            "story_attack_map", Component.literal("낯선 지도").withStyle(style -> style.withColor(0xB8A07A)), 1,
+            List.of("우클릭하면 지도를 펼칩니다", "동굴에서 주운, 누군가 그린 3번 캠프 지도입니다."));
+
     public static final Item HARVEST_SHEARS = register(
             "harvest_shears", Component.literal("채집 가위").withStyle(style -> style.withColor(0x9FD8B0)),
             new Item.Properties().component(DataComponents.CAN_BREAK, new AdventureModePredicate(List.of(
