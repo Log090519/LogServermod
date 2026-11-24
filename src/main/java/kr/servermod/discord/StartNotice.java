@@ -34,15 +34,23 @@ public final class StartNotice {
     }
 
     static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve(ServerMod.MOD_ID + "-discord.json");
-    /** 보낼 글 — 11-01 사용자가 준 그대로(디스코드 :green_circle: 은 웹훅에선 글자로 나와서 🟢 로, # · ## 는 디스코드 제목). */
+    /**
+     * 보낼 글 — 11-01 사용자가 준 그대로(디스코드 :green_circle: 은 웹훅에선 글자로 나와서 🟢 로, # · ## 는 디스코드 제목).
+     * 11-24 사용자 "남긴거도 다 바꿔둬" — 말투만 합니다체로.
+     */
     public static final List<String> DEFAULT_LINES = List.of(
             "🟢 🟢 🟢",
             "",
-            "# 서버가 열렸어요! 지금 접속할 수 있어요!",
+            "# 서버가 열렸습니다! 지금 접속할 수 있습니다!",
             "## 주소 : logleaf.m-c.kr");
     public static final String DEFAULT_MESSAGE = String.join("\n", DEFAULT_LINES);
-    /** 처음 낸 판의 기본 글 — 파일에 이대로 남아 있으면 새 기본 글로 바꾼다. */
-    static final String FIRST_MESSAGE = "🟢 서버가 켜졌어요! 지금 들어올 수 있어요.";
+    /**
+     * 예전 판들의 기본 글 — 설정 파일에 이대로 남아 있으면 새 기본 글로 바꾼다(손으로 고친 글은 안 건드림).
+     * 화면에 나오는 글이 아니라 옛 파일을 알아보는 표시라 말투를 바꾸면 안 된다.
+     */
+    static final List<String> OLD_DEFAULTS = List.of(
+            "🟢 서버가 켜졌어요! 지금 들어올 수 있어요.",
+            "🟢 🟢 🟢\n\n# 서버가 열렸어요! 지금 접속할 수 있어요!\n## 주소 : logleaf.m-c.kr");
     /** 예전 경매 알림 칸 — 읽을 때 지운다. */
     public static final List<String> OLD_KEYS = List.of("webhook_url", "role_id", "notice_minutes");
 
@@ -122,7 +130,7 @@ public final class StartNotice {
             String url = text(json, "start_webhook_url", "").trim();
             String role = text(json, "start_role_id", "");
             String message = message(json);
-            if (message.equals(FIRST_MESSAGE)) {
+            if (OLD_DEFAULTS.contains(message)) {
                 message = DEFAULT_MESSAGE;
                 dirty = true;
             }

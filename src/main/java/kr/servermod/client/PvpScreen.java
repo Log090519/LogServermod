@@ -377,11 +377,11 @@ public final class PvpScreen extends Screen {
         centered(g, font, "K " + state.kills(), left + PAD + 46, y + 104, C_SUB);
         centered(g, font, "D " + state.deaths(), left + PAD + 46, y + 116, C_SUB);
 
-        // 문구는 10-14 사용자가 고친 그대로
+        // 문구는 10-14 사용자가 고친 그대로, 말투만 합니다체로(11-24 사용자 "남긴거도 다 바꿔둬")
         int x = ffaX();
         g.text(font, "자유 난투", x, y + 2, C_TEXT, false);
-        g.text(font, "내 장비 그대로 들어가요", x, y + 13, C_SUB, false);
-        g.text(font, "쓰러져도 아이템 · 경험치를 안 잃어요", x, y + 24, C_GOOD, false);
+        g.text(font, "내 장비 그대로 들어갑니다", x, y + 13, C_SUB, false);
+        g.text(font, "쓰러져도 아이템 · 경험치를 안 잃습니다", x, y + 24, C_GOOD, false);
         g.text(font, "쓰러뜨리면 PVP 코인 +" + PvpManager.FFA_KILL, x, y + 35, C_OK, false);
         g.text(font, "10분마다 코인 지급", x, y + 46, C_SUB, false);
 

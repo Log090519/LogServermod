@@ -753,12 +753,12 @@ public final class StoryScreen extends Screen {
             g.text(font, "스토리 모드로 바뀝니다", 0, 0, C_BAD, false);
             g.pose().popMatrix();
             y += Math.round(font.lineHeight * snapped(CONFIRM_SCALE)) + 8;
-            // 문구는 10-31 사용자가 준 그대로
+            // 문구는 10-31 사용자가 준 그대로, 하드코어 줄 말투만 합니다체로(11-24 사용자)
             lines.add("시작하면 모험 모드로 변경됩니다.");
             lines.add("스토리 모드에서는 지정된 행동 외에는 상호작용이 제한되며,");
             lines.add("현재 진행 중인 퀘스트가 취소되고, 기타 서버 내의 상호작용 아이템도 제한됩니다.");
             if (difficulty == 3 && !noDifficulty) {
-                lines.add("하드코어 — 쓰러지면 이 장을 처음부터 해요.");
+                lines.add("하드코어 — 쓰러지면 이 장을 처음부터 합니다.");
             }
             lines.add("스토리 모드로 전환하시겠습니까?");
             if (mode == StoryWindow.CONFIRM) {

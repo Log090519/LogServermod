@@ -65,9 +65,18 @@ final class DiscordTest {
             Files.writeString(file, """
                     {"start_webhook_url": "", "start_role_id": "", "start_message": "🟢 서버가 켜졌어요! 지금 들어올 수 있어요."}
                     """, StandardCharsets.UTF_8);
-            report.check("줄 목록은 줄바꿈으로 이음 · 처음 판 기본 글은 새 글(🟢 🟢 🟢 · 빈 줄 · # 열렸어요 · ## 주소)로",
-                    lines.equals("가\n\n# 나") && StartNotice.load(file).message().equals(
-                            "🟢 🟢 🟢\n\n# 서버가 열렸어요! 지금 접속할 수 있어요!\n## 주소 : logleaf.m-c.kr"));
+            String fresh = "🟢 🟢 🟢\n\n# 서버가 열렸습니다! 지금 접속할 수 있습니다!\n## 주소 : logleaf.m-c.kr";
+            report.check("줄 목록은 줄바꿈으로 이음 · 처음 판 기본 글은 새 글(🟢 🟢 🟢 · 빈 줄 · # 열렸습니다 · ## 주소)로",
+                    lines.equals("가\n\n# 나") && StartNotice.load(file).message().equals(fresh));
+
+            // ---- 11-01 판 기본 글(해요체 줄 목록)도 새 글로 · 파일도 새 글로 다시 씀
+            Files.writeString(file, """
+                    {"start_webhook_url": "", "start_role_id": "", "start_message": ["🟢 🟢 🟢", "", "# 서버가 열렸어요! 지금 접속할 수 있어요!", "## 주소 : logleaf.m-c.kr"]}
+                    """, StandardCharsets.UTF_8);
+            String moved = StartNotice.load(file).message();
+            JsonObject movedFile = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+            report.check("11-01 기본 글(열렸어요)은 합니다체 새 글로 바꾸고 파일에도 씀", moved.equals(fresh)
+                    && movedFile.getAsJsonArray("start_message").get(2).getAsString().equals("# 서버가 열렸습니다! 지금 접속할 수 있습니다!"));
 
             // ---- 보낼 글 — 역할 하나만 울리고 @everyone 은 안 울림
             JsonObject body = JsonParser.parseString(StartNotice.body(mine)).getAsJsonObject();
