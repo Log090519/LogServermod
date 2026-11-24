@@ -608,13 +608,15 @@ public final class ShopCatalog {
         // 1.6.0(11-19 사용자 "농사 판매가 22.5% 인하")에 농작물만 또 22.5% 내렸다(× 0.775, 반올림):
         // 밀 · 당근 · 감자 90 → 70 · 양배추 202 → 157 · 토마토 · 벼 168 → 130 · 양파 134 → 104. 요리 · 광물 · 물고기는 그대로.
         // 양파는 씨앗과 수확물이 같지만 구매 목록에 없어서(SEEDS 주석) 되파는 구멍 걱정은 없다.
-        prices.put(Items.WHEAT, 70L);
-        prices.put(Items.CARROT, 70L);
-        prices.put(Items.POTATO, 70L);
-        prices.put(CABBAGE, 157L);
-        prices.put(TOMATO, 130L);
-        prices.put(ONION, 104L);
-        prices.put(RICE_PANICLE, 130L);
+        // 1.7.0(11-24 사용자 "전체 광물 판매가 +20%, 농산물 판매가 -10%")에 농작물을 또 10% 내렸다(× 0.9, 반올림):
+        // 밀 · 당근 · 감자 70 → 63 · 양배추 157 → 141 · 토마토 · 벼 130 → 117 · 양파 104 → 94. 요리는 그대로.
+        prices.put(Items.WHEAT, 63L);
+        prices.put(Items.CARROT, 63L);
+        prices.put(Items.POTATO, 63L);
+        prices.put(CABBAGE, 141L);
+        prices.put(TOMATO, 117L);
+        prices.put(ONION, 94L);
+        prices.put(RICE_PANICLE, 117L);
 
         // 야생 작물(덤불 일곱 종)은 1.6.0 부터 안 판다(11-19 사용자 "야생작물 판매 삭제"). 덤불 · 수확물은 게임에 그대로 있다.
 
@@ -628,10 +630,11 @@ public final class ShopCatalog {
         prices.put(Items.TROPICAL_FISH, 336L);
         prices.put(Items.PUFFERFISH, 672L);
 
-        prices.put(Items.IRON_INGOT, 202L);
-        prices.put(Items.GOLD_INGOT, 280L);
-        prices.put(Items.EMERALD, 392L);
-        prices.put(Items.DIAMOND, 672L);
+        // 광물은 1.7.0(같은 말)에 20% 올렸다(× 1.2, 반올림): 철 202 → 242 · 금 280 → 336 · 에메랄드 392 → 470 · 다이아 672 → 806.
+        prices.put(Items.IRON_INGOT, 242L);
+        prices.put(Items.GOLD_INGOT, 336L);
+        prices.put(Items.EMERALD, 470L);
+        prices.put(Items.DIAMOND, 806L);
 
         // 요리 — 값은 Dish 주석(가장 싼 재료값 × 1.8)
         Stream.concat(MEAL_DISHES.stream(), TREAT_DISHES.stream())

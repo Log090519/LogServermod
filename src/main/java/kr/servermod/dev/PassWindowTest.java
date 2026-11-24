@@ -82,7 +82,7 @@ final class PassWindowTest {
         report.check("유료 줄이 잠겨 있으면·안 닿은 4단계는 못 받음",
                 !pass.claimed(bot, 1, SeasonPassManager.Track.PAID) && !pass.claimed(bot, 4, SeasonPassManager.Track.FREE));
 
-        SeasonPassWindow.handle(bot, SeasonPassActionPayload.of(session, CLAIM, 31, 0));
+        SeasonPassWindow.handle(bot, SeasonPassActionPayload.of(session, CLAIM, kr.servermod.pass.SeasonPass.TIERS + 1, 0));
         SeasonPassWindow.handle(bot, SeasonPassActionPayload.of(session, CLAIM, 0, 0));
         SeasonPassWindow.handle(bot, SeasonPassActionPayload.of(session, CLAIM, 2, 7));
         SeasonPassWindowPayload odd = SeasonPassWindow.payload(bot, session, false);
@@ -168,6 +168,20 @@ final class PassWindowTest {
         SeasonPassActionPayload.CODEC.encode(actionBuf, action);
         report.check("신호를 쓰고 읽어도 같다(창 내용 · 누름)", sample.equals(SeasonPassWindowPayload.CODEC.decode(buf))
                 && action.equals(SeasonPassActionPayload.CODEC.decode(actionBuf)));
+
+        // ---- 1.7.0 40단계 — 33단계 위도 받은 칸에 표시(예전 int 비트는 32칸까지라 넘쳤다) ----
+        pass.adjustPoints(id, kr.servermod.pass.SeasonPass.MAX_POINTS);
+        int last = SeasonPassWindow.begin(bot);
+        SeasonPassWindow.handle(bot, SeasonPassActionPayload.of(last, CLAIM_ALL, 0, 0));
+        SeasonPassWindowPayload full = SeasonPassWindow.payload(bot, last, false);
+        ByteBuf fullBuf = Unpooled.buffer();
+        SeasonPassWindowPayload.CODEC.encode(fullBuf, full);
+        SeasonPassWindowPayload fullBack = SeasonPassWindowPayload.CODEC.decode(fullBuf);
+        report.check("40단계까지 모두 받기 → 33 · 40단계 무료 · 유료 칸도 받은 표시, 신호로 보내도 같음(점수 " + full.points()
+                        + " · 유료 " + full.premium() + " · 무료 " + Long.toBinaryString(full.claimedFree()) + " · 유료 칸 "
+                        + Long.toBinaryString(full.claimedPaid()) + ")",
+                fullBack.claimed(33, true) && fullBack.claimed(40, true) && fullBack.claimed(40, false)
+                        && fullBack.claimed(32, false) && fullBack.equals(full));
 
         SeasonPassWindow.forget(bot);
         return report.finish("시즌패스 창");

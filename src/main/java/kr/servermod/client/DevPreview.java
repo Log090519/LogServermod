@@ -188,6 +188,8 @@ final class DevPreview {
             footprintSteps();
         } else if (MODE.equals("tree")) {
             treeSteps();
+        } else if (MODE.equals("clothes")) {
+            clothesSteps();
         } else if (MODE.equals("head")) {
             headSteps();
         } else if (MODE.equals("gui")) {
@@ -2478,6 +2480,121 @@ final class DevPreview {
     }
 
     /** 발판 위 그 자리로 옮겨 그쪽을 본다(바닐라 방향 각도 — 0 이 남쪽). */
+    // =========================
+    // 시즌패스 겨울 옷(1.7.0, 11-24) — clothes
+    // =========================
+
+    /** 마네킹 넷에 세트로 — 머리 · 윗옷 · 바지 · 신발. 겨울 옷 열 벌이 한 번씩은 나온다. */
+    private static final Item[][] OUTFITS = {
+            {ModItems.SANTA_HAT, ModItems.SANTA_COAT, ModItems.SANTA_PANTS, ModItems.SANTA_BOOTS},
+            {ModItems.POMPOM_BEANIE, ModItems.CHRISTMAS_SWEATER, ModItems.CANDY_LEGGINGS, ModItems.POMPOM_BOOTS},
+            {ModItems.SNOWFLAKE_CROWN, ModItems.FROST_VEST, ModItems.SKI_PANTS, ModItems.ICE_SKATES},
+            {ModItems.REINDEER_HEADBAND, ModItems.FROST_VEST, ModItems.CANDY_LEGGINGS, ModItems.REINDEER_BOOTS}};
+    private static final EquipmentSlot[] OUTFIT_SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS,
+            EquipmentSlot.FEET};
+
+    private static double outfitX(int index) {
+        return stageX + (index - (OUTFITS.length - 1) / 2.0) * 1.7;
+    }
+
+    /** 세트 마네킹 넷을 (다시) 세운다 — yaw 180 이면 이쪽(북쪽)을, 90 이면 서쪽을 본다. */
+    private static void spawnOutfits(ServerPlayer player, float yaw) {
+        ServerLevel level = player.level();
+        level.getEntitiesOfClass(Entity.class, player.getBoundingBox().inflate(48),
+                each -> each.entityTags().contains(PREVIEW_TAG)).forEach(Entity::discard);
+        for (int i = 0; i < OUTFITS.length; i++) {
+            Mannequin mannequin = EntityTypes.MANNEQUIN.create(level, EntitySpawnReason.COMMAND);
+            mannequin.snapTo(outfitX(i), stageY, stageZ + HEAD_ROW, yaw, 0);
+            mannequin.setYHeadRot(yaw);
+            mannequin.setYBodyRot(yaw);
+            for (int slot = 0; slot < OUTFIT_SLOTS.length; slot++) {
+                mannequin.setItemSlot(OUTFIT_SLOTS[slot], new ItemStack(OUTFITS[i][slot]));
+            }
+            ((kr.servermod.mixin.MannequinAccessor) mannequin).servermod$setHideDescription(true);
+            mannequin.addTag(PREVIEW_TAG);
+            level.addFreshEntity(mannequin);
+        }
+    }
+
+    /**
+     * {@code clothes} — 겨울 옷 세트를 입은 마네킹 넷 앞 · 뒤 · 옆 · 하나씩 가까이(clothes_*.png), 내 캐릭터가 겉날개를 입은 채
+     * 장식품 칸에 옷을 넣은 모습(겉날개와 옷이 같이 보여야 한다), 그 인벤토리.
+     */
+    private static void clothesSteps() {
+
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            if (minecraft.player.isDeadOrDying()) {
+                minecraft.player.respawn();
+            }
+            onServer(minecraft, player -> command(player, "gamemode creative " + player.getName().getString()));
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 8, "clothes_row_front.png", minecraft -> {
+            hideHud(minecraft, true);
+            onServer(minecraft, player -> {
+                stageX = player.getX();
+                stageY = player.getY();
+                stageZ = player.getZ();
+                // 뒤에서도 찍게 발판을 넓힌다(기본 발판은 마네킹 줄 뒤로 3칸뿐)
+                BlockPos floor = BlockPos.containing(stageX, stageY - 1, stageZ);
+                for (int dx = -7; dx <= 7; dx++) {
+                    for (int dz = -4; dz <= 10; dz++) {
+                        if (player.level().getBlockState(floor.offset(dx, 0, dz)).isAir()) {
+                            player.level().setBlockAndUpdate(floor.offset(dx, 0, dz), Blocks.SNOW_BLOCK.defaultBlockState());
+                        }
+                    }
+                }
+                player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                spawnOutfits(player, 180);
+                player.teleportTo(stageX, stageY, stageZ - 1.5);
+            });
+            minecraft.player.setYRot(0);
+        }));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 8, "clothes_row_back.png",
+                minecraft -> lookAt(minecraft, stageX, stageZ + HEAD_ROW + 5, 180)));
+        // 옆모습 — 카메라를 옮기면 옆 마네킹에 가리니, 마네킹을 서쪽으로 돌려 세운다
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 8, "clothes_row_side.png", minecraft -> {
+            onServer(minecraft, player -> spawnOutfits(player, 90));
+            lookAt(minecraft, stageX, stageZ - 1.5, 0);
+        }));
+        STEPS.add(new Step(30, CameraType.FIRST_PERSON, 8, null, minecraft -> onServer(minecraft, player -> spawnOutfits(player, 180))));
+        for (int i = 0; i < OUTFITS.length; i++) {
+            int index = i;
+            STEPS.add(new Step(25, CameraType.FIRST_PERSON, 18, "clothes_" + i + "_front.png",
+                    minecraft -> lookAt(minecraft, outfitX(index), stageZ + HEAD_ROW - 2.3, 0)));
+        }
+
+        // 내 캐릭터 — 진짜 몸통 칸엔 겉날개, 장식품 칸엔 산타 세트(겉날개를 입어도 옷이 보이고 겉날개도 그대로)
+        STEPS.add(new Step(40, CameraType.THIRD_PERSON_BACK, 12, "clothes_elytra_back.png", minecraft -> {
+            onServer(minecraft, player -> {
+                player.level().getEntitiesOfClass(Entity.class, player.getBoundingBox().inflate(48),
+                        each -> each.entityTags().contains(PREVIEW_TAG)).forEach(Entity::discard);
+                player.teleportTo(stageX, stageY, stageZ);
+                player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA));
+                player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+                player.setAttached(kr.servermod.cosmetic.CosmeticSlots.DATA, new kr.servermod.cosmetic.CosmeticSlots.Data(List.of(
+                        new ItemStack(ModItems.SANTA_HAT), new ItemStack(ModItems.SANTA_COAT),
+                        new ItemStack(ModItems.SANTA_PANTS), new ItemStack(ModItems.SANTA_BOOTS)), 0));
+            });
+            minecraft.player.setYRot(0);
+            minecraft.player.setYHeadRot(0);
+            minecraft.player.setYBodyRot(0);
+        }));
+        STEPS.add(new Step(30, CameraType.THIRD_PERSON_FRONT, 12, "clothes_elytra_front.png", null));
+        STEPS.add(new Step(25, CameraType.FIRST_PERSON, 0, "clothes_inventory.png", minecraft -> {
+            hideHud(minecraft, false);
+            minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
+        }));
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            minecraft.gui.setScreen(null);
+            onServer(minecraft, player -> {
+                player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+                player.setAttached(kr.servermod.cosmetic.CosmeticSlots.DATA, kr.servermod.cosmetic.CosmeticSlots.Data.EMPTY);
+            });
+        }));
+    }
+
     private static void lookAt(Minecraft minecraft, double x, double z, float yaw) {
         onServer(minecraft, player -> player.teleportTo(x, stageY, z));
         minecraft.player.setYRot(yaw);
@@ -4617,7 +4734,7 @@ final class DevPreview {
 
     private static void passSteps() {
 
-        int all = (1 << SeasonPass.TIERS) - 1;
+        long all = (1L << SeasonPass.TIERS) - 1;
 
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, null, DevPreview::buildStage));
         // 12단계 · 유료 줄 잠김 · 무료 2~8 받음 → 받을 수 있는 칸은 무료 10 · 12
@@ -4636,6 +4753,13 @@ final class DevPreview {
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_next_page.png", minecraft -> {
             SeasonPassScreen screen = passScreen(minecraft);
             hover(screen.previewCard(13, true));
+        }));
+        // 1.7.0 31~40단계 쪽 — 33단계까지 닿고 32단계까지 받은 사람: 33 칸이 깜박이고 겨울 옷 말풍선
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_page4.png", minecraft -> {
+            SeasonPassScreen screen = passScreen(minecraft);
+            screen.update(samplePass(3_350, true, tiers(2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32),
+                    (1L << 32) - 1, true));
+            hover(screen.previewCard(36, true));
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_howto.png",
                 minecraft -> hover(passScreen(minecraft).previewHowTo())));
@@ -4663,6 +4787,12 @@ final class DevPreview {
         }));
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_cosmetics_locked.png",
                 minecraft -> hover(passScreen(minecraft).previewCosmetic(WinterCosmetics.Kind.AURA, 3))));
+        // 1.7.0 옷 쪽 — 아래 오른쪽 "옷" 단추로 넘김. 받은 것 · 가방에 있는 것 · 안 가진 것("N단계 (유료)")
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "pass_cosmetics_clothes.png", minecraft -> {
+            SeasonPassScreen screen = passScreen(minecraft);
+            pressAt(screen, screen.previewCosmeticPage(1));
+            hover(screen.previewCosmetic(WinterCosmetics.Kind.SHOES, 1));
+        }));
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
             hover(new int[]{-1, -1});
             minecraft.gui.setScreen(null);
@@ -4673,21 +4803,22 @@ final class DevPreview {
         return (SeasonPassScreen) minecraft.gui.screen();
     }
 
-    private static int tiers(int... tiers) {
-        int bits = 0;
+    private static long tiers(int... tiers) {
+        long bits = 0;
         for (int tier : tiers) {
-            bits |= 1 << (tier - 1);
+            bits |= 1L << (tier - 1);
         }
         return bits;
     }
 
     /** 겨울 꾸미기는 12단계까지 받은 모습 — 오라 둘(별빛 고리 켬) · 입장 하나 · 날개 하나(켬) · 손에 둘 · 머리 하나. */
-    private static SeasonPassWindowPayload samplePass(int points, boolean premium, int free, int paid,
+    private static SeasonPassWindowPayload samplePass(int points, boolean premium, long free, long paid,
                                                       boolean cosmetics) {
-        // 종류 순서: 발도장 · 오라 · 입장 연출 · 등 날개 · 손에 드는 것 · 머리 장식
-        List<Integer> owned = cosmetics ? List.of(0b0011, 0b0011, 0b0001, 0b0001, 0b0011, 0b0001) : List.of(0, 0, 0, 0, 0, 0);
-        List<Integer> chosen = cosmetics ? List.of(-1, 1, -1, 0, -1, -1) : List.of(-1, -1, -1, -1, -1, -1);
-        List<Integer> bag = cosmetics ? List.of(0, 0, 0, 0, 0b0001, 0b0001) : List.of(0, 0, 0, 0, 0, 0);
+        // 종류 순서: 발도장 · 오라 · 입장 연출 · 등 날개 · 손에 드는 것 · 머리 장식 · 윗옷 · 바지 · 신발(1.7.0)
+        List<Integer> owned = cosmetics ? List.of(0b0011, 0b0011, 0b0001, 0b0001, 0b0011, 0b0001, 0b0101, 0b0010, 0b0011)
+                : List.of(0, 0, 0, 0, 0, 0, 0, 0, 0);
+        List<Integer> chosen = cosmetics ? List.of(-1, 1, -1, 0, -1, -1, -1, -1, -1) : List.of(-1, -1, -1, -1, -1, -1, -1, -1, -1);
+        List<Integer> bag = cosmetics ? List.of(0, 0, 0, 0, 0b0001, 0b0001, 0b0001, 0, 0b0010) : List.of(0, 0, 0, 0, 0, 0, 0, 0, 0);
         return new SeasonPassWindowPayload(7, true, points, premium, free, paid, 23 * 60, owned, chosen, bag);
     }
 

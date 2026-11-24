@@ -726,18 +726,18 @@ public final class SelfTest {
         report.check("아직 안 닿은 3단계는 못 받음", !pass.claimed(bot, 3, SeasonPassManager.Track.PAID));
 
         pass.adjustPoints(id, SeasonPass.MAX_POINTS);
-        report.check("가득 채우면 30단계", pass.tier(bot) == SeasonPass.TIERS);
+        report.check("가득 채우면 " + SeasonPass.TIERS + "단계", pass.tier(bot) == SeasonPass.TIERS);
 
-        // 남은 것: 무료 4~30 짝수 14 + 유료 30(칭호 5 · 색 2 · 꾸미기 23) 중 1·2단계 뺀 28 = 42
+        // 남은 것: 무료 4~40 짝수 19 + 유료 40(칭호 5 · 색 2 · 꾸미기 23 · 겨울 옷 10) 중 1·2단계 뺀 38 = 57(1.7.0 40단계)
         int expected = pass.claimable(bot);
         click(bot, 48);
-        report.check("모두 받기 " + expected + "개 (42 예상)", expected == 42 && pass.claimable(bot) == 0);
+        report.check("모두 받기 " + expected + "개 (57 예상)", expected == 57 && pass.claimable(bot) == 0);
         report.check("칭호 [서버 개척자]·[전설]", styles.owns(bot, TitleCatalog.byId("pioneer"))
                 && styles.owns(bot, TitleCatalog.byId("legend")));
         report.check("이름 색 노을·오로라", styles.owns(bot, NameColor.SUNSET) && styles.owns(bot, NameColor.AURORA));
-        report.check("유료 줄에 상점 물건 없음 — 귀환 주문서는 무료 3장뿐", count(bot, ModItems.RETURN_SCROLL) == 3);
-        report.check("경험치 구슬 3·강화 망치 1", count(bot, ModItems.EXP_BOTTLE) == 3
-                && count(bot, ModItems.REINFORCE_HAMMER) == 1);
+        report.check("유료 줄에 상점 물건 없음 — 귀환 주문서는 무료 4장뿐", count(bot, ModItems.RETURN_SCROLL) == 4);
+        report.check("경험치 구슬 4·강화 망치 2(28 · 40단계)", count(bot, ModItems.EXP_BOTTLE) == 4
+                && count(bot, ModItems.REINFORCE_HAMMER) == 2);
 
         boolean allEffects = true;
         for (WinterCosmetics.Kind kind : WinterCosmetics.Kind.values()) {
@@ -745,7 +745,7 @@ public final class SelfTest {
                 allEffects &= cosmetics.owns(bot, kind, cosmetic);
             }
         }
-        report.check("겨울 꾸미기 23개 전부 받음", allEffects);
+        report.check("겨울 꾸미기 33개 전부 받음(겨울 옷 10 포함)", allEffects);
         report.check("손에 드는 것 셋이 가방에 하나씩", WinterCosmetics.countItem(bot, WinterHeld.CANDY_CANE) == 1
                 && WinterCosmetics.countItem(bot, WinterHeld.SNOWFLAKE_PINWHEEL) == 1
                 && WinterCosmetics.countItem(bot, WinterHeld.SNOWMAN_WAND) == 1);
@@ -756,6 +756,25 @@ public final class SelfTest {
                     && stack.get(DataComponents.EQUIPPABLE).slot() == EquipmentSlot.HEAD;
         }
         report.check("머리 장식 넷이 가방에 하나씩, 모두 머리 칸에 쓰는 것", heads);
+        // 1.7.0 겨울 옷 — 31~40단계 유료 줄에 한 벌씩, 장식품 칸 부위와 장비 모양이 맞는지
+        boolean clothes = true;
+        java.util.Set<String> paidClothes = new java.util.HashSet<>();
+        for (int t = 31; t <= SeasonPass.TIERS; t++) {
+            if (SeasonPass.paid(t) instanceof kr.servermod.pass.PassReward.Effect effect
+                    && effect.cosmetic() instanceof kr.servermod.pass.WinterCloth cloth) {
+                paidClothes.add(cloth.id());
+            }
+        }
+        for (kr.servermod.pass.WinterCloth cloth : kr.servermod.pass.WinterCloth.values()) {
+            ItemStack stack = new ItemStack(cloth.item());
+            var equippable = stack.get(DataComponents.EQUIPPABLE);
+            var part = kr.servermod.cosmetic.CosmeticSlots.partOf(stack);
+            clothes &= WinterCosmetics.countItem(bot, cloth) == 1 && equippable != null && equippable.slot() == cloth.slot()
+                    && equippable.assetId().isPresent() && part != null && part.slot() == cloth.slot()
+                    && cloth.kind().all().contains(cloth);
+        }
+        report.check("겨울 옷 열 벌 — 31~40단계에 한 벌씩(" + paidClothes.size() + ") · 가방에 하나씩 · 부위 칸과 갑옷 모양이 맞음",
+                clothes && paidClothes.size() == 10 && kr.servermod.pass.WinterCloth.values().length == 10);
         report.check("입장 연출을 켜면 바닐라 입장 문구를 건너뜀", WinterCosmetics.replacesJoinMessage(bot));
 
         // 겨울 꾸미기 창 — 줄마다 한 종류: 0 오라 · 1 입장 · 2 날개 · 3 손에 드는 것 · 4 머리 장식

@@ -63,7 +63,11 @@
     "InventoryScreenLayoutMixin",
     "RecipeBookComponentMixin",
     "OptionInstanceAccessor",
-    "SlotAccessor"
+    "SlotAccessor",
+    "BigFishPoseMixin",
+    "BigFishCarryMixin",
+    "CosmeticChestStateMixin",
+    "CosmeticChestArmorMixin"
   ],
   "server": [
     "LobbySpawnProtectionMixin"

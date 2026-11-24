@@ -152,15 +152,15 @@ public final class SeasonPassWindow {
     /** 창에 그릴 것 전부. 시험도 이걸 직접 본다. */
     public static SeasonPassWindowPayload payload(ServerPlayer player, int session, boolean open) {
 
-        int free = 0;
-        int paid = 0;
+        long free = 0;
+        long paid = 0;
 
         for (int tier = 1; tier <= SeasonPass.TIERS; tier++) {
             if (pass.claimed(player, tier, SeasonPassManager.Track.FREE)) {
-                free |= 1 << (tier - 1);
+                free |= 1L << (tier - 1);
             }
             if (pass.claimed(player, tier, SeasonPassManager.Track.PAID)) {
-                paid |= 1 << (tier - 1);
+                paid |= 1L << (tier - 1);
             }
         }
 

@@ -1,8 +1,10 @@
 package kr.servermod.mixin;
 
+import kr.servermod.cosmetic.CosmeticChestState;
 import kr.servermod.cosmetic.CosmeticSlots;
 import kr.servermod.cosmetic.CosmeticSlots.Part;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.item.ItemModelResolver;
@@ -29,6 +31,9 @@ public abstract class HumanoidCosmeticRenderMixin {
     @Inject(method = "extractHumanoidRenderState", at = @At("TAIL"))
     private static void servermod$cosmetics(LivingEntity entity, HumanoidRenderState state, float partialTick,
                                             ItemModelResolver resolver, CallbackInfo info) {
+
+        // 그리기 상태는 같은 렌더러가 여러 사람에게 돌려 쓴다 — 겉날개와 같이 입은 옷 칸은 매번 비우고 시작
+        ((CosmeticChestState) state).servermod$setCosmeticChest(ItemStack.EMPTY);
 
         if (!(entity instanceof Player player)) {
             return;
@@ -57,9 +62,12 @@ public abstract class HumanoidCosmeticRenderMixin {
                         resolver.updateForLiving(state.headItem, cosmetic, ItemDisplayContext.HEAD, entity);
                     }
                 }
-                // 몸 · 다리 · 발은 갑옷 모양이 있는 장식품만 그릴 수 있다(아직 그런 장식품은 없다)
+                // 몸 · 다리 · 발은 갑옷 모양이 있는 장식품만 그릴 수 있다(1.7.0 시즌패스 겨울 옷)
                 case CHEST -> {
-                    if (armorModel) {
+                    if (armorModel && state.chestEquipment.has(DataComponents.GLIDER)) {
+                        // 겉날개를 입었으면 몸통 칸은 겉날개로 둔다(겉날개 겹이 그 칸을 본다) — 옷은 갑옷 겹만 따로
+                        ((CosmeticChestState) state).servermod$setCosmeticChest(cosmetic.copy());
+                    } else if (armorModel) {
                         state.chestEquipment = cosmetic.copy();
                     }
                 }

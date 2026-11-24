@@ -29,7 +29,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * 시즌패스(겨울) 꾸미기 — 발도장 · 오라 · 입장 연출 · 등 날개 · 손에 드는 것 · 머리 장식. 유료 줄에서만 얻는다(상점에 없는 것만,
+ * 시즌패스(겨울) 꾸미기 — 발도장 · 오라 · 입장 연출 · 등 날개 · 손에 드는 것 · 머리 장식 · 옷(윗옷 · 바지 · 신발, 1.7.0). 유료 줄에서만 얻는다(상점에 없는 것만,
  * 10-04 사용자: "재활용하면 값어치가 떨어진다").
  *
  * <p>상점 발자국 부적과 달리 아이템이 없다. 사람에게 붙어서 잃어버리거나 남에게 넘어갈 일이 없고,
@@ -49,7 +49,11 @@ public class WinterCosmetics {
         ENTRANCE("entrance", "입장 연출", WinterEntrance.values()),
         WINGS("wings", "겉날개 스킨", WinterWings.values()),
         HELD("held", "손에 드는 것", WinterHeld.values()),
-        HEAD("head", "머리 장식", WinterHead.values());
+        HEAD("head", "머리 장식", WinterHead.values()),
+        // 1.7.0 겨울 옷 — 31~40단계(11-24). 뒤에 붙였다: 창 신호가 종류 순서(ordinal)로 줄을 보낸다
+        TOP("top", "윗옷", WinterCloth.of(net.minecraft.world.entity.EquipmentSlot.CHEST)),
+        BOTTOM("bottom", "바지", WinterCloth.of(net.minecraft.world.entity.EquipmentSlot.LEGS)),
+        SHOES("shoes", "신발", WinterCloth.of(net.minecraft.world.entity.EquipmentSlot.FEET));
 
         final String key;
         final String displayName;
@@ -69,7 +73,7 @@ public class WinterCosmetics {
             return all;
         }
 
-        /** 켜는 게 아니라 아이템으로 꺼내는 종류(손에 드는 것·머리 장식). */
+        /** 켜는 게 아니라 아이템으로 꺼내는 종류(손에 드는 것 · 머리 장식 · 옷). */
         public boolean isItem() {
             return all.getFirst() instanceof WinterItem;
         }

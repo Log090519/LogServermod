@@ -32,7 +32,7 @@ import static kr.servermod.client.LeafUi.*;
  *   [시즌패스  시즌 1 · 겨울                          ★ 1,240점 (유료 줄 잠김)]
  *   [12단계 ■■■■■■□□□□□□□□                                     40 / 100점]
  *   [다음 플레이 점수까지 23분                                점수 얻는 법 (?)]
- *   [(1~10단계) (11~20단계) (21~30단계)                                       ]
+ *   [(1~10단계) (11~20단계) (21~30단계) (31~40단계)                           ]
  *   [        1 ─ 2 ─ 3 ─ … ─ 10                                            ]   ← 닿은 단계는 초록, 다음 단계는 금색
  *   [무료  [ ] [잎] [ ] [병] …                                              ]   ← 받을 수 있는 칸은 노랑 + 깜박이는 테두리
  *   [유료  [발도장] [사탕] …                                                 ]   ← 유료 줄이 닫혀 있으면 자물쇠
@@ -41,7 +41,8 @@ import static kr.servermod.client.LeafUi.*;
  * </pre>
  *
  * <p>"겨울 꾸미기"는 같은 창의 다른 화면 — 종류마다 한 줄(오라 · 입장 연출 · 등 날개 · 손에 드는 것 · 머리 장식), 줄 이름
- * 아래 "끄기", 손에 드는 것·머리 장식은 눌러서 가방으로 꺼낸다. 발도장은 발자국 창에서 고른다.
+ * 아래 "끄기", 손에 드는 것·머리 장식은 눌러서 가방으로 꺼낸다. 발도장은 발자국 창에서 고른다. 1.7.0 겨울 옷(윗옷 · 바지 · 신발)은
+ * 줄이 넘쳐서 아래 오른쪽 "옷" 단추로 넘기는 둘째 쪽에 있다.
  *
  * <p>값은 서버가 보낸다({@link SeasonPassWindowPayload}) — 보상 표·꾸미기 목록은 공용 코드에서 읽는다. 받을 수 없거나 안 가진
  * 칸은 눌러도 보내지 않고 말풍선으로 알려 준다(서버도 다시 본다). 모양 확인은 {@link DevPreview} 의 {@code pass},
@@ -58,7 +59,7 @@ public final class SeasonPassScreen extends Screen {
     private static final int HEADER = 24;
     private static final int PAD = 7;
 
-    /** 한 쪽에 놓는 단계 수 — 30단계를 세 쪽으로. */
+    /** 한 쪽에 놓는 단계 수 — 40단계(1.7.0)를 네 쪽으로. */
     private static final int PER_PAGE = 10;
     private static final int PAGES = (SeasonPass.TIERS + PER_PAGE - 1) / PER_PAGE;
     /** 줄 이름("무료"·"유료") 칸. */
@@ -97,6 +98,13 @@ public final class SeasonPassScreen extends Screen {
     private int page;
     /** 겨울 꾸미기 화면인지. */
     private boolean cosmetics;
+    /** 겨울 꾸미기의 쪽 — 0 = 오라 · 입장 · 날개 · 손 · 머리, 1 = 옷(윗옷 · 바지 · 신발, 1.7.0). 한 화면에 여덟 줄은 안 들어간다. */
+    private int cosmeticPage;
+
+    /** 옷 쪽에 놓는 종류. */
+    private static final List<WinterCosmetics.Kind> CLOTHES = List.of(
+            WinterCosmetics.Kind.TOP, WinterCosmetics.Kind.BOTTOM, WinterCosmetics.Kind.SHOES);
+    private static final String[] COSMETIC_PAGES = {"꾸미기", "옷"};
 
     private int left;
     private int top;
@@ -285,6 +293,27 @@ public final class SeasonPassScreen extends Screen {
         return new int[]{left + PAD, top + H - PAD - 14, 80, 14};
     }
 
+    /** 겨울 꾸미기 아래 오른쪽 "꾸미기" · "옷" 쪽 단추. */
+    private int[] cosmeticPageButton(int index) {
+        int w = 54;
+        return new int[]{left + W - PAD - 2 * w - 4 + index * (w + 4), top + H - PAD - 14, w, 14};
+    }
+
+    private static int pageOf(WinterCosmetics.Kind kind) {
+        return CLOTHES.contains(kind) ? 1 : 0;
+    }
+
+    /** 지금 쪽에 그리는 종류 — 줄 순서. */
+    private List<WinterCosmetics.Kind> pageKinds() {
+        List<WinterCosmetics.Kind> kinds = new ArrayList<>();
+        for (WinterCosmetics.Kind kind : SeasonPassWindowPayload.kinds()) {
+            if (pageOf(kind) == cosmeticPage) {
+                kinds.add(kind);
+            }
+        }
+        return kinds;
+    }
+
     /** 머리 오른쪽 "?" — 겨울 꾸미기 안내. */
     private int[] infoBadge() {
         return new int[]{left + W - PAD - 12, top + 6, 12, 12};
@@ -382,7 +411,7 @@ public final class SeasonPassScreen extends Screen {
         g.text(font, "?", qx + 3, infoY(), C_TEXT, false);
     }
 
-    /** 1~10 · 11~20 · 21~30 — 받을 게 남은 쪽엔 금색 점. */
+    /** 1~10 · 11~20 · 21~30 · 31~40 — 받을 게 남은 쪽엔 금색 점. */
     private void drawTabs(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 
         for (int i = 0; i < PAGES; i++) {
@@ -524,7 +553,7 @@ public final class SeasonPassScreen extends Screen {
         round(g, i[0], i[1], i[2], i[3], 2, inside(mouseX, mouseY, i[0], i[1], i[2], i[3]) ? C_TAB_HOVER : C_TAB);
         g.text(font, "?", i[0] + 4, i[1] + 2, C_TEXT, false);
 
-        List<WinterCosmetics.Kind> kinds = SeasonPassWindowPayload.kinds();
+        List<WinterCosmetics.Kind> kinds = pageKinds();
 
         for (int row = 0; row < kinds.size(); row++) {
 
@@ -555,6 +584,15 @@ public final class SeasonPassScreen extends Screen {
 
         int[] b = backButton();
         drawButton(g, font, b[0], b[1], b[2], b[3], "시즌패스로", BUTTON_ON, inside(mouseX, mouseY, b[0], b[1], b[2], b[3]));
+
+        for (int pageIndex = 0; pageIndex < COSMETIC_PAGES.length; pageIndex++) {
+            int[] t = cosmeticPageButton(pageIndex);
+            boolean current = pageIndex == cosmeticPage;
+            boolean hover = inside(mouseX, mouseY, t[0], t[1], t[2], t[3]);
+            box(g, t[0], t[1], t[2], t[3], 2, current ? C_BUTTON : hover ? C_TAB_HOVER : C_TAB,
+                    current ? C_BUTTON_EDGE : C_CARD_EDGE);
+            centered(g, font, COSMETIC_PAGES[pageIndex], t[0] + t[2] / 2, t[1] + 3, current ? C_WHITE : C_TEXT);
+        }
     }
 
     /** 꾸미기 한 칸 — 아이콘 · 이름. 켠 것은 노란 바탕, 안 가진 것은 흐리게 "N단계 (유료)", 가방에 있는 것은 ✔. */
@@ -648,7 +686,7 @@ public final class SeasonPassScreen extends Screen {
         if (inside(mouseX, mouseY, c[0], c[1], c[2], c[3])) {
             g.setComponentTooltipForNextFrame(font, List.of(Component.literal("겨울 꾸미기").withStyle(ChatFormatting.AQUA),
                     gray("유료 줄에서 받은 오라 · 입장 연출 · 겉날개 스킨을 켜고 끄거나"),
-                    gray("손에 드는 것 · 머리 장식을 다시 꺼냅니다 (발도장은 발자국 창에서)")), mouseX, mouseY);
+                    gray("손에 드는 것 · 머리 장식 · 옷을 다시 꺼냅니다 (발도장은 발자국 창에서)")), mouseX, mouseY);
         }
     }
 
@@ -671,13 +709,14 @@ public final class SeasonPassScreen extends Screen {
                     Component.literal("겨울 꾸미기").withStyle(ChatFormatting.AQUA),
                     gray("시즌패스 유료 줄에서만 얻는 것입니다"),
                     gray("종류마다 하나씩 켤 수 있습니다"),
-                    gray("손에 드는 것 · 머리 장식은 눌러서 가방으로 꺼냅니다"),
+                    gray("손에 드는 것 · 머리 장식 · 옷은 눌러서 가방으로 꺼냅니다"),
+                    gray("옷은 장식품 칸에 넣으면 갑옷 대신 보입니다"),
                     gray("발도장은 발자국 창의 \"시즌패스\" 줄에서 고릅니다"),
                     gray("투명 상태 · 관전 중에는 보이지 않습니다")), mouseX, mouseY);
             return;
         }
 
-        List<WinterCosmetics.Kind> kinds = SeasonPassWindowPayload.kinds();
+        List<WinterCosmetics.Kind> kinds = pageKinds();
 
         for (int row = 0; row < kinds.size(); row++) {
 
@@ -725,6 +764,9 @@ public final class SeasonPassScreen extends Screen {
             case WINGS -> "겉날개를 입으면 겉날개가 이 모습으로 바뀝니다";
             case HELD -> "받은 사람 전용 아이템 · 잃어버려도 여기서 다시 꺼냅니다";
             case HEAD -> "머리 칸에 쓰는 받은 사람 전용 아이템 · 잃어버려도 여기서 다시 꺼냅니다";
+            case TOP -> "장식품 칸 몸통에 넣는 받은 사람 전용 옷 · 잃어버려도 여기서 다시 꺼냅니다";
+            case BOTTOM -> "장식품 칸 다리에 넣는 받은 사람 전용 옷 · 잃어버려도 여기서 다시 꺼냅니다";
+            case SHOES -> "장식품 칸 발에 넣는 받은 사람 전용 신발 · 잃어버려도 여기서 다시 꺼냅니다";
         };
     }
 
@@ -816,7 +858,18 @@ public final class SeasonPassScreen extends Screen {
             return true;
         }
 
-        List<WinterCosmetics.Kind> kinds = SeasonPassWindowPayload.kinds();
+        for (int i = 0; i < COSMETIC_PAGES.length; i++) {
+            int[] t = cosmeticPageButton(i);
+            if (inside(mx, my, t[0], t[1], t[2], t[3])) {
+                if (cosmeticPage != i) {
+                    cosmeticPage = i;
+                    click();
+                }
+                return true;
+            }
+        }
+
+        List<WinterCosmetics.Kind> kinds = pageKinds();
 
         for (int row = 0; row < kinds.size(); row++) {
 
@@ -916,11 +969,21 @@ public final class SeasonPassScreen extends Screen {
     }
 
     int[] previewCosmetic(WinterCosmetics.Kind kind, int index) {
-        return middle(cosmeticCard(SeasonPassWindowPayload.kinds().indexOf(kind), index));
+        cosmeticPage = pageOf(kind);
+        return middle(cosmeticCard(pageKinds().indexOf(kind), index));
+    }
+
+    int[] previewCosmeticPage(int index) {
+        return middle(cosmeticPageButton(index));
+    }
+
+    int previewCosmeticPageShown() {
+        return cosmeticPage;
     }
 
     int[] previewOff(WinterCosmetics.Kind kind) {
-        return middle(offPill(SeasonPassWindowPayload.kinds().indexOf(kind)));
+        cosmeticPage = pageOf(kind);
+        return middle(offPill(pageKinds().indexOf(kind)));
     }
 
     int[] previewBack() {

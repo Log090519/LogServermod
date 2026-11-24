@@ -163,6 +163,26 @@ final class CosmeticSlotTest {
         report.check("주인 장식품 칸의 것은 그대로", cosmetics.checkItems(bot) == 0
                 && CosmeticSlots.data(bot).item(Part.HEAD).is(ModItems.SANTA_HAT));
 
+        // ---- 1.7.0 겨울 옷: 몸통 · 다리 · 발 칸 ----
+        cosmetics.unlock(bot, WinterCosmetics.Kind.TOP, kr.servermod.pass.WinterCloth.SANTA_COAT.id());
+        cosmetics.unlock(bot, WinterCosmetics.Kind.SHOES, kr.servermod.pass.WinterCloth.ICE_SKATES.id());
+        ItemStack coat = ItemStack.EMPTY;
+        ItemStack skates = ItemStack.EMPTY;
+        for (int i = 0; i < bot.getInventory().getContainerSize(); i++) {
+            ItemStack each = bot.getInventory().getItem(i);
+            if (each.is(ModItems.SANTA_COAT)) {
+                coat = each;
+            } else if (each.is(ModItems.ICE_SKATES)) {
+                skates = each;
+            }
+        }
+        report.check("겨울 옷은 제 부위 칸에만 — 코트는 몸통, 스케이트는 발, 머리 · 다리 칸엔 안 들어감",
+                !coat.isEmpty() && !skates.isEmpty()
+                        && CosmeticSlots.accepts(bot, Part.CHEST, coat) && !CosmeticSlots.accepts(bot, Part.HEAD, coat)
+                        && CosmeticSlots.accepts(bot, Part.FEET, skates) && !CosmeticSlots.accepts(bot, Part.LEGS, skates)
+                        && CosmeticSlots.accepts(bot, Part.LEGS, new ItemStack(ModItems.CANDY_LEGGINGS)));
+        report.check("남의 겨울 옷은 내 칸에 안 들어감(귀속)", !CosmeticSlots.accepts(stranger, Part.CHEST, coat));
+
         return report.finish("장식품 칸");
     }
 

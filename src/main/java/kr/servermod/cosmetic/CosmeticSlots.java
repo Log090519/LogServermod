@@ -35,8 +35,8 @@ import java.util.UUID;
  * 모두에게 보내져 남의 화면에서도 장식품이 보인다({@code mixin/HumanoidCosmeticRenderMixin}). 서버의 칸은 첨부를 직접
  * 읽고 쓰고, 클라이언트의 칸은 서버가 메뉴로 보내 주는 값만 받는 빈 상자다.
  *
- * <p>들어가는 것: 그 부위의 우리 장식품만({@link #partOf}). 지금은 머리 장식(상점 모자 · 고리 · 왕관 · 귀, 시즌패스 머리 장식)만
- * 있어서 몸 · 다리 · 발 칸은 비어 있다 — 그 부위 장식품이 생기면 {@link Part#items} 에 넣는다. 남에게 귀속된 시즌패스 물건은 안 들어간다.
+ * <p>들어가는 것: 그 부위의 우리 장식품만({@link #partOf}). 머리는 상점 모자 · 고리 · 왕관 · 귀와 시즌패스 머리 장식, 몸 · 다리 · 발은
+ * 1.7.0 시즌패스 겨울 옷이다. 새 장식품은 {@link Part#items} 에 넣는다. 남에게 귀속된 시즌패스 물건은 안 들어간다.
  */
 public final class CosmeticSlots {
 
@@ -53,9 +53,11 @@ public final class CosmeticSlots {
         HEAD(EquipmentSlot.HEAD, List.of(ModItems.PROPELLER_HAT, ModItems.HALO, ModItems.CROWN, ModItems.CAT_EARS,
                 ModItems.RABBIT_EARS, ModItems.FOX_EARS, ModItems.SANTA_HAT, ModItems.POMPOM_BEANIE,
                 ModItems.REINDEER_HEADBAND, ModItems.SNOWFLAKE_CROWN)),
-        CHEST(EquipmentSlot.CHEST, List.of()),
-        LEGS(EquipmentSlot.LEGS, List.of()),
-        FEET(EquipmentSlot.FEET, List.of());
+        // 1.7.0 시즌패스 겨울 옷(kr.servermod.pass.WinterCloth) — 갑옷 모양이 있어 그 부위 갑옷 대신 그린다
+        CHEST(EquipmentSlot.CHEST, List.of(ModItems.SANTA_COAT, ModItems.CHRISTMAS_SWEATER, ModItems.FROST_VEST)),
+        LEGS(EquipmentSlot.LEGS, List.of(ModItems.SANTA_PANTS, ModItems.CANDY_LEGGINGS, ModItems.SKI_PANTS)),
+        FEET(EquipmentSlot.FEET, List.of(ModItems.SANTA_BOOTS, ModItems.POMPOM_BOOTS, ModItems.REINDEER_BOOTS,
+                ModItems.ICE_SKATES));
 
         private final EquipmentSlot slot;
         private final List<Item> items;
