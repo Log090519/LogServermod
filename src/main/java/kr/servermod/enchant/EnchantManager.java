@@ -38,6 +38,7 @@ public class EnchantManager {
 
     public void onServerStarted(MinecraftServer server) {
         this.enchants = SpecialEnchants.load(server);
+        NoMending.bind(enchants.holder(SpecialEnchant.MENDING));
     }
 
     public SpecialEnchants enchants() {
@@ -140,6 +141,8 @@ public class EnchantManager {
             level = rollLevel(processed);
         }
 
+        // 갑옷의 바닐라 수선은 특별 수선으로 먼저 바꿔 둔다 — 그래야 새 특별 인챈트가 그것까지 덮어씌운다(1.7.0)
+        NoMending.toSpecial(tool);
         enchants.apply(tool, chosen, level);
 
         stone.shrink(1);

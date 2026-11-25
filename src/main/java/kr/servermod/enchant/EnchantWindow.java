@@ -81,6 +81,9 @@ public final class EnchantWindow {
 
     public static int begin(ServerPlayer player, boolean station) {
 
+        // 갑옷의 바닐라 수선은 창이 "지금 붙은 힘"으로 보이게 특별 수선으로(1.7.0)
+        NoMending.scan(player);
+
         // 주 손이 도구면 그것부터, 아니면 가방의 첫 도구(없으면 주 손 그대로 — 창이 "도구가 없어요")
         int slot = player.getInventory().getSelectedSlot();
         if (ToolCategory.of(player.getMainHandItem()) == null) {

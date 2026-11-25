@@ -208,15 +208,16 @@ final class MiscTest {
                         && rodAfter.is(Items.FISHING_ROD) && rodAfter.getEnchantments().size() == 1 && rodAfter.getEnchantments().getLevel(efficiency) == 2
                         && kr.servermod.enchant.NoMending.strip(plain) == plain);
 
-        // 갑옷은 수선 그대로(11-11) · 수선 하나뿐이던 책 · 곡괭이는 다른 마법 하나로
+        // 갑옷은 수선이 남되 특별 수선으로(11-11 → 1.7.0) · 수선 하나뿐이던 책 · 곡괭이는 다른 마법 하나로
         var random = level.getRandom();
         ItemStack chestplate = new ItemStack(Items.DIAMOND_CHESTPLATE);
         chestplate.enchant(mending, 1);
         ItemStack boots = new ItemStack(Items.IRON_BOOTS);
         boots.enchant(mending, 1);
+        ItemStack bootsAfter = kr.servermod.enchant.NoMending.swap(boots, level.registryAccess(), random);
         boolean armorKept = kr.servermod.enchant.NoMending.swap(chestplate, level.registryAccess(), random) == chestplate
-                && kr.servermod.enchant.NoMending.hasMending(chestplate)
-                && kr.servermod.enchant.NoMending.hasMending(kr.servermod.enchant.NoMending.swap(boots, level.registryAccess(), random));
+                && !kr.servermod.enchant.NoMending.hasMending(chestplate) && specialMending(chestplate)
+                && !kr.servermod.enchant.NoMending.hasMending(bootsAfter) && specialMending(bootsAfter);
         int swapped = 0;
         for (int i = 0; i < 200; i++) {
             ItemStack book = net.minecraft.world.item.enchantment.EnchantmentHelper.createBook(
@@ -233,7 +234,7 @@ final class MiscTest {
                 swapped++;
             }
         }
-        report.check("갑옷(흉갑 · 부츠)은 수선 그대로 · 수선 하나뿐이던 책 · 곡괭이는 다른 마법 하나로 바뀜(200번 중 " + swapped + ")",
+        report.check("갑옷(흉갑 · 부츠)의 수선은 특별 수선으로 · 수선 하나뿐이던 책 · 곡괭이는 다른 마법 하나로 바뀜(200번 중 " + swapped + ")",
                 armorKept && swapped == 200);
 
         // 진짜 전리품 표 — 시련의 금고 희귀 보상은 목록을 안 거치고 책 마법 다섯(그중 수선) 중 하나를 집는다: 3000번이면 수선 책이 50번쯤
@@ -270,9 +271,10 @@ final class MiscTest {
                         + vaultEnchantedBooks + ") · 낚시 보물 수선 " + fishMending + "(마법 붙은 것 " + fishEnchanted + ")",
                 vaultMending == 0 && vaultPlainBooks == 0 && vaultEnchantedBooks > 0 && fishMending == 0 && fishEnchanted > 100);
 
-        // 엔드 도시 상자 — 갑옷엔 수선이 나오고, 갑옷이 아닌 것(검 · 곡괭이 · 삽)엔 안 나온다(11-11)
+        // 엔드 도시 상자 — 갑옷엔 수선이 나오고(1.7.0 부터 특별 수선으로), 갑옷이 아닌 것(검 · 곡괭이 · 삽)엔 안 나온다(11-11)
         var endCity = tables.getLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.END_CITY_TREASURE);
         int armorMending = 0;
+        int armorVanilla = 0;
         int armorEnchanted = 0;
         int otherMending = 0;
         int otherEnchanted = 0;
@@ -284,14 +286,19 @@ final class MiscTest {
                 boolean armor = kr.servermod.enchant.NoMending.keeps(each);
                 boolean has = kr.servermod.enchant.NoMending.hasMending(each);
                 armorEnchanted += armor ? 1 : 0;
-                armorMending += armor && has ? 1 : 0;
+                armorMending += armor && specialMending(each) ? 1 : 0;
+                armorVanilla += armor && has ? 1 : 0;
                 otherEnchanted += armor ? 0 : 1;
                 otherMending += !armor && has ? 1 : 0;
             }
         }
-        report.check("엔드 도시 상자 3000번: 갑옷 수선 " + armorMending + " / 마법 갑옷 " + armorEnchanted + " · 갑옷 아닌 것 수선 " + otherMending
-                        + " / " + otherEnchanted,
-                armorMending > 0 && armorEnchanted > 100 && otherMending == 0 && otherEnchanted > 100);
+        report.check("엔드 도시 상자 3000번: 갑옷 특별 수선 " + armorMending + "(바닐라 수선 " + armorVanilla + ") / 마법 갑옷 " + armorEnchanted
+                        + " · 갑옷 아닌 것 수선 " + otherMending + " / " + otherEnchanted,
+                armorMending > 0 && armorVanilla == 0 && armorEnchanted > 100 && otherMending == 0 && otherEnchanted > 100);
+    }
+
+    private static boolean specialMending(ItemStack stack) {
+        return kr.servermod.enchant.SpecialEnchants.levelOnStack(stack, kr.servermod.enchant.SpecialEnchant.MENDING) == 1;
     }
 
     // =========================
