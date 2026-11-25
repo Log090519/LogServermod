@@ -4961,7 +4961,7 @@ final class DevPreview {
         STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "enchant_catalog_gear.png", minecraft -> {
             EnchantScreen screen = enchant(minecraft);
             pressAt(screen, screen.previewCatalogPage(1));
-            hover(screen.previewEnchantLine(kr.servermod.enchant.ToolCategory.CHESTPLATE.ordinal(), 0));
+            hover(screen.previewEnchantLine(kr.servermod.enchant.ToolCategory.HELMET.ordinal(), 2));
         }));
         STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> {
             EnchantScreen screen = enchant(minecraft);

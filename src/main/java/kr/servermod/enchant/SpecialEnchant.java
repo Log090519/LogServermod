@@ -10,8 +10,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 특별 마법부여 20종. 도구 넷(검 · 곡괭이 · 도끼 · 괭이)의 12종과 수선은 레거시 그대로, 낚싯대 3종 · 방어구 4종은 1.7.0
- * (11-25 사용자가 후보 문서 {@code docs/특별인챈트_후보_1.7.0.md} 에서 고름 — 효과는 {@link FishingEffects} · {@link ArmorEffects}).
+ * 특별 마법부여 27종. 도구 넷(검 · 곡괭이 · 도끼 · 괭이)의 12종과 수선은 레거시 그대로, 낚싯대 3종 · 방어구 11종은 1.7.0
+ * (11-25 사용자가 후보 문서 {@code docs/특별인챈트_후보_1.7.0.md} 에서 고르고, 방어구 2차 7종은 사용자가 직접 정함 — 효과는
+ * {@link FishingEffects} · {@link ArmorEffects}). 갑옷 칸 하나는 아직 비었다.
  *
  * <p>레거시는 Bukkit PDC 에 {@code special_<id>} 키로 레벨을 박고 lore 줄을 직접 그려서
  * 인챈트를 흉내냈다. 모드에서는 <b>진짜 인챈트</b>(데이터팩 레지스트리)로 등록하므로
@@ -86,42 +87,71 @@ public enum SpecialEnchant {
             "낮은 확률로 같은 물고기를 한 마리 더 얻습니다."),
 
     // =========================
-    // 방어구 (1.7.0, 부위마다 하나)
+    // 방어구 (1.7.0) — 1차 부위마다 하나, 2차(11-25 사용자가 직접 정함) 부위마다 둘
     // =========================
 
     CLEAR_MIND("clear_mind", "맑은 정신", ToolCategory.HELMET, 0,
             "멀미 · 실명 · 어둠 효과가 짧아집니다."),
 
+    STONE_HEAD("stone_head", "돌머리", ToolCategory.HELMET, 1,
+            "치명타로 받는 피해가 줄어듭니다."),
+
+    AI_ASSIST("ai_assist", "AI 어시스트", ToolCategory.HELMET, 2, 1,
+            "강한 몬스터가 나를 노리면 소리와 방향으로 알려 줍니다."),
+
     UNYIELDING("unyielding", "불굴", ToolCategory.CHESTPLATE, 0,
             "체력이 30% 아래로 떨어지면 잠시 저항을 얻습니다."),
+
+    STURDY("sturdy", "더욱 단단하게", ToolCategory.CHESTPLATE, 1,
+            "최대 체력이 늘어나는 대신 조금 느려집니다."),
 
     DASH("dash", "질주", ToolCategory.LEGGINGS, 0,
             "달릴 때 더 빨라집니다."),
 
+    NIMBLE("nimble", "재빠른 몸놀림", ToolCategory.LEGGINGS, 1,
+            "사다리 · 덩굴 · 비계를 더 빨리 오르내립니다."),
+
+    CURRENT("current", "물살", ToolCategory.LEGGINGS, 2, 1,
+            "물속에 잠기면 돌고래의 가호를 얻습니다."),
+
     SOFT_STEP("soft_step", "사뿐", ToolCategory.BOOTS, 0,
             "웅크리고 걸으면 몬스터가 늦게 알아챕니다."),
+
+    SWIFT_APPROACH("swift_approach", "신속한 접근", ToolCategory.BOOTS, 1,
+            "이동 속도가 빨라집니다."),
+
+    FARMER_SENSE("farmer_sense", "농사꾼의 감각", ToolCategory.BOOTS, 2, 1,
+            "밭을 밟아도 흙으로 바뀌지 않습니다."),
 
     // =========================
     // 공용 (도구 종류와 무관, 낮은 확률로 등장)
     // =========================
 
-    MENDING("mending", "수선", null, -1,
+    MENDING("mending", "수선", null, -1, 1,
             "경험치를 사용해 장비 내구도를 회복합니다.");
 
     private final String id;
     private final String displayName;
     private final ToolCategory category;
     private final int slotIndex;
+    private final int maxLevel;
     private final String description;
     private final ResourceKey<Enchantment> key;
 
     SpecialEnchant(String id, String displayName, ToolCategory category,
                    int slotIndex, String description) {
+        this(id, displayName, category, slotIndex, 3, description);
+    }
+
+    /** 레벨이 하나뿐인 것(수선 · AI 어시스트 · 물살 · 농사꾼의 감각)은 maxLevel 1 — 강화석이 II · III 을 뽑아도 I. */
+    SpecialEnchant(String id, String displayName, ToolCategory category,
+                   int slotIndex, int maxLevel, String description) {
 
         this.id = id;
         this.displayName = displayName;
         this.category = category;
         this.slotIndex = slotIndex;
+        this.maxLevel = maxLevel;
         this.description = description;
         this.key = ResourceKey.create(Registries.ENCHANTMENT,
                 Identifier.fromNamespaceAndPath(ServerMod.MOD_ID, id));
@@ -150,7 +180,7 @@ public enum SpecialEnchant {
     }
 
     public int maxLevel() {
-        return this == MENDING ? 1 : 3;
+        return maxLevel;
     }
 
     /** 레벨 표기(I·II·III …) — 새 창과 성공 채팅이 같이 쓴다. */
@@ -165,7 +195,7 @@ public enum SpecialEnchant {
         };
     }
 
-    /** 도구 종류별 것을 슬롯 순서대로 — 도구 넷 · 낚싯대는 3개, 방어구는 부위마다 1개. */
+    /** 도구 종류별 것을 슬롯 순서대로 — 도구 넷 · 낚싯대 · 투구 · 바지 · 신발은 3개, 갑옷은 지금 2개. */
     public static List<SpecialEnchant> forCategory(ToolCategory category) {
 
         List<SpecialEnchant> result = new ArrayList<>();

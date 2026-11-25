@@ -39,6 +39,9 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
@@ -50,6 +53,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -271,8 +275,8 @@ final class EnchantTest {
         for (SpecialEnchant each : SpecialEnchant.values()) {
             found += enchants.holder(each) != null ? 1 : 0;
         }
-        report.check("특별 인챈트 " + found + "종 등록(도구 12 · 낚싯대 3 · 방어구 4 · 수선)",
-                found == 20 && SpecialEnchant.values().length == 20);
+        report.check("특별 인챈트 " + found + "종 등록(도구 12 · 낚싯대 3 · 방어구 11 · 수선)",
+                found == 27 && SpecialEnchant.values().length == 27);
 
         report.check("붙는 곳: 낚싯대 · 투구(거북 등딱지 포함) · 갑옷 · 바지 · 신발 — 겉날개 · 방패 · 겨울 옷(장식품)은 아님",
                 ToolCategory.of(new ItemStack(Items.FISHING_ROD)) == ToolCategory.FISHING_ROD
@@ -286,13 +290,18 @@ final class EnchantTest {
                         && ToolCategory.of(new ItemStack(ModItems.SANTA_COAT)) == null
                         && ToolCategory.of(new ItemStack(ModItems.SANTA_BOOTS)) == null);
 
-        report.check("종류마다 나오는 것: 낚싯대 손맛 · 대어 사냥꾼 · 만선 / 투구 맑은 정신 · 갑옷 불굴 · 바지 질주 · 신발 사뿐",
+        report.check("종류마다 나오는 것: 낚싯대 손맛 · 대어 사냥꾼 · 만선 / 투구 맑은 정신 · 돌머리 · AI 어시스트 / 갑옷 불굴 · 더욱 단단하게"
+                        + " / 바지 질주 · 재빠른 몸놀림 · 물살 / 신발 사뿐 · 신속한 접근 · 농사꾼의 감각",
                 SpecialEnchant.forCategory(ToolCategory.FISHING_ROD).equals(
                         List.of(SpecialEnchant.FINE_TOUCH, SpecialEnchant.BIG_GAME, SpecialEnchant.FULL_HAUL))
-                        && SpecialEnchant.forCategory(ToolCategory.HELMET).equals(List.of(SpecialEnchant.CLEAR_MIND))
-                        && SpecialEnchant.forCategory(ToolCategory.CHESTPLATE).equals(List.of(SpecialEnchant.UNYIELDING))
-                        && SpecialEnchant.forCategory(ToolCategory.LEGGINGS).equals(List.of(SpecialEnchant.DASH))
-                        && SpecialEnchant.forCategory(ToolCategory.BOOTS).equals(List.of(SpecialEnchant.SOFT_STEP)));
+                        && SpecialEnchant.forCategory(ToolCategory.HELMET).equals(
+                        List.of(SpecialEnchant.CLEAR_MIND, SpecialEnchant.STONE_HEAD, SpecialEnchant.AI_ASSIST))
+                        && SpecialEnchant.forCategory(ToolCategory.CHESTPLATE).equals(
+                        List.of(SpecialEnchant.UNYIELDING, SpecialEnchant.STURDY))
+                        && SpecialEnchant.forCategory(ToolCategory.LEGGINGS).equals(
+                        List.of(SpecialEnchant.DASH, SpecialEnchant.NIMBLE, SpecialEnchant.CURRENT))
+                        && SpecialEnchant.forCategory(ToolCategory.BOOTS).equals(
+                        List.of(SpecialEnchant.SOFT_STEP, SpecialEnchant.SWIFT_APPROACH, SpecialEnchant.FARMER_SENSE)));
 
         // 강화석 부여 — 낚싯대 · 갑옷에 여섯 번씩
         Bot smith = bot(level, coins, base.above());
@@ -311,11 +320,29 @@ final class EnchantTest {
             smith.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.ENCHANT_STONE));
             EnchantManager.EnchantResult chest = enchanting.attempt(smith);
             SpecialEnchant onChest = enchants.current(smith.getMainHandItem());
-            armorOk &= chest == EnchantManager.EnchantResult.SUCCESS
-                    && (onChest == SpecialEnchant.UNYIELDING || onChest == SpecialEnchant.MENDING);
+            armorOk &= chest == EnchantManager.EnchantResult.SUCCESS && onChest != null
+                    && (onChest.category() == ToolCategory.CHESTPLATE || onChest == SpecialEnchant.MENDING);
             seen.append(onRod == null ? "-" : onRod.displayName()).append("/").append(onChest == null ? "-" : onChest.displayName()).append(" ");
         }
-        report.check("강화석 부여 — 낚싯대엔 낚싯대 것, 갑옷엔 불굴(또는 수선)만: " + seen.toString().trim(), rodOk && armorOk);
+        report.check("강화석 부여 — 낚싯대엔 낚싯대 것, 갑옷엔 갑옷 것(또는 수선)만: " + seen.toString().trim(), rodOk && armorOk);
+
+        // 레벨이 하나뿐인 것은 가공된 강화석이 II · III 을 뽑아도 I
+        smith.giveExperienceLevels(400);
+        int single = 0;
+        boolean singleOk = true;
+        for (int i = 0; i < 30; i++) {
+            smith.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_BOOTS));
+            smith.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.PROCESSED_ENCHANT_STONE));
+            enchanting.attempt(smith);
+            SpecialEnchant onBoots = enchants.current(smith.getMainHandItem());
+            if (onBoots == SpecialEnchant.FARMER_SENSE) {
+                single++;
+                singleOk &= enchants.level(smith.getMainHandItem(), onBoots) == 1;
+            }
+        }
+        report.check("레벨 하나뿐인 것(AI 어시스트 · 물살 · 농사꾼의 감각)은 늘 I — 가공 강화석으로 신발 30번, 농사꾼의 감각 " + single + "번 모두 I",
+                single > 0 && singleOk && SpecialEnchant.AI_ASSIST.maxLevel() == 1 && SpecialEnchant.CURRENT.maxLevel() == 1
+                        && SpecialEnchant.FARMER_SENSE.maxLevel() == 1 && SpecialEnchant.STONE_HEAD.maxLevel() == 3);
 
         // 입은 갑옷도 창의 가방 줄에 나온다(가방 칸 38 = 갑옷 자리)
         Bot wearer = bot(level, coins, base.above());
@@ -447,6 +474,216 @@ final class EnchantTest {
                         plainSneak, softSneak),
                 near(softSneak, plainSneak * 0.5) && near(pigSees, plainSneak) && near(standing, standingPlain));
 
+        armorSecond(report, level, enchants, coins, base);
+
+    }
+
+    /** 방어구 2차 일곱(11-25 사용자가 직접 정함). */
+    private static void armorSecond(Report report, ServerLevel level, SpecialEnchants enchants, CoinManager coins, BlockPos base) {
+
+        // ---- 돌머리: 진짜 공격(뛰어서 때린 치명타)으로 — 투구만 다른 좀비 둘 ----
+        Bot fighter = bot(level, coins, base.above());
+        fighter.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+        Zombie plainHead = zombie(level, base);
+        plainHead.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        Zombie stoneHead = zombie(level, base);
+        stoneHead.setItemSlot(EquipmentSlot.HEAD, tool(Items.IRON_HELMET, enchants, SpecialEnchant.STONE_HEAD, 3));
+        float critPlain = attackLoss(fighter, plainHead, true);
+        float critStone = attackLoss(fighter, stoneHead, true);
+        float flatStone = attackLoss(fighter, stoneHead, false);
+        float flatPlain = attackLoss(fighter, plainHead, false);
+        report.check(String.format("돌머리 III — 뛰어서 때린 치명타 %.2f → %.2f(85%%) · 땅에서 때리면 %.2f · %.2f 그대로",
+                        critPlain, critStone, flatPlain, flatStone),
+                critPlain > flatPlain && near(critStone, critPlain * 0.85f) && near(flatStone, flatPlain));
+
+        Arrow arrow = EntityTypes.ARROW.create(level, EntitySpawnReason.COMMAND);
+        arrow.setOwner(fighter);
+        arrow.setCritArrow(true);
+        float critArrow = ArmorEffects.stoneHead(stoneHead, fighter.damageSources().arrow(arrow, fighter), 10.0f);
+        arrow.setCritArrow(false);
+        float flatArrow = ArmorEffects.stoneHead(stoneHead, fighter.damageSources().arrow(arrow, fighter), 10.0f);
+        float plainArrow = ArmorEffects.stoneHead(plainHead, fighter.damageSources().arrow(arrow, fighter), 10.0f);
+        report.check("돌머리 III — 꽉 당긴 화살 10 → 8.5 · 덜 당긴 화살 · 돌머리 없음은 10, I · II 는 95 · 90%",
+                near(critArrow, 8.5f) && near(flatArrow, 10.0f) && near(plainArrow, 10.0f)
+                        && ArmorEffects.stoneHeadScale(1) == 0.95 && ArmorEffects.stoneHeadScale(2) == 0.90);
+
+        // ---- AI 어시스트 ----
+        Bot scout = bot(level, coins, base.above());
+        scout.setYRot(0); // 남쪽(+Z)을 본다 — 동쪽(+X)이 왼쪽
+        scout.setItemSlot(EquipmentSlot.HEAD, tool(Items.IRON_HELMET, enchants, SpecialEnchant.AI_ASSIST, 1));
+        ArmorEffects.resetWatchForTest(scout);
+        EnderMan stalker = EntityTypes.ENDERMAN.create(level, EntitySpawnReason.COMMAND);
+        stalker.setPos(scout.getX() + 5, scout.getY(), scout.getZ() - 5);
+        level.addFreshEntity(stalker);
+        Zombie weak = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+        weak.setPos(scout.getX() - 3, scout.getY(), scout.getZ() + 3);
+        level.addFreshEntity(weak);
+        weak.setTarget(scout);
+        String quiet = ArmorEffects.watch(scout);
+        stalker.setTarget(scout);
+        String alert = ArmorEffects.watch(scout);
+        String again = ArmorEffects.watch(scout);
+        scout.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        ArmorEffects.resetWatchForTest(scout);
+        String bare = ArmorEffects.watch(scout);
+        stalker.discard();
+        weak.discard();
+        report.check("AI 어시스트 — 좀비(체력 20)가 노리면 조용, 엔더맨(40)이 노리면 「" + alert + "」 · 같은 엔더맨은 다시 안 알림 · 투구를 바꾸면 없음",
+                quiet == null && alert != null && alert.contains("↙ 왼쪽 뒤") && alert.contains("7칸") && again == null && bare == null);
+        report.check("AI 어시스트 방향 — 앞 · 오른쪽 · 뒤 · 왼쪽 앞, 높이 5칸 위",
+                ArmorEffects.direction(scout, scout.getX(), scout.getY(), scout.getZ() + 6).equals("↑ 앞")
+                        && ArmorEffects.direction(scout, scout.getX() - 6, scout.getY(), scout.getZ()).equals("→ 오른쪽")
+                        && ArmorEffects.direction(scout, scout.getX(), scout.getY(), scout.getZ() - 6).equals("↓ 뒤")
+                        && ArmorEffects.direction(scout, scout.getX() + 4, scout.getY(), scout.getZ() + 4).equals("↖ 왼쪽 앞")
+                        && ArmorEffects.direction(scout, scout.getX(), scout.getY() + 5, scout.getZ() + 6).equals("↑ 앞 · 위"));
+
+        // ---- 더욱 단단하게 · 신속한 접근 ----
+        Bot tank = bot(level, coins, base.above());
+        var health = tank.getAttribute(Attributes.MAX_HEALTH);
+        var speed = tank.getAttribute(Attributes.MOVEMENT_SPEED);
+        tank.setItemSlot(EquipmentSlot.CHEST, tool(Items.IRON_CHESTPLATE, enchants, SpecialEnchant.STURDY, 3));
+        ArmorEffects.attributes(tank);
+        double hp3 = tank.getMaxHealth();
+        boolean saved = health.getPermanentModifiers().stream().anyMatch(each -> each.id().equals(ArmorEffects.STURDY_HEALTH_ID));
+        double slow3 = speed.getValue();
+        tank.setItemSlot(EquipmentSlot.CHEST, tool(Items.IRON_CHESTPLATE, enchants, SpecialEnchant.STURDY, 1));
+        ArmorEffects.attributes(tank);
+        double hp1 = tank.getMaxHealth();
+        tank.setHealth(24.0f);
+        tank.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        ArmorEffects.attributes(tank);
+        refreshAttributes(tank); // 바닐라는 틱마다 — 최대 체력이 줄면 체력도 깎는다(가짜 플레이어는 틱이 없다)
+        boolean back = tank.getMaxHealth() == 20.0f && tank.getHealth() == 20.0f && near(speed.getValue(), 0.1);
+        report.check(String.format("더욱 단단하게 — 최대 체력 III %.0f(+8칸) · I %.0f(+2칸), 저장되는 덧셈 · 걷는 속도 III %.2f m/s(-0.3) · 벗으면 20으로",
+                        hp3, hp1, slow3 / 0.1 * ArmorEffects.WALK_METERS_PER_SECOND),
+                hp3 == 36.0 && hp1 == 24.0 && saved && near(slow3, 0.1 - 0.3 * 0.1 / ArmorEffects.WALK_METERS_PER_SECOND) && back);
+
+        tank.setItemSlot(EquipmentSlot.FEET, tool(Items.IRON_BOOTS, enchants, SpecialEnchant.SWIFT_APPROACH, 3));
+        ArmorEffects.attributes(tank);
+        double swift3 = speed.getValue();
+        tank.setItemSlot(EquipmentSlot.FEET, tool(Items.IRON_BOOTS, enchants, SpecialEnchant.SWIFT_APPROACH, 1));
+        ArmorEffects.attributes(tank);
+        double swift1 = speed.getValue();
+        tank.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+        ArmorEffects.attributes(tank);
+        report.check(String.format("신속한 접근 — 걷는 속도 III %.2f m/s(+1.0) · I %.2f m/s(+0.3) · 벗으면 4.32",
+                        swift3 / 0.1 * ArmorEffects.WALK_METERS_PER_SECOND, swift1 / 0.1 * ArmorEffects.WALK_METERS_PER_SECOND),
+                near(swift3 / 0.1 * ArmorEffects.WALK_METERS_PER_SECOND, 5.317) && near(swift1 / 0.1 * ArmorEffects.WALK_METERS_PER_SECOND, 4.617)
+                        && near(speed.getValue(), 0.1) && speed.getModifier(ArmorEffects.SWIFT_ID) == null);
+
+        // ---- 재빠른 몸놀림: 사다리에 선 갑옷 거치대로 바닐라 움직임 함수를 그대로 부른다 ----
+        BlockPos rung = base.offset(4, 1, -4);
+        level.setBlockAndUpdate(rung.south(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(rung, Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.NORTH));
+        ArmorStand climber = EntityTypes.ARMOR_STAND.create(level, EntitySpawnReason.COMMAND);
+        climber.setPos(rung.getX() + 0.5, rung.getY(), rung.getZ() + 0.5);
+        climber.setJumping(true);
+        double plainUp = climb(climber, true);
+        double plainDown = climb(climber, false);
+        climber.setItemSlot(EquipmentSlot.LEGS, tool(Items.IRON_LEGGINGS, enchants, SpecialEnchant.NIMBLE, 3));
+        double fastUp = climb(climber, true);
+        double fastDown = climb(climber, false);
+        double gravity = climber.getGravity();
+        double upRatio = (fastUp - gravity) / (plainUp - gravity);
+        climber.setPos(rung.getX() + 3.5, rung.getY(), rung.getZ() + 0.5);
+        double offLadder = ArmorEffects.climbUp(climber, 0.2);
+        level.setBlockAndUpdate(rung, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(rung.south(), Blocks.AIR.defaultBlockState());
+        report.check(String.format("재빠른 몸놀림 III — 사다리 오르기 %.3f → %.3f(중력 빼고 %.2f배) · 내려가기 %.3f → %.3f · 사다리 밖은 그대로",
+                        plainUp, fastUp, upRatio, plainDown, fastDown),
+                near(plainUp, 0.2) && near(upRatio, 1.25) && near(plainDown, -0.15) && near(fastDown, -0.1875) && near(offLadder, 0.2)
+                        && ArmorEffects.nimbleScale(1) == 1.10 && ArmorEffects.nimbleScale(2) == 1.15);
+
+        // ---- 물살 ----
+        Bot diver = bot(level, coins, base.above());
+        diver.setItemSlot(EquipmentSlot.LEGS, tool(Items.IRON_LEGGINGS, enchants, SpecialEnchant.CURRENT, 1));
+        boolean dry = !ArmorEffects.current(diver);
+        submerged(diver, true);
+        boolean wet = ArmorEffects.current(diver);
+        MobEffectInstance grace = diver.getEffect(MobEffects.DOLPHINS_GRACE);
+        diver.removeAllEffects();
+        diver.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+        boolean plainDiver = !ArmorEffects.current(diver);
+        submerged(diver, false);
+        report.check("물살 — 머리까지 잠기면 돌고래의 가호 I(2초씩 채움) · 물 밖 · 인챈트 없음은 없음",
+                dry && wet && grace != null && grace.getAmplifier() == 0 && grace.getDuration() == 40 && plainDiver);
+
+        // ---- 농사꾼의 감각: 진짜 밭에 떨어뜨려 본다 ----
+        BlockPos soilPos = base.offset(-4, 1, 4);
+        BlockState soil = Blocks.FARMLAND.defaultBlockState();
+        Bot farmer = bot(level, coins, soilPos.above());
+        farmer.setItemSlot(EquipmentSlot.FEET, tool(Items.IRON_BOOTS, enchants, SpecialEnchant.FARMER_SENSE, 1));
+        level.setBlockAndUpdate(soilPos, soil);
+        Blocks.FARMLAND.fallOn(level, soil, soilPos, farmer, 3.0);
+        boolean kept = level.getBlockState(soilPos).is(Blocks.FARMLAND);
+        farmer.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+        Blocks.FARMLAND.fallOn(level, soil, soilPos, farmer, 3.0);
+        boolean trampled = level.getBlockState(soilPos).is(Blocks.DIRT);
+        level.setBlockAndUpdate(soilPos, Blocks.STONE.defaultBlockState());
+        report.check("농사꾼의 감각 — 3칸 위에서 밭에 떨어져도 밭 그대로 · 그냥 신발은 흙으로", kept && trampled);
+    }
+
+    /** 공격 쿨타임을 다 채우고(땅/공중) 한 대 — 깎인 체력. 가짜 플레이어는 틱이 없어 든 칼의 공격력이 안 붙으므로 맨손 값이지만 비율은 같다. */
+    private static float attackLoss(Bot attacker, LivingEntity target, boolean jumping) {
+        try {
+            java.lang.reflect.Field ticker = LivingEntity.class.getDeclaredField("attackStrengthTicker");
+            ticker.setAccessible(true);
+            ticker.setInt(attacker, 100);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        attacker.setSprinting(false);
+        attacker.setOnGround(!jumping);
+        attacker.fallDistance = jumping ? 1.0 : 0.0;
+        attacker.setDeltaMovement(0, jumping ? -0.2 : 0, 0);
+        target.invulnerableTime = 0;
+        target.setHealth(target.getMaxHealth());
+        float before = target.getHealth();
+        attacker.attack(target);
+        attacker.setOnGround(true);
+        attacker.fallDistance = 0;
+        return before - target.getHealth();
+    }
+
+    /** 바닐라가 틱마다 부르는 속성 정리(최대 체력이 줄면 체력을 깎는 곳). */
+    private static void refreshAttributes(LivingEntity entity) {
+        try {
+            java.lang.reflect.Method refresh = LivingEntity.class.getDeclaredMethod("refreshDirtyAttributes");
+            refresh.setAccessible(true);
+            refresh.invoke(entity);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** 바닐라 사다리 함수 — 오를 때(뛰는 중) 세로 속도, 내려갈 때 막는 속도. */
+    private static double climb(ArmorStand stand, boolean up) {
+        try {
+            if (up) {
+                java.lang.reflect.Method move = LivingEntity.class.getDeclaredMethod("handleRelativeFrictionAndCalculateMovement", Vec3.class, float.class);
+                move.setAccessible(true);
+                stand.setDeltaMovement(Vec3.ZERO);
+                return ((Vec3) move.invoke(stand, Vec3.ZERO, 0.6f)).y;
+            }
+            java.lang.reflect.Method onClimbable = LivingEntity.class.getDeclaredMethod("handleOnClimbable", Vec3.class);
+            onClimbable.setAccessible(true);
+            return ((Vec3) onClimbable.invoke(stand, new Vec3(0, -1, 0))).y;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** 물속에 있는 것처럼(바닐라는 틱마다 이 둘을 정한다 — 가짜 플레이어는 틱이 없다). */
+    private static void submerged(Bot bot, boolean wet) {
+        try {
+            for (String name : List.of("wasTouchingWater", "wasEyeInWater")) {
+                java.lang.reflect.Field field = net.minecraft.world.entity.Entity.class.getDeclaredField(name);
+                field.setAccessible(true);
+                field.setBoolean(bot, wet);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static boolean near(double a, double b) {

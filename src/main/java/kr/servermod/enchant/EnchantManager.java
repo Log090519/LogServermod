@@ -138,7 +138,8 @@ public class EnchantManager {
         } else {
             List<SpecialEnchant> candidates = SpecialEnchant.forCategory(category);
             chosen = candidates.get(random.nextInt(candidates.size()));
-            level = rollLevel(processed);
+            // 레벨이 하나뿐인 것은 I(AI 어시스트 · 물살 · 농사꾼의 감각)
+            level = Math.min(rollLevel(processed), chosen.maxLevel());
         }
 
         enchants.apply(tool, chosen, level);

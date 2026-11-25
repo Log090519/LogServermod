@@ -169,7 +169,8 @@ public final class EnchantScreen extends Screen {
      */
     private int[] categoryCard(int index) {
         int w = (W - PAD * 2 - GAP * 3) / 4;
-        int h = BODY_H + 14;
+        // 둘째 쪽은 방어구 칸마다 인챈트가 세 줄이라 조금 높게(수선 안내 두 줄은 그 아래에 그대로 들어간다)
+        int h = BODY_H + (index < ROD ? 14 : 32);
         if (index < ROD) {
             return new int[]{left + PAD + index * (w + GAP), bodyY(), w, h};
         }
@@ -183,7 +184,7 @@ public final class EnchantScreen extends Screen {
         return new int[]{x0 + (armor % 2) * (aw + GAP), bodyY() + (armor / 2) * (ah + GAP), aw, ah};
     }
 
-    /** 방어구 칸인지(쪽 1 의 2 × 2) — 그림과 이름을 한 줄에, 인챈트 한 줄은 그 아래. */
+    /** 방어구 칸인지(쪽 1 의 2 × 2) — 그림과 이름을 한 줄에, 인챈트 세 줄은 그 아래(줄 높이 12). */
     private static boolean armorCard(int index) {
         return index > ROD;
     }
@@ -192,7 +193,7 @@ public final class EnchantScreen extends Screen {
     private int[] enchantLine(int categoryIndex, int line) {
         int[] c = categoryCard(categoryIndex);
         if (armorCard(categoryIndex)) {
-            return new int[]{c[0] + 3, c[1] + 28, c[2] - 6, 20};
+            return new int[]{c[0] + 3, c[1] + 22 + line * 12, c[2] - 6, 12};
         }
         return new int[]{c[0] + 3, c[1] + 40 + line * 22, c[2] - 6, 20};
     }
@@ -392,8 +393,8 @@ public final class EnchantScreen extends Screen {
                 String name = categories[i].displayName();
                 int rowW = 16 + 3 + font.width(name);
                 int rx = c[0] + (c[2] - rowW) / 2;
-                g.item(new ItemStack(categoryIcon(categories[i])), rx, c[1] + 6);
-                g.text(font, name, rx + 19, c[1] + 10, C_TEXT, false);
+                g.item(new ItemStack(categoryIcon(categories[i])), rx, c[1] + 3);
+                g.text(font, name, rx + 19, c[1] + 7, C_TEXT, false);
             } else {
                 g.item(new ItemStack(categoryIcon(categories[i])), c[0] + (c[2] - 16) / 2, c[1] + 6);
                 centered(g, font, categories[i].displayName(), c[0] + c[2] / 2, c[1] + 25, C_TEXT);
@@ -406,11 +407,12 @@ public final class EnchantScreen extends Screen {
                     round(g, r[0], r[1], r[2], r[3], 2, C_CARD_HOVER);
                 }
                 centered(g, font, fit(font, "✦ " + enchants.get(line).displayName(), r[2] - 2), r[0] + r[2] / 2,
-                        r[1] + 6, C_MAGIC);
+                        r[1] + (armorCard(i) ? 2 : 6), C_MAGIC);
             }
         }
 
-        int y = categoryCard(0)[1] + BODY_H + 14 + 7;
+        int[] first = categoryCard(range[0]);
+        int y = first[1] + first[3] + 7;
         g.text(font, "✦ " + SpecialEnchant.MENDING.displayName() + "은 종류와 상관없이 낮은 확률로 붙습니다",
                 left + PAD + 2, y, C_MAGIC, false);
         g.text(font, SpecialEnchant.MENDING.description(), left + PAD + 2, y + 11, C_SUB, false);

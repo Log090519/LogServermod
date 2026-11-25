@@ -97,6 +97,9 @@ public final class EnchantEffects {
         result = active.sword.modifyDamage(enchants, attacker, target, weapon, result);
         result = active.axe.modifyDamage(enchants, attacker, target, weapon, result);
 
+        // 돌머리 — 맞는 쪽 투구(치명타는 사람만 내므로 여기, 사람이 때린 피해 안에서)
+        result = ArmorEffects.stoneHead(target, source, result);
+
         active.sword.afterDamage(enchants, attacker, weapon, result);
         active.axe.afterDamage(enchants, attacker, target, weapon);
 

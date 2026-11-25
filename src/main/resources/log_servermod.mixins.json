@@ -40,6 +40,7 @@
     "ExtraWorldPortalMixin",
     "PlayerAdvancementsPassMixin",
     "PlayerDestroySpeedMixin",
+    "PlayerCritMixin",
     "PlayerDisplayNameMixin",
     "ServerPlayerPvpMixin",
     "ServerPlayerTabNameMixin",
