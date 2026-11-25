@@ -2,6 +2,7 @@ package kr.servermod.fishing;
 
 import io.netty.buffer.ByteBuf;
 import kr.servermod.ServerMod;
+import kr.servermod.enchant.FishingEffects;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
@@ -96,6 +97,8 @@ public final class FishingGame {
 
     /** 시험이 시계를 대신 정할 때(평소 null). */
     static java.util.function.LongSupplier clock;
+    /** 시험이 「만선」 주사위(0 ~ 1)를 대신 정할 때(평소 null). */
+    static java.util.function.DoubleSupplier haulRoll;
 
     private FishingGame() {
     }
@@ -145,6 +148,8 @@ public final class FishingGame {
         long seed = level.getRandom().nextLong();
         FishingDuel duel = species != null ? FishingDuel.forTier(species.tier, seed)
                 : treasure(loot) ? FishingDuel.treasure(seed) : FishingDuel.forTier(null, seed);
+        // 낚싯대 특별 인챈트 「손맛」 — 판정 구역을 넓힌 판을 창에 보내고 그 판으로 다시 판정한다(1.7.0)
+        duel = duel.widened(FishingEffects.touchScale(rod));
 
         return start(player, hook, loot, species, duel, spot);
     }
@@ -199,7 +204,8 @@ public final class FishingGame {
         for (int i = 0; i < loot.size(); i++) {
             ItemStack stack = loot.get(i);
             if (isFishPoolCatch(stack)) {
-                loot.set(i, new ItemStack(FishTable.roll(water, luck, spot, random).item(), stack.getCount()));
+                loot.set(i, new ItemStack(FishTable.roll(water, luck, spot, FishingEffects.bigScale(rod), random).item(),
+                        stack.getCount()));
             }
         }
         return loot;
@@ -356,11 +362,19 @@ public final class FishingGame {
             CriteriaTriggers.FISHING_ROD_HOOKED.trigger(player, rod, hook, session.loot);
         }
 
+        // 낚싯대 특별 인챈트 「만선」 — 낮은 확률로 같은 물고기가 한 마리 더(대어는 빼고, 1.7.0)
+        List<ItemStack> catches = new ArrayList<>(session.loot);
+        boolean haul = session.species != null && !session.species.tier.big()
+                && (haulRoll != null ? haulRoll.getAsDouble() : level.getRandom().nextDouble()) < FishingEffects.haulChance(rod);
+        if (haul) {
+            catches.add(new ItemStack(session.species.item()));
+        }
+
         double fromX = hook.isRemoved() ? player.getX() : hook.getX();
         double fromY = hook.isRemoved() ? player.getY() : hook.getY();
         double fromZ = hook.isRemoved() ? player.getZ() : hook.getZ();
 
-        for (ItemStack stack : session.loot) {
+        for (ItemStack stack : catches) {
             ItemEntity item = new ItemEntity(level, fromX, fromY, fromZ, stack.copy());
             double dx = player.getX() - fromX;
             double dy = player.getY() - fromY;
@@ -388,7 +402,8 @@ public final class FishingGame {
         }
 
         if (session.species != null) {
-            player.sendOverlayMessage(Component.literal(session.species.koreanName + object(session.species.koreanName) + " 낚았습니다!")
+            player.sendOverlayMessage(Component.literal(session.species.koreanName + object(session.species.koreanName)
+                            + (haul ? " 두 마리 낚았습니다! (만선)" : " 낚았습니다!"))
                     .withStyle(style -> style.withColor(session.species.color)));
         }
 
@@ -431,6 +446,22 @@ public final class FishingGame {
     /** 시험용 — 서버 시계를 정한다(null 이면 진짜 시계). 정해 둔 동안은 창이 없는 가짜 플레이어도 판을 연다. */
     public static void clockForTest(java.util.function.LongSupplier testClock) {
         clock = testClock;
+    }
+
+    /** 시험용 — 「만선」 주사위를 정한다(null 이면 진짜 주사위). */
+    public static void haulRollForTest(java.util.function.DoubleSupplier roll) {
+        haulRoll = roll;
+    }
+
+    /** 시험용 — 지금 판의 판정(손맛으로 넓어졌는지 본다) · 걸린 물고기. 판이 없으면 null. */
+    public static FishingDuel duelForTest(ServerPlayer player) {
+        Session session = SESSIONS.get(player.getUUID());
+        return session == null ? null : session.duel;
+    }
+
+    public static FishSpecies speciesForTest(ServerPlayer player) {
+        Session session = SESSIONS.get(player.getUUID());
+        return session == null ? null : session.species;
     }
 
     /** 시험용 — 걸린 것을 정해 판을 연다. */

@@ -39,6 +39,9 @@ public final class EnchantEffects {
 
     void register() {
 
+        // 낚싯대는 낚시 판(fishing/FishingGame)이 FishingEffects 를 직접 읽는다. 방어구는 따로 건다(1.7.0)
+        ArmorEffects.register();
+
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
 
             if (!(player instanceof ServerPlayer serverPlayer)

@@ -3,7 +3,16 @@ package kr.servermod.dev;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.dev.SelfTest.Bot;
 import kr.servermod.dev.SelfTest.Report;
+import kr.servermod.enchant.ArmorEffects;
 import kr.servermod.enchant.EnchantManager;
+import kr.servermod.enchant.EnchantWindow;
+import kr.servermod.enchant.EnchantWindowPayload;
+import kr.servermod.enchant.FishingEffects;
+import kr.servermod.enchant.ToolCategory;
+import kr.servermod.fishing.FishSpecies;
+import kr.servermod.fishing.FishTable;
+import kr.servermod.fishing.FishingDuel;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import kr.servermod.enchant.ModItems;
 import kr.servermod.enchant.SpecialEnchant;
 import kr.servermod.enchant.SpecialEnchants;
@@ -19,7 +28,11 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
@@ -235,11 +248,212 @@ final class EnchantTest {
 
         report.note("풍작(5% 확률)·도를 넘은 행운(접속한 사람이 3초 가만히)·지식 광맥(경험치 양이 무작위)은 정확히 잴 수 없어 건너뜀");
 
+        // ---- 낚싯대 · 방어구 (1.7.0) ----
+        rodAndArmor(report, level, enchanting, coins, base);
+
         // ---- 추가 강화 ----
         reinforce(report, level, reinforce, styles, coins, base);
 
         clear(level, base, 12);
         return report.finish("강화석·인챈트·추가 강화");
+    }
+
+    /**
+     * 낚싯대 · 방어구 특별 인챈트(1.7.0, 11-25 사용자 "낚1 낚2 낚3 머2 몸1 다1 발2"). 낚시 판에 걸린 것(손맛 · 만선)은
+     * {@code FishingTest} 가 진짜 판으로 본다 — 여기는 등록 · 붙는 곳 · 강화석 부여 · 수치 · 방어구 효과.
+     */
+    private static void rodAndArmor(Report report, ServerLevel level, EnchantManager enchanting, CoinManager coins, BlockPos base) {
+
+        SpecialEnchants enchants = enchanting.enchants();
+
+        int found = 0;
+        for (SpecialEnchant each : SpecialEnchant.values()) {
+            found += enchants.holder(each) != null ? 1 : 0;
+        }
+        report.check("특별 인챈트 " + found + "종 등록(도구 12 · 낚싯대 3 · 방어구 4 · 수선)",
+                found == 20 && SpecialEnchant.values().length == 20);
+
+        report.check("붙는 곳: 낚싯대 · 투구(거북 등딱지 포함) · 갑옷 · 바지 · 신발 — 겉날개 · 방패 · 겨울 옷(장식품)은 아님",
+                ToolCategory.of(new ItemStack(Items.FISHING_ROD)) == ToolCategory.FISHING_ROD
+                        && ToolCategory.of(new ItemStack(Items.TURTLE_HELMET)) == ToolCategory.HELMET
+                        && ToolCategory.of(new ItemStack(Items.IRON_HELMET)) == ToolCategory.HELMET
+                        && ToolCategory.of(new ItemStack(Items.NETHERITE_CHESTPLATE)) == ToolCategory.CHESTPLATE
+                        && ToolCategory.of(new ItemStack(Items.LEATHER_LEGGINGS)) == ToolCategory.LEGGINGS
+                        && ToolCategory.of(new ItemStack(Items.DIAMOND_BOOTS)) == ToolCategory.BOOTS
+                        && ToolCategory.of(new ItemStack(Items.ELYTRA)) == null
+                        && ToolCategory.of(new ItemStack(Items.SHIELD)) == null
+                        && ToolCategory.of(new ItemStack(ModItems.SANTA_COAT)) == null
+                        && ToolCategory.of(new ItemStack(ModItems.SANTA_BOOTS)) == null);
+
+        report.check("종류마다 나오는 것: 낚싯대 손맛 · 대어 사냥꾼 · 만선 / 투구 맑은 정신 · 갑옷 불굴 · 바지 질주 · 신발 사뿐",
+                SpecialEnchant.forCategory(ToolCategory.FISHING_ROD).equals(
+                        List.of(SpecialEnchant.FINE_TOUCH, SpecialEnchant.BIG_GAME, SpecialEnchant.FULL_HAUL))
+                        && SpecialEnchant.forCategory(ToolCategory.HELMET).equals(List.of(SpecialEnchant.CLEAR_MIND))
+                        && SpecialEnchant.forCategory(ToolCategory.CHESTPLATE).equals(List.of(SpecialEnchant.UNYIELDING))
+                        && SpecialEnchant.forCategory(ToolCategory.LEGGINGS).equals(List.of(SpecialEnchant.DASH))
+                        && SpecialEnchant.forCategory(ToolCategory.BOOTS).equals(List.of(SpecialEnchant.SOFT_STEP)));
+
+        // 강화석 부여 — 낚싯대 · 갑옷에 여섯 번씩
+        Bot smith = bot(level, coins, base.above());
+        smith.giveExperienceLevels(200);
+        boolean rodOk = true;
+        boolean armorOk = true;
+        StringBuilder seen = new StringBuilder();
+        for (int i = 0; i < 6; i++) {
+            smith.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.FISHING_ROD));
+            smith.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.ENCHANT_STONE));
+            EnchantManager.EnchantResult rod = enchanting.attempt(smith);
+            SpecialEnchant onRod = enchants.current(smith.getMainHandItem());
+            rodOk &= rod == EnchantManager.EnchantResult.SUCCESS && onRod != null
+                    && (onRod.category() == ToolCategory.FISHING_ROD || onRod == SpecialEnchant.MENDING);
+            smith.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_CHESTPLATE));
+            smith.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.ENCHANT_STONE));
+            EnchantManager.EnchantResult chest = enchanting.attempt(smith);
+            SpecialEnchant onChest = enchants.current(smith.getMainHandItem());
+            armorOk &= chest == EnchantManager.EnchantResult.SUCCESS
+                    && (onChest == SpecialEnchant.UNYIELDING || onChest == SpecialEnchant.MENDING);
+            seen.append(onRod == null ? "-" : onRod.displayName()).append("/").append(onChest == null ? "-" : onChest.displayName()).append(" ");
+        }
+        report.check("강화석 부여 — 낚싯대엔 낚싯대 것, 갑옷엔 불굴(또는 수선)만: " + seen.toString().trim(), rodOk && armorOk);
+
+        // 입은 갑옷도 창의 가방 줄에 나온다(가방 칸 38 = 갑옷 자리)
+        Bot wearer = bot(level, coins, base.above());
+        wearer.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        wearer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BREAD));
+        int window = EnchantWindow.begin(wearer);
+        EnchantWindowPayload shown = EnchantWindow.payload(wearer, window, false, EnchantWindowPayload.NO_RESULT);
+        EnchantWindow.forget(wearer);
+        report.check("입고 있는 갑옷도 특별 마법 부여 창에서 고를 수 있음(가방 줄 " + shown.tools() + " · 고른 칸 " + shown.slot() + ")",
+                shown.tools().size() == 1 && wearer.getInventory().getItem(shown.slot()).is(Items.IRON_CHESTPLATE)
+                        && shown.category() == ToolCategory.CHESTPLATE.ordinal());
+
+        // ---- 낚싯대 수치(판 쪽은 FishingTest) ----
+        ItemStack plainRod = new ItemStack(Items.FISHING_ROD);
+        report.check("손맛 판정 구역 배수 I · II · III = 1.15 · 1.3 · 1.45(없으면 1)",
+                FishingEffects.touchScale(plainRod) == 1.0f
+                        && near(FishingEffects.touchScale(tool(Items.FISHING_ROD, enchants, SpecialEnchant.FINE_TOUCH, 1)), 1.15)
+                        && near(FishingEffects.touchScale(tool(Items.FISHING_ROD, enchants, SpecialEnchant.FINE_TOUCH, 2)), 1.30)
+                        && near(FishingEffects.touchScale(tool(Items.FISHING_ROD, enchants, SpecialEnchant.FINE_TOUCH, 3)), 1.45));
+        StringBuilder windows = new StringBuilder();
+        boolean wider = true;
+        for (FishSpecies.Tier tier : FishSpecies.Tier.values()) {
+            FishingDuel duel = FishingDuel.forTier(tier, 1L);
+            FishingDuel best = duel.widened(1.45f);
+            wider &= best.good() > best.perfect() && near(best.perfect() / duel.perfect(), 1.45) && near(best.good() / duel.good(), 1.45)
+                    && best.speed() == duel.speed() && best.required() == duel.required();
+            windows.append(String.format("%d→%d ", Math.round(duel.perfectWindowMs()), Math.round(best.perfectWindowMs())));
+        }
+        long commonBest = Math.round(FishingDuel.forTier(FishSpecies.Tier.COMMON, 1L).widened(1.45f).perfectWindowMs());
+        long legendBest = Math.round(FishingDuel.forTier(FishSpecies.Tier.LEGEND, 1L).widened(1.45f).perfectWindowMs());
+        report.check("손맛 III 정확 창(ms, 흔함 ~ 전설): " + windows.toString().trim() + " — 좋음도 같이 넓어지고 빠르기 · 연속 수는 그대로",
+                wider && Math.abs(commonBest - 189) <= 1 && Math.abs(legendBest - 70) <= 1
+                        && FishingDuel.forTier(FishSpecies.Tier.COMMON, 1L).widened(1.0f).equals(FishingDuel.forTier(FishSpecies.Tier.COMMON, 1L)));
+
+        report.check("대어 사냥꾼 대어 확률 배수 I · II · III = 1.2 · 1.35 · 1.5 · 만선 확률 6 · 8 · 10%(없으면 1 · 0)",
+                FishingEffects.bigScale(plainRod) == 1.0 && FishingEffects.haulChance(plainRod) == 0.0
+                        && near(FishingEffects.bigScale(tool(Items.FISHING_ROD, enchants, SpecialEnchant.BIG_GAME, 1)), 1.2)
+                        && near(FishingEffects.bigScale(tool(Items.FISHING_ROD, enchants, SpecialEnchant.BIG_GAME, 2)), 1.35)
+                        && near(FishingEffects.bigScale(tool(Items.FISHING_ROD, enchants, SpecialEnchant.BIG_GAME, 3)), 1.5)
+                        && near(FishingEffects.haulChance(tool(Items.FISHING_ROD, enchants, SpecialEnchant.FULL_HAUL, 1)), 0.06)
+                        && near(FishingEffects.haulChance(tool(Items.FISHING_ROD, enchants, SpecialEnchant.FULL_HAUL, 3)), 0.10));
+        FishTable.Water sea = new FishTable.Water(true, false);
+        int plainBig = 0;
+        int hunterBig = 0;
+        RandomSource dice = RandomSource.create(20261125L);
+        for (int i = 0; i < 40_000; i++) {
+            plainBig += FishTable.roll(sea, 0, false, 1.0, dice).tier.big() ? 1 : 0;
+            hunterBig += FishTable.roll(sea, 0, false, 1.5, dice).tier.big() ? 1 : 0;
+        }
+        double ratio = plainBig == 0 ? 0 : (double) hunterBig / plainBig;
+        report.check(String.format("대어 사냥꾼 III — 4만 번 굴려 대어 %d → %d(%.2f배)", plainBig, hunterBig, ratio),
+                ratio > 1.3 && ratio < 1.7);
+
+        // ---- 방어구 ----
+        Bot mind = bot(level, coins, base.above());
+        mind.setItemSlot(EquipmentSlot.HEAD, tool(Items.IRON_HELMET, enchants, SpecialEnchant.CLEAR_MIND, 3));
+        mind.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 200));
+        mind.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 200));
+        mind.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 260));
+        mind.addEffect(new MobEffectInstance(MobEffects.SPEED, 200));
+        boolean halved = duration(mind, MobEffects.BLINDNESS) == 100 && duration(mind, MobEffects.NAUSEA) == 100
+                && duration(mind, MobEffects.DARKNESS) == 130 && duration(mind, MobEffects.SPEED) == 200;
+        mind.removeAllEffects();
+        mind.setItemSlot(EquipmentSlot.HEAD, tool(Items.IRON_HELMET, enchants, SpecialEnchant.CLEAR_MIND, 1));
+        mind.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 200));
+        boolean levelOne = duration(mind, MobEffects.BLINDNESS) == 150;
+        mind.removeAllEffects();
+        mind.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        mind.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 200));
+        boolean plain = duration(mind, MobEffects.BLINDNESS) == 200;
+        mind.removeAllEffects();
+        report.check("맑은 정신 III — 실명 · 멀미 200 → 100틱, 어둠 260 → 130, 신속은 그대로 / I 은 150 · 없으면 200",
+                halved && levelOne && plain);
+
+        Bot tough = bot(level, coins, base.above());
+        tough.setItemSlot(EquipmentSlot.CHEST, tool(Items.IRON_CHESTPLATE, enchants, SpecialEnchant.UNYIELDING, 2));
+        ArmorEffects.resetUnyieldingForTest(tough);
+        tough.setHealth(tough.getMaxHealth());
+        boolean calm = !ArmorEffects.unyielding(tough);
+        tough.setHealth(5.0f);
+        ServerLivingEntityEvents.AFTER_DAMAGE.invoker().afterDamage(tough, tough.damageSources().generic(), 3.0f, 3.0f, false);
+        MobEffectInstance resistance = tough.getEffect(MobEffects.RESISTANCE);
+        boolean rose = resistance != null && resistance.getDuration() == 80 && resistance.getAmplifier() == 0;
+        tough.removeAllEffects();
+        boolean waits = !ArmorEffects.unyielding(tough);
+        ArmorEffects.resetUnyieldingForTest(tough);
+        boolean again = ArmorEffects.unyielding(tough);
+        tough.removeAllEffects();
+        tough.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        ArmorEffects.resetUnyieldingForTest(tough);
+        boolean none = !ArmorEffects.unyielding(tough);
+        report.check("불굴 II — 체력이 넉넉하면 안 걸림 · 30% 아래로 맞으면 저항 I 4초(80틱) · 1분 안엔 다시 안 걸림 · 인챈트 없으면 없음",
+                calm && rose && waits && again && none);
+        report.check("불굴 시간 I · II · III = 3 · 4 · 5초", ArmorEffects.unyieldingTicks(1) == 60 && ArmorEffects.unyieldingTicks(2) == 80
+                && ArmorEffects.unyieldingTicks(3) == 100 && ArmorEffects.unyieldingTicks(0) == 0);
+
+        Bot runner = bot(level, coins, base.above());
+        runner.setItemSlot(EquipmentSlot.LEGS, tool(Items.IRON_LEGGINGS, enchants, SpecialEnchant.DASH, 3));
+        runner.setSprinting(true);
+        ArmorEffects.dash(runner);
+        AttributeModifier sprint = runner.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(ArmorEffects.DASH_ID);
+        boolean fast = sprint != null && near(sprint.amount(), 0.10) && sprint.operation() == AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL;
+        runner.setSprinting(false);
+        ArmorEffects.dash(runner);
+        boolean walk = runner.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(ArmorEffects.DASH_ID) == null;
+        runner.setItemSlot(EquipmentSlot.LEGS, tool(Items.IRON_LEGGINGS, enchants, SpecialEnchant.DASH, 1));
+        runner.setSprinting(true);
+        ArmorEffects.dash(runner);
+        AttributeModifier slow = runner.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(ArmorEffects.DASH_ID);
+        boolean levelOneDash = slow != null && near(slow.amount(), 0.04);
+        runner.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
+        ArmorEffects.dash(runner);
+        boolean off = runner.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(ArmorEffects.DASH_ID) == null;
+        report.check("질주 — 달릴 때만 이동 속도 +10%(III) · +4%(I), 걸으면 · 바지를 벗으면 바로 빠짐", fast && walk && levelOneDash && off);
+
+        Bot sneaker = bot(level, coins, base.above());
+        Zombie watcher = zombie(level, base);
+        Pig animal = pig(level, base);
+        sneaker.setShiftKeyDown(true);
+        double plainSneak = sneaker.getVisibilityPercent(watcher);
+        sneaker.setItemSlot(EquipmentSlot.FEET, tool(Items.IRON_BOOTS, enchants, SpecialEnchant.SOFT_STEP, 3));
+        double softSneak = sneaker.getVisibilityPercent(watcher);
+        double pigSees = sneaker.getVisibilityPercent(animal);
+        sneaker.setShiftKeyDown(false);
+        double standing = sneaker.getVisibilityPercent(watcher);
+        sneaker.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+        double standingPlain = sneaker.getVisibilityPercent(watcher);
+        report.check(String.format("사뿐 III — 웅크리면 좀비가 알아채는 거리 %.2f → %.2f(절반) · 돼지는 그대로 · 서 있으면 그대로",
+                        plainSneak, softSneak),
+                near(softSneak, plainSneak * 0.5) && near(pigSees, plainSneak) && near(standing, standingPlain));
+    }
+
+    private static boolean near(double a, double b) {
+        return Math.abs(a - b) < 1e-4;
+    }
+
+    private static int duration(LivingEntity entity, Holder<net.minecraft.world.effect.MobEffect> effect) {
+        MobEffectInstance instance = entity.getEffect(effect);
+        return instance == null ? -1 : instance.getDuration();
     }
 
     private static void reinforce(Report report, ServerLevel level, ReinforceManager reinforce, NameStyleManager styles,

@@ -82,7 +82,7 @@ public final class EnchantGui {
 
             lore.add(GuiItems.blank());
             lore.add(GuiItems.gray("주손 도구: ").copy().append(category == null
-                    ? GuiItems.text("없음 · 곡괭이 · 검 · 도끼 · 괭이 중 하나를 드세요", ChatFormatting.RED)
+                    ? GuiItems.text("없음 · 도구 · 낚싯대 · 방어구 중 하나를 드세요", ChatFormatting.RED)
                     : GuiItems.text(category.displayName(), ChatFormatting.GREEN)));
 
             lore.add(GuiItems.gray("경험치 레벨: ").copy().append(Component
@@ -202,21 +202,24 @@ public final class EnchantGui {
         public void build(ServerPlayer player, ChestGui gui) {
 
             ToolCategory[] categories = ToolCategory.values();
+            int rod = ToolCategory.FISHING_ROD.ordinal();
 
-            // 한 줄에 한 종류씩은 27칸에 안 들어가서, 종류별로 한 칸씩 묶어 보여준다
-            int[] slots = ChestGui.centeredSlots(categories.length + 1, 1);
+            // 한 줄에 한 종류씩은 27칸에 안 들어가서, 종류별로 한 칸씩 묶어 보여준다 — 윗줄은 도구 넷 + 수선,
+            // 가운데 줄은 낚싯대 + 방어구 넷(1.7.0)
+            int[] top = ChestGui.centeredSlots(rod + 1, 0);
+            int[] middle = ChestGui.centeredSlots(categories.length - rod, 1);
 
             for (int i = 0; i < categories.length; i++) {
-                gui.set(slots[i], categoryIcon(categories[i]));
+                gui.set(i < rod ? top[i] : middle[i - rod], categoryIcon(categories[i]));
             }
 
-            gui.set(slots[categories.length], GuiItems.of(Items.EXPERIENCE_BOTTLE,
+            gui.set(top[rod], GuiItems.of(Items.EXPERIENCE_BOTTLE,
                     GuiItems.text("✦ " + SpecialEnchant.MENDING.displayName(),
                             ChatFormatting.LIGHT_PURPLE),
                     List.of(GuiItems.blank(),
                             GuiItems.gray(SpecialEnchant.MENDING.description()),
                             GuiItems.blank(),
-                            GuiItems.gray("도구 종류와 무관하게 낮은 확률로 등장합니다"))));
+                            GuiItems.gray("종류와 상관없이 낮은 확률로 붙습니다"))));
 
             gui.set(SLOT_CLOSE, GuiItems.of(Items.ARROW, GuiItems.gray("뒤로가기")));
         }
@@ -243,6 +246,11 @@ public final class EnchantGui {
                 case PICKAXE -> Items.IRON_PICKAXE;
                 case AXE -> Items.IRON_AXE;
                 case HOE -> Items.IRON_HOE;
+                case FISHING_ROD -> Items.FISHING_ROD;
+                case HELMET -> Items.IRON_HELMET;
+                case CHESTPLATE -> Items.IRON_CHESTPLATE;
+                case LEGGINGS -> Items.IRON_LEGGINGS;
+                case BOOTS -> Items.IRON_BOOTS;
             };
         }
 

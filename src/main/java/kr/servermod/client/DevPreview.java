@@ -4957,6 +4957,24 @@ final class DevPreview {
             pressAt(screen, screen.previewCatalog());
             hover(screen.previewEnchantLine(1, 1));
         }));
+        // 1.7.0 — 목록 둘째 쪽(낚싯대 · 방어구), 입은 갑옷을 고른 창
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "enchant_catalog_gear.png", minecraft -> {
+            EnchantScreen screen = enchant(minecraft);
+            pressAt(screen, screen.previewCatalogPage(1));
+            hover(screen.previewEnchantLine(kr.servermod.enchant.ToolCategory.CHESTPLATE.ordinal(), 0));
+        }));
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            EnchantScreen screen = enchant(minecraft);
+            pressAt(screen, screen.previewCatalog());
+            hover(new int[]{-1, -1});
+            onServer(minecraft, player -> {
+                player.getInventory().setItem(1, new ItemStack(Items.FISHING_ROD));
+                player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            });
+        }));
+        STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "enchant_armor.png", minecraft -> enchant(minecraft).update(
+                new EnchantWindowPayload(5, false, 30, 10, 2, 1, 2, kr.servermod.enchant.ToolCategory.CHESTPLATE.ordinal(),
+                        "unyielding", 2, 0, 38, List.of(0, 1, 38), true))));
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> {
             hover(new int[]{-1, -1});
             minecraft.gui.setScreen(null);

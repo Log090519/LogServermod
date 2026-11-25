@@ -3,6 +3,7 @@ package kr.servermod.dev;
 import kr.servermod.coin.CoinManager;
 import kr.servermod.dev.SelfTest.Bot;
 import kr.servermod.dev.SelfTest.Report;
+import kr.servermod.enchant.SpecialEnchant;
 import kr.servermod.event.VoyageEvent;
 import kr.servermod.fishing.FishItems;
 import kr.servermod.fishing.FishSpecies;
@@ -17,6 +18,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
@@ -448,7 +450,82 @@ final class FishingTest {
         now[0] += duel.timeoutMs() + 2_000;
         FishingGame.tick();
         report.check("아무것도 안 누르고 시간이 다 되면 서버가 끝냄(도망)", !FishingGame.fighting(bot) && lateHook.isRemoved());
+
+        enchanted(report, level, bot, now, at);
         bot.fishing = null;
+    }
+
+    // =========================
+    // 5. 낚싯대 특별 인챈트(1.7.0) — 손맛 · 만선이 진짜 판에서
+    // =========================
+
+    private static void enchanted(Report report, ServerLevel level, Bot bot, long[] now, BlockPos at) {
+
+        // 손맛 III — 입질에 당겨 열린 판의 정확 · 좋음 구역이 1.45배(걸린 것의 기본 판보다)
+        bot.setItemInHand(InteractionHand.MAIN_HAND, rod(level, SpecialEnchant.FINE_TOUCH, 3));
+        FishingHook hook = hook(level, bot);
+        ((FishingHookAccessor) hook).servermod$setNibble(30);
+        hook.retrieve(bot.getMainHandItem());
+        FishingDuel opened = FishingGame.duelForTest(bot);
+        FishSpecies species = FishingGame.speciesForTest(bot);
+        // 쓰레기 · 보물이 걸렸으면 흔함 · 보통 판 — 어느 쪽이든 1.45배인지 본다
+        FishingDuel base = species != null ? FishingDuel.forTier(species.tier, 1L) : FishingDuel.forTier(null, 1L);
+        FishingDuel treasure = FishingDuel.treasure(1L);
+        boolean widened = opened != null
+                && (same(opened.perfect(), base.perfect() * 1.45f) && same(opened.good(), base.good() * 1.45f)
+                || species == null && same(opened.perfect(), treasure.perfect() * 1.45f));
+        report.check("손맛 III 낚싯대로 당기면 판의 정확 구역이 1.45배("
+                        + (species == null ? "쓰레기 · 보물" : species.koreanName) + ", 정확 창 "
+                        + (opened == null ? "-" : Math.round(opened.perfectWindowMs()) + "ms") + ")", widened);
+        hook.discard();
+        FishingGame.tick();
+
+        // 만선 III — 주사위 0.05(< 10%)면 붕어가 두 마리, 인챈트 없는 낚싯대는 주사위 0 이어도 한 마리
+        FishingGame.haulRollForTest(() -> 0.05);
+        bot.setItemInHand(InteractionHand.MAIN_HAND, rod(level, SpecialEnchant.FULL_HAUL, 3));
+        int two = landed(level, bot, now, FishSpecies.CRUCIAN_CARP);
+        FishingGame.haulRollForTest(() -> 0.5);
+        int missed = landed(level, bot, now, FishSpecies.CRUCIAN_CARP);
+        FishingGame.haulRollForTest(() -> 0.0);
+        bot.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.FISHING_ROD));
+        int plain = landed(level, bot, now, FishSpecies.CRUCIAN_CARP);
+        bot.setItemInHand(InteractionHand.MAIN_HAND, rod(level, SpecialEnchant.FULL_HAUL, 3));
+        int big = landed(level, bot, now, FishSpecies.MARLIN);
+        FishingGame.haulRollForTest(null);
+        report.check("만선 III — 주사위가 10% 안이면 붕어 " + two + "마리 · 밖이면 " + missed + "마리 · 인챈트 없으면 " + plain
+                + "마리 · 대어(청새치)는 " + big + "마리", two == 2 && missed == 1 && plain == 1 && big == 1);
+    }
+
+    /** 이 물고기가 걸린 판을 정확만 눌러 낚고, 찌에서 날아온 그 물고기 수를 센다. */
+    private static int landed(ServerLevel level, Bot bot, long[] now, FishSpecies species) {
+        level.getEntitiesOfClass(ItemEntity.class, new AABB(bot.blockPosition()).inflate(8), item -> FishSpecies.of(item.getItem().getItem()) != null)
+                .forEach(ItemEntity::discard);
+        FishingHook hook = hook(level, bot);
+        FishingDuel duel = FishingDuel.forTier(species.tier, 99L);
+        FishingGame.startForTest(bot, hook, List.of(new ItemStack(species.item())), species, duel, false);
+        long start = now[0];
+        long t = 300;
+        for (int guard = 0; guard < 8 && FishingGame.fighting(bot); guard++) {
+            long p = duel.nextPerfect(FishingGame.progressForTest(bot).round(), t + 200);
+            now[0] = start + p + 80;
+            FishingGame.pressForTest(bot, p);
+            t = p;
+        }
+        List<ItemEntity> flying = level.getEntitiesOfClass(ItemEntity.class, new AABB(hook.blockPosition()).inflate(4),
+                item -> item.getItem().is(species.item()));
+        int count = flying.stream().mapToInt(item -> item.getItem().getCount()).sum();
+        flying.forEach(ItemEntity::discard);
+        return count;
+    }
+
+    private static ItemStack rod(ServerLevel level, SpecialEnchant enchant, int enchantLevel) {
+        ItemStack rod = new ItemStack(Items.FISHING_ROD);
+        rod.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(enchant.key()), enchantLevel);
+        return rod;
+    }
+
+    private static boolean same(float a, float b) {
+        return Math.abs(a - b) < 1e-5f;
     }
 
     /** 청크를 붙잡고 표 갱신을 바로 돌린다 — 같은 틱 안에서 엔티티가 "보이는" 상태가 되게. */

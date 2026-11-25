@@ -57,7 +57,12 @@ public final class FishTable {
 
     /** 물고기 하나를 뽑는다 — 대어 먼저, 아니면 그 물의 일반 물고기. */
     public static FishSpecies roll(Water water, int luck, boolean spot, RandomSource random) {
-        if (random.nextDouble() < bigChance(luck, spot)) {
+        return roll(water, luck, spot, 1.0, random);
+    }
+
+    /** {@code bigScale}: 대어 확률 배수 — 낚싯대 특별 인챈트 「대어 사냥꾼」(1.7.0, {@code enchant/FishingEffects}). */
+    public static FishSpecies roll(Water water, int luck, boolean spot, double bigScale, RandomSource random) {
+        if (random.nextDouble() < bigChance(luck, spot) * bigScale) {
             return rollBig(water, random);
         }
         return rollRegular(water, luck, random);

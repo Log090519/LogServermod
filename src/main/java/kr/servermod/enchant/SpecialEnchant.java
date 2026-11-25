@@ -10,7 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 특별 마법부여 13종. 수치와 설명은 레거시 그대로다.
+ * 특별 마법부여 20종. 도구 넷(검 · 곡괭이 · 도끼 · 괭이)의 12종과 수선은 레거시 그대로, 낚싯대 3종 · 방어구 4종은 1.7.0
+ * (11-25 사용자가 후보 문서 {@code docs/특별인챈트_후보_1.7.0.md} 에서 고름 — 효과는 {@link FishingEffects} · {@link ArmorEffects}).
  *
  * <p>레거시는 Bukkit PDC 에 {@code special_<id>} 키로 레벨을 박고 lore 줄을 직접 그려서
  * 인챈트를 흉내냈다. 모드에서는 <b>진짜 인챈트</b>(데이터팩 레지스트리)로 등록하므로
@@ -70,6 +71,35 @@ public enum SpecialEnchant {
 
     AUTO_FARMER("auto_farmer", "농사기계", ToolCategory.HOE, 2,
             "보조 손에 씨앗을 들고 수확하면 다시 심어줍니다."),
+
+    // =========================
+    // 낚싯대 (1.7.0)
+    // =========================
+
+    FINE_TOUCH("fine_touch", "손맛", ToolCategory.FISHING_ROD, 0,
+            "낚시 판정의 정확 구역이 넓어집니다."),
+
+    BIG_GAME("big_game", "대어 사냥꾼", ToolCategory.FISHING_ROD, 1,
+            "대어가 더 잘 걸립니다."),
+
+    FULL_HAUL("full_haul", "만선", ToolCategory.FISHING_ROD, 2,
+            "낮은 확률로 같은 물고기를 한 마리 더 얻습니다."),
+
+    // =========================
+    // 방어구 (1.7.0, 부위마다 하나)
+    // =========================
+
+    CLEAR_MIND("clear_mind", "맑은 정신", ToolCategory.HELMET, 0,
+            "멀미 · 실명 · 어둠 효과가 짧아집니다."),
+
+    UNYIELDING("unyielding", "불굴", ToolCategory.CHESTPLATE, 0,
+            "체력이 30% 아래로 떨어지면 잠시 저항을 얻습니다."),
+
+    DASH("dash", "질주", ToolCategory.LEGGINGS, 0,
+            "달릴 때 더 빨라집니다."),
+
+    SOFT_STEP("soft_step", "사뿐", ToolCategory.BOOTS, 0,
+            "웅크리고 걸으면 몬스터가 늦게 알아챕니다."),
 
     // =========================
     // 공용 (도구 종류와 무관, 낮은 확률로 등장)
@@ -135,7 +165,7 @@ public enum SpecialEnchant {
         };
     }
 
-    /** 도구 종류별 3개를 슬롯 순서대로. */
+    /** 도구 종류별 것을 슬롯 순서대로 — 도구 넷 · 낚싯대는 3개, 방어구는 부위마다 1개. */
     public static List<SpecialEnchant> forCategory(ToolCategory category) {
 
         List<SpecialEnchant> result = new ArrayList<>();

@@ -12,6 +12,13 @@
     "log_servermod:bumper_crop",
     "log_servermod:overgrown_luck",
     "log_servermod:auto_farmer",
+    "log_servermod:fine_touch",
+    "log_servermod:big_game",
+    "log_servermod:full_haul",
+    "log_servermod:clear_mind",
+    "log_servermod:unyielding",
+    "log_servermod:dash",
+    "log_servermod:soft_step",
     "log_servermod:mending"
   ]
 }

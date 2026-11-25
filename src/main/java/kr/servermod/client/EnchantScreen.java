@@ -38,7 +38,8 @@ import static kr.servermod.client.LeafUi.*;
  *
  * <p>값은 서버가 보낸다({@link EnchantWindowPayload}) — 누를 때마다 새 값이 오면 그 자리에서 바꿔 그린다. 상자 창과 달리
  * 성공해도 닫지 않고 창 안에 "알 수 없는 힘이 도구에 깃들었습니다...!"(채팅은 없음 — 10-11 사용자), 무엇이 붙었는지는
- * 왼쪽 "지금 붙은 힘". "특별 인챈트 목록"은 같은 창에서 도구 종류별 목록으로 바뀐다(설명은 말풍선).
+ * 왼쪽 "지금 붙은 힘". "특별 인챈트 목록"은 같은 창에서 도구 종류별 목록으로 바뀐다(설명은 말풍선). 목록은 두 쪽 —
+ * 「도구」(검 · 곡괭이 · 도끼 · 괭이)와 「낚싯대 · 방어구」(1.7.0, 낚싯대 셋 + 부위마다 하나). 오른쪽 아래 단추로 넘긴다.
  * 모양 확인은 {@link DevPreview} 의 {@code enchant}, 진짜 접속은 {@code enchantlive}.
  */
 public final class EnchantScreen extends Screen {
@@ -76,6 +77,11 @@ public final class EnchantScreen extends Screen {
 
     /** 목록 보기인지. */
     private boolean catalog;
+    /** 목록의 쪽 — 0 = 도구 넷, 1 = 낚싯대 · 방어구(1.7.0). */
+    private int catalogPage;
+    private static final String[] CATALOG_PAGES = {"도구", "낚싯대 · 방어구"};
+    /** 쪽 1 에서 낚싯대가 차지하는 종류 번호 — 그 뒤 넷이 방어구. */
+    private static final int ROD = ToolCategory.FISHING_ROD.ordinal();
     /** 마지막에 누른 책(결과가 올 때까지 표시). */
     private int picked = -1;
 
@@ -158,22 +164,57 @@ public final class EnchantScreen extends Screen {
         return new int[]{left + PAD, top + H - PAD - 14, 96, 14};
     }
 
-    /** 목록 보기의 도구 종류 칸. */
+    /**
+     * 목록 보기의 도구 종류 칸. 쪽 0 은 도구 넷이 한 줄, 쪽 1 은 왼쪽에 낚싯대(도구 칸과 같은 크기), 오른쪽에 방어구 넷이 2 × 2.
+     */
     private int[] categoryCard(int index) {
         int w = (W - PAD * 2 - GAP * 3) / 4;
-        return new int[]{left + PAD + index * (w + GAP), bodyY(), w, BODY_H + 14};
+        int h = BODY_H + 14;
+        if (index < ROD) {
+            return new int[]{left + PAD + index * (w + GAP), bodyY(), w, h};
+        }
+        if (index == ROD) {
+            return new int[]{left + PAD, bodyY(), w, h};
+        }
+        int armor = index - ROD - 1;
+        int x0 = left + PAD + w + GAP;
+        int aw = (W - PAD - x0 + left - GAP) / 2;
+        int ah = (h - GAP) / 2;
+        return new int[]{x0 + (armor % 2) * (aw + GAP), bodyY() + (armor / 2) * (ah + GAP), aw, ah};
+    }
+
+    /** 방어구 칸인지(쪽 1 의 2 × 2) — 그림과 이름을 한 줄에, 인챈트 한 줄은 그 아래. */
+    private static boolean armorCard(int index) {
+        return index > ROD;
     }
 
     /** 목록 보기에서 종류 칸 안 특별 인챈트 한 줄. */
     private int[] enchantLine(int categoryIndex, int line) {
         int[] c = categoryCard(categoryIndex);
+        if (armorCard(categoryIndex)) {
+            return new int[]{c[0] + 3, c[1] + 28, c[2] - 6, 20};
+        }
         return new int[]{c[0] + 3, c[1] + 40 + line * 22, c[2] - 6, 20};
+    }
+
+    /** 지금 쪽에 그리는 종류 번호(처음 · 끝 다음). */
+    private int[] catalogRange() {
+        return catalogPage == 0 ? new int[]{0, ROD} : new int[]{ROD, ToolCategory.values().length};
+    }
+
+    /** 목록 쪽 넘기기 단추 — 오른쪽 아래, 돌아가기 단추와 같은 줄. */
+    private int[] catalogPageButton(int page) {
+        int[] b = catalogButton();
+        int wide = font.width(CATALOG_PAGES[1]) + 14;
+        int narrow = font.width(CATALOG_PAGES[0]) + 14;
+        int x = left + W - PAD - wide;
+        return page == 1 ? new int[]{x, b[1], wide, b[3]} : new int[]{x - 4 - narrow, b[1], narrow, b[3]};
     }
 
     /** 부여를 지금 누를 수 있는지 — 안 되면 이유, 되면 null. */
     private String blocker() {
         if (category < 0) {
-            return "가방에서 곡괭이, 검, 도끼, 괭이를 골라야 합니다";
+            return "가방에서 도구나 낚싯대, 방어구를 골라야 합니다";
         }
         if (levels < cost) {
             return String.format("경험치 레벨이 %d 모자랍니다", cost - levels);
@@ -190,6 +231,11 @@ public final class EnchantScreen extends Screen {
             case PICKAXE -> Items.IRON_PICKAXE;
             case AXE -> Items.IRON_AXE;
             case HOE -> Items.IRON_HOE;
+            case FISHING_ROD -> Items.FISHING_ROD;
+            case HELMET -> Items.IRON_HELMET;
+            case CHESTPLATE -> Items.IRON_CHESTPLATE;
+            case LEGGINGS -> Items.IRON_LEGGINGS;
+            case BOOTS -> Items.IRON_BOOTS;
         };
     }
 
@@ -222,12 +268,22 @@ public final class EnchantScreen extends Screen {
             drawBooks(g, mouseX, mouseY);
             drawInfo(g);
             int[] s = stripBox();
-            strip.draw(g, font, s[0], s[1], s[2], tools, slot, "부여할 수 있는 도구가 없습니다", mouseX, mouseY);
+            strip.draw(g, font, s[0], s[1], s[2], tools, slot, "부여할 수 있는 도구 · 방어구가 없습니다", mouseX, mouseY);
         }
 
         int[] b = catalogButton();
         drawButton(g, font, b[0], b[1], b[2], b[3], catalog ? "돌아가기" : "특별 인챈트 목록", BUTTON_ON,
                 inside(mouseX, mouseY, b[0], b[1], b[2], b[3]));
+        if (catalog) {
+            for (int page = 0; page < CATALOG_PAGES.length; page++) {
+                int[] t = catalogPageButton(page);
+                boolean current = page == catalogPage;
+                boolean hover = inside(mouseX, mouseY, t[0], t[1], t[2], t[3]);
+                box(g, t[0], t[1], t[2], t[3], 2, current ? C_BUTTON : hover ? C_TAB_HOVER : C_TAB,
+                        current ? C_BUTTON_EDGE : C_CARD_EDGE);
+                centered(g, font, CATALOG_PAGES[page], t[0] + t[2] / 2, t[1] + 3, current ? C_WHITE : C_TEXT);
+            }
+        }
 
         tooltips(g, mouseX, mouseY);
     }
@@ -257,8 +313,8 @@ public final class EnchantScreen extends Screen {
         drawBig(g, category < 0 ? new ItemStack(Items.BARRIER) : tool, x + (TOOL_W - 32) / 2, y + 8);
 
         if (category < 0) {
-            centered(g, font, "도구가 없습니다", x + TOOL_W / 2, y + 46, C_BAD);
-            centered(g, font, "검·곡괭이·도끼·괭이", x + TOOL_W / 2, y + 58, C_SUB);
+            centered(g, font, "고른 것이 없습니다", x + TOOL_W / 2, y + 46, C_BAD);
+            centered(g, font, "도구 · 낚싯대 · 방어구", x + TOOL_W / 2, y + 58, C_SUB);
             return;
         }
 
@@ -320,18 +376,28 @@ public final class EnchantScreen extends Screen {
         }
     }
 
-    /** 목록 보기 — 도구 종류 넷과 그 특별 인챈트, 아래에 어디에나 나오는 수선. */
+    /** 목록 보기 — 지금 쪽의 종류와 그 특별 인챈트, 아래에 어디에나 나오는 수선. */
     private void drawCatalog(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 
         ToolCategory[] categories = ToolCategory.values();
+        int[] range = catalogRange();
 
-        for (int i = 0; i < categories.length; i++) {
+        for (int i = range[0]; i < range[1]; i++) {
 
             int[] c = categoryCard(i);
             boolean mine = category == i;
             box(g, c[0], c[1], c[2], c[3], 3, mine ? C_SELECT : C_CARD, mine ? C_OUTLINE : C_CARD_EDGE);
-            g.item(new ItemStack(categoryIcon(categories[i])), c[0] + (c[2] - 16) / 2, c[1] + 6);
-            centered(g, font, categories[i].displayName(), c[0] + c[2] / 2, c[1] + 25, C_TEXT);
+            if (armorCard(i)) {
+                // 방어구 칸은 낮아서 그림과 이름을 한 줄에
+                String name = categories[i].displayName();
+                int rowW = 16 + 3 + font.width(name);
+                int rx = c[0] + (c[2] - rowW) / 2;
+                g.item(new ItemStack(categoryIcon(categories[i])), rx, c[1] + 6);
+                g.text(font, name, rx + 19, c[1] + 10, C_TEXT, false);
+            } else {
+                g.item(new ItemStack(categoryIcon(categories[i])), c[0] + (c[2] - 16) / 2, c[1] + 6);
+                centered(g, font, categories[i].displayName(), c[0] + c[2] / 2, c[1] + 25, C_TEXT);
+            }
 
             List<SpecialEnchant> enchants = SpecialEnchant.forCategory(categories[i]);
             for (int line = 0; line < enchants.size(); line++) {
@@ -345,7 +411,7 @@ public final class EnchantScreen extends Screen {
         }
 
         int y = categoryCard(0)[1] + BODY_H + 14 + 7;
-        g.text(font, "✦ " + SpecialEnchant.MENDING.displayName() + "은 도구 종류와 상관없이 낮은 확률로 붙습니다",
+        g.text(font, "✦ " + SpecialEnchant.MENDING.displayName() + "은 종류와 상관없이 낮은 확률로 붙습니다",
                 left + PAD + 2, y, C_MAGIC, false);
         g.text(font, SpecialEnchant.MENDING.description(), left + PAD + 2, y + 11, C_SUB, false);
     }
@@ -354,7 +420,8 @@ public final class EnchantScreen extends Screen {
 
         if (catalog) {
             ToolCategory[] categories = ToolCategory.values();
-            for (int i = 0; i < categories.length; i++) {
+            int[] range = catalogRange();
+            for (int i = range[0]; i < range[1]; i++) {
                 List<SpecialEnchant> enchants = SpecialEnchant.forCategory(categories[i]);
                 for (int line = 0; line < enchants.size(); line++) {
                     int[] r = enchantLine(i, line);
@@ -400,8 +467,23 @@ public final class EnchantScreen extends Screen {
         int[] b = catalogButton();
         if (inside(mx, my, b[0], b[1], b[2], b[3])) {
             catalog = !catalog;
+            // 목록을 열면 지금 고른 것이 있는 쪽부터
+            catalogPage = category >= ROD ? 1 : 0;
             click();
             return true;
+        }
+
+        if (catalog) {
+            for (int page = 0; page < CATALOG_PAGES.length; page++) {
+                int[] t = catalogPageButton(page);
+                if (inside(mx, my, t[0], t[1], t[2], t[3])) {
+                    if (catalogPage != page) {
+                        catalogPage = page;
+                        click();
+                    }
+                    return true;
+                }
+            }
         }
 
         if (station) {
@@ -499,6 +581,15 @@ public final class EnchantScreen extends Screen {
     int[] previewCatalog() {
         int[] b = catalogButton();
         return new int[]{b[0] + b[2] / 2, b[1] + b[3] / 2};
+    }
+
+    int[] previewCatalogPage(int page) {
+        int[] t = catalogPageButton(page);
+        return new int[]{t[0] + t[2] / 2, t[1] + t[3] / 2};
+    }
+
+    int previewCatalogPageShown() {
+        return catalogPage;
     }
 
     int[] previewEnchantLine(int categoryIndex, int line) {

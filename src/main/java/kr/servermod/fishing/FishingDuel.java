@@ -77,6 +77,23 @@ public record FishingDuel(int required, int lines, float speed, float perfect, f
         };
     }
 
+    /**
+     * 판정 구역(정확 · 좋음)을 {@code scale} 배로 넓힌 판 — 낚싯대 특별 인챈트 「손맛」(1.7.0). 좋음은 정확보다 늘 넓게 같이 는다.
+     * 1 이하면 그대로.
+     */
+    public FishingDuel widened(float scale) {
+        if (scale <= 1.0f) {
+            return this;
+        }
+        return new FishingDuel(required, lines, speed, perfect * scale, good * scale, wobble, wobbleHz, drift, driftHz,
+                timeoutMs, seed);
+    }
+
+    /** 정확 창(ms) — 정확 구역을 물고기가 지나가는 시간(2 × 반폭 ÷ 빠르기). 시험 · 문서용. */
+    public double perfectWindowMs() {
+        return 2 * perfect / speed * 1000.0;
+    }
+
     /** 보물(마법부여 책 등) — 보통과 같은 판정. */
     public static FishingDuel treasure(long seed) {
         return forTier(FishSpecies.Tier.UNCOMMON, seed);
