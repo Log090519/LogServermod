@@ -18,6 +18,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Mob;
@@ -50,6 +51,47 @@ final class ChapterTwoTest {
     private ChapterTwoTest() {
     }
 
+    /**
+     * /selftest chapter2trial — 사람이 직접 2장 해 보기(11-25 사용자 "플레이어블로 만들어달라고 1.7.0 테스트처럼", tools/story/chapter2_play.bat).
+     * 진행을 지우고 프롤로그 · 1장은 끝낸 것으로 한 뒤 2장을 열어 두고, 어부 앞에 세운다 — 진짜처럼 어부의 원정 창에서 2장을 골라 떠난다.
+     * 일기장 · 지도는 끝낸 장에서 거꾸로 세어 판에 들어갈 때 가방에 들어온다.
+     */
+    static void trial(ServerPlayer who, StoryManager story) {
+
+        try {
+            Files.deleteIfExists(FabricLoader.getInstance().getConfigDir().resolve(ServerMod.MOD_ID + "-story").resolve("chapter_02.json"));
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        StoryFixture.realChapterOne(story); // 시험용 1장을 치우고 다시 읽는다(2장도 같이 다시 읽힘)
+        StoryChapter prologue = story.chapter(0);
+        StoryChapter.Npc rumor = prologue == null ? null : prologue.npcs().get("rumor");
+        if (rumor == null || story.chapter(2) == null) {
+            who.sendSystemMessage(net.minecraft.network.chat.Component.literal("2장 파일이나 어부를 못 읽었습니다")
+                    .withStyle(net.minecraft.ChatFormatting.RED));
+            return;
+        }
+        StoryFixture.fresh(story, who.getUUID());
+        story.finishForTest(who.getUUID(), 1);
+        story.forceOpen(2);
+
+        ServerLevel overworld = who.level().getServer().overworld();
+        // 개발 월드에는 원정 기지가 없다 — 어부 발밑만 판자 한 칸(프롤로그 시험과 같다)
+        BlockPos under = rumor.blockPos().below();
+        if (overworld.getBlockState(under).isAir()) {
+            overworld.setBlockAndUpdate(under, Blocks.SPRUCE_PLANKS.defaultBlockState());
+        }
+        story.keepNpcsAndProps();
+        who.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        // 어부는 남쪽(+z)을 본다 — 그 앞 3칸에서 북쪽을 보고 선다
+        who.teleport(new net.minecraft.world.level.portal.TeleportTransition(overworld, new Vec3(rumor.x(), rumor.y(), rumor.z() + 3),
+                Vec3.ZERO, 180F, 0F, net.minecraft.world.level.portal.TeleportTransition.DO_NOTHING));
+        ServerMod.LOGGER.info("[selftest] 2장 시험 준비: {} — 프롤로그 · 1장 끝 · 2장 열림 · 어부 앞", who.getName().getString());
+        who.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                "2장 시험: 프롤로그와 1장은 끝낸 것으로 하고 2장을 열어 두었습니다. 앞의 어부에게 말을 걸어 원정을 떠나세요.")
+                .withStyle(net.minecraft.ChatFormatting.GRAY));
+    }
+
     static int run(CommandSourceStack source, StoryManager story, CoinManager coins) {
 
         // config 에 고쳐 보던 2장이 있으면 모드 안 진짜 2장보다 먼저 읽힌다 — 치우고 읽는다
@@ -60,6 +102,20 @@ final class ChapterTwoTest {
         }
         StoryFixture.realChapterOne(story);
         Report report = new Report(source);
+
+        // 직접 해 보기 준비(chapter2trial) — 사람 대신 봇으로: 프롤로그 · 1장 끝, 다음 장 = 2장, 어부 앞
+        UUID trialId = UUID.randomUUID();
+        Bot trialBot = new Bot(source.getServer().overworld(), trialId, "ChapterTwoTrial");
+        coins.createPlayer(trialId, "ChapterTwoTrial");
+        trial(trialBot, story);
+        StoryChapter.Npc rumor = story.chapter(0) == null ? null : story.chapter(0).npcs().get("rumor");
+        StoryChapter next = story.chapterFor(trialBot);
+        // 2장은 아직 안 떠난 상태(단계 -1) — 어부의 원정 창에서 떠날 때 0단계가 된다
+        report.check("직접 해 보기 준비 — 프롤로그 · 1장 끝 · 다음 장 2장(아직 안 떠남) · 어부 앞 3칸",
+                story.done(trialId, 0) && story.done(trialId, 1) && !story.done(trialId, 2) && story.step(trialId, 2) < 0
+                        && next != null && next.number() == 2 && rumor != null && !trialBot.teleports.isEmpty()
+                        && trialBot.teleports.getLast().position().distanceTo(new Vec3(rumor.x(), rumor.y(), rumor.z() + 3)) < 0.01);
+
         StoryMode mode = story.mode();
         StoryChapter chapter = story.chapter(2);
 
