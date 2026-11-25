@@ -308,6 +308,10 @@ final class DevPreview {
                 }
             });
             return;
+        } else if (MODE.equals("gearlive")) {
+            // 방어구 특별 인챈트(1.7.0, 11-25) — 서버 /selftest gearopen 이 사다리 앞에 세우고 입힌다
+            ClientTickEvents.END_CLIENT_TICK.register(DevPreview::gearLive);
+            return;
         } else if (MODE.equals("stations")) {
             stationSteps();
         } else if (MODE.equals("held")) {
@@ -5044,6 +5048,13 @@ final class DevPreview {
             case 3 -> {
                 if (liveTicks == 20) {
                     enchantLog(screen != null && screen.previewCatalogShown(), "특별 인챈트 목록으로 바뀜");
+                    if (screen != null) {
+                        pressAt(screen, screen.previewCatalogPage(1)); // 1.7.0 — 둘째 쪽(낚싯대 · 방어구)
+                    }
+                } else if (liveTicks == 40) {
+                    shot(minecraft, "live_enchant_catalog_gear.png");
+                    enchantLog(screen != null && screen.previewCatalogShown() && screen.previewCatalogPageShown() == 1,
+                            "목록 둘째 쪽(낚싯대 · 방어구)으로 넘어감");
                     minecraft.gui.setScreen(null);
                     ServerMod.LOGGER.info("[enchantlive] 끝");
                     minecraft.stop();
@@ -5183,6 +5194,122 @@ final class DevPreview {
 
     private static void enchantLog(boolean ok, String text) {
         ServerMod.LOGGER.info("[enchantlive] {} {}", ok ? "PASS" : "FAIL", text);
+    }
+
+    /** gearlive — 오르는 동안 틱마다 높이(맨 바지 · 재빠른 몸놀림 III). */
+    private static final List<Double> gearClimb = new ArrayList<>();
+    private static double gearPlain;
+    private static double gearBaseY;
+    private static int gearWait;
+
+    /**
+     * 진짜 접속으로 방어구 특별 인챈트(1.7.0, 11-25 사용자 "클라이언트에서 켜서 직접 테스트"). 서버 {@code /selftest gearopen} 이 하늘 위 사다리 앞에
+     * 세우고 돌머리 · 더욱 단단하게 III · 신속한 접근 III · 맨 바지를 입힌다. 최대 체력 · 걷는 속도를 보고, 사다리를 앞키로 올라 한 틱에 오르는
+     * 높이를 잰 뒤, 서버가 바지를 재빠른 몸놀림 III 으로 바꾸면 다시 올라 1.25 배인지 본다(사다리 오르기는 클라이언트가 계산 — 봇으로는 못 봄).
+     */
+    private static void gearLive(Minecraft minecraft) {
+
+        net.minecraft.client.player.LocalPlayer player = minecraft.player;
+        if (player == null) {
+            return;
+        }
+        minecraft.gui.toastManager().clear();
+        minecraft.getTutorial().setStep(TutorialSteps.NONE);
+        liveTicks++;
+        int nimble = kr.servermod.enchant.SpecialEnchants.levelOnStack(
+                player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS), kr.servermod.enchant.SpecialEnchant.NIMBLE);
+        boolean dressed = kr.servermod.enchant.SpecialEnchants.levelOnStack(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET),
+                kr.servermod.enchant.SpecialEnchant.SWIFT_APPROACH) == 3;
+
+        switch (livePhase) {
+            case 0 -> {
+                // 입혀지고 사다리 밑(높이 200)에 섬 — 속성이 따라오게 2초 더 기다린다
+                if (dressed && nimble == 0 && player.onClimbable() && Math.abs(player.getY() - 200) < 0.05) {
+                    if (liveTicks > 40) {
+                        gearBaseY = player.getY();
+                        double health = player.getMaxHealth();
+                        double speed = player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+                        double want = 0.1 + kr.servermod.enchant.ArmorEffects.speedValue(kr.servermod.enchant.ArmorEffects.swiftBonus(3))
+                                - kr.servermod.enchant.ArmorEffects.speedValue(kr.servermod.enchant.ArmorEffects.sturdySlow(3));
+                        gearLog(Math.abs(health - 36) < 0.01, "더욱 단단하게 III — 최대 체력 " + health + "(20 + 16 = 36 이어야 함)");
+                        gearLog(Math.abs(speed - want) < 0.0005, String.format("신속한 접근 III − 더욱 단단하게 III — 걷는 속도 %.4f (%.4f 이어야 함, %.2f m/s)",
+                                speed, want, speed / 0.1 * kr.servermod.enchant.ArmorEffects.WALK_METERS_PER_SECOND));
+                        shot(minecraft, "live_gear_hearts.png");
+                        gearClimb.clear();
+                        minecraft.options.keyUp.setDown(true);
+                        nextLive();
+                    }
+                } else {
+                    liveTicks = Math.min(liveTicks, 1);
+                    if (++gearWait > 20 * 120) {
+                        gearLog(false, "2분 안에 사다리 앞에 안 섬(입힘 " + dressed + " · 사다리 " + player.onClimbable() + " · 높이 " + player.getY() + ")");
+                        gearEnd(minecraft);
+                    }
+                }
+            }
+            case 1, 3 -> {
+                gearClimb.add(player.getY());
+                if (liveTicks == 15 && livePhase == 3) {
+                    shot(minecraft, "live_gear_climb.png");
+                }
+                if (liveTicks >= 30) {
+                    minecraft.options.keyUp.setDown(false);
+                    double rate = steadyRate();
+                    if (livePhase == 1) {
+                        gearPlain = rate;
+                        double vanilla = (0.2 - 0.08) * 0.98;
+                        gearLog(Math.abs(rate - vanilla) < 0.01, String.format("맨 바지 — 한 틱에 %.4f 칸 오름(바닐라 %.4f)", rate, vanilla));
+                    } else {
+                        double ratio = gearPlain <= 0 ? 0 : rate / gearPlain;
+                        gearLog(Math.abs(ratio - kr.servermod.enchant.ArmorEffects.nimbleScale(3)) < 0.05,
+                                String.format("재빠른 몸놀림 III — 한 틱에 %.4f 칸 (맨 바지의 %.3f 배, 1.25 배여야 함)", rate, ratio));
+                    }
+                    nextLive();
+                }
+            }
+            case 2 -> {
+                // 서버가 바지를 바꾸고 밑으로 되돌릴 때까지
+                if (nimble == 3 && Math.abs(player.getY() - gearBaseY) < 0.05 && player.onClimbable()) {
+                    if (liveTicks > 40) {
+                        gearClimb.clear();
+                        minecraft.options.keyUp.setDown(true);
+                        nextLive();
+                    }
+                } else if (liveTicks > 20 * 30) {
+                    gearLog(false, "30초 안에 재빠른 몸놀림 바지로 안 바뀜(바지 " + nimble + " · 높이 " + player.getY() + ")");
+                    gearEnd(minecraft);
+                } else if (nimble != 3) {
+                    liveTicks = Math.min(liveTicks, 1);
+                }
+            }
+            case 4 -> gearEnd(minecraft);
+            default -> {
+            }
+        }
+    }
+
+    /** 가운데 틱들(처음 붙는 · 끝 틱 빼고)의 한 틱 오름 — 가운데값. */
+    private static double steadyRate() {
+        List<Double> steps = new ArrayList<>();
+        for (int i = 6; i < gearClimb.size() - 2; i++) {
+            steps.add(gearClimb.get(i) - gearClimb.get(i - 1));
+        }
+        if (steps.isEmpty()) {
+            return 0;
+        }
+        steps.sort(Double::compare);
+        return steps.get(steps.size() / 2);
+    }
+
+    private static void gearEnd(Minecraft minecraft) {
+        minecraft.options.keyUp.setDown(false);
+        ServerMod.LOGGER.info("[gearlive] 끝");
+        livePhase = 99;
+        minecraft.stop();
+    }
+
+    private static void gearLog(boolean ok, String text) {
+        ServerMod.LOGGER.info("[gearlive] {} {}", ok ? "PASS" : "FAIL", text);
     }
 
     private static FootstepScreen footstep(Minecraft minecraft) {

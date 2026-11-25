@@ -287,6 +287,9 @@ public final class SelfTest {
                 .then(Commands.literal("tabstage")
                         .executes(ctx -> guarded(ctx.getSource(), "옆 탭 둘러보기 차리기",
                                 () -> EnchantWindowTest.tabStage(ctx.getSource()))))
+                .then(Commands.literal("gearopen")
+                        .executes(ctx -> guarded(ctx.getSource(), "방어구 특별 인챈트(진짜 접속)",
+                                () -> GearLiveTest.open(ctx.getSource(), m.enchanting()))))
                 .then(Commands.literal("enchantopen")
                         .executes(ctx -> guarded(ctx.getSource(), "특별 마법 부여 창 열기(진짜 접속)",
                                 () -> EnchantWindowTest.openForPlayers(ctx.getSource()))))
