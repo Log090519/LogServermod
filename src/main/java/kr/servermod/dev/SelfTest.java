@@ -119,6 +119,7 @@ import java.util.function.IntSupplier;
  * /selftest enchant        강화석 부여·마법부여대 창, 특별 인챈트 효과(캐기·베기·피해), 추가 강화(망치·레벨·최대·[대장장이]), 모루 레벨 유지
  * /selftest name           이름 색·칭호 — 창에서 사기·바꾸기·떼기, 잎 부족·이미 가짐·살 수 없는 것, 채팅·탭 이름, 지급·회수, DB 다시 읽기
  * /selftest ranking        시즌 순위판 — 퀘스트 깬 수 · 발전 과제 수 · 트리 기부, 처음엔 꺼져 있음, /순위판 아래 명령 한 벌
+ * /selftest mending        수선 — 주민 거래 · 전리품에서 수선 금지, 갑옷의 바닐라 수선 → 특별 수선(misc · enchant 에서 떼어 냄, 11-25)
  * /selftest misc           주민 우클릭, 지팡이, 발자국 부적 창, 귀환 주문서(창·3초 뒤 이동·움직이거나 맞으면 취소·침대),
  *                          도를 넘은 행운, 폭죽 지팡이 폭죽은 아무도 안 다침, 주민이 제자리에 서 있는지
  * /selftest questwindow    퀘스트 창(10-10) — 창 내용·신호, 수락·납품·보상, 한 번에 하나·상태·멀리서·지난 창 거절
@@ -505,6 +506,9 @@ public final class SelfTest {
                 .then(Commands.literal("discord")
                         .executes(ctx -> guarded(ctx.getSource(), "디스코드 켜짐 알림",
                                 () -> DiscordTest.run(ctx.getSource()))))
+                .then(Commands.literal("mending")
+                        .executes(ctx -> guarded(ctx.getSource(), "수선",
+                                () -> MendingTest.run(ctx.getSource(), m.enchanting(), m.coins()))))
                 .then(Commands.literal("misc")
                         .executes(ctx -> guarded(ctx.getSource(), "주민·지팡이·부적·귀환 주문서",
                                 () -> MiscTest.run(ctx.getSource(), m))))

@@ -447,56 +447,6 @@ final class EnchantTest {
                         plainSneak, softSneak),
                 near(softSneak, plainSneak * 0.5) && near(pigSees, plainSneak) && near(standing, standingPlain));
 
-        mending(report, level, enchanting, coins, base);
-    }
-
-    /** 갑옷의 바닐라 수선 → 특별 수선(1.7.0, 11-25 사용자 "기존 갑옷에 있던 일반수선은 특별수선으로 알아서 바뀌게끔"). */
-    private static void mending(Report report, ServerLevel level, EnchantManager enchanting, CoinManager coins, BlockPos base) {
-
-        SpecialEnchants enchants = enchanting.enchants();
-        Holder<Enchantment> vanilla = enchantment(level, Enchantments.MENDING);
-        Holder<Enchantment> protection = enchantment(level, Enchantments.PROTECTION);
-
-        ItemStack chest = new ItemStack(Items.DIAMOND_CHESTPLATE);
-        chest.enchant(vanilla, 1);
-        chest.enchant(protection, 4);
-        boolean changed = NoMending.toSpecial(chest);
-        ItemStack pick = new ItemStack(Items.DIAMOND_PICKAXE);
-        pick.enchant(vanilla, 1);
-        ItemStack elytra = new ItemStack(Items.ELYTRA);
-        elytra.enchant(vanilla, 1);
-        ItemStack tough = tool(Items.IRON_CHESTPLATE, enchants, SpecialEnchant.UNYIELDING, 2);
-        tough.enchant(vanilla, 1);
-        NoMending.toSpecial(tough);
-        report.check("갑옷의 바닐라 수선 → 특별 수선(보호 IV 는 그대로) · 곡괭이 · 겉날개의 수선은 그대로 · 불굴이 있던 갑옷은 불굴만 남음",
-                changed && !NoMending.hasMending(chest) && enchants.level(chest, SpecialEnchant.MENDING) == 1
-                        && EnchantmentHelper.getItemEnchantmentLevel(protection, chest) == 4
-                        && !NoMending.toSpecial(pick) && NoMending.hasMending(pick)
-                        && !NoMending.toSpecial(elytra) && NoMending.hasMending(elytra)
-                        && !NoMending.hasMending(tough) && enchants.current(tough) == SpecialEnchant.UNYIELDING
-                        && enchants.level(tough, SpecialEnchant.MENDING) == 0);
-
-        // 가지고 있는 것 — 가방 · 입은 것 · 엔더 상자
-        Bot owner = bot(level, coins, base.above());
-        ItemStack helmet = new ItemStack(Items.IRON_HELMET);
-        helmet.enchant(vanilla, 1);
-        ItemStack boots = new ItemStack(Items.IRON_BOOTS);
-        boots.enchant(vanilla, 1);
-        ItemStack legs = new ItemStack(Items.IRON_LEGGINGS);
-        legs.enchant(vanilla, 1);
-        ItemStack ownPick = new ItemStack(Items.IRON_PICKAXE);
-        ownPick.enchant(vanilla, 1);
-        owner.getInventory().setItem(3, helmet);
-        owner.getInventory().setItem(4, ownPick);
-        owner.setItemSlot(EquipmentSlot.FEET, boots);
-        owner.getEnderChestInventory().setItem(0, legs);
-        int scanned = NoMending.scan(owner);
-        boolean all = enchants.level(owner.getInventory().getItem(3), SpecialEnchant.MENDING) == 1
-                && enchants.level(owner.getItemBySlot(EquipmentSlot.FEET), SpecialEnchant.MENDING) == 1
-                && enchants.level(owner.getEnderChestInventory().getItem(0), SpecialEnchant.MENDING) == 1
-                && NoMending.hasMending(owner.getInventory().getItem(4));
-        report.check("접속할 때 한 번 — 가방 · 입은 신발 · 엔더 상자의 갑옷 " + scanned + "개가 특별 수선으로, 곡괭이는 그대로 · 다시 봐도 0개",
-                scanned == 3 && all && NoMending.scan(owner) == 0);
     }
 
     private static boolean near(double a, double b) {
@@ -631,20 +581,20 @@ final class EnchantTest {
     // 도우미
     // =========================
 
-    private static Bot bot(ServerLevel level, CoinManager coins, BlockPos at) {
+    static Bot bot(ServerLevel level, CoinManager coins, BlockPos at) {
         Bot bot = new Bot(level, UUID.randomUUID());
         coins.createPlayer(bot.getUUID(), "SelfTestBot");
         bot.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
         return bot;
     }
 
-    private static ItemStack tool(net.minecraft.world.item.Item item, SpecialEnchants enchants, SpecialEnchant enchant, int level) {
+    static ItemStack tool(net.minecraft.world.item.Item item, SpecialEnchants enchants, SpecialEnchant enchant, int level) {
         ItemStack stack = new ItemStack(item);
         enchants.apply(stack, enchant, level);
         return stack;
     }
 
-    private static Holder<Enchantment> enchantment(ServerLevel level, ResourceKey<Enchantment> key) {
+    static Holder<Enchantment> enchantment(ServerLevel level, ResourceKey<Enchantment> key) {
         return level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
     }
 
