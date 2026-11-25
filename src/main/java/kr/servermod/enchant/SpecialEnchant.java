@@ -10,9 +10,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 특별 마법부여 27종. 도구 넷(검 · 곡괭이 · 도끼 · 괭이)의 12종과 수선은 레거시 그대로, 낚싯대 3종 · 방어구 11종은 1.7.0
+ * 특별 마법부여 28종. 도구 넷(검 · 곡괭이 · 도끼 · 괭이)의 12종과 수선은 레거시 그대로, 낚싯대 3종 · 방어구 12종은 1.7.0
  * (11-25 사용자가 후보 문서 {@code docs/특별인챈트_후보_1.7.0.md} 에서 고르고, 방어구 2차 7종은 사용자가 직접 정함 — 효과는
- * {@link FishingEffects} · {@link ArmorEffects}). 갑옷 칸 하나는 아직 비었다.
+ * {@link FishingEffects} · {@link ArmorEffects}). 갑옷 셋째 칸 든든한 배는 11-25 밤 사용자가 고름.
  *
  * <p>레거시는 Bukkit PDC 에 {@code special_<id>} 키로 레벨을 박고 lore 줄을 직접 그려서
  * 인챈트를 흉내냈다. 모드에서는 <b>진짜 인챈트</b>(데이터팩 레지스트리)로 등록하므로
@@ -104,6 +104,9 @@ public enum SpecialEnchant {
 
     STURDY("sturdy", "더욱 단단하게", ToolCategory.CHESTPLATE, 1,
             "최대 체력이 늘어나는 대신 조금 느려집니다."),
+
+    HEARTY("hearty", "든든한 배", ToolCategory.CHESTPLATE, 2,
+            "배고픔이 천천히 닳습니다."),
 
     DASH("dash", "질주", ToolCategory.LEGGINGS, 0,
             "달릴 때 더 빨라집니다."),

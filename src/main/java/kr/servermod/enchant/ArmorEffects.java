@@ -224,6 +224,22 @@ public final class ArmorEffects {
         };
     }
 
+    /** 든든한 배 — 배고픔(소모량)에 곱하는 값(없으면 1). 10 · 15 · 20% 천천히(11-25 사용자 "든든한 배 해둬라"). */
+    public static double heartyScale(int level) {
+        return switch (level) {
+            case 1 -> 0.90;
+            case 2 -> 0.85;
+            case 3 -> 0.80;
+            default -> 1.0;
+        };
+    }
+
+    /** 든든한 배(믹스인 — {@code Player.causeFoodExhaustion}) — 갑옷의 단계만큼 소모량을 줄인다. 싸움과 상관없어 대결장에서도 켠다. */
+    public static float hearty(Player player, float exhaustion) {
+        double scale = heartyScale(level(player, EquipmentSlot.CHEST, SpecialEnchant.HEARTY));
+        return scale >= 1.0 ? exhaustion : (float) (exhaustion * scale);
+    }
+
     /** 사뿐 — 웅크렸을 때 몬스터가 알아채는 거리 배수(없으면 1). */
     public static double softStepScale(int level) {
         return switch (level) {

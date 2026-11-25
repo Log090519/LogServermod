@@ -275,8 +275,8 @@ final class EnchantTest {
         for (SpecialEnchant each : SpecialEnchant.values()) {
             found += enchants.holder(each) != null ? 1 : 0;
         }
-        report.check("특별 인챈트 " + found + "종 등록(도구 12 · 낚싯대 3 · 방어구 11 · 수선)",
-                found == 27 && SpecialEnchant.values().length == 27);
+        report.check("특별 인챈트 " + found + "종 등록(도구 12 · 낚싯대 3 · 방어구 12 · 수선)",
+                found == 28 && SpecialEnchant.values().length == 28);
 
         report.check("붙는 곳: 낚싯대 · 투구(거북 등딱지 포함) · 갑옷 · 바지 · 신발 — 겉날개 · 방패 · 겨울 옷(장식품)은 아님",
                 ToolCategory.of(new ItemStack(Items.FISHING_ROD)) == ToolCategory.FISHING_ROD
@@ -290,14 +290,14 @@ final class EnchantTest {
                         && ToolCategory.of(new ItemStack(ModItems.SANTA_COAT)) == null
                         && ToolCategory.of(new ItemStack(ModItems.SANTA_BOOTS)) == null);
 
-        report.check("종류마다 나오는 것: 낚싯대 손맛 · 대어 사냥꾼 · 만선 / 투구 맑은 정신 · 돌머리 · AI 어시스트 / 갑옷 불굴 · 더욱 단단하게"
+        report.check("종류마다 나오는 것: 낚싯대 손맛 · 대어 사냥꾼 · 만선 / 투구 맑은 정신 · 돌머리 · AI 어시스트 / 갑옷 불굴 · 더욱 단단하게 · 든든한 배"
                         + " / 바지 질주 · 재빠른 몸놀림 · 물살 / 신발 사뿐 · 신속한 접근 · 농사꾼의 감각",
                 SpecialEnchant.forCategory(ToolCategory.FISHING_ROD).equals(
                         List.of(SpecialEnchant.FINE_TOUCH, SpecialEnchant.BIG_GAME, SpecialEnchant.FULL_HAUL))
                         && SpecialEnchant.forCategory(ToolCategory.HELMET).equals(
                         List.of(SpecialEnchant.CLEAR_MIND, SpecialEnchant.STONE_HEAD, SpecialEnchant.AI_ASSIST))
                         && SpecialEnchant.forCategory(ToolCategory.CHESTPLATE).equals(
-                        List.of(SpecialEnchant.UNYIELDING, SpecialEnchant.STURDY))
+                        List.of(SpecialEnchant.UNYIELDING, SpecialEnchant.STURDY, SpecialEnchant.HEARTY))
                         && SpecialEnchant.forCategory(ToolCategory.LEGGINGS).equals(
                         List.of(SpecialEnchant.DASH, SpecialEnchant.NIMBLE, SpecialEnchant.CURRENT))
                         && SpecialEnchant.forCategory(ToolCategory.BOOTS).equals(
@@ -594,6 +594,22 @@ final class EnchantTest {
                 near(plainUp, 0.2) && near(upRatio, 1.25) && near(plainDown, -0.15) && near(fastDown, -0.1875) && near(offLadder, 0.2)
                         && ArmorEffects.nimbleScale(1) == 1.10 && ArmorEffects.nimbleScale(2) == 1.15);
 
+        // ---- 든든한 배(11-25 밤 사용자가 갑옷 셋째 칸으로 고름) — 바닐라 길목으로 배고픔을 넣고 쌓인 소모량을 본다 ----
+        Bot eater = bot(level, coins, base.above());
+        eater.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        float plainHunger = exhaustion(eater, 1.0f);
+        eater.setItemSlot(EquipmentSlot.CHEST, tool(Items.IRON_CHESTPLATE, enchants, SpecialEnchant.HEARTY, 3));
+        float hearty3 = exhaustion(eater, 1.0f);
+        eater.setItemSlot(EquipmentSlot.CHEST, tool(Items.IRON_CHESTPLATE, enchants, SpecialEnchant.HEARTY, 1));
+        float hearty1 = exhaustion(eater, 1.0f);
+        eater.setItemSlot(EquipmentSlot.LEGS, tool(Items.IRON_LEGGINGS, enchants, SpecialEnchant.HEARTY, 3));
+        eater.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+        float wrongSlot = exhaustion(eater, 1.0f);
+        report.check(String.format("든든한 배 — 배고픔 1.0 이 III %.2f · I %.2f(맨 갑옷 %.2f) · 갑옷 칸이 아니면 그대로 %.2f · II 0.85",
+                        hearty3, hearty1, plainHunger, wrongSlot),
+                near(plainHunger, 1.0) && near(hearty3, 0.8) && near(hearty1, 0.9) && near(wrongSlot, 1.0)
+                        && ArmorEffects.heartyScale(2) == 0.85);
+
         // ---- 물살 ----
         Bot diver = bot(level, coins, base.above());
         diver.setItemSlot(EquipmentSlot.LEGS, tool(Items.IRON_LEGGINGS, enchants, SpecialEnchant.CURRENT, 1));
@@ -823,6 +839,19 @@ final class EnchantTest {
         coins.createPlayer(bot.getUUID(), "SelfTestBot");
         bot.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
         return bot;
+    }
+
+    /** 바닐라 배고픔 길목(causeFoodExhaustion)으로 amount 를 넣었을 때 실제로 쌓인 소모량. 소모량 칸은 숨은 칸이라 리플렉션으로(개발 환경 이름). */
+    private static float exhaustion(Bot bot, float amount) {
+        try {
+            java.lang.reflect.Field field = net.minecraft.world.food.FoodData.class.getDeclaredField("exhaustionLevel");
+            field.setAccessible(true);
+            field.setFloat(bot.getFoodData(), 0f);
+            bot.causeFoodExhaustion(amount);
+            return field.getFloat(bot.getFoodData());
+        } catch (ReflectiveOperationException e) {
+            return -1f;
+        }
     }
 
     static ItemStack tool(net.minecraft.world.item.Item item, SpecialEnchants enchants, SpecialEnchant enchant, int level) {
