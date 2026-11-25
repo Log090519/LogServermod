@@ -495,50 +495,8 @@ final class EnchantTest {
                 && enchants.level(owner.getItemBySlot(EquipmentSlot.FEET), SpecialEnchant.MENDING) == 1
                 && enchants.level(owner.getEnderChestInventory().getItem(0), SpecialEnchant.MENDING) == 1
                 && NoMending.hasMending(owner.getInventory().getItem(4));
-        report.check("접속 · 5초마다 — 가방 · 입은 신발 · 엔더 상자의 갑옷 " + scanned + "개가 특별 수선으로, 곡괭이는 그대로 · 다시 봐도 0개",
+        report.check("접속할 때 한 번 — 가방 · 입은 신발 · 엔더 상자의 갑옷 " + scanned + "개가 특별 수선으로, 곡괭이는 그대로 · 다시 봐도 0개",
                 scanned == 3 && all && NoMending.scan(owner) == 0);
-
-        // 강화석 부여 — 바닐라 수선 갑옷에 붙이면 특별 인챈트 하나만(수선이 남아 둘이 되지 않게)
-        Bot smith = bot(level, coins, base.above());
-        smith.giveExperienceLevels(100);
-        boolean single = true;
-        for (int i = 0; i < 4; i++) {
-            ItemStack worn = new ItemStack(Items.IRON_CHESTPLATE);
-            worn.enchant(vanilla, 1);
-            smith.setItemInHand(InteractionHand.MAIN_HAND, worn);
-            smith.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.ENCHANT_STONE));
-            enchanting.attempt(smith);
-            ItemStack after = smith.getMainHandItem();
-            int specials = 0;
-            for (SpecialEnchant each : SpecialEnchant.values()) {
-                specials += enchants.level(after, each) > 0 ? 1 : 0;
-            }
-            single &= specials == 1 && !NoMending.hasMending(after);
-        }
-        report.check("바닐라 수선 갑옷에 강화석 부여 → 특별 인챈트 하나만 남음(수선은 덮어씌워짐)", single);
-
-        // 모루 — 옛 수선 책을 갑옷에: 그냥 갑옷이면 특별 수선, 불굴이 있으면 결과 없음
-        BlockPos anvil = base.offset(4, 1, 6);
-        level.setBlockAndUpdate(anvil, Blocks.ANVIL.defaultBlockState());
-        Bot smithy = bot(level, coins, base.above());
-        smithy.giveExperienceLevels(100);
-        AnvilMenu menu = new AnvilMenu(2, smithy.getInventory(), ContainerLevelAccess.create(level, anvil));
-        ItemStack book = EnchantmentHelper.createBook(new net.minecraft.world.item.enchantment.EnchantmentInstance(vanilla, 1));
-        menu.getSlot(AnvilMenu.INPUT_SLOT).set(new ItemStack(Items.IRON_LEGGINGS));
-        menu.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(book.copy());
-        menu.createResult();
-        ItemStack plainResult = menu.getSlot(AnvilMenu.RESULT_SLOT).getItem().copy();
-        menu.getSlot(AnvilMenu.INPUT_SLOT).set(tool(Items.IRON_LEGGINGS, enchants, SpecialEnchant.DASH, 2));
-        menu.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(book.copy());
-        menu.createResult();
-        ItemStack blocked = menu.getSlot(AnvilMenu.RESULT_SLOT).getItem();
-        menu.getSlot(AnvilMenu.INPUT_SLOT).set(new ItemStack(Items.IRON_PICKAXE));
-        menu.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(book.copy());
-        menu.createResult();
-        ItemStack pickResult = menu.getSlot(AnvilMenu.RESULT_SLOT).getItem();
-        report.check("모루: 바지 + 수선 책 → 특별 수선 바지 · 질주 바지 + 수선 책 → 결과 없음 · 곡괭이 + 수선 책 → 바닐라 그대로",
-                enchants.level(plainResult, SpecialEnchant.MENDING) == 1 && !NoMending.hasMending(plainResult)
-                        && blocked.isEmpty() && NoMending.hasMending(pickResult));
     }
 
     private static boolean near(double a, double b) {

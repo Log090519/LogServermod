@@ -1,7 +1,6 @@
 package kr.servermod.enchant;
 
 import kr.servermod.ServerMod;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -49,19 +48,12 @@ import java.util.List;
  *
  * <p><b>갑옷의 수선은 특별 수선으로</b>(1.7.0, 11-25 사용자 "기존 갑옷에 있던 일반수선은 특별수선으로 알아서 바뀌게끔") — 갑옷에도 특별
  * 인챈트가 붙게 되면서, 바닐라 수선(minecraft:mending)이 붙은 갑옷은 특별 인챈트 칸을 차지하는 특별 수선(log_servermod:mending, 효과 같음)
- * 으로 바꾼다({@link #toSpecial}). 특별 인챈트는 하나만이라 강화석으로 다른 힘을 붙이면 수선은 덮어씌워진다. 바꾸는 곳:
- * <ul>
- *   <li>전리품 — 상자에서 나오는 수선 갑옷은 처음부터 특별 수선</li>
- *   <li>가지고 있는 것 — 접속할 때와 5초마다 가방 · 입은 것 · 보조 손 · 엔더 상자({@link #scan})</li>
- *   <li>모루 — 결과에 바닐라 수선이 붙으면 특별 수선으로, 이미 다른 특별 인챈트가 있는 갑옷이면 결과를 막는다(둘 다 가질 수 없다)</li>
- *   <li>강화석 부여 직전({@code EnchantManager.attempt}) · 특별 마법 부여 창을 열 때</li>
- * </ul>
+ * 으로 바꾼다({@link #toSpecial}). 특별 인챈트는 하나만이라 강화석으로 다른 힘을 붙이면 수선은 덮어씌워진다.
+ * 사용자 "유저마다 갑옷 한번 훑고 수선있으면 특별로만 바꾸면 되는거여서 그리 크게 안해도 돼" — 접속할 때 가방 · 입은 것 · 엔더 상자를
+ * 한 번 훑는다({@link #scan}). 상자에서 새로 나오는 수선 갑옷도 처음부터 특별 수선으로 나온다({@link #swap}).
  * 도구 · 무기 · 겉날개의 바닐라 수선은 그대로 둔다(사용자가 갑옷만 말함).
  */
 public final class NoMending {
-
-    /** 5초마다 가진 것을 본다. */
-    private static final int SCAN_TICKS = 100;
 
     /** 특별 수선 — 서버가 켜질 때 특별 인챈트를 찾으며 묶는다({@code EnchantManager.onServerStarted}). */
     private static Holder<Enchantment> special;
@@ -75,13 +67,6 @@ public final class NoMending {
 
     public static void register() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> scan(handler.getPlayer()));
-        ServerTickEvents.END_SERVER_TICK.register(server -> {
-            if (special != null && server.getTickCount() % SCAN_TICKS == 0) {
-                for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                    scan(player);
-                }
-            }
-        });
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (!level.isClientSide() && hand == InteractionHand.MAIN_HAND && entity instanceof Villager villager
                     && villager.entityTags().stream().noneMatch(tag -> tag.startsWith(ServerMod.MOD_ID))) {
@@ -196,19 +181,6 @@ public final class NoMending {
             ServerMod.LOGGER.info("[수선] {} 갑옷 {}개의 바닐라 수선을 특별 수선으로", player.getName().getString(), changed);
         }
         return changed;
-    }
-
-    /**
-     * 모루 결과(믹스인) — 갑옷에 바닐라 수선이 붙으면 특별 수선으로. 이미 다른 특별 인챈트가 있는 갑옷이라 수선을 못 붙이면 결과를
-     * 막는다(false) — 수선 책만 날리는 일이 없게.
-     */
-    public static boolean anvilResult(ItemStack result) {
-        if (result.isEmpty() || !armor(result) || !has(result.get(DataComponents.ENCHANTMENTS))) {
-            return true;
-        }
-        boolean taken = otherSpecial(result);
-        toSpecial(result);
-        return !taken;
     }
 
     /** 수선 책(· 수선이 붙은 물건)을 파는 거래를 뺀다. 뺀 수. */
