@@ -737,6 +737,402 @@
       "model": "tent_up",
       "yaw": -90,
       "scale": 1.6
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623.4,
+        162.13,
+        1867.6
+      ],
+      "model": "firewood",
+      "yaw": 30,
+      "scale": 0.9,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1628.4,
+        160.13,
+        1877.6
+      ],
+      "model": "crates",
+      "yaw": 10,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1627.0,
+        163.13,
+        1873.6
+      ],
+      "model": "backpack",
+      "yaw": -60,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1626.4,
+        163.13,
+        1874.8
+      ],
+      "model": "bedroll",
+      "yaw": 80,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1631.0,
+        162.13,
+        1879.0
+      ],
+      "model": "rope_coil",
+      "yaw": 0,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1617.4,
+        163.13,
+        1783.2
+      ],
+      "model": "stake_broken",
+      "yaw": 40,
+      "scale": 1.4,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1632.6,
+        163.13,
+        1778.6
+      ],
+      "model": "sled_broken",
+      "yaw": 115,
+      "scale": 1.1,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1627.4,
+        165.13,
+        1771.2
+      ],
+      "model": "crate_broken",
+      "yaw": 20,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1638.7,
+        167.13,
+        1768.4
+      ],
+      "model": "rope_coil",
+      "yaw": 40,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1640.6,
+        166.13,
+        1761.0
+      ],
+      "model": "stake_broken",
+      "yaw": -20,
+      "scale": 1.4,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1636.0,
+        156.13,
+        1747.6
+      ],
+      "model": "torch_down",
+      "yaw": 15,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1638.6,
+        160.13,
+        1750.6
+      ],
+      "model": "torch_down",
+      "yaw": -30,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1655.8,
+        160,
+        1747.4
+      ],
+      "model": "bedroll_open",
+      "yaw": 0,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1661.2,
+        160,
+        1741.6
+      ],
+      "model": "bedroll_open",
+      "yaw": 85,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1654.6,
+        160,
+        1739.9
+      ],
+      "model": "bedroll",
+      "yaw": 10,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1658.2,
+        160,
+        1742.2
+      ],
+      "model": "bones",
+      "yaw": 30,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1655.6,
+        160,
+        1748.6
+      ],
+      "model": "crate_ajar",
+      "yaw": 20,
+      "scale": 0.9,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1717.6,
+        183.13,
+        1703.6
+      ],
+      "model": "flag",
+      "yaw": 0,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1727.4,
+        182.13,
+        1704.2
+      ],
+      "model": "tent",
+      "yaw": 20,
+      "scale": 1.4,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1727.4,
+        183.13,
+        1707.6
+      ],
+      "model": "sled",
+      "yaw": 80,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1720.4,
+        183.13,
+        1699.6
+      ],
+      "model": "crates",
+      "yaw": -15,
+      "scale": 0.9,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1721.6,
+        183.13,
+        1698.4
+      ],
+      "model": "crate_ajar",
+      "yaw": 40,
+      "scale": 0.8,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1716.6,
+        183.13,
+        1702.6
+      ],
+      "model": "firewood",
+      "yaw": -20,
+      "scale": 0.8,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1715.4,
+        183.13,
+        1701.0
+      ],
+      "model": "footprints",
+      "yaw": 100,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1641.6,
+        165.13,
+        1754.6
+      ],
+      "model": "footprints",
+      "yaw": 110,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1636.6,
+        165.13,
+        1762.4
+      ],
+      "model": "footprints",
+      "yaw": 130,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1632.0,
+        165.13,
+        1768.6
+      ],
+      "model": "footprints",
+      "yaw": 100,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1652.8,
+        147,
+        1728.6
+      ],
+      "model": "bones",
+      "yaw": 0,
+      "scale": 0.9,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1648.0,
+        155.13,
+        1713.8
+      ],
+      "model": "torch_down",
+      "yaw": 15,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1670.5,
+        164.13,
+        1700.5
+      ],
+      "model": "torch_down",
+      "yaw": 20,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1675.2,
+        165.13,
+        1685.5
+      ],
+      "model": "torch_down",
+      "yaw": -15,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1640.5,
+        158.13,
+        1736.5
+      ],
+      "model": "cairn",
+      "yaw": 10,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1694.3,
+        175.13,
+        1696.1
+      ],
+      "model": "cairn",
+      "yaw": -20,
+      "scale": 1.0,
+      "dress": true
     }
   ],
   "props": [
@@ -1612,6 +2008,156 @@
         1732
       ],
       "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        166,
+        1858
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        167,
+        1858
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        168,
+        1858
+      ],
+      "block": "lantern",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        168,
+        1840
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        169,
+        1840
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        170,
+        1840
+      ],
+      "block": "lantern",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        160,
+        1822
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        161,
+        1822
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        162,
+        1822
+      ],
+      "block": "lantern",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1619,
+        162,
+        1805
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1619,
+        163,
+        1805
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1619,
+        164,
+        1805
+      ],
+      "block": "lantern",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1719,
+        184,
+        1703
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1719,
+        185,
+        1703
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1719,
+        186,
+        1703
+      ],
+      "block": "iron_chain",
+      "dress": true
     }
   ],
   "fills": [

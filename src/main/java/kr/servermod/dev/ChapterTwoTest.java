@@ -46,7 +46,8 @@ final class ChapterTwoTest {
 
     /** 청크를 붙잡아 둘 곳 — 텐트 · 깃발 캠프 · 비탈 · 동굴 · 용암 무대 · 잠든 몹 길 · 3번 캠프 · 하산길. */
     private static final int[][] CHUNK_AREAS = {{-1622, 1874}, {-1620, 1788}, {-1636, 1764}, {-1655, 1744}, {-1657, 1730},
-            {-1651, 1701}, {-1670, 1692}, {-1676, 1682}, {-1689, 1691}, {-1703, 1689}, {-1708, 1694}, {-1716, 1701}, {-1630, 1772}};
+            {-1651, 1701}, {-1670, 1692}, {-1676, 1682}, {-1689, 1691}, {-1703, 1689}, {-1708, 1694}, {-1716, 1701}, {-1630, 1772},
+            {-1623, 1858}, {-1623, 1840}, {-1623, 1822}, {-1619, 1805}}; // 뒤 넷 = 등불 말뚝(11-26)
 
     private ChapterTwoTest() {
     }
@@ -231,7 +232,10 @@ final class ChapterTwoTest {
         story.keepNpcsAndProps();
         long shown = snow.getEntities(EntityTypeTest.forClass(Display.ItemDisplay.class),
                 d -> d.entityTags().contains(ServerMod.MOD_ID + "_story_model")).size();
-        report.check("3D 구조물 11개 = 표시 엔티티 17개(" + shown + ", 깃발은 7)", chapter.models().size() == 11 && shown == 17);
+        // 11-26 길가 · 캠프 꾸미기(tools/story/ch2_dress.py)로 44개 — 깃발 둘(깃발 캠프 · 3번 캠프)은 깃대 + 천 6조각
+        long flags = chapter.models().stream().filter(m -> m.model().equals("flag")).count();
+        report.check("3D 구조물 " + chapter.models().size() + "개 = 표시 엔티티 " + shown + "개(깃발 " + flags + " 은 7)",
+                chapter.models().size() == 44 && flags == 2 && shown == 44 + flags * 6);
         for (StoryChapter.Npc npc : chapter.npcs().values()) {
             BlockPos feet = npc.blockPos();
             report.check("주민 " + npc.id() + " 발밑이 단단하고 머리 위가 비어 있음 (" + feet.toShortString() + ")",

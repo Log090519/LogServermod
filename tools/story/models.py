@@ -30,6 +30,10 @@ TEX = {
     "print": "minecraft:block/light_gray_concrete_powder",
     "tarp": "minecraft:block/brown_terracotta",
     "black": "minecraft:block/black_wool",
+    "coal": "minecraft:block/coal_block",
+    "bone": "minecraft:block/bone_block_side",
+    "brown": "minecraft:block/brown_wool",
+    "cloth": "minecraft:block/light_gray_wool",
 }
 
 
@@ -226,6 +230,148 @@ def banner_black():
     ]
 
 
+# ---------------- 11-26 사용자 "전처럼 부서진 썰매 등을 표현 … 너무 아무것도 없어 볼 게 없는 느낌" — 2장 길가 · 캠프 소품
+
+def crate(ajar=False):
+    """보급 상자 — 가문비 널판에 짙은 테두리, 위에 묶은 밧줄. ajar = 뚜껑이 비스듬히 열렸다."""
+    e = [box(1, 0, 1, 15, 11, 15, "plank")]
+    for x, z in ((0.6, 0.6), (13.4, 0.6), (0.6, 13.4), (13.4, 13.4)):
+        e.append(box(x, 0, z, x + 2, 11.2, z + 2, "dark"))
+    e.append(box(0.8, 5, 0.8, 15.2, 6.2, 15.2, "dark"))
+    if ajar:
+        e.append(box(0.5, 11, 0.5, 15.5, 12.4, 15.5, "plank", ("x", -24, (8, 11, 15.5))))
+    else:
+        e.append(box(0.5, 11, 0.5, 15.5, 12.4, 15.5, "dark"))
+        e.append(box(7.3, 12.4, 0.2, 8.7, 13, 15.8, "rope"))
+    return e
+
+
+def crates():
+    """상자 더미 — 큰 상자 둘 위에 작은 상자 하나가 기울게."""
+    e = []
+    for dx, dz, turn in ((-8, 0, 0), (9, 2, 12)):
+        for b in crate():
+            b = dict(b)
+            b["from"] = [b["from"][0] * 0.9 + dx, b["from"][1] * 0.9, b["from"][2] * 0.9 + dz]
+            b["to"] = [b["to"][0] * 0.9 + dx, b["to"][1] * 0.9, b["to"][2] * 0.9 + dz]
+            b.pop("rotation", None)
+            if turn:
+                b["rotation"] = {"origin": [dx + 7, 0, dz + 7], "axis": "y", "angle": turn}
+            e.append(b)
+    e.append(box(-2, 10, 2, 8, 17, 11, "plank", ("z", 9, (3, 10, 6))))
+    e.append(box(-2.4, 16.6, 1.6, 8.4, 17.6, 11.4, "dark", ("z", 9, (3, 10, 6))))
+    return e
+
+
+def crate_broken():
+    """부서진 상자(비탈의 사고 자리) — 한쪽 벽이 빠지고 널판이 흩어졌다, 쏟아진 짐 꾸러미."""
+    return [
+        box(1, 0, 1, 15, 1.2, 15, "plank"),
+        box(1, 0, 1, 2.2, 9, 15, "plank"),
+        box(13.8, 0, 1, 15, 6, 15, "plank", ("z", -10, (15, 0, 8))),
+        box(1, 0, 13.8, 15, 9, 15, "plank"),
+        box(0.6, 0, 0.6, 2.6, 9.2, 2.6, "dark"),
+        box(0.6, 0, 13.4, 2.6, 9.2, 15.4, "dark"),
+        # 흩어진 널판 · 쏟아진 꾸러미 · 눈
+        box(-14, 0, 2, -2, 1, 5, "plank", ("y", 25, (-8, 0, 3.5))),
+        box(18, 0, 6, 30, 1, 9, "plank", ("y", -35, (24, 0, 7.5))),
+        box(-6, 0, 12, 2, 5, 19, "gray"),
+        box(4, 2, 4, 12, 6, 11, "tarp"),
+        box(-3, 0, -4, 9, 2, 1, "snow"),
+    ]
+
+
+def bedroll():
+    """말아 둔 담요 — 붉은 담요를 둘둘 말아 끈으로 묶었다."""
+    return [
+        box(1, 0, 5, 15, 4.5, 10, "red"),
+        box(0.6, 0.4, 5.4, 1, 4.1, 9.6, "brown"),
+        box(15, 0.4, 5.4, 15.4, 4.1, 9.6, "brown"),
+        box(4, -0.1, 4.8, 5, 4.7, 10.2, "rope"),
+        box(11, -0.1, 4.8, 12, 4.7, 10.2, "rope"),
+    ]
+
+
+def bedroll_open():
+    """깔아 둔 잠자리 — 회색 깔개 위에 붉은 담요를 반쯤 젖혔고, 머리맡에 말아 둔 옷."""
+    return [
+        box(2, 0, -6, 14, 0.6, 22, "cloth"),
+        box(2.3, 0.6, 2, 13.7, 1.6, 21.6, "red"),
+        box(2.3, 1.6, 2, 13.7, 2.4, 6, "red", ("x", -20, (8, 1.6, 6))),
+        box(3.5, 0.6, -5, 12.5, 3.4, -1, "brown"),
+    ]
+
+
+def backpack():
+    """두고 간 짐 꾸러미 — 갈색 천 가방 위에 담요를 얹어 묶었다. 조금 기울었다."""
+    tilt = ("z", -10, (8, 0, 8))
+    return [
+        box(4, 0, 5, 12, 11, 11, "tarp", tilt),
+        box(3.6, 7, 4.6, 12.4, 11.6, 11.4, "rope", tilt),
+        box(4.5, 2, 4.2, 11.5, 6, 5, "tarp", tilt),
+        box(2, 11, 5.5, 14, 14.5, 10.5, "red", tilt),
+        box(5, 0, 11, 6, 9, 11.8, "rope", tilt),
+        box(10, 0, 11, 11, 9, 11.8, "rope", tilt),
+    ]
+
+
+def torch_down():
+    """거꾸로 꽂은 횃불(단서 5 — 불을 끄고 지나간 자리) — 그을린 머리를 눈에 박고 손잡이가 위로."""
+    tilt = ("x", 12, (8, 0, 8))
+    return [
+        box(6.6, 0, 6.6, 9.4, 4.5, 9.4, "coal", tilt),
+        box(7.1, 4.5, 7.1, 8.9, 20, 8.9, "log", tilt),
+        box(6.9, 18.5, 6.9, 9.1, 20.2, 9.1, "dark", tilt),
+        box(4, 0, 4, 12, 1.6, 12, "snow"),
+    ]
+
+
+def stake_broken():
+    """부러진 말뚝 — 아래는 박힌 채 꺾였고, 윗부분과 등불 고리는 옆 눈밭에. 「말뚝은 여기서 끊긴다」."""
+    return [
+        box(7, 0, 7, 9, 8, 9, "iron", ("z", -12, (8, 0, 8))),
+        box(7.4, 8, 7.2, 8.8, 9.4, 8.6, "iron", ("z", -40, (8, 8, 8))),
+        box(-10, 0.2, 9, 4, 2.2, 11, "iron", ("y", 18, (-3, 0, 10))),
+        box(-12, 0, 8.5, -9, 3, 11.5, "dark"),
+        box(9, 1, 6.5, 13, 2, 9.5, "rope", ("z", 30, (9, 1.5, 8))),
+        box(4, 0, 4, 12, 1.5, 12, "snow"),
+    ]
+
+
+def firewood():
+    """장작더미 — 껍질 벗긴 가문비 통나무를 쌓았다, 위에 눈."""
+    e = []
+    for i, (x, y) in enumerate(((0, 0), (4, 0), (8, 0), (12, 0), (2, 4), (6, 4), (10, 4), (4, 8), (8, 8))):
+        e.append(box(x, y, 0, x + 4, y + 4, 16, "log", ("x", (i % 3 - 1) * 4, (x + 2, y + 2, 8))))
+    e.append(box(3, 12, 3, 13, 13.2, 13, "snow"))
+    return e
+
+
+def rope_coil():
+    """감아 둔 밧줄 — 네모 고리 셋을 돌려 쌓았다."""
+    e = []
+    for k, (y, turn) in enumerate(((0, 0), (1.2, 22), (2.4, 45))):
+        o = ("y", turn, (8, 0, 8)) if turn else None
+        e.append(box(3, y, 3, 13, y + 1.2, 4.4, "rope", o))
+        e.append(box(3, y, 11.6, 13, y + 1.2, 13, "rope", o))
+        e.append(box(3, y, 4.4, 4.4, y + 1.2, 11.6, "rope", o))
+        e.append(box(11.6, y, 4.4, 13, y + 1.2, 11.6, "rope", o))
+    e.append(box(13, 0, 7.4, 24, 1, 8.6, "rope", ("y", -20, (13, 0, 8))))
+    return e
+
+
+def bones():
+    """흩어진 뼈(동굴 모닥불 곁 · 용암 무대 바위턱)."""
+    return [
+        box(1, 0, 6, 13, 1.6, 7.6, "bone", ("y", 20, (7, 0, 7))),
+        box(0.4, 0, 5.4, 2.4, 2.2, 8.2, "bone", ("y", 20, (7, 0, 7))),
+        box(11.6, 0, 5.4, 13.6, 2.2, 8.2, "bone", ("y", 20, (7, 0, 7))),
+        box(6, 0, 10, 14, 1.4, 11.4, "bone", ("y", -35, (10, 0, 10.7))),
+        box(3, 0, 1, 9, 1.2, 2.2, "bone", ("y", 60, (6, 0, 1.6))),
+        box(9, 0, 1, 13, 3, 4, "bone"),
+    ]
+
+
 if __name__ == "__main__":
     save("story_tent_up", tent_up())
     save("story_footprints", footprints())
@@ -239,3 +385,15 @@ if __name__ == "__main__":
     save("story_flag_cloth", flag_cloth("plain"))
     save("story_flag_cloth_star", flag_cloth("star"))
     save("story_flag_cloth_tip", flag_cloth("tip"))
+    save("story_crate", crate())
+    save("story_crate_ajar", crate(True))
+    save("story_crates", crates())
+    save("story_crate_broken", crate_broken())
+    save("story_bedroll", bedroll())
+    save("story_bedroll_open", bedroll_open())
+    save("story_backpack", backpack())
+    save("story_torch_down", torch_down())
+    save("story_stake_broken", stake_broken())
+    save("story_firewood", firewood())
+    save("story_rope_coil", rope_coil())
+    save("story_bones", bones())

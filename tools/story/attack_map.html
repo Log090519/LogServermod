@@ -6,29 +6,51 @@
 <!--
   2장 「3번 캠프 지도」 그림(11-24). 동굴에서 줍는 검은 두건 무리의 지도 — 3번 캠프를 치려고 그린 것.
   Edge 헤드리스로 찍는다: bash tools/story/make_attack_map.sh → textures/gui/story/attack_map.png (680x420 의 2배)
+  11-26 사용자 "구겨진 감과 일부 알아볼 수 없는 문자가 혼용" — 구김(빛 받은 주름) · 접힌 자국 · 얼룩 · 낯선 글자(무리의 글)를 더함.
+  한겨울이 소리 내어 읽는 세 줄(달 없는 밤 · 불부터 끈다 · 하나도 내려보내지 말 것)은 그대로 읽히게 둔다.
   오른쪽 아래 표식은 임시(지도 단서 10 「검은 두건」 모양) — 사용자가 무리의 표식을 정하면 바꿀 것.
 -->
 <style>html,body{margin:0;background:transparent}svg{display:block}</style>
 </head>
 <body>
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="420" viewBox="0 0 680 420">
+<svg id="map" xmlns="http://www.w3.org/2000/svg" width="680" height="420" viewBox="0 0 680 420">
 <defs>
   <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter>
-  <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 0.24  0 0 0 0 0.16  0 0 0 0 0.09  0 0 0 0.10 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
-  <radialGradient id="age" cx="50%" cy="50%" r="70%"><stop offset="55%" stop-color="#e4cf9f" stop-opacity="0"/><stop offset="100%" stop-color="#8a6a3a" stop-opacity=".55"/></radialGradient>
+  <!-- 구김: 잔물결 소리를 산처럼 보고 빛을 비춰 주름 그늘을 만든다 -->
+  <filter id="crumple" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.011 0.016" numOctaves="5" seed="23" result="n"/>
+    <feDiffuseLighting in="n" surfaceScale="5.5" lighting-color="#ffffff" result="lit"><feDistantLight azimuth="225" elevation="48"/></feDiffuseLighting>
+    <!-- 그늘(빛을 덜 받은 비탈)은 갈색으로, 빛 받은 비탈은 밝게 — 종이 색은 그대로 두고 덧칠만 -->
+    <feColorMatrix in="lit" type="matrix" values="0 0 0 0 0.32  0 0 0 0 0.21  0 0 0 0 0.10  -1.3 0 0 0 1.08" result="shade"/>
+    <feColorMatrix in="lit" type="matrix" values="0 0 0 0 1  0 0 0 0 0.96  0 0 0 0 0.84  1.4 0 0 0 -1.0" result="hi"/>
+    <feMerge><feMergeNode in="shade"/><feMergeNode in="hi"/></feMerge>
+  </filter>
+  <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 0.24  0 0 0 0 0.16  0 0 0 0 0.09  0 0 0 0.12 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+  <filter id="smudge"><feGaussianBlur stdDeviation="1.6"/></filter>
+  <filter id="blot"><feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="2" seed="5"/><feDisplacementMap in="SourceGraphic" scale="14"/></filter>
+  <radialGradient id="age" cx="50%" cy="50%" r="70%"><stop offset="50%" stop-color="#e4cf9f" stop-opacity="0"/><stop offset="100%" stop-color="#7a5a2c" stop-opacity=".62"/></radialGradient>
+  <radialGradient id="stain" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#8a5a2a" stop-opacity=".0"/><stop offset="70%" stop-color="#8a5a2a" stop-opacity=".16"/><stop offset="100%" stop-color="#6a4018" stop-opacity=".34"/></radialGradient>
   <marker id="head" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L3 5 Z" fill="#8e2a20"/></marker>
   <symbol id="hood" viewBox="-16 -16 32 32"><path d="M0 -14 C-8 -14 -11 -6 -11 2 L-13 14 L13 14 L11 2 C11 -6 8 -14 0 -14 Z" fill="#1d140b"/><path d="M0 -7 C-4 -7 -5.5 -3 -5.5 1 L-4.5 6 L4.5 6 L5.5 1 C5.5 -3 4 -7 0 -7 Z" fill="none" stroke="#b89a68" stroke-width="1"/></symbol>
   <symbol id="beast" viewBox="-10 -10 20 20"><path d="M-6 6 L-4 -3 Q0 -8 4 -3 L6 6 Z" fill="none" stroke="#3d2a17" stroke-width="1.4"/><circle cx="-2" cy="-1" r="1.1" fill="#3d2a17"/><circle cx="2" cy="-1" r="1.1" fill="#3d2a17"/><path d="M-3 3 L-1.5 4.5 L0 3 L1.5 4.5 L3 3" fill="none" stroke="#3d2a17" stroke-width="1"/></symbol>
   <symbol id="tent" viewBox="-12 -10 24 20"><path d="M-11 8 L0 -8 L11 8 Z" fill="#d9c08a" stroke="#3d2a17" stroke-width="1.5" stroke-linejoin="round"/><path d="M0 -8 L0 8 M-3 8 L0 2 L3 8" fill="none" stroke="#3d2a17" stroke-width="1.2"/></symbol>
+  <clipPath id="paperclip"><path d="M14 18 L250 14 L262 22 L276 12 L640 10 L668 34 L664 236 L656 250 L665 262 L664 402 L300 406 L288 398 L276 408 L40 410 L12 380 Z"/></clipPath>
 </defs>
 
-<!-- 종이 -->
+<!-- 종이(가장자리가 찢겨 있다) -->
 <g filter="url(#rough)">
-  <path d="M14 18 L640 10 L668 34 L664 402 L40 410 L12 380 Z" fill="#e4cf9f" stroke="#6b4f2a" stroke-width="2"/>
+  <path d="M14 18 L250 14 L262 22 L276 12 L640 10 L668 34 L664 236 L656 250 L665 262 L664 402 L300 406 L288 398 L276 408 L40 410 L12 380 Z" fill="#e4cf9f" stroke="#6b4f2a" stroke-width="2"/>
 </g>
-<rect x="0" y="0" width="680" height="420" fill="url(#age)" style="mix-blend-mode:multiply" clip-path="url(#paperclip)"/>
-<clipPath id="paperclip"><path d="M14 18 L640 10 L668 34 L664 402 L40 410 L12 380 Z"/></clipPath>
-<rect x="0" y="0" width="680" height="420" filter="url(#grain)" clip-path="url(#paperclip)"/>
+<g clip-path="url(#paperclip)">
+  <rect width="680" height="420" fill="#fff" filter="url(#crumple)" opacity=".8"/>
+  <rect width="680" height="420" fill="url(#age)" style="mix-blend-mode:multiply"/>
+  <rect width="680" height="420" filter="url(#grain)"/>
+  <!-- 얼룩 · 젖었다 마른 자국 -->
+  <ellipse cx="150" cy="350" rx="70" ry="44" fill="url(#stain)"/>
+  <ellipse cx="560" cy="150" rx="46" ry="38" fill="url(#stain)" transform="rotate(-20 560 150)"/>
+  <ellipse cx="420" cy="330" rx="30" ry="22" fill="url(#stain)"/>
+  <g id="creases"></g>
+</g>
 
 <g filter="url(#rough)" font-family="'Malgun Gothic', sans-serif" fill="#3d2a17">
   <!-- 산줄기 -->
@@ -53,7 +75,7 @@
   <use href="#beast" x="262" y="262" width="22" height="22"/>
   <use href="#beast" x="292" y="206" width="22" height="22"/>
   <use href="#beast" x="306" y="160" width="22" height="22"/>
-  <text x="120" y="282" font-size="13">큰길 · 놈들이 지킨다</text>
+  <text x="128" y="282" font-size="13">큰길</text>
 
   <!-- 능선길 — 점선 -->
   <path d="M470 395 C520 330 560 260 520 200 C495 160 430 120 382 100" fill="none" stroke="#3d2a17" stroke-width="1.6" stroke-dasharray="3 5"/>
@@ -75,6 +97,23 @@
   <text x="96" y="112" font-size="13" fill="#8e2a20">달 없는 밤</text>
   <text x="560" y="58" font-size="13" fill="#8e2a20">불부터 끈다</text>
   <text x="372" y="240" font-size="13" fill="#8e2a20">하나도 내려보내지 말 것</text>
+
+  <!-- 번진 한글 — 반쯤만 읽힌다 -->
+  <g filter="url(#smudge)" opacity=".75"><text x="80" y="62" font-size="13">열세 번째 밤에</text></g>
+  <text x="80" y="62" font-size="13" opacity=".35">열세</text>
+  <g filter="url(#smudge)" opacity=".7"><text x="452" y="206" font-size="12">여기서 기다린다</text></g>
+  <text x="452" y="206" font-size="12" opacity=".5">여기서</text>
+  <text x="170" y="282" font-size="13" opacity=".9">·</text>
+</g>
+
+<!-- 낯선 글자(무리의 글) — JS 가 그린다 -->
+<g id="glyphs" filter="url(#rough)" fill="none" stroke="#3d2a17" stroke-linecap="round" stroke-linejoin="round"></g>
+
+<!-- 잉크 번짐 — 글 위를 덮었다 -->
+<g clip-path="url(#paperclip)" fill="#2a1c0e">
+  <circle cx="118" cy="57" r="10" filter="url(#blot)" opacity=".85"/>
+  <circle cx="512" cy="202" r="7" filter="url(#blot)" opacity=".8"/>
+  <circle cx="246" cy="368" r="5" filter="url(#blot)" opacity=".7"/>
 </g>
 
 <!-- 무리의 표식(임시) -->
@@ -82,6 +121,71 @@
   <circle r="30" fill="none" stroke="#1d140b" stroke-width="2.4"/>
   <use href="#hood" x="-22" y="-22" width="44" height="44"/>
 </g>
+
+<script>
+// 정해진 씨앗의 난수 — 찍을 때마다 같은 그림
+let seed = 1126;
+function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; }
+
+// 접힌 자국 — 밝은 줄 + 어두운 줄을 1픽셀 어긋나게
+const creases = document.getElementById('creases');
+const folds = [[0, 140, 680, 128], [0, 286, 680, 300], [226, 0, 238, 420], [452, 0, 440, 420], [40, 0, 610, 420], [120, 420, 660, 30]];
+for (const [x1, y1, x2, y2] of folds) {
+  el('line', {x1, y1, x2, y2, stroke: '#fff7e0', 'stroke-width': 1.6, opacity: .45}, creases);
+  el('line', {x1: x1 + 1.2, y1: y1 + 1.2, x2: x2 + 1.2, y2: y2 + 1.2, stroke: '#5b4020', 'stroke-width': 1.1, opacity: .32}, creases);
+}
+// 잔주름 — 짧게 꺾인 선
+for (let i = 0; i < 70; i++) {
+  let x = 20 + rnd() * 640, y = 20 + rnd() * 380;
+  let d = `M${x.toFixed(1)} ${y.toFixed(1)}`;
+  const n = 2 + Math.floor(rnd() * 3);
+  for (let k = 0; k < n; k++) { x += (rnd() - .5) * 46; y += (rnd() - .5) * 30; d += ` L${x.toFixed(1)} ${y.toFixed(1)}`; }
+  el('path', {d, fill: 'none', stroke: rnd() < .5 ? '#fff4d8' : '#5b4020', 'stroke-width': .8, opacity: .18 + rnd() * .14}, creases);
+}
+
+// 낯선 글자 — 획 2~4개짜리 낱자를 이어 쓴 줄
+const glyphs = document.getElementById('glyphs');
+function letter(x, y, s) {
+  let d = '';
+  const strokes = 2 + Math.floor(rnd() * 3);
+  for (let k = 0; k < strokes; k++) {
+    const kind = Math.floor(rnd() * 6);
+    const ax = x + rnd() * s * .7, ay = y - s + rnd() * s * .5;
+    if (kind === 0) d += `M${ax} ${y - s} L${ax} ${y}`;                                     // 세로
+    else if (kind === 1) d += `M${x} ${ay} L${x + s * .8} ${ay + (rnd() - .5) * s * .4}`;   // 가로
+    else if (kind === 2) d += `M${x} ${y} L${x + s * .4} ${y - s} L${x + s * .8} ${y}`;     // 꺾쇠
+    else if (kind === 3) d += `M${ax - s * .25} ${ay} a${s * .25} ${s * .25} 0 1 0 ${s * .5} 0 a${s * .25} ${s * .25} 0 1 0 ${-s * .5} 0`; // 고리
+    else if (kind === 4) d += `M${x} ${y - s} Q${x + s} ${y - s * .5} ${x} ${y}`;          // 갈고리
+    else d += `M${x} ${y - s * .5} L${x + s * .8} ${y - s * .9} M${x + s * .1} ${y} L${x + s * .7} ${y - s * .4}`; // 빗금
+  }
+  return d;
+}
+function line(x, y, letters, size, color, width, blur) {
+  let d = '';
+  for (let i = 0; i < letters; i++) {
+    d += letter(x, y, size);
+    x += size * (rnd() < .2 ? 1.6 : 1.05);
+  }
+  el('path', {d, stroke: color || '#3d2a17', 'stroke-width': width || 1.2, opacity: blur ? .55 : .9}, glyphs);
+}
+// 3번 캠프 둘레 · 큰길 · 능선 · 굴 곁 메모
+line(392, 48, 7, 9);
+line(178, 282, 5, 9);
+line(150, 300, 9, 8, null, 1, true);
+line(586, 288, 5, 8);
+line(512, 380, 4, 8);
+line(400, 140, 6, 8, null, 1, true);
+// 왼쪽 아래 범례 — 줄마다 그림 + 낯선 글자
+const legend = [[60, 330], [60, 352], [60, 374]];
+el('rect', {x: 46, y: 314, width: 150, height: 72, stroke: '#3d2a17', 'stroke-width': 1, opacity: .6}, glyphs);
+for (const [x, y] of legend) line(x + 20, y + 4, 6, 8);
+el('path', {d: 'M54 330 L62 322 L70 330 Z M54 352 L70 352 M58 374 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0', stroke: '#3d2a17', 'stroke-width': 1.2}, glyphs);
+// 붉은 줄 끝에 붙은 낯선 글자(누가 덧쓴 것)
+line(96, 130, 4, 8, '#8e2a20', 1.1);
+line(560, 76, 5, 8, '#8e2a20', 1.1);
+</script>
 </svg>
 </body>
 </html>
