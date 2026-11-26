@@ -248,6 +248,34 @@ final class ChapterTwoTest {
         report.check("지도를 펼쳐선 안 넘어감", story.step(id, 2) == 1);
         story.onRead(climber, ModItems.STORY_DIARY);
         report.check("일기장 → 깃발 캠프로", story.step(id, 2) == 2);
+
+        // ---- 한겨울이 걸어서 앞장섬(11-26) — 텐트 자리에서 나타나 길을 따라 걷는다, 땅 위로
+        story.keepNpcsAndProps();
+        Mannequin walker = figure(snow, "hw_last2");
+        StoryChapter.Npc tentNpc = chapter.npcs().get("hw_tent");
+        report.check("깃발 캠프로 — 텐트의 한겨울이 물러나고 같은 자리에서 걷는 한겨울이 섬",
+                walker != null && story.walking(walker) && count(snow, "hw_tent") == 0
+                        && walker.position().distanceTo(new Vec3(tentNpc.x(), tentNpc.y(), tentNpc.z())) < 1.5);
+        if (walker != null) {
+            Vec3 from = walker.position();
+            climber.snapTo(from.x + 2, from.y, from.z, 0, 0);
+            for (int i = 0; i < 40; i++) {
+                story.walkTickForTest();
+            }
+            Vec3 now = walker.position();
+            BlockPos under = BlockPos.containing(now.x, now.y - 0.01, now.z);
+            report.check("40틱 걸음 — 4칸쯤 앞으로(" + String.format("%.1f", now.distanceTo(from)) + ") · 발밑이 땅 · 다리 사이가 빔",
+                    now.distanceTo(from) > 3 && !snow.getBlockState(under).getCollisionShape(snow, under).isEmpty()
+                            && snow.getBlockState(BlockPos.containing(now.x, now.y + 1.2, now.z)).getCollisionShape(snow,
+                            BlockPos.containing(now.x, now.y + 1.2, now.z)).isEmpty());
+            climber.snapTo(from.x + 40, from.y + 30, from.z, 0, 0);
+            Vec3 stopped = walker.position();
+            for (int i = 0; i < 20; i++) {
+                story.walkTickForTest();
+            }
+            report.check("사람이 멀리 뒤처지면 서서 기다림", walker.position().distanceTo(stopped) < 0.01);
+            climber.snapTo(chapter.camp().x(), chapter.camp().y(), chapter.camp().z(), chapter.camp().yaw(), 0);
+        }
         go(climber, story, chapter, "ch2_last_camp");
         report.check("깃발 캠프 → 서쪽 비탈 길 내기", story.step(id, 2) == 3);
         go(climber, story, chapter, "ch2_trail");
@@ -281,9 +309,24 @@ final class ChapterTwoTest {
         Vec3 lava = new Vec3(-1656.5, 147, 1730.5);
         boolean wentLava = climber.teleports.subList(warps, climber.teleports.size()).stream()
                 .anyMatch(t -> t.position().distanceTo(lava) < 0.01);
-        report.check("하산길 → 용암 무대로 갔다가(" + wentLava + ") → 갈림길(10)로 되돌아와 동굴 안에 섬",
-                story.step(id, 2) == 10 && wentLava && !story.done(id, 2)
-                        && climber.position().distanceTo(new Vec3(back.x(), back.y(), back.z())) < 0.01);
+        // 떨어지기(11-26) — 발판이 빠지고 피해를 안 받는 채로 타다가, 2.6초 뒤 갈림길로
+        BlockPos rope = steps(chapter).get(15).flow().fall().pos();
+        float health = climber.getHealth();
+        climber.hurtServer(snow, snow.damageSources().lava(), 4F);
+        report.check("하산길 → 용암 무대(" + wentLava + ") → 발판이 빠짐 · 용암 피해 안 받음",
+                story.step(id, 2) == 15 && wentLava && snow.getBlockState(rope).isAir() && story.unhurt(climber)
+                        && climber.getHealth() == health);
+        SelfTest.later(70, () -> badEnd(report, story, coins, chapter, run, snow, id, climber, back, rope, before));
+    }
+
+    /** 나쁜 결말에서 되돌아온 뒤 — [계속 간다] 몰래 지나가기 → 3번 캠프 → 장 끝. */
+    private static void badEnd(Report report, StoryManager story, CoinManager coins, StoryChapter chapter, StoryMode.Run run,
+                               ServerLevel snow, UUID id, Bot climber, StoryChapter.Warp back, BlockPos rope, long before) {
+
+        StoryMode mode = story.mode();
+        report.check("2.6초 뒤 → 갈림길(10)로 되돌아와 동굴 안에 섬 · 발판 다시 놓임 · 피해 막기 풀림",
+                story.step(id, 2) == 10 && !story.done(id, 2) && snow.getBlockState(rope).is(Blocks.BARRIER)
+                        && climber.position().distanceTo(new Vec3(back.x(), back.y(), back.z())) < 0.01 && !story.unhurt(climber));
         report.check("나쁜 결말은 보상 없음", coins.getCoins(id) == before);
         story.keepNpcsAndProps();
         report.check("되돌아오면 동굴의 한겨울이 다시 서 있음 · 두건은 없음", count(snow, "hw_cave") == 1 && count(snow, "hood_lava") == 0);
@@ -379,6 +422,12 @@ final class ChapterTwoTest {
     private static Mob byIndex(ServerLevel level, int index) {
         List<Mob> found = new ArrayList<>(level.getEntities(EntityTypeTest.forClass(Mob.class),
                 m -> m.isAlive() && m.entityTags().contains(SLEEPER + "_" + index)));
+        return found.isEmpty() ? null : found.getFirst();
+    }
+
+    private static Mannequin figure(ServerLevel level, String npc) {
+        String tag = StoryManager.npcTag(npc);
+        List<? extends Mannequin> found = level.getEntities(EntityTypeTest.forClass(Mannequin.class), v -> v.entityTags().contains(tag));
         return found.isEmpty() ? null : found.getFirst();
     }
 

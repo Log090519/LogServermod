@@ -75,7 +75,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * skin(장 파일 "skin", 없으면 null) = 주민 대신 이 스킨을 입은 사람 모양으로 선다({@link StoryFigure}, 1.6.0 한겨울).
      */
     public record Npc(String id, String name, String profession, ResourceKey<Level> world, double x, double y, double z, float yaw,
-                      String role, float pitch, boolean lookAtPlayer, int fromStep, int toStep, String skin) {
+                      String role, float pitch, boolean lookAtPlayer, int fromStep, int toStep, String skin, Walk walk) {
 
         public boolean gate() {
             return "gate".equals(role);
@@ -88,6 +88,19 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         public BlockPos blockPos() {
             return BlockPos.containing(x, y, z);
         }
+    }
+
+    /**
+     * 걸어서 오는 주민(11-26 사용자 "한겨울이 직접 걸으면서 이동하고, 유저가 그걸 따라가는 식으로") — 주민 칸 {@code "walk"}.
+     * 그 주민이 나올 단계가 되면 path 첫 점(앞 단계 자리)에 서서, 대사를 다 읽은 뒤 path 를 따라 걸어 주민 자리(pos)에 선다.
+     * path 는 발 자리 [x, y, z] 들(tools/story/walk_path.py) — 걷는 동안 높이는 그 자리 땅에 맞춘다.
+     * <ul>
+     *   <li>speed = 한 틱에 가는 칸(기본 0.16, 사람 걷기 0.22) · lag(장 파일 "wait") = 사람이 이만큼 넘게 뒤처지면 서서 돌아본다(기본 8칸)</li>
+     *   <li>behind = 앞장서지 않고 사람 뒤를 따라감 — 사람이 자기보다 도착 자리에 가까울 때만 걷는다(「조용히 들어가라. 뒤는 내가 보마.」)</li>
+     *   <li>crouch = 웅크려 걷기(몰래 지나가기 능선)</li>
+     * </ul>
+     */
+    public record Walk(List<Vec3> path, double speed, double lag, boolean behind, boolean crouch) {
     }
 
     public record Place(String id, String name, ResourceKey<Level> world, double x, double y, double z, double radius) {
@@ -175,9 +188,17 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      *   <li>sleepers(장 파일 "sleepers") = sneak 목표의 잠든 몹 — 단계가 시작되면 그 자리에 세우고, 웅크리지 않고 가까이 오면 깨어난다</li>
      * </ul>
      */
-    public record Flow(boolean finish, int backTo, Warp backWarp, boolean blizzard, List<Sleeper> sleepers) {
+    public record Flow(boolean finish, int backTo, Warp backWarp, boolean blizzard, List<Sleeper> sleepers, Fall fall) {
 
-        static final Flow NONE = new Flow(false, -1, null, false, List.of());
+        static final Flow NONE = new Flow(false, -1, null, false, List.of(), null);
+    }
+
+    /**
+     * 떨어지기(장 파일 단계 "fall" — 2장 나쁜 결말, 11-26 사용자 "떨어질 때 엔티티가 불에 타는 소리와 함께 사망하되, 실제 플레이어는 죽지
+     * 않도록"). 대사를 다 읽으면 pos 블록(묶인 자리 발판)이 빠져 그 사람이 정말로 떨어진다. ticks 동안 불에 타는 소리 · 맞는 흔들림만 나고
+     * 피해는 들지 않으며, 끝에 죽는 소리 · 연기와 함께 단계의 "end" 장면(어두워지며 END)으로 넘어간다. 발판은 그 뒤에 다시 놓는다.
+     */
+    public record Fall(BlockPos pos, int ticks) {
     }
 
     /** 잠든 몹 한 마리 — 판 월드 자리 · 바라보는 쪽. */
@@ -236,7 +257,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                     o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, str(o, "role", null),
                     o.has("pitch") ? o.get("pitch").getAsFloat() : 0F, o.has("look_at_player") && o.get("look_at_player").getAsBoolean(),
                     o.has("from_step") ? o.get("from_step").getAsInt() : -1, o.has("to_step") ? o.get("to_step").getAsInt() : -1,
-                    str(o, "skin", null)));
+                    str(o, "skin", null), walk(o.getAsJsonObject("walk"), at)));
         }
 
         Map<String, Place> places = new LinkedHashMap<>();
@@ -369,6 +390,25 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                 o.has("wait") ? o.get("wait").getAsInt() : 0, o.has("no_goto") ? o.get("no_goto").getAsInt() : -1);
     }
 
+    /** 주민 칸 "walk" — 끝 점이 주민 자리와 다르면 주민 자리를 덧붙인다. 없으면 null. */
+    private static Walk walk(JsonObject o, double[] home) {
+        if (o == null) {
+            return null;
+        }
+        List<Vec3> path = new ArrayList<>();
+        for (JsonElement each : o.getAsJsonArray("path")) {
+            double[] p = xyz(each.getAsJsonArray());
+            path.add(new Vec3(p[0], p[1], p[2]));
+        }
+        Vec3 end = new Vec3(home[0], home[1], home[2]);
+        if (path.isEmpty() || path.getLast().distanceToSqr(end) > 0.01) {
+            path.add(end);
+        }
+        return new Walk(List.copyOf(path), o.has("speed") ? o.get("speed").getAsDouble() : 0.16,
+                o.has("wait") ? o.get("wait").getAsDouble() : 8, o.has("behind") && o.get("behind").getAsBoolean(),
+                o.has("crouch") && o.get("crouch").getAsBoolean());
+    }
+
     private static Flow flow(JsonObject o) {
         List<Sleeper> sleepers = new ArrayList<>();
         for (JsonElement each : array(o, "sleepers")) {
@@ -380,8 +420,14 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         int backTo = o.has("back_to") ? o.get("back_to").getAsInt() : -1;
         boolean blizzard = o.has("blizzard") && o.get("blizzard").getAsBoolean();
         Warp backWarp = warp(o.getAsJsonObject("back_warp"));
-        return !finish && backTo < 0 && !blizzard && sleepers.isEmpty() && backWarp == null ? Flow.NONE
-                : new Flow(finish, backTo, backWarp, blizzard, List.copyOf(sleepers));
+        Fall fall = null;
+        if (o.has("fall")) {
+            JsonObject f = o.getAsJsonObject("fall");
+            double[] at = xyz(f.getAsJsonArray("pos"));
+            fall = new Fall(BlockPos.containing(at[0], at[1], at[2]), Math.max(1, (f.has("ms") ? f.get("ms").getAsInt() : 2500) / 50));
+        }
+        return !finish && backTo < 0 && !blizzard && sleepers.isEmpty() && backWarp == null && fall == null ? Flow.NONE
+                : new Flow(finish, backTo, backWarp, blizzard, List.copyOf(sleepers), fall);
     }
 
     private static Warp warp(JsonObject o) {

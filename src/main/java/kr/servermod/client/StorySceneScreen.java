@@ -301,8 +301,10 @@ public final class StorySceneScreen extends Screen {
         int color;
         if (cut != null) {
             StoryScene.Shot s = cut.shot();
-            color = s.color();
-            if (s.fadeIn() > 0 && cut.local() < s.fadeIn()) {
+            color = s.color() & 0xFFFFFF;
+            if ((s.color() & StoryScene.SOLID) != 0) {
+                cover = 1F; // 컷 내내 덮음 — 글씨는 그 위에
+            } else if (s.fadeIn() > 0 && cut.local() < s.fadeIn()) {
                 cover = (float) (1.0 - cut.local() / s.fadeIn());
             } else if (s.fadeOut() > 0 && cut.local() > s.ms() - s.fadeOut()) {
                 cover = (float) ((cut.local() - (s.ms() - s.fadeOut())) / s.fadeOut());
@@ -314,13 +316,17 @@ public final class StorySceneScreen extends Screen {
                 g.fill(0, 0, width, bar, 0xFF000000);
                 g.fill(0, height - bar, width, height, 0xFF000000);
             }
+            if (cover > 0F) {
+                g.fill(0, 0, width, height, (Math.round(Mth.clamp(cover, 0F, 1F) * 255) << 24) | color);
+            }
             words(g, s, cut.local());
-        } else {
-            // 컷이 다 끝남 — 어둡게 끝났으면 기다리는 장면은 그대로 어둡게, 아니면 내 눈으로 돌아와 밝아진다
-            color = last.color();
-            double since = endedAt > 0 ? time - endedAt : 0;
-            cover = last.fadeOut() <= 0 ? 0F : scene.hold() ? 1F : (float) Math.max(0.0, 1.0 - since / BACK_MS);
+            return;
         }
+        // 컷이 다 끝남 — 어둡게 끝났으면 기다리는 장면은 그대로 어둡게, 아니면 내 눈으로 돌아와 밝아진다
+        color = last.color() & 0xFFFFFF;
+        double since = endedAt > 0 ? time - endedAt : 0;
+        boolean dark = last.fadeOut() > 0 || (last.color() & StoryScene.SOLID) != 0;
+        cover = !dark ? 0F : scene.hold() ? 1F : (float) Math.max(0.0, 1.0 - since / BACK_MS);
         if (cover > 0F) {
             g.fill(0, 0, width, height, (Math.round(Mth.clamp(cover, 0F, 1F) * 255) << 24) | color);
         }

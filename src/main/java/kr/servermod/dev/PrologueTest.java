@@ -346,12 +346,13 @@ final class PrologueTest {
         List<net.minecraft.world.entity.decoration.Mannequin> figures = story.watchersForTest();
         boolean indoors = !land.canSeeSky(BlockPos.containing(bot.getEyePosition()));
         int standing = figures.size();
-        report.check("창밖 (-455.5, 63, -992.5)에 망원경 든 검은 차림 사람이 섬 · 집 안이라 그대로 (집 안 " + indoors + ", 서 있음 " + standing
+        report.check("창밖 (-455.5, 63, -992.5)에 망원경 든 검은 두건(스킨)이 섬 · 집 안이라 그대로 (집 안 " + indoors + ", 서 있음 " + standing
                         + (figures.isEmpty() ? "" : ", 자리 " + figures.getFirst().position() + ", 손 " + figures.getFirst().getMainHandItem() + ", 방향 "
                         + figures.getFirst().getYRot()) + ", 청크 " + land.isLoaded(BlockPos.containing(spot.x(), spot.y(), spot.z())) + ")",
                 standing == 1 && figures.getFirst().position().distanceToSqr(spot.x(), spot.y(), spot.z()) < 0.01
                 && figures.getFirst().getMainHandItem().is(Items.SPYGLASS)
-                && figures.getFirst().getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(Items.LEATHER_HELMET)
+                && figures.getFirst().getProfile().skinPatch().body().map(t -> t.id().toString()).orElse("")
+                        .equals("log_servermod:entity/story/hood")
                 && Math.abs(figures.getFirst().getYRot() - spot.yaw()) < 0.01 && spot.seconds() == 3 && indoors);
         BlockPos door = null;
         for (BlockPos each : BlockPos.betweenClosed(new BlockPos(-454, 61, -968), new BlockPos(-438, 67, -952))) {

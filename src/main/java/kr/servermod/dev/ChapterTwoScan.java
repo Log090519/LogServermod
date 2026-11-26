@@ -98,15 +98,19 @@ final class ChapterTwoScan {
         return 1;
     }
 
-    /** 1장 판을 열어 설산 판 월드를 준다(아무도 안 보는 봇 하나로). */
+    /**
+     * 2장 판을 열어 설산 판 월드를 준다(아무도 안 보는 봇 하나로) — 동굴 · 용암 무대 채우기와 2장 소품이 들어간 땅(11-26, 한겨울 걷는 길 찾기).
+     * 전에는 1장 판이었다.
+     */
     private static ServerLevel open(CommandSourceStack source, StoryManager story, CoinManager coins) {
         StoryFixture.realChapterOne(story);
-        story.forceOpen(1);
+        story.forceOpen(2);
         UUID id = UUID.randomUUID();
         Bot bot = new Bot(source.getServer().overworld(), id, "BoxBot");
         coins.createPlayer(id, "BoxBot");
         StoryFixture.fresh(story, id);
-        StoryMode.Run run = story.mode().enter(List.of(bot), 1, Difficulty.NORMAL, false);
+        story.finishForTest(id, 1);
+        StoryMode.Run run = story.mode().enter(List.of(bot), 2, Difficulty.NORMAL, false);
         return run == null ? null : run.level();
     }
 

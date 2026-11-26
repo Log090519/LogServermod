@@ -49,6 +49,12 @@ public final class StoryScene {
     public static final int EASE_OUT = 2;
     public static final int EASE_IN = 3;
 
+    /**
+     * 컷의 color 에 붙는 표시 — 컷 내내 그 색으로 화면을 덮고 글씨는 그 위에(장 파일 "solid": true). 카메라 없이 「END」 같은 큰 글씨를
+     * 어둠 위에 띄울 때(11-26 사용자 "강제로 시선을 이동시키는 … 그대로 냅두는 편이") — 컷 색은 아래 24비트.
+     */
+    public static final int SOLID = 0x01000000;
+
     private static final int MAX_SHOTS = 16;
     private static final int MAX_MS = 60_000;
 
@@ -140,7 +146,7 @@ public final class StoryScene {
                     case "white" -> 0xFFFFFF;
                     case "black" -> 0x000000;
                     default -> Integer.parseInt(color.replace("#", ""), 16) & 0xFFFFFF;
-                },
+                } | (o.has("solid") && o.get("solid").getAsBoolean() ? SOLID : 0),
                 (float) Math.clamp(zoom[0], 0.05, 2.0), (float) Math.clamp(zoom[1], 0.05, 2.0),
                 switch (ease) {
                     case "inout" -> EASE_IN_OUT;

@@ -80,6 +80,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -118,8 +119,10 @@ public final class StoryManager {
     private static final String TAG_SPAWN = ServerMod.MOD_ID + "_story_spawned";
     /** 몰래 지나가기 단계의 잠든 몹(2장) — 늘 밤인 판에서도 안 치운다. 몇 번째인지는 TAG_SLEEPER + "_" + 번호. */
     private static final String TAG_SLEEPER = ServerMod.MOD_ID + "_story_sleeper";
-    /** 장 파일 주민의 "skin" 이 이것이면 검은 두건 차림(스킨 그림 없음). */
+    /** 장 파일 주민의 "skin" 이 이것이면 검은 두건 차림 — 창밖 사람과 같은 {@link #HOOD_TEXTURE} 스킨. */
     static final String HOOD_SKIN = "hood";
+    /** 검은 두건 스킨 그림(tools/story/skin_hood.py) — 얼굴은 두건 그늘로 덮인다. */
+    static final String HOOD_TEXTURE = "log_servermod:entity/story/hood";
     /** 잠든 몹이 깨는 거리(칸) — 서서 다가오면 · 웅크려 다가오면. */
     static final double WAKE_STANDING = 9;
     static final double WAKE_SNEAKING = 2.5;
@@ -158,6 +161,16 @@ public final class StoryManager {
     private final StoryRooms rooms = new StoryRooms(this);
     private final StoryItems items = new StoryItems(this);
     private final StoryModels models = new StoryModels();
+    /** 걸어서 오는 주민(장 파일 주민 칸 "walk", 11-26). */
+    private final StoryWalk walks = new StoryWalk();
+
+    /** 떨어지는 중(단계 "fall") — 그 사람 · 판 월드 · 빠진 발판 · 끝나는 틱 · 끝난 뒤 할 일. */
+    private record Burning(ServerLevel level, BlockPos pos, int until, Runnable then) {
+    }
+
+    private final Map<UUID, Burning> burning = new HashMap<>();
+    /** 떨어지기 단계 동안 피해를 안 받는 사람(불 · 용암에 빠져도) — 그 단계가 끝나 되돌아가면 뺀다. */
+    private final Set<UUID> unhurt = new HashSet<>();
 
     /** 지도 단서 한 개 — {@code clues.json} 의 n번째 = 단서 n+1. */
     public record ClueText(String shape, String meaning) {
@@ -988,6 +1001,8 @@ public final class StoryManager {
         items.tick(server);
         models.tick(ticks);
         turnNpcs();
+        walkNpcs();
+        burnTick();
         StoryDialog.tick();
         if (++ticks % 10 != 0) {
             return;
@@ -1023,12 +1038,16 @@ public final class StoryManager {
     private void showOnly(ServerPlayer player, StoryChapter chapter, Progress p, StoryChapter.Step step) {
         int at = p.step;
         StoryChapter.Warp to = step.warp();
+        StoryChapter.Fall fall = step.flow().fall();
         Runnable after = () -> {
             if (player.hasDisconnected() || p.done || p.step != at) {
                 return;
             }
             if (to != null && !to.first()) {
                 warp(player, to);
+            }
+            if (fall != null) {
+                landed(player, fall);
             }
             int back = step.flow().backTo();
             if (back >= 0 && back < chapter.steps().size()) {
@@ -1044,21 +1063,133 @@ public final class StoryManager {
             }
         };
         objective(player, chapter, p);
+        // 떨어지기가 있으면 대사(와 그 앞 장면)를 다 읽은 뒤 정말로 떨어지고, 그다음에 "end" 장면(어두워지며 END) — 카메라를 옮기지 않는다
+        List<StoryScene.Scene> early = fall == null ? step.scenes()
+                : step.scenes().stream().filter(s -> s.at() != Integer.MAX_VALUE).toList();
+        List<StoryScene.Scene> late = fall == null ? List.of()
+                : step.scenes().stream().filter(s -> s.at() == Integer.MAX_VALUE).toList();
+        Runnable done = fall == null ? after : () -> fall(player, fall, () -> {
+            if (!play(player, List.of(), late, after)) {
+                after.run();
+            }
+        });
         if (to != null && to.first()) {
             Runnable arrive = () -> {
                 if (!player.hasDisconnected()) {
                     warp(player, to);
-                    if (!play(player, step.dialog(), step.scenes(), after)) {
-                        after.run();
+                    if (fall != null) {
+                        resetFall(player, fall);
+                    }
+                    if (!play(player, step.dialog(), early, done)) {
+                        done.run();
                     }
                 }
             };
             if (to.fade() <= 0 || !StoryDialog.sceneThen(player, StoryScene.fadeOut(to.fade()), arrive)) {
                 arrive.run();
             }
-        } else if (!play(player, step.dialog(), step.scenes(), after)) {
-            after.run();
+        } else {
+            if (fall != null) {
+                resetFall(player, fall);
+            }
+            if (!play(player, step.dialog(), early, done)) {
+                done.run();
+            }
         }
+    }
+
+    // =========================
+    // 2장 나쁜 결말 — 정말로 떨어지기(11-26)
+    // =========================
+
+    /** 떨어지기 단계에 들어설 때 — 발판이 빠져 있으면 다시 놓고(앞서 한 번 떨어졌던 판), 피해 막기를 켠다. */
+    private void resetFall(ServerPlayer player, StoryChapter.Fall fall) {
+        if (player.level() instanceof ServerLevel level && level.isLoaded(fall.pos())
+                && !level.getBlockState(fall.pos()).is(Blocks.BARRIER)) {
+            level.setBlockAndUpdate(fall.pos(), Blocks.BARRIER.defaultBlockState());
+        }
+        unhurt.add(player.getUUID());
+    }
+
+    /**
+     * 발판을 빼서 정말로 떨어지게 하고 fall.ticks() 동안 불에 타는 소리 · 맞는 흔들림을 낸 뒤 죽는 소리 · 연기 → then.
+     * 피해는 {@link #unhurt} 가 막는다(11-26 사용자 "실제 플레이어는 죽지 않도록").
+     */
+    private void fall(ServerPlayer player, StoryChapter.Fall fall, Runnable then) {
+        if (player.hasDisconnected() || !(player.level() instanceof ServerLevel level)) {
+            return;
+        }
+        unhurt.add(player.getUUID());
+        level.setBlockAndUpdate(fall.pos(), Blocks.AIR.defaultBlockState());
+        burning.put(player.getUUID(), new Burning(level, fall.pos(), ticks + fall.ticks(), then));
+    }
+
+    /** 매 틱 — 떨어진 사람이 타는 소리 · 흔들림, 시간이 되면 죽는 소리 · 연기 뒤 다음으로. */
+    private void burnTick() {
+        if (burning.isEmpty()) {
+            return;
+        }
+        for (Iterator<Map.Entry<UUID, Burning>> it = burning.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, Burning> entry = it.next();
+            Burning b = entry.getValue();
+            ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+            if (player == null || player.level() != b.level()) {
+                it.remove();
+                unhurt.remove(entry.getKey());
+                if (b.level().isLoaded(b.pos())) {
+                    b.level().setBlockAndUpdate(b.pos(), Blocks.BARRIER.defaultBlockState());
+                }
+                continue;
+            }
+            boolean burningNow = player.isInLava() || player.isOnFire();
+            if (burningNow && ticks % 8 == 0) {
+                b.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_HURT_ON_FIRE, SoundSource.PLAYERS,
+                        1.0F, 0.9F + player.getRandom().nextFloat() * 0.2F);
+                player.connection.send(new net.minecraft.network.protocol.game.ClientboundHurtAnimationPacket(player));
+            }
+            if (burningNow && ticks % 13 == 0) {
+                b.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GENERIC_BURN, SoundSource.PLAYERS, 0.6F, 1.0F);
+            }
+            if (ticks >= b.until()) {
+                it.remove();
+                b.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_DEATH, SoundSource.PLAYERS, 1.0F, 1.0F);
+                b.level().sendParticles(net.minecraft.core.particles.ParticleTypes.POOF, player.getX(), player.getY() + 0.8, player.getZ(),
+                        24, 0.35, 0.5, 0.35, 0.03);
+                b.level().sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE, player.getX(), player.getY() + 1.0, player.getZ(),
+                        12, 0.3, 0.6, 0.3, 0.02);
+                b.then().run();
+            }
+        }
+    }
+
+    /** 떨어지기가 끝남(어두운 채로 되돌아가기 직전) — 발판을 다시 놓고 불을 끄고 피해 막기를 푼다. */
+    private void landed(ServerPlayer player, StoryChapter.Fall fall) {
+        burning.remove(player.getUUID());
+        if (player.level() instanceof ServerLevel level && level.isLoaded(fall.pos())) {
+            level.setBlockAndUpdate(fall.pos(), Blocks.BARRIER.defaultBlockState());
+        }
+        player.clearFire();
+        server.execute(() -> {
+            player.clearFire();
+            unhurt.remove(player.getUUID());
+        });
+    }
+
+    /**
+     * 떨어지기 동안 피해를 안 받는 사람인지 — 표시가 있고, 지금도 스토리 모드로 떨어지기 단계에 있을 때만(끊겨 나갔다가 다른 곳에서 다치지 않는
+     * 몸이 되지 않게). 시험도 본다.
+     */
+    public boolean unhurt(ServerPlayer player) {
+        if (!unhurt.contains(player.getUUID())) {
+            return false;
+        }
+        StoryChapter chapter = StoryMode.active(player) ? chapterFor(player) : null;
+        Progress p = chapter == null ? null : progressOf(player.getUUID(), chapter.number());
+        if (p == null || p.step < 0 || p.step >= chapter.steps().size() || chapter.steps().get(p.step).flow().fall() == null) {
+            unhurt.remove(player.getUUID());
+            return false;
+        }
+        return true;
     }
 
     /** 잠든 몹을 세운 판(판 월드가 닫히면 같이 잊는다). */
@@ -1708,6 +1839,12 @@ public final class StoryManager {
 
     public void register() {
 
+        // 2장 나쁜 결말 — 용암에 떨어져도 피해 없음(소리 · 흔들림만, burnTick)
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
+                !(entity instanceof ServerPlayer player && unhurt(player)));
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) ->
+                !(entity instanceof ServerPlayer player && unhurt(player)));
+
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             // 얼어붙은 선원 같은 갑옷 거치대도 조사 목표가 된다 — 자리는 거치대가 선 블록
             if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer
@@ -1890,11 +2027,17 @@ public final class StoryManager {
             }
         }
 
+        // 단계가 바뀌어 물러나는 사람 모양 인물의 마지막 자리(월드 · 스킨마다) — 걸어서 오는 다음 주민이 그 자리에서 이어 걷는다
+        Map<String, LivingEntity> leaving = new HashMap<>();
         for (ServerLevel level : server.getAllLevels()) {
             for (LivingEntity villager : bodies(level, v -> npcIdOf(v) != null && !WATCHER_ID.equals(npcIdOf(v)))) {
                 StoryChapter.Npc npc = wanted.get(npcIdOf(villager));
                 if (npc == null || !rightBody(npc, villager) || !Expedition.matches(npc.world(), level.dimension())
                         || (npc.world() == Expedition.KEY && (runChapter(level) != chapterOf.get(npc.id()) || !onStage(level, npc)))) {
+                    StoryChapter.Npc was = findNpc(npcIdOf(villager));
+                    if (was != null && was.skin() != null) {
+                        leaving.put(level.dimension().identifier() + "|" + was.skin(), villager);
+                    }
                     villager.discard();
                 }
             }
@@ -1902,11 +2045,17 @@ public final class StoryManager {
 
         for (StoryChapter.Npc npc : wanted.values()) {
             for (ServerLevel level : levelsOf(npc.world())) {
-                if (!level.isLoaded(npc.blockPos())
-                        || (npc.world() == Expedition.KEY && (runChapter(level) != chapterOf.get(npc.id()) || !onStage(level, npc)))) {
+                if (npc.world() == Expedition.KEY && (runChapter(level) != chapterOf.get(npc.id()) || !onStage(level, npc))) {
                     continue;
                 }
                 List<LivingEntity> found = bodies(level, v -> v.entityTags().contains(TAG_PREFIX + npc.id()) && rightBody(npc, v));
+                if (found.isEmpty() && npc.walk() != null) {
+                    walkIn(level, npc, leaving.get(level.dimension().identifier() + "|" + npc.skin()));
+                    continue;
+                }
+                if (!level.isLoaded(npc.blockPos())) {
+                    continue;
+                }
                 for (int i = 1; i < found.size(); i++) {
                     found.get(i).discard();
                 }
@@ -1915,6 +2064,9 @@ public final class StoryManager {
                     continue;
                 }
                 LivingEntity standing = found.getFirst();
+                if (walks.walking(standing)) {
+                    continue; // 걷는 중 — 자리는 StoryWalk 가 옮긴다
+                }
                 boolean looking = facing.containsKey(standing.getUUID());
                 if (standing.distanceToSqr(npc.x(), npc.y(), npc.z()) > 1
                         || (!looking && (standing.getYHeadRot() != npc.yaw() || standing.getXRot() != npc.pitch()))) {
@@ -1981,16 +2133,75 @@ public final class StoryManager {
         return out;
     }
 
-    private static void spawn(ServerLevel level, StoryChapter.Npc npc) {
-        if (npc.skin() != null) {
-            spawnFigure(level, npc);
+    /**
+     * 걸어서 오는 주민을 세우고 걷기 시작 — 물러나는 같은 사람(previous, 앞 단계의 한겨울)이 가까이 있으면 그 자리에서 이어 걷고,
+     * 아니면 길 첫 점(앞 단계 자리)에서. 그 자리 청크가 안 열려 있으면 다음에.
+     */
+    private void walkIn(ServerLevel level, StoryChapter.Npc npc, LivingEntity previous) {
+        List<Vec3> path = new ArrayList<>(npc.walk().path());
+        Vec3 start = path.getFirst();
+        if (previous != null && previous.position().distanceTo(start) < 32) {
+            Vec3 was = previous.position();
+            if (was.distanceToSqr(start) > 0.25) {
+                path.addFirst(was);
+            }
+            start = was;
+        }
+        if (!level.isLoaded(BlockPos.containing(start))) {
             return;
+        }
+        Vec3 second = path.size() > 1 ? path.get(1) : start;
+        float yaw = previous != null ? previous.getYRot()
+                : (float) Math.toDegrees(Math.atan2(second.z - start.z, second.x - start.x)) - 90F;
+        LivingEntity body = spawn(level, npc, start.x, start.y, start.z, yaw);
+        if (body != null) {
+            walks.start(body, npc, path);
+        }
+    }
+
+    /** 매 틱 — 걷는 주민을 옮긴다. 다 온 주민은 제자리 방향으로. */
+    private void walkNpcs() {
+        if (walks.count() == 0) {
+            return;
+        }
+        walks.tick(level -> {
+            StoryMode.Run run = mode.run(Expedition.runOf(level.dimension()));
+            List<ServerPlayer> out = new ArrayList<>();
+            if (run != null) {
+                for (UUID id : run.members()) {
+                    ServerPlayer each = server.getPlayerList().getPlayer(id);
+                    if (each != null && each.level() == level && !each.isSpectator()) {
+                        out.add(each);
+                    }
+                }
+            }
+            return out;
+        }, StoryDialog::waiting);
+    }
+
+    /** 걷는 중인 주민인지(시험이 본다). */
+    public boolean walking(LivingEntity body) {
+        return walks.walking(body);
+    }
+
+    /** 시험용 — 걷기 한 틱. */
+    public void walkTickForTest() {
+        walkNpcs();
+    }
+
+    private static LivingEntity spawn(ServerLevel level, StoryChapter.Npc npc) {
+        return spawn(level, npc, npc.x(), npc.y(), npc.z(), npc.yaw());
+    }
+
+    private static LivingEntity spawn(ServerLevel level, StoryChapter.Npc npc, double x, double y, double z, float yaw) {
+        if (npc.skin() != null) {
+            return spawnFigure(level, npc, x, y, z, yaw);
         }
         Villager villager = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
         if (villager == null) {
-            return;
+            return null;
         }
-        villager.snapTo(npc.x(), npc.y(), npc.z(), npc.yaw(), npc.pitch());
+        villager.snapTo(x, y, z, yaw, npc.pitch());
         villager.setYHeadRot(npc.yaw());
         villager.setYBodyRot(npc.yaw());
         ResourceKey<VillagerProfession> profession = ResourceKey.create(Registries.VILLAGER_PROFESSION, Identifier.parse(full(npc.profession())));
@@ -2004,23 +2215,24 @@ public final class StoryManager {
         villager.setCustomNameVisible(true);
         villager.addTag(TAG_PREFIX + npc.id());
         level.addFreshEntity(villager);
+        return villager;
     }
 
-    private static void spawnFigure(ServerLevel level, StoryChapter.Npc npc) {
-        // "hood" = 검은 두건(프롤로그 창밖 사람과 같은 검은 가죽 차림, 2장 나쁜 결말) — 스킨 그림 없이 기본 몸에 입힌다
+    private static LivingEntity spawnFigure(ServerLevel level, StoryChapter.Npc npc, double x, double y, double z, float yaw) {
+        // "hood" = 검은 두건(프롤로그 창밖 사람과 같은 검은 두건 스킨, 2장 나쁜 결말)
         Mannequin figure = HOOD_SKIN.equals(npc.skin())
-                ? makeWatcher(level, new StoryChapter.Watcher(npc.world(), npc.x(), npc.y(), npc.z(), npc.yaw(), npc.pitch(), 0))
+                ? makeWatcher(level, new StoryChapter.Watcher(npc.world(), x, y, z, yaw, npc.pitch(), 0))
                 : StoryFigure.make(level, npc.skin(), EntitySpawnReason.COMMAND);
         if (figure == null) {
-            return;
+            return null;
         }
         if (HOOD_SKIN.equals(npc.skin())) {
             figure.removeTag(TAG_PREFIX + "watcher");
             figure.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
         }
-        figure.snapTo(npc.x(), npc.y(), npc.z(), npc.yaw(), npc.pitch());
-        figure.setYHeadRot(npc.yaw());
-        figure.setYBodyRot(npc.yaw());
+        figure.snapTo(x, y, z, yaw, npc.pitch());
+        figure.setYHeadRot(yaw);
+        figure.setYBodyRot(yaw);
         figure.setInvulnerable(true);
         figure.setSilent(true);
         if (!npc.name().isEmpty()) {
@@ -2029,6 +2241,7 @@ public final class StoryManager {
         }
         figure.addTag(TAG_PREFIX + npc.id());
         level.addFreshEntity(figure);
+        return figure;
     }
 
     /** 조건이 붙은 줄(when)을 지금 맞는 것만 남긴다("watcher" 는 조건이 아니라 표시라 늘 남는다). */
@@ -2119,10 +2332,8 @@ public final class StoryManager {
         figure.snapTo(at.x(), at.y(), at.z(), at.yaw(), at.pitch());
         figure.setYHeadRot(at.yaw());
         figure.setYBodyRot(at.yaw());
-        figure.setItemSlot(EquipmentSlot.HEAD, black(Items.LEATHER_HELMET));
-        figure.setItemSlot(EquipmentSlot.CHEST, black(Items.LEATHER_CHESTPLATE));
-        figure.setItemSlot(EquipmentSlot.LEGS, black(Items.LEATHER_LEGGINGS));
-        figure.setItemSlot(EquipmentSlot.FEET, black(Items.LEATHER_BOOTS));
+        // 검은 두건 스킨(tools/story/skin_hood.py) — 11-26 사용자 "얼굴이 제대로 가려지지 않았고": 전엔 기본 몸에 검은 가죽 모자라 얼굴이 보였다
+        ((kr.servermod.mixin.MannequinAccessor) figure).servermod$setProfile(StoryFigure.profile(HOOD_TEXTURE));
         figure.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.SPYGLASS));
         ((kr.servermod.mixin.MannequinAccessor) figure).servermod$setHideDescription(true);
         ((kr.servermod.mixin.MannequinAccessor) figure).servermod$setImmovable(true);
@@ -2143,12 +2354,6 @@ public final class StoryManager {
     }
 
 
-
-    private static ItemStack black(Item item) {
-        ItemStack stack = new ItemStack(item);
-        stack.set(net.minecraft.core.component.DataComponents.DYED_COLOR, new DyedItemColor(0x1A1A1E));
-        return stack;
-    }
 
     /**
      * 창밖 사람을 치울 때 — 장면이 끝난 뒤 문을 열었거나(이미 열려 있던 문은 닫혔다 다시 열면) 판 사람이 밖에 나왔을 때(11-01 사용자
@@ -2248,6 +2453,9 @@ public final class StoryManager {
     private static final float TURN_PITCH = 6F;
 
     private void lookAt(LivingEntity villager, ServerPlayer player) {
+        if (walks.walking(villager)) {
+            return; // 걷는 중에는 가는 쪽을 본다
+        }
         facing.put(villager.getUUID(), new Face(villager, player.getUUID(), new int[]{ticks + FACE_TICKS}));
     }
 
@@ -2261,7 +2469,7 @@ public final class StoryManager {
         for (java.util.Iterator<Face> it = facing.values().iterator(); it.hasNext(); ) {
             Face face = it.next();
             LivingEntity villager = face.villager();
-            if (villager.isRemoved()) {
+            if (villager.isRemoved() || walks.walking(villager)) {
                 it.remove();
                 continue;
             }
