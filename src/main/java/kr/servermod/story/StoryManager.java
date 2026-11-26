@@ -730,7 +730,12 @@ public final class StoryManager {
         save(uuid, chapter, p);
     }
 
-    /** 이 단계까지 중 가장 마지막 단계 warp — 지금 이야기가 벌어지는 자리. 없으면 null. */
+    /** 단계가 시작될 때 옮길 자리 — "spot"(stay)은 옮기지 않는다(다시 들어오거나 쓰러졌을 때만, {@link #warpOf}). */
+    private static StoryChapter.Warp moving(StoryChapter.Step step) {
+        return step.warp() == null || step.warp().stay() ? null : step.warp();
+    }
+
+    /** 이 단계까지 중 가장 마지막 단계 warp(spot 도) — 지금 이야기가 벌어지는 자리. 없으면 null. */
     private static StoryChapter.Warp warpOf(StoryChapter chapter, int step) {
         for (int i = step; i >= 0; i--) {
             if (chapter.steps().get(i).warp() != null) {
@@ -846,7 +851,7 @@ public final class StoryManager {
             showOnly(player, chapter, p, step);
             return;
         }
-        StoryChapter.Warp to = step.warp();
+        StoryChapter.Warp to = moving(step);
         if (to != null && to.first()) {
             // 먼저 옮기고 그곳 대사(썰매꾼이 얼음 바다에 내려 줌) — 대사는 불러오기 화면이 끝나면 뜬다.
             // fade 가 있으면 화면이 어두워진 뒤에 옮긴다(도착해서는 그 단계 장면이 밝히며 시작)
@@ -1037,7 +1042,7 @@ public final class StoryManager {
      */
     private void showOnly(ServerPlayer player, StoryChapter chapter, Progress p, StoryChapter.Step step) {
         int at = p.step;
-        StoryChapter.Warp to = step.warp();
+        StoryChapter.Warp to = moving(step);
         StoryChapter.Fall fall = step.flow().fall();
         Runnable after = () -> {
             if (player.hasDisconnected() || p.done || p.step != at) {

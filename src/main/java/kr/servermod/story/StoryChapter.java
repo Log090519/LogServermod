@@ -39,7 +39,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     }
 
     /** 장 파일에 camp 가 없을 때 — 설산 캠프(사용자가 고른 자리 바로 아래 기슭 남쪽, 10-28). */
-    static final Warp DEFAULT_CAMP = new Warp(Expedition.KEY, -1690.5, 93, 1978.5, 180F, null, false, 0);
+    static final Warp DEFAULT_CAMP = new Warp(Expedition.KEY, -1690.5, 93, 1978.5, 180F, null, false, 0, false);
 
     /** 대사 한 줄. 화자가 비면 해설. */
     /**
@@ -58,8 +58,11 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * 데려다줄 자리 — 단계가 시작될 때(단계의 warp), 장에 들어올 때 · 쓰러졌을 때(장의 camp). "expedition" 이면 그 사람의 판 월드.
      * border(없으면 null) = 여기로 오면 판 월드 경계를 옮긴다 — 한 판 땅에 떨어진 두 곳(프롤로그: 얼음 바다 → 마을, 10-30 사용자)을 둘 때.
      * fade(ms, 장 파일 "fade", first 일 때만) = 옮기기 전에 화면이 어두워진다 — 도착해서는 그 단계의 장면이 밝히며 시작하면 된다(11-10).
+     * stay(단계의 "warp" 대신 "spot") = 단계가 시작될 땐 옮기지 않고, 다시 들어오거나 쓰러졌을 때 데려다줄 자리로만 쓴다
+     * (11-26 사용자 "계속 시선이 강제 변경되고, 특정 위치로 옮겨지는 문제" — 한겨울을 걸어서 따라가니 단계마다 옮길 일이 없다).
      */
-    public record Warp(ResourceKey<Level> world, double x, double y, double z, float yaw, Border border, boolean first, int fade) {
+    public record Warp(ResourceKey<Level> world, double x, double y, double z, float yaw, Border border, boolean first, int fade,
+                       boolean stay) {
     }
 
     /** 월드 경계 — 가운데 · 크기(정사각형). */
@@ -286,7 +289,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         for (JsonElement each : array(json, "steps")) {
             JsonObject o = each.getAsJsonObject();
             steps.add(new Step(lines(o, "dialog"), objective(o.getAsJsonObject("objective")), reward(o.getAsJsonObject("reward")),
-                    warp(o.getAsJsonObject("warp")), o.has("clue") ? o.get("clue").getAsInt() : 0,
+                    o.has("warp") ? warp(o.getAsJsonObject("warp")) : spot(o.getAsJsonObject("spot")), o.has("clue") ? o.get("clue").getAsInt() : 0,
                     o.has("home") && o.get("home").getAsBoolean(), spawn(o.getAsJsonObject("spawn")), StoryScene.list(o, "scene"),
                     flow(o)));
         }
@@ -438,7 +441,13 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         JsonArray b = o.getAsJsonArray("border");
         return new Warp(world(str(o, "world", "expedition")), at[0], at[1], at[2], o.has("yaw") ? o.get("yaw").getAsFloat() : 0F,
                 b == null ? null : new Border(b.get(0).getAsDouble(), b.get(1).getAsDouble(), b.get(2).getAsDouble()),
-                o.has("first") && o.get("first").getAsBoolean(), o.has("fade") ? Math.max(0, o.get("fade").getAsInt()) : 0);
+                o.has("first") && o.get("first").getAsBoolean(), o.has("fade") ? Math.max(0, o.get("fade").getAsInt()) : 0, false);
+    }
+
+    /** 단계 "spot" — 옮기지 않는 자리(다시 들어오거나 쓰러졌을 때만). {@link Warp#stay()}. */
+    private static Warp spot(JsonObject o) {
+        Warp at = warp(o);
+        return at == null ? null : new Warp(at.world(), at.x(), at.y(), at.z(), at.yaw(), at.border(), false, 0, true);
     }
 
     private static Reward reward(JsonObject o) {

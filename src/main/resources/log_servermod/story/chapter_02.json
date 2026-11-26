@@ -2377,7 +2377,7 @@
           "내가 앞장서마. 내 발자국 밟고 따라와라. 서쪽 비탈로 돈다."
         ]
       ],
-      "warp": {
+      "spot": {
         "world": "expedition",
         "pos": [
           -1620.5,
@@ -2444,7 +2444,7 @@
         ]
       ],
       "blizzard": true,
-      "warp": {
+      "spot": {
         "world": "expedition",
         "pos": [
           -1642.5,
@@ -2803,7 +2803,7 @@
         ]
       ],
       "blizzard": true,
-      "warp": {
+      "spot": {
         "world": "expedition",
         "pos": [
           -1658.5,
@@ -3100,7 +3100,7 @@
           "내 발자국만 밟아라."
         ]
       ],
-      "warp": {
+      "spot": {
         "world": "expedition",
         "pos": [
           -1643.5,
@@ -3250,7 +3250,7 @@
           "왔던 길로 내려간다. 눈보라도 잦아들었다."
         ]
       ],
-      "warp": {
+      "spot": {
         "world": "expedition",
         "pos": [
           -1643.5,

@@ -280,6 +280,10 @@ final class ChapterTwoTest {
             report.check("사람이 멀리 뒤처지면 서서 기다림", walker.position().distanceTo(stopped) < 0.01);
             climber.snapTo(chapter.camp().x(), chapter.camp().y(), chapter.camp().z(), chapter.camp().yaw(), 0);
         }
+        // 단계가 바뀔 때 옮기지 않음(11-26 사용자 "계속 시선이 강제 변경되고, 특정 위치로 옮겨지는") — spot 은 다시 들어올 때만
+        int moved = climber.teleports.size();
+        report.check("3 · 5 · 7 · 11 · 13 단계 자리는 spot(옮기지 않음)", java.util.stream.IntStream.of(3, 5, 7, 11, 13)
+                .allMatch(i -> steps(chapter).get(i).warp() != null && steps(chapter).get(i).warp().stay()));
         go(climber, story, chapter, "ch2_last_camp");
         report.check("깃발 캠프 → 서쪽 비탈 길 내기", story.step(id, 2) == 3);
         go(climber, story, chapter, "ch2_trail");
@@ -307,6 +311,7 @@ final class ChapterTwoTest {
         story.talk(climber, "hw_cave");
         story.answer(climber, 1);
         report.check("[돌아간다] → 하산길(13)", story.step(id, 2) == 13 && !story.done(id, 2));
+        report.check("깃발 캠프부터 하산길까지 한 번도 순간이동 · 시선 돌리기 없음", climber.teleports.size() == moved);
         int warps = climber.teleports.size();
         go(climber, story, chapter, "ch2_descent");
         StoryChapter.Warp back = steps(chapter).get(15).flow().backWarp();
@@ -336,9 +341,11 @@ final class ChapterTwoTest {
         report.check("되돌아오면 동굴의 한겨울이 다시 서 있음 · 두건은 없음", count(snow, "hw_cave") == 1 && count(snow, "hood_lava") == 0);
 
         // ---- [계속 간다] — 몰래 지나가기
+        int moved = climber.teleports.size();
         story.talk(climber, "hw_cave");
         story.answer(climber, 0);
-        report.check("다시 묻기 → [계속 간다] → 능선 몰래 지나가기(11) · 단서 5", story.step(id, 2) == 11 && story.unlockedClues(id).contains(5));
+        report.check("다시 묻기 → [계속 간다] → 능선 몰래 지나가기(11) · 단서 5 · 동굴 안 그대로(순간이동 없음)",
+                story.step(id, 2) == 11 && story.unlockedClues(id).contains(5) && climber.teleports.size() == moved);
         story.keepSpawns();
         List<Mob> sleepers = sleepers(snow);
         report.check("잠든 몹 6 마리가 섬(움직이지 않음)", sleepers.size() == 6 && sleepers.stream().allMatch(Mob::isNoAi));
