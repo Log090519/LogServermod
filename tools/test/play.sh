@@ -17,7 +17,7 @@ trap restore EXIT
 sed -i 's/^online-mode=true$/online-mode=false/; s/^enforce-secure-profile=true$/enforce-secure-profile=false/' run/server.properties
 
 : > cmds.txt
-(tail -f cmds.txt | ./gradlew runServer > run.log 2>&1 &)
+(tail -f --pid=$$ cmds.txt | ./gradlew runServer > run.log 2>&1 &)
 for i in $(seq 1 100); do grep -q "Done (" run.log && break; grep -q "BUILD FAILED" run.log && break; sleep 3; done
 if ! grep -q "Done (" run.log; then
   echo "SERVER FAILED"

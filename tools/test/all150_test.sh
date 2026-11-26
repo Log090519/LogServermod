@@ -20,7 +20,7 @@ echo "1.5.0 시험 — 개발 서버를 켜는 중(1~3분, 처음엔 더 걸립�
 sed -i 's/^online-mode=true$/online-mode=false/; s/^enforce-secure-profile=true$/enforce-secure-profile=false/' run/server.properties
 
 : > cmds.txt
-(tail -f cmds.txt | ./gradlew runServer > run.log 2>&1 &)
+(tail -f --pid=$$ cmds.txt | ./gradlew runServer > run.log 2>&1 &)
 for i in $(seq 1 200); do grep -q "Done (" run.log && break; grep -q "BUILD FAILED" run.log && break; sleep 3; done
 restore
 if ! grep -q "Done (" run.log; then

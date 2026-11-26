@@ -15,7 +15,7 @@ trap restore EXIT
 sed -i 's/^online-mode=true$/online-mode=false/; s/^enforce-secure-profile=true$/enforce-secure-profile=false/' run/server.properties
 
 : > cmds.txt
-(tail -f cmds.txt | ./gradlew runServer > run.log 2>&1 &)
+(tail -f --pid=$$ cmds.txt | ./gradlew runServer > run.log 2>&1 &)
 for i in $(seq 1 100); do grep -q "Done (" run.log && break; grep -q "BUILD FAILED" run.log && break; sleep 3; done
 # 서버가 안 켜졌으면 게임 창을 띄우지 않는다(10-09: 서버가 터졌는데 창만 떠서 "연결 거부"로 멈춰 있었다)
 if ! grep -q "Done (" run.log; then
