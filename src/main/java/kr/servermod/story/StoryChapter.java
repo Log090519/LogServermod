@@ -121,7 +121,11 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     }
 
     /** 직접 만든 3D 구조물({@link StoryModels}) — pos 는 바닥 가운데, yaw 는 도(위에서 봐 시계 반대 방향), model 은 story_ 뒤 이름 또는 "flag". */
-    public record Model(ResourceKey<Level> world, double x, double y, double z, String model, float yaw, float scale) {
+    /**
+     * snap(장 파일 "snap": true) = 세울 때 서버가 그 칸의 진짜 땅(눈 겹 · 반 블록 포함) 높이에 붙인다 — 발자국처럼 땅에 납작 붙어야 하는 것.
+     * 땅 덤프에는 눈이 몇 겹인지가 없어 높이를 미리 적으면 떠 보였다(11-27 사용자 "발자국이 위에 떠있는 현상이 2개 있음").
+     */
+    public record Model(ResourceKey<Level> world, double x, double y, double z, String model, float yaw, float scale, boolean snap) {
     }
 
     /**
@@ -191,17 +195,23 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      *   <li>sleepers(장 파일 "sleepers") = sneak 목표의 잠든 몹 — 단계가 시작되면 그 자리에 세우고, 웅크리지 않고 가까이 오면 깨어난다</li>
      * </ul>
      */
-    public record Flow(boolean finish, int backTo, Warp backWarp, boolean blizzard, List<Sleeper> sleepers, Fall fall) {
+    /**
+     * retry(장 파일 "retry": true) = 되돌리기(back_to) 전에, 어두운 채로 「다시 시작하시겠습니까?」를 묻는다 — [다시 시작] 이면 back_to 로,
+     * [그만두기] 면 그 단계로 되돌려 둔 채 원정에서 나간다(11-27 사용자 "배드 엔딩 이후, 페이드 아웃된 상태에서 다시 시작하겠냐는 걸 묻는 게 좋아보임").
+     */
+    public record Flow(boolean finish, int backTo, Warp backWarp, boolean blizzard, List<Sleeper> sleepers, Fall fall, boolean retry) {
 
-        static final Flow NONE = new Flow(false, -1, null, false, List.of(), null);
+        static final Flow NONE = new Flow(false, -1, null, false, List.of(), null, false);
     }
 
     /**
      * 떨어지기(장 파일 단계 "fall" — 2장 나쁜 결말, 11-26 사용자 "떨어질 때 엔티티가 불에 타는 소리와 함께 사망하되, 실제 플레이어는 죽지
      * 않도록"). 대사를 다 읽으면 pos 블록(묶인 자리 발판)이 빠져 그 사람이 정말로 떨어진다. ticks 동안 불에 타는 소리 · 맞는 흔들림만 나고
      * 피해는 들지 않으며, 끝에 죽는 소리 · 연기와 함께 단계의 "end" 장면(어두워지며 END)으로 넘어간다. 발판은 그 뒤에 다시 놓는다.
+     * 11-27 사용자 "3인칭 시점으로 빠지는 걸 유지하되 유저를 닮은 엔티티 하나를 만들어 빠져 죽는 걸 연출" — 이제 진짜 사람은 발판 위에 투명하게 남고
+     * 그 사람 스킨을 입힌 마네킹이 대신 떨어져 타다 쓰러진다. scenes(장 파일 "fall" 안의 "scene") = 그동안 보여 줄 카메라 장면(3인칭).
      */
-    public record Fall(BlockPos pos, int ticks) {
+    public record Fall(BlockPos pos, int ticks, List<StoryScene.Scene> scenes) {
     }
 
     /** 잠든 몹 한 마리 — 판 월드 자리 · 바라보는 쪽. */
@@ -282,7 +292,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             JsonObject o = each.getAsJsonObject();
             double[] at = xyz(o.getAsJsonArray("pos"));
             models.add(new Model(world(str(o, "world", "expedition")), at[0], at[1], at[2], o.get("model").getAsString(),
-                    o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, o.has("scale") ? o.get("scale").getAsFloat() : 1F));
+                    o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, o.has("scale") ? o.get("scale").getAsFloat() : 1F,
+                    o.has("snap") && o.get("snap").getAsBoolean()));
         }
 
         List<Step> steps = new ArrayList<>();
@@ -427,10 +438,12 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         if (o.has("fall")) {
             JsonObject f = o.getAsJsonObject("fall");
             double[] at = xyz(f.getAsJsonArray("pos"));
-            fall = new Fall(BlockPos.containing(at[0], at[1], at[2]), Math.max(1, (f.has("ms") ? f.get("ms").getAsInt() : 2500) / 50));
+            fall = new Fall(BlockPos.containing(at[0], at[1], at[2]), Math.max(1, (f.has("ms") ? f.get("ms").getAsInt() : 2500) / 50),
+                    StoryScene.list(f, "scene"));
         }
-        return !finish && backTo < 0 && !blizzard && sleepers.isEmpty() && backWarp == null && fall == null ? Flow.NONE
-                : new Flow(finish, backTo, backWarp, blizzard, List.copyOf(sleepers), fall);
+        boolean retry = o.has("retry") && o.get("retry").getAsBoolean();
+        return !finish && backTo < 0 && !blizzard && sleepers.isEmpty() && backWarp == null && fall == null && !retry ? Flow.NONE
+                : new Flow(finish, backTo, backWarp, blizzard, List.copyOf(sleepers), fall, retry);
     }
 
     private static Warp warp(JsonObject o) {

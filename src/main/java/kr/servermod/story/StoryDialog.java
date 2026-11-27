@@ -136,6 +136,20 @@ public final class StoryDialog {
         ask(player, lines, looks, List.of());
     }
 
+    /**
+     * 묻는 대사를 띄우고 그 묶음이 끝나면(골랐거나 고르지 않고 닫음) action — 고른 것은 {@link Answer} 가 먼저 온다. 상자로 못 띄우면 false
+     * (그때 action 은 부른 쪽이 알아서).
+     */
+    public static boolean askThen(ServerPlayer player, List<StoryChapter.Line> lines, List<String> looks, List<String> options, Runnable action) {
+        if (lines.isEmpty() || !ServerPlayNetworking.canSend(player, Payload.TYPE)) {
+            return false;
+        }
+        int token = nextToken++;
+        AFTER.computeIfAbsent(player.getUUID(), id -> new ArrayList<>()).add(new After(token, action, System.currentTimeMillis() + AFTER_MS));
+        ServerPlayNetworking.send(player, new Payload(lines, looks, options, token));
+        return true;
+    }
+
     /** 마지막 줄 뒤에 고르는 단추(options, 비면 그냥 대사) — 고르면 클라이언트가 {@link Answer} 를 보낸다. */
     public static void ask(ServerPlayer player, List<StoryChapter.Line> lines, List<String> looks, List<String> options) {
         if (lines.isEmpty()) {

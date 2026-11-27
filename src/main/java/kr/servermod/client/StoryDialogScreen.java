@@ -13,11 +13,13 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
@@ -50,8 +52,6 @@ import static kr.servermod.client.LeafUi.*;
  */
 public final class StoryDialogScreen extends Screen {
 
-    /** 한 글자에 걸리는 시간(ms) — 초당 40자. */
-    private static final int CHAR_MS = 25;
     private static final int MAX_W = 480;
     /** 아래 여백 — 핫바(22) 위로 띄운다. */
     private static final int BOTTOM = 28;
@@ -113,6 +113,8 @@ public final class StoryDialogScreen extends Screen {
     private boolean finished;
     /** 미리보기 — 글자가 이만큼 나온 채로 멈춤(-1 = 그대로 흐름). */
     int frozenChars = -1;
+    /** 어두운 장면 위로 떴다 — 바탕을 검게 칠한다. */
+    private boolean dark;
 
     private StoryDialogScreen(List<Said> lines) {
         super(Component.literal("이야기"));
@@ -157,7 +159,9 @@ public final class StoryDialogScreen extends Screen {
     }
 
     private static void tickPending(Minecraft minecraft) {
-        if (PENDING.isEmpty() || minecraft.gui.screen() != null || minecraft.player == null || minecraft.level == null) {
+        // 어두운 채로 기다리는 장면 위로는 바로 띄운다 — 바탕을 검게(어둠 속에서 묻기)
+        boolean overDark = StorySceneScreen.holdingNow();
+        if (PENDING.isEmpty() || (minecraft.gui.screen() != null && !overDark) || minecraft.player == null || minecraft.level == null) {
             return;
         }
         // 맞아서 접어 둔 대사 — 더 안 맞을 때까지 기다렸다 이어서
@@ -166,7 +170,9 @@ public final class StoryDialogScreen extends Screen {
         }
         List<Said> next = new ArrayList<>(PENDING);
         PENDING.clear();
-        minecraft.gui.setScreen(new StoryDialogScreen(next));
+        StoryDialogScreen screen = new StoryDialogScreen(next);
+        screen.dark = overDark;
+        minecraft.gui.setScreen(screen);
     }
 
     /** 미리보기({@link DevPreview})가 상자를 바로 띄울 때 — 채팅에는 안 넣는다. options 가 있으면 마지막 줄이 묻는 줄. */
@@ -197,9 +203,112 @@ public final class StoryDialogScreen extends Screen {
         if (frozenChars >= 0) {
             return frozenChars;
         }
-        // long 으로 세고 자른다 — 한 줄 다 보이기(lineStart = 0)면 지금 시각 / 25 가 int 를 넘쳐 음수가 됐다. 그러면 글이 하나도 안 보이고
-        // 늘 "나오는 중"이라 눌러도 안 넘어갔다(10-31 사용자 "대화를 빠르게 누르면 대화 자체가 사라진다")
-        return (int) Math.min(Integer.MAX_VALUE, (System.currentTimeMillis() - lineStart) / CHAR_MS);
+        // 한 줄 다 보이기(lineStart = 0) — 예전엔 지금 시각 / 25 가 int 를 넘쳐 음수가 돼 글이 하나도 안 보이고 늘 "나오는 중"이라
+        // 눌러도 안 넘어갔다(10-31 사용자 "대화를 빠르게 누르면 대화 자체가 사라진다")
+        if (lineStart == 0) {
+            return Integer.MAX_VALUE;
+        }
+        long elapsed = System.currentTimeMillis() - lineStart;
+        int[] at = schedule();
+        int n = 0;
+        while (n < at.length && at[n] <= elapsed) {
+            n++;
+        }
+        return n == at.length ? Integer.MAX_VALUE : n;
+    }
+
+    // =========================
+    // 목소리 · 말 빠르기(11-27 사용자 "한겨울 등 NPC가 말할 때 특정 소리가 나게 하고, 대사도 그 템포를 따라가면 좋은 연출이 될 수 있을 것
+    // 같음. ex) 언더테일의 대사 출력") — 말하는 줄은 한 글자마다 짧은 소리가 나고, 쉼표 · 마침표 · 말줄임표에서 쉬었다 간다. 해설은 소리 없이 조금 빠르게
+    // =========================
+
+    /** 말하는 줄의 한 글자(ms). */
+    private static final int VOICE_MS = 45;
+    /** 해설 한 글자(ms). */
+    private static final int NARRATION_MS = 28;
+    /** 소리 사이 최소 간격(ms) — 겹쳐서 웅웅거리지 않게. */
+    private static final int BLIP_GAP_MS = 40;
+
+    /** 줄마다 글자가 나오는 시각(ms, 줄 시작부터) — 지금 줄 것만 들고 있다. */
+    private int[] times = new int[0];
+    private int timesFor = -1;
+    /** 소리를 낸 글자 수(지금 줄). */
+    private int voicedUpTo;
+    private int voicedFor = -1;
+    private long lastBlip;
+
+    private int[] schedule() {
+        if (timesFor == index && times.length == current().line().text().length()) {
+            return times;
+        }
+        StoryChapter.Line line = current().line();
+        boolean narration = line.speaker() == null || line.speaker().isEmpty();
+        String text = line.text();
+        int[] at = new int[text.length()];
+        int t = 0;
+        for (int i = 0; i < text.length(); i++) {
+            at[i] = t;
+            t += delayAfter(text.charAt(i), narration);
+        }
+        times = at;
+        timesFor = index;
+        return at;
+    }
+
+    /** 이 글자가 나온 뒤 다음 글자까지(ms). */
+    private static int delayAfter(char c, boolean narration) {
+        int base = narration ? NARRATION_MS : VOICE_MS;
+        return switch (c) {
+            case ' ' -> narration ? base / 2 : 25;
+            case ',' -> narration ? 90 : 170;
+            case '.', '!', '?' -> narration ? 160 : 280;
+            case '…' -> narration ? 160 : 260;
+            case '「', '」', '\'', '"' -> base / 2;
+            default -> base;
+        };
+    }
+
+    /** 말하는 사람의 목소리 높이 — 한겨울은 낮고 짧게, 검은 두건은 더 낮게. 해설은 소리 없음(0). */
+    private static float voicePitch(String speaker) {
+        if (speaker == null || speaker.isEmpty()) {
+            return 0F;
+        }
+        if (speaker.contains("한겨울")) {
+            return 0.7F;
+        }
+        if (speaker.contains("두건")) {
+            return 0.5F;
+        }
+        return 0.95F + (Math.floorMod(speaker.hashCode(), 4)) * 0.08F;
+    }
+
+    /** 그릴 때마다 — 새로 나온 글자가 있으면 목소리 한 번. */
+    private void voice() {
+        if (frozenChars >= 0 || lines.isEmpty() || index >= lines.size()) {
+            return;
+        }
+        String text = current().line().text();
+        if (voicedFor != index) {
+            voicedFor = index;
+            voicedUpTo = 0;
+        }
+        int n = Math.min(shown(), text.length());
+        if (lineStart == 0) {
+            voicedUpTo = text.length(); // 한 줄 다 보이기 — 소리 없이
+            return;
+        }
+        boolean voiced = false;
+        for (int i = voicedUpTo; i < n; i++) {
+            voiced |= Character.isLetterOrDigit(text.charAt(i));
+        }
+        voicedUpTo = Math.max(voicedUpTo, n);
+        float pitch = voicePitch(current().line().speaker());
+        long now = System.currentTimeMillis();
+        if (voiced && pitch > 0 && now - lastBlip >= BLIP_GAP_MS) {
+            lastBlip = now;
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BIT.value(),
+                    pitch * (0.97F + (float) Math.random() * 0.06F), 0.35F));
+        }
     }
 
     private boolean typing() {
@@ -455,10 +564,14 @@ public final class StoryDialogScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 
+        if (dark) {
+            g.fill(0, 0, width, height, 0xFF000000);
+        }
         super.extractRenderState(g, mouseX, mouseY, partialTick);
         if (lines.isEmpty()) {
             return;
         }
+        voice();
         StoryChapter.Line line = current().line();
         boolean narration = line.speaker() == null || line.speaker().isEmpty();
         int w = boxW();

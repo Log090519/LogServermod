@@ -138,7 +138,9 @@ final class StoryModels {
 
     private static Display.ItemDisplay spawn(ServerLevel level, StoryChapter.Model model, String tag, String look, Transformation shape, int glow) {
         Display.ItemDisplay display = EntityTypes.ITEM_DISPLAY.create(level, EntitySpawnReason.COMMAND);
-        display.setPos(model.x(), model.y(), model.z());
+        // snap — 진짜 땅 높이에(눈 한 겹 위로 0.01 띄워 겹쳐 깜빡이지 않게)
+        double y = model.snap() ? StoryWalk.groundY(level, model.x(), model.z(), model.y()) + 0.01 : model.y();
+        display.setPos(model.x(), y, model.z());
         display.addTag(TAG);
         display.addTag(tag);
         ItemStack stack = new ItemStack(Items.STICK);

@@ -67,8 +67,25 @@ public final class StoryScene {
                        float zoomFrom, float zoomTo, int ease, String title, String text) {
     }
 
-    /** at = 대사 몇 번째 줄 앞에서(줄 수보다 크면 다 읽은 뒤). */
-    public record Scene(int at, boolean bars, boolean hold, List<Shot> shots) {
+    /**
+     * at = 대사 몇 번째 줄 앞에서(줄 수보다 크면 다 읽은 뒤). sounds = 장면이 시작될 때 그 사람에게 들려줄 소리(서버가 낸다 — 클라이언트로는 안 보냄).
+     * 11-27 사용자 "뒤에서 습격당할 때, 세게 때리는 소리가 필요해보임".
+     */
+    public record Scene(int at, boolean bars, boolean hold, List<Shot> shots, List<Sound> sounds) {
+
+        public Scene(int at, boolean bars, boolean hold, List<Shot> shots) {
+            this(at, bars, hold, shots, List.of());
+        }
+    }
+
+    /** 장 파일 {@code "sounds": [{"id": "entity.player.attack.knockback", "pitch": 0.6, "volume": 1}]} — 이름에 ":" 없으면 minecraft. */
+    public record Sound(String id, float volume, float pitch) {
+    }
+
+    /** 어둠에서 ms 동안 밝아진다 — 어두운 채로 옮긴 뒤(나쁜 결말에서 다시 시작, 11-27). */
+    public static Scene fadeIn(int ms) {
+        return new Scene(0, false, false, List.of(new Shot(false, 0, 0, 0, 0, 0, 0, LOOK_ANGLES, 0, 0, 0, 0, 0, 0,
+                Math.clamp(ms, 1, MAX_MS), Math.clamp(ms, 1, MAX_MS), 0, 0x000000, 1F, 1F, EASE_LINEAR, "", "")));
     }
 
     /** 내 눈 그대로 ms 동안 어두워지고 그대로 기다린다 — 다른 곳으로 옮기기 직전에(warp 의 "fade"). */
@@ -115,7 +132,16 @@ public final class StoryScene {
         if (shots.isEmpty()) {
             throw new IllegalArgumentException("장면에 컷(shots)이 없음");
         }
-        return new Scene(at, !o.has("bars") || o.get("bars").getAsBoolean(), o.has("hold") && o.get("hold").getAsBoolean(), List.copyOf(shots));
+        List<Sound> sounds = new ArrayList<>();
+        if (o.has("sounds")) {
+            for (JsonElement each : o.getAsJsonArray("sounds")) {
+                JsonObject s = each.getAsJsonObject();
+                sounds.add(new Sound(s.get("id").getAsString(), s.has("volume") ? s.get("volume").getAsFloat() : 1F,
+                        s.has("pitch") ? s.get("pitch").getAsFloat() : 1F));
+            }
+        }
+        return new Scene(at, !o.has("bars") || o.get("bars").getAsBoolean(), o.has("hold") && o.get("hold").getAsBoolean(), List.copyOf(shots),
+                List.copyOf(sounds));
     }
 
     private static Shot shot(JsonObject o) {

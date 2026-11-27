@@ -220,6 +220,15 @@ def footprints():
     return e
 
 
+def footprint():
+    """발자국 하나 — 땅에 납작 붙게 하나씩 세운다(11-27 사용자 "발자국이 위에 떠있는 현상" — 한 줄짜리 모델은 비탈 턱에서 떴다).
+    가운데(8, 8)가 엔티티 자리, 발끝이 +x."""
+    return [
+        box(6.25, 0, 7.1, 9.75, 0.2, 8.9, "print"),
+        box(6.75, 0, 7.4, 9.25, 0.25, 8.6, "print"),
+    ]
+
+
 def banner_black():
     """검은 천(2장 동굴 벽) — 막대에 걸린 검은 천 한 장, 아래가 찢겼다."""
     return [
@@ -375,6 +384,7 @@ def bones():
 if __name__ == "__main__":
     save("story_tent_up", tent_up())
     save("story_footprints", footprints())
+    save("story_footprint", footprint())
     save("story_banner_black", banner_black())
     save("story_sled", sled(False))
     save("story_sled_broken", sled(True))

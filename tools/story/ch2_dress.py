@@ -88,6 +88,22 @@ def ground(x, z, ref):
     raise SystemExit(f'바닥 없음: {x} {z} {ref}')
 
 
+def prints(x, y, z, yaw, scale):
+    """발자국 한 줄(모델 footprints 와 같은 자리) → 하나씩 7개(model footprint, "snap" — 서버가 진짜 땅 높이에 붙인다).
+    11-27 사용자 "발자국이 위에 떠있는 현상이 2개 있음" — 한 줄짜리는 2.5칸이라 비탈 턱에서 한쪽이 떴다."""
+    out = []
+    t = math.radians(yaw)
+    for i in range(7):
+        lx = (-12 + i * 6 + 1.75 - 8) / 16
+        lz = ((5 if i % 2 == 0 else 10) + 0.9 - 8) / 16
+        # 표시 엔티티의 rotateY(yaw) — x' = x cos + z sin, z' = -x sin + z cos
+        wx = x + (lx * math.cos(t) + lz * math.sin(t)) * scale
+        wz = z + (-lx * math.sin(t) + lz * math.cos(t)) * scale
+        out.append({"world": "expedition", "pos": [round(wx, 2), y, round(wz, 2)], "model": "footprint", "yaw": yaw,
+                    "scale": scale, "snap": True})
+    return out
+
+
 def near_path(x, z, paths):
     best = 1e9
     for pts in paths:
@@ -107,7 +123,19 @@ def main():
         gap = near_path(x, z, paths)
         under = W.name((math.floor(x), y - 1, math.floor(z)))
         print(f'{scene:6} {model:13} ({x}, {top:.2f}, {z})  적은 높이와 {y - ref:+d} · 밑 {under} · 길까지 {gap:.1f}')
+        if model == "footprints":
+            for each in prints(x, round(top, 2), z, yaw, scale):
+                d['models'].append(dict(each, dress=True))
+            continue
         d['models'].append({"world": "expedition", "pos": [x, round(top, 2), z], "model": model, "yaw": yaw, "scale": scale, "dress": True})
+    # 손으로 넣은 발자국 줄(동굴 앞 넷)도 하나씩으로 — 다시 돌려도 이미 바뀐 건 그대로
+    kept = []
+    for m in d['models']:
+        if m['model'] == 'footprints' and not m.get('dress'):
+            kept.extend(prints(m['pos'][0], m['pos'][1], m['pos'][2], m['yaw'], m.get('scale', 1.0)))
+        else:
+            kept.append(m)
+    d['models'] = kept
     walkers = {n['id']: n['walk']['path'] for n in d['npcs'] if n.get('walk')}
     for scene, model, npc, k0, side0, yaw in BESIDE:
         placed = None

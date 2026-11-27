@@ -154,6 +154,12 @@ public final class StorySceneScreen extends Screen {
         return scene.hold() && endedAt > 0 && !finished;
     }
 
+    /** 지금 어두운 채로 기다리는 장면이 떠 있나 — 그 위로 뜨는 대사 상자는 바탕을 검게 칠한다(나쁜 결말 뒤 「다시 시작하시겠습니까?」, 11-27). */
+    static boolean holdingNow() {
+        StorySceneScreen screen = current;
+        return screen != null && screen.holding() && Minecraft.getInstance().gui.screen() == screen;
+    }
+
     private Pose poseNow() {
         Cut cut = cutAt(now() - start);
         if (cut == null) {

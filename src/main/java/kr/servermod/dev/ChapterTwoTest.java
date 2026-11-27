@@ -235,7 +235,7 @@ final class ChapterTwoTest {
         // 11-26 길가 · 캠프 꾸미기(tools/story/ch2_dress.py)로 44개 — 깃발 둘(깃발 캠프 · 3번 캠프)은 깃대 + 천 6조각
         long flags = chapter.models().stream().filter(m -> m.model().equals("flag")).count();
         report.check("3D 구조물 " + chapter.models().size() + "개 = 표시 엔티티 " + shown + "개(깃발 " + flags + " 은 7)",
-                chapter.models().size() == 44 && flags == 2 && shown == 44 + flags * 6);
+                chapter.models().size() == 92 && flags == 2 && shown == 92 + flags * 6);
         for (StoryChapter.Npc npc : chapter.npcs().values()) {
             BlockPos feet = npc.blockPos();
             report.check("주민 " + npc.id() + " 발밑이 단단하고 머리 위가 비어 있음 (" + feet.toShortString() + ")",
@@ -263,7 +263,8 @@ final class ChapterTwoTest {
         if (walker != null) {
             Vec3 from = walker.position();
             climber.snapTo(from.x + 2, from.y, from.z, 0, 0);
-            for (int i = 0; i < 40; i++) {
+            // 출발 전엔 가까이 온 사람을 보며 잠깐 쉰다(11-27 "일기장을 닫자마자 한겨울이 먼저 출발") — 그만큼 더
+            for (int i = 0; i < 40 + kr.servermod.story.StoryWalk.START_PAUSE; i++) {
                 story.walkTickForTest();
             }
             Vec3 now = walker.position();
@@ -286,6 +287,29 @@ final class ChapterTwoTest {
                 .allMatch(i -> steps(chapter).get(i).warp() != null && steps(chapter).get(i).warp().stay()));
         go(climber, story, chapter, "ch2_last_camp");
         report.check("깃발 캠프 → 서쪽 비탈 길 내기", story.step(id, 2) == 3);
+        // 사람이 먼저 깃발에 와도 한겨울은 남은 길을 걸어 깃발에서 멈추고, 아무도 곁에 없으면 기다린다(11-27 "빨간 깃발에서도 한겨울이
+        // 멈추지 않고, 먼저 출발해버리는 현상")
+        story.keepNpcsAndProps();
+        Mannequin trail = figure(snow, "hw_trail");
+        StoryChapter.Npc flagNpc = chapter.npcs().get("hw_last2");
+        Vec3 flag = new Vec3(flagNpc.x(), flagNpc.y(), flagNpc.z());
+        boolean reached = false;
+        for (int i = 0; trail != null && i < 900 && !reached; i++) {
+            story.walkTickForTest();
+            reached = trail.position().distanceTo(flag) < 0.3;
+        }
+        climber.snapTo(flag.x - 3, flag.y, flag.z + 40, 0, 0); // 깃발 뒤(텐트 쪽) 멀리 — 곁에도 없고 앞서지도 않음
+        for (int i = 0; i < 60; i++) {
+            story.walkTickForTest();
+        }
+        boolean waited = trail != null && trail.position().distanceTo(flag) < 0.3;
+        climber.snapTo(flag.x + 2, flag.y, flag.z, 0, 0);
+        for (int i = 0; i < kr.servermod.story.StoryWalk.START_PAUSE + 30; i++) {
+            story.walkTickForTest();
+        }
+        report.check("깃발에서 멈춤(" + reached + ") · 아무도 곁에 없으면 기다림(" + waited + ") · 사람이 오면 비탈로 출발",
+                reached && waited && trail.position().distanceTo(flag) > 2);
+        climber.snapTo(flag.x, flag.y, flag.z, 0, 0);
         go(climber, story, chapter, "ch2_trail");
         report.check("비탈 → 눈보라 · 동굴 입구로", story.step(id, 2) == 4);
         story.keepNpcsAndProps();
@@ -322,9 +346,18 @@ final class ChapterTwoTest {
         BlockPos rope = steps(chapter).get(15).flow().fall().pos();
         float health = climber.getHealth();
         climber.hurtServer(snow, snow.damageSources().lava(), 4F);
-        report.check("하산길 → 용암 무대(" + wentLava + ") → 발판이 빠짐 · 용암 피해 안 받음",
-                story.step(id, 2) == 15 && wentLava && snow.getBlockState(rope).isAir() && story.unhurt(climber)
+        // 11-27 "유저를 닮은 엔티티 하나를 만들어 빠져 죽는 걸 연출" — 진짜 사람은 발판 위에 투명하게, 그 사람 닮은 마네킹이 대신 떨어진다
+        List<? extends Mannequin> doubles = snow.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(Mannequin.class),
+                m -> m.entityTags().contains(ServerMod.MOD_ID + "_story_double"));
+        report.check("하산길 → 용암 무대(" + wentLava + ") → 닮은 마네킹(" + doubles.size() + ")이 대신 떨어짐 · 나는 발판 위에 투명 · 용암 피해 안 받음",
+                story.step(id, 2) == 15 && wentLava && doubles.size() == 1 && snow.getBlockState(rope).is(Blocks.BARRIER)
+                        && climber.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY) && story.unhurt(climber)
                         && climber.getHealth() == health);
+        for (int i = 0; i < 20; i++) {
+            story.tick();
+        }
+        report.check("1초 뒤 마네킹은 용암에 잠김(" + (doubles.isEmpty() ? "-" : String.format("%.1f", doubles.getFirst().getY())) + ")",
+                !doubles.isEmpty() && doubles.getFirst().getY() < rope.getY() - 2);
         SelfTest.later(70, () -> badEnd(report, story, coins, chapter, run, snow, id, climber, back, rope, before));
     }
 
@@ -337,8 +370,17 @@ final class ChapterTwoTest {
                 story.step(id, 2) == 10 && !story.done(id, 2) && snow.getBlockState(rope).is(Blocks.BARRIER)
                         && climber.position().distanceTo(new Vec3(back.x(), back.y(), back.z())) < 0.01 && !story.unhurt(climber));
         report.check("나쁜 결말은 보상 없음", coins.getCoins(id) == before);
+        report.check("되돌아오면 마네킹은 치워지고 나는 다시 보임",
+                snow.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(Mannequin.class),
+                        m -> m.entityTags().contains(ServerMod.MOD_ID + "_story_double")).isEmpty()
+                        && !climber.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY));
         story.keepNpcsAndProps();
-        report.check("되돌아오면 동굴의 한겨울이 다시 서 있음 · 두건은 없음", count(snow, "hw_cave") == 1 && count(snow, "hood_lava") == 0);
+        Mannequin caveHw = figure(snow, "hw_cave");
+        StoryChapter.Npc caveNpc = chapter.npcs().get("hw_cave");
+        // 11-27 "배드 엔딩 이후, 한겨울의 위치가 이상한 버그" — 용암 방에서 바위를 뚫고 걸어오지 않고 동굴 제자리에
+        report.check("되돌아오면 동굴의 한겨울이 제자리에 서 있음(걷지 않음) · 두건은 없음",
+                count(snow, "hw_cave") == 1 && count(snow, "hood_lava") == 0 && caveHw != null && !story.walking(caveHw)
+                        && caveHw.position().distanceTo(new Vec3(caveNpc.x(), caveNpc.y(), caveNpc.z())) < 0.5);
 
         // ---- [계속 간다] — 몰래 지나가기
         int moved = climber.teleports.size();
