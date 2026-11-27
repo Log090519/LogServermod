@@ -48,7 +48,7 @@ import java.util.UUID;
  *
  * <ul>
  *   <li>무엇이 걸렸는지는 당길 때 정한다 — 바닐라 낚시 표(물고기 · 쓰레기 · 보물)를 그대로 굴리고, 물고기 몫은
- *       {@link FishTable} 로 다시 뽑는다(대어 1~5%). 판정 난이도는 그 물고기 등급({@link FishingDuel#forTier}).</li>
+ *       {@link FishTable} 로 다시 뽑는다(대어 3~7%). 판정 난이도는 그 물고기 등급({@link FishingDuel#forTier}).</li>
  *   <li>클라이언트는 누른 시각만 보낸다. 서버가 그 시각으로 다시 판정해 정확 · 좋음 · 놓침을 센다({@link FishingDuel.Progress}).
  *       시각이 서버 시계와 너무 어긋나면(미래 · 3초 넘게 지난 것) 버린다.</li>
  *   <li>낚으면 바닐라처럼 물고기가 찌에서 날아오고 경험치 · 통계 · 발전 과제가 따라온다. 대어는 서버 전체에 알린다.</li>

@@ -60,20 +60,24 @@ public record FishingDuel(int required, int lines, float speed, float perfect, f
     /** 두 번 누름 사이 최소 간격 — 마구 눌러 맞히기를 막는다(그 사이 누름은 버린다). */
     public static final int MIN_GAP_MS = 120;
 
+    /** 기본 판정 구역 배율 — 11-27 사용자 "기본 판정선도 아주살짝 넓히고"(정확 · 좋음 모두 1.1배, 흔함 정확 창 130 → 143ms). */
+    public static final float BASE_WIDEN = 1.1f;
+    private static final float W = BASE_WIDEN;
+
     /**
-     * 물고기 등급마다 판정 — 정확 창(ms) = 2 × 반폭 ÷ 빠르기: 흔함 약 130 · 보통 97 · 귀함 77 · 대어 60 · 전설 48.
+     * 물고기 등급마다 판정 — 정확 창(ms) = 2 × 반폭 ÷ 빠르기: 흔함 약 143 · 보통 106 · 귀함 85 · 대어 66 · 전설 53(11-27 1.1배 전엔 130 · 97 · 77 · 60 · 48).
      * 쓰레기 · 보물은 흔함과 같다(보물은 보통).
      */
     public static FishingDuel forTier(FishSpecies.Tier tier, long seed) {
         if (tier == null) {
-            return new FishingDuel(2, 3, 1.0f, 0.065f, 0.16f, 0, 0, 0, 0, 20_000, seed);
+            return new FishingDuel(2, 3, 1.0f, 0.065f * W, 0.16f * W, 0, 0, 0, 0, 20_000, seed);
         }
         return switch (tier) {
-            case COMMON -> new FishingDuel(2, 3, 1.0f, 0.065f, 0.16f, 0, 0, 0, 0, 20_000, seed);
-            case UNCOMMON -> new FishingDuel(2, 3, 1.2f, 0.058f, 0.15f, 0, 0, 0, 0, 20_000, seed);
-            case RARE -> new FishingDuel(3, 3, 1.35f, 0.052f, 0.14f, 0.05f, 0.6f, 0, 0, 22_000, seed);
-            case BIG -> new FishingDuel(3, 2, 1.5f, 0.045f, 0.12f, 0.10f, 0.7f, 0.10f, 0.35f, 25_000, seed);
-            case LEGEND -> new FishingDuel(4, 2, 1.65f, 0.04f, 0.11f, 0.12f, 0.8f, 0.14f, 0.45f, 28_000, seed);
+            case COMMON -> new FishingDuel(2, 3, 1.0f, 0.065f * W, 0.16f * W, 0, 0, 0, 0, 20_000, seed);
+            case UNCOMMON -> new FishingDuel(2, 3, 1.2f, 0.058f * W, 0.15f * W, 0, 0, 0, 0, 20_000, seed);
+            case RARE -> new FishingDuel(3, 3, 1.35f, 0.052f * W, 0.14f * W, 0.05f, 0.6f, 0, 0, 22_000, seed);
+            case BIG -> new FishingDuel(3, 2, 1.5f, 0.045f * W, 0.12f * W, 0.10f, 0.7f, 0.10f, 0.35f, 25_000, seed);
+            case LEGEND -> new FishingDuel(4, 2, 1.65f, 0.04f * W, 0.11f * W, 0.12f, 0.8f, 0.14f, 0.45f, 28_000, seed);
         };
     }
 

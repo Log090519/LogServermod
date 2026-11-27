@@ -48,7 +48,7 @@ import static kr.servermod.dev.ShopTest.fresh;
  * /selftest fishing — 낚시 개편(1.7.0, 11-22 사용자):
  * <ol>
  *   <li>새 물고기 14종(일반 9 · 대어 5) · 판매가(흔함 700 ~ 대어 50,000) · 낚시꾼 판매 목록</li>
- *   <li>낚시 표에서 바닐라 물고기가 안 나옴 · 물(바다/민물/추운 곳)마다 나오는 물고기 · 대어 1~5%</li>
+ *   <li>낚시 표에서 바닐라 물고기가 안 나옴 · 물(바다/민물/추운 곳)마다 나오는 물고기 · 대어 3~7%</li>
  *   <li>판정: 정확 연속이면 낚음 · 좋음은 연속을 끊음 · 놓침은 줄을 잃음 · 시간 초과 · 조작한 시각은 버림</li>
  *   <li>입질에 당기면 판이 열리고 찌가 멈춤(믹스인) · 낚으면 물고기가 날아옴 · 도망가면 아무것도 없음</li>
  *   <li>바다 낚시 스팟: 부표 · 글자가 서고, 찌가 그 안일 때만 스팟 · 다 낚으면 옮겨 감 · 자리는 트인 물</li>
@@ -255,14 +255,14 @@ final class FishingTest {
                 freshCount.get(FishSpecies.CRUCIAN_CARP) > freshCount.get(FishSpecies.RAINBOW_TROUT)
                         && freshCount.get(FishSpecies.RAINBOW_TROUT) > freshCount.get(FishSpecies.MANDARIN_FISH));
 
-        report.check("대어 확률: 기본 1% · 바다의 행운 III 4% · III + 스팟 5% · 더 올려도 5%",
-                Math.abs(FishTable.bigChance(0, false) - 0.01) < 1e-9 && Math.abs(FishTable.bigChance(3, false) - 0.04) < 1e-9
-                        && Math.abs(FishTable.bigChance(3, true) - 0.05) < 1e-9 && Math.abs(FishTable.bigChance(9, true) - 0.05) < 1e-9
-                        && Math.abs(FishTable.bigChance(0, true) - 0.02) < 1e-9);
+        report.check("대어 확률(11-27 기본 3%): 기본 3% · 스팟 4% · 바다의 행운 III 6% · III + 스팟 7% · 더 올려도 7%",
+                Math.abs(FishTable.bigChance(0, false) - 0.03) < 1e-9 && Math.abs(FishTable.bigChance(3, false) - 0.06) < 1e-9
+                        && Math.abs(FishTable.bigChance(3, true) - 0.07) < 1e-9 && Math.abs(FishTable.bigChance(9, true) - 0.07) < 1e-9
+                        && Math.abs(FishTable.bigChance(0, true) - 0.04) < 1e-9);
         double base = bigShare(count(salt, 0, false, random, 40_000));
         double best = bigShare(count(salt, 3, true, random, 40_000));
         report.check(String.format("대어가 실제로 나오는 몫(4만 번): 기본 %.2f%% · 행운 III + 스팟 %.2f%%", base * 100, best * 100),
-                base > 0.007 && base < 0.013 && best > 0.044 && best < 0.056);
+                base > 0.026 && base < 0.034 && best > 0.065 && best < 0.075);
 
         // 찌로 굴리기 — 물고기 몫이 새 물고기로, 바다 월드면 바다 물고기
         if (sea != null) {
@@ -317,6 +317,10 @@ final class FishingTest {
             windows.append(tier.label).append(' ').append(Math.round(2 * duel.perfect() / duel.speed() * 1000)).append("ms ");
         }
         report.check("판정: 물고기 · 판정선은 막대 안 · 판마다 정확 자리가 있음 · 정확 창 " + windows.toString().trim(), inRange && found);
+        long commonMs = Math.round(FishingDuel.forTier(FishSpecies.Tier.COMMON, 1L).perfectWindowMs());
+        long legendMs = Math.round(FishingDuel.forTier(FishSpecies.Tier.LEGEND, 1L).perfectWindowMs());
+        report.check("기본 판정 구역 1.1배(11-27): 흔함 정확 창 " + commonMs + "ms(전 130) · 전설 " + legendMs + "ms(전 48)",
+                FishingDuel.BASE_WIDEN == 1.1f && Math.abs(commonMs - 143) <= 1 && Math.abs(legendMs - 53) <= 1);
 
         FishingDuel common = FishingDuel.forTier(FishSpecies.Tier.COMMON, 99L);
         FishingDuel same = FishingDuel.forTier(FishSpecies.Tier.COMMON, 99L);
@@ -675,7 +679,7 @@ final class FishingTest {
             player.getInventory().add(new ItemStack(Items.FISHING_ROD));
             player.getInventory().add(luck);
             boolean boarded = voyage.isBoarded(player) || voyage.board(player) == kr.servermod.event.VoyageEvent.Result.OK;
-            report.check(player.getName().getString() + " 요트에 태움 · 낚싯대 둘(하나는 바다의 행운 III — 대어 4%, 스팟 안이면 5%)", boarded);
+            report.check(player.getName().getString() + " 요트에 태움 · 낚싯대 둘(하나는 바다의 행운 III — 대어 6%, 스팟 안이면 7%)", boarded);
         }
         return report.finish("낚시 준비");
     }
