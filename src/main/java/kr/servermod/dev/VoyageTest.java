@@ -16,6 +16,8 @@ import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 
+import java.util.List;
+
 import static kr.servermod.dev.ShopTest.fresh;
 
 /**
@@ -164,6 +166,47 @@ final class VoyageTest {
         level.setChunkForced(lobbyChunk.x(), lobbyChunk.z(), false);
         sea.setChunkForced(yachtChunk.x(), yachtChunk.z(), false);
         return report.finish("선장");
+    }
+
+    /**
+     * /selftest voyagefar — 서버에서처럼 선장 자리에 아무도 없을 때 부르고(청크를 붙잡지 않음), 그 청크가 닫혔다가
+     * 사람이 다가가 다시 열리면 마을 선장이 하나 서 있는지(11-27 사용자 "선장이 안 나타난다는 버그"). 틱이 정말 흘러야 해서 나눠서 본다.
+     */
+    static int far(CommandSourceStack source) {
+
+        Report report = new Report(source);
+        VoyageEvent voyage = VoyageWindow.event();
+        ServerLevel level = source.getServer().overworld();
+        BlockPos home = voyage.captain.place().blockPos();
+        net.minecraft.world.level.ChunkPos chunk = net.minecraft.world.level.ChunkPos.containing(home);
+
+        voyage.end();
+        report.note("부르기 전 — 선장 자리 " + home.toShortString() + " 청크 열림 " + level.hasChunk(chunk.x(), chunk.z())
+                + " · 엔티티 돌아감 " + level.isPositionEntityTicking(home));
+        int before = voyage.spawnedForTest();
+        report.check("아무도 없을 때 불러도 마을 선장을 세움", voyage.start() && voyage.spawnedForTest() - before >= 1);
+
+        // 10초 — 그동안 서버 틱이 선장을 1초마다 본다(실제와 같게). 억지로 연 청크는 닫혀야 한다
+        SelfTest.later(200, () -> {
+            report.note("10초 뒤 — 청크 열림 " + level.hasChunk(chunk.x(), chunk.z()) + " · 보이는 마을 선장 " + lobby(voyage, level).size()
+                    + " · 세운 수 " + (voyage.spawnedForTest() - before));
+            // 사람이 다가간 것처럼 청크를 연다
+            level.setChunkForced(chunk.x(), chunk.z(), true);
+            SelfTest.later(100, () -> {
+                List<Villager> found = lobby(voyage, level);
+                report.check("사람이 다가가 청크가 열리면 마을 선장이 하나 서 있음(보임 " + found.size() + " · 세운 수 "
+                                + (voyage.spawnedForTest() - before) + ")",
+                        voyage.boardingOpen() && found.size() == 1 && found.getFirst().blockPosition().closerThan(home, 1.5));
+                level.setChunkForced(chunk.x(), chunk.z(), false);
+                voyage.end();
+                report.finish("선장 · 아무도 없을 때");
+            });
+        });
+        return 1;
+    }
+
+    private static List<Villager> lobby(VoyageEvent voyage, ServerLevel level) {
+        return voyage.captainsForTest().stream().filter(each -> each.level() == level).toList();
     }
 
     /**

@@ -389,6 +389,9 @@ public final class SelfTest {
                 .then(Commands.literal("voyage")
                         .executes(ctx -> guarded(ctx.getSource(), "선장",
                                 () -> VoyageTest.run(ctx.getSource(), m.coins()))))
+                .then(Commands.literal("voyagefar")
+                        .executes(ctx -> guarded(ctx.getSource(), "선장 · 아무도 없을 때",
+                                () -> VoyageTest.far(ctx.getSource()))))
                 .then(Commands.literal("fishing")
                         .executes(ctx -> guarded(ctx.getSource(), "낚시",
                                 () -> FishingTest.run(ctx.getSource(), m.coins()))))
