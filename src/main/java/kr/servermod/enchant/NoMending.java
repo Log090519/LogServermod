@@ -1,12 +1,15 @@
 package kr.servermod.enchant;
 
 import kr.servermod.ServerMod;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.PlayerEnderChestContainer;
+import net.minecraft.world.inventory.Slot;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.minecraft.core.Holder;
@@ -22,6 +25,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.component.BundleContents;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -31,7 +37,10 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.trading.MerchantOffers;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * 수선(Mending)은 특별 인챈트로만(11-02 사용자 "수선은 특별 인챈트로만 획득하는건데 계속 나오는중").
@@ -51,12 +60,16 @@ import java.util.List;
  * 으로 바꾼다({@link #toSpecial}). 특별 인챈트는 하나만이라 강화석으로 다른 힘을 붙이면 수선은 덮어씌워진다.
  * 사용자 "유저마다 갑옷 한번 훑고 수선있으면 특별로만 바꾸면 되는거여서 그리 크게 안해도 돼" — 접속할 때 가방 · 입은 것 · 엔더 상자를
  * 한 번 훑는다({@link #scan}). 상자에서 새로 나오는 수선 갑옷도 처음부터 특별 수선으로 나온다({@link #swap}).
+ * 11-28 사용자 "셜커 상자 안에있던 수선 갑바들이 특별로 안바뀐거같다" — 셜커 상자 · 꾸러미 속까지 훑고({@link #convert}),
+ * 땅에 놓아 둔 상자 · 통 · 셜커 상자 같은 창을 열 때도 그 안을 훑는다({@link #opened}).
  * 도구 · 무기 · 겉날개의 바닐라 수선은 그대로 둔다(사용자가 갑옷만 말함).
  */
 public final class NoMending {
 
     /** 특별 수선 — 서버가 켜질 때 특별 인챈트를 찾으며 묶는다({@code EnchantManager.onServerStarted}). */
     private static Holder<Enchantment> special;
+    /** 사람마다 마지막으로 훑은 창 번호 — 새 창이 열릴 때 한 번만 훑는다. */
+    private static final Map<UUID, Integer> seenMenu = new HashMap<>();
 
     private NoMending() {
     }
@@ -67,6 +80,23 @@ public final class NoMending {
 
     public static void register() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> scan(handler.getPlayer()));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> seenMenu.remove(handler.getPlayer().getUUID()));
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (special == null) {
+                return;
+            }
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                AbstractContainerMenu menu = player.containerMenu;
+                if (menu == player.inventoryMenu) {
+                    seenMenu.remove(player.getUUID());
+                    continue;
+                }
+                Integer last = seenMenu.put(player.getUUID(), menu.containerId);
+                if (last == null || last != menu.containerId) {
+                    opened(player, menu);
+                }
+            }
+        });
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (!level.isClientSide() && hand == InteractionHand.MAIN_HAND && entity instanceof Villager villager
                     && villager.entityTags().stream().noneMatch(tag -> tag.startsWith(ServerMod.MOD_ID))) {
@@ -159,7 +189,49 @@ public final class NoMending {
         return false;
     }
 
-    /** 가방 · 입은 것 · 보조 손 · 엔더 상자의 갑옷을 바꾼다. 바꾼 수 — 하나라도 있으면 본인에게 알린다. */
+    /**
+     * 이 물건과 그 안(셜커 상자 · 꾸러미, 상자 속 상자까지)의 갑옷을 바꾼다 — 바꾼 갑옷 수. 셜커 상자는 칸 자리를 그대로 두고,
+     * 꾸러미는 넣은 차례를 그대로 둔다.
+     */
+    public static int convert(ItemStack stack) {
+        if (special == null || stack.isEmpty()) {
+            return 0;
+        }
+        int changed = toSpecial(stack) ? 1 : 0;
+        ItemContainerContents box = stack.get(DataComponents.CONTAINER);
+        if (box != null && !box.equals(ItemContainerContents.EMPTY)) {
+            List<ItemStack> items = box.allItemsCopyStream().toList();
+            int inside = 0;
+            for (ItemStack each : items) {
+                inside += convert(each);
+            }
+            if (inside > 0) {
+                stack.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(items));
+                changed += inside;
+            }
+        }
+        BundleContents bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
+        if (bundle != null && !bundle.isEmpty()) {
+            List<ItemStack> items = bundle.itemCopyStream().toList();
+            int inside = 0;
+            for (ItemStack each : items) {
+                inside += convert(each);
+            }
+            if (inside > 0) {
+                List<ItemStackTemplate> kept = new ArrayList<>();
+                for (ItemStack each : items) {
+                    if (!each.isEmpty()) {
+                        kept.add(ItemStackTemplate.fromNonEmptyStack(each));
+                    }
+                }
+                stack.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(kept));
+                changed += inside;
+            }
+        }
+        return changed;
+    }
+
+    /** 가방 · 입은 것 · 보조 손 · 엔더 상자의 갑옷을 바꾼다(셜커 상자 · 꾸러미 속까지). 바꾼 수 — 하나라도 있으면 본인에게 알린다. */
     public static int scan(ServerPlayer player) {
         if (special == null) {
             return 0;
@@ -167,20 +239,48 @@ public final class NoMending {
         int changed = 0;
         Inventory inventory = player.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            changed += toSpecial(inventory.getItem(slot)) ? 1 : 0;
+            changed += convert(inventory.getItem(slot));
         }
         PlayerEnderChestContainer ender = player.getEnderChestInventory();
         for (int slot = 0; slot < ender.getContainerSize(); slot++) {
-            changed += toSpecial(ender.getItem(slot)) ? 1 : 0;
+            changed += convert(ender.getItem(slot));
         }
         if (changed > 0) {
             inventory.setChanged();
+            ender.setChanged();
             player.inventoryMenu.broadcastChanges();
-            player.sendSystemMessage(Component.literal("갑옷 " + changed + "개의 수선이 특별 인챈트 「✦ 수선」으로 바뀌었습니다. 효과는 같습니다.")
-                    .withStyle(ChatFormatting.LIGHT_PURPLE));
-            ServerMod.LOGGER.info("[수선] {} 갑옷 {}개의 바닐라 수선을 특별 수선으로", player.getName().getString(), changed);
+            tell(player, changed);
         }
         return changed;
+    }
+
+    /**
+     * 연 창(상자 · 통 · 셜커 상자 · 엔더 상자 …)의 칸을 훑는다 — 땅에 놓아 둔 상자 안 갑옷은 접속 때 못 보니 열 때 바꾼다.
+     * 바꾼 칸은 상자에 저장되게 알리고 창에 다시 보낸다. 바꾼 수.
+     */
+    public static int opened(ServerPlayer player, AbstractContainerMenu menu) {
+        if (special == null) {
+            return 0;
+        }
+        int changed = 0;
+        for (Slot slot : menu.slots) {
+            int n = convert(slot.getItem());
+            if (n > 0) {
+                slot.setChanged();
+                changed += n;
+            }
+        }
+        if (changed > 0) {
+            menu.broadcastChanges();
+            tell(player, changed);
+        }
+        return changed;
+    }
+
+    private static void tell(ServerPlayer player, int changed) {
+        player.sendSystemMessage(Component.literal("갑옷 " + changed + "개의 수선이 특별 인챈트 「✦ 수선」으로 바뀌었습니다. 효과는 같습니다.")
+                .withStyle(ChatFormatting.LIGHT_PURPLE));
+        ServerMod.LOGGER.info("[수선] {} 갑옷 {}개의 바닐라 수선을 특별 수선으로", player.getName().getString(), changed);
     }
 
     /** 수선 책(· 수선이 붙은 물건)을 파는 거래를 뺀다. 뺀 수. */
