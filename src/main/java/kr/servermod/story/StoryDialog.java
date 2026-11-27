@@ -169,6 +169,11 @@ public final class StoryDialog {
         if (line.speaker() == null || line.speaker().isEmpty()) {
             return Component.literal(line.text()).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC);
         }
+        if ("나".equals(line.speaker())) {
+            // 혼잣말(11-27) — 상자에선 내 이름 · 내 얼굴, 채팅에선 하늘색 기울임
+            return Component.literal("[나] ").withStyle(ChatFormatting.GRAY)
+                    .append(Component.literal(line.text()).withStyle(ChatFormatting.AQUA, ChatFormatting.ITALIC));
+        }
         return Component.literal("[" + line.speaker() + "] ").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(line.text()).withStyle(ChatFormatting.WHITE));
     }

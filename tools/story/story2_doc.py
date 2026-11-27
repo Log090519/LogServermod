@@ -17,7 +17,10 @@ def lines(ls):
     out = []
     for line in ls or []:
         who, text = (line[0], line[1]) if isinstance(line, list) else (line.get("speaker", ""), line.get("text", ""))
-        out.append("**%s**: %s  " % (who, text) if who else "*%s*  " % text)
+        if who == "나":
+            out.append("> 💭 *%s*  " % text)  # 혼잣말(11-27)
+        else:
+            out.append("**%s**: %s  " % (who, text) if who else "*%s*  " % text)
     return out
 
 

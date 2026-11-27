@@ -236,6 +236,12 @@ final class ChapterTwoTest {
         long flags = chapter.models().stream().filter(m -> m.model().equals("flag")).count();
         report.check("3D 구조물 " + chapter.models().size() + "개 = 표시 엔티티 " + shown + "개(깃발 " + flags + " 은 7)",
                 chapter.models().size() == 92 && flags == 2 && shown == 92 + flags * 6);
+        // 혼잣말(11-27 사용자 "대사마다 혼자 생각하는 걸") — 말하는 사람 "나", 묻는 줄은 늘 마지막(단추가 거기 붙는다)
+        long thoughts = chapter.steps().stream().flatMap(s -> s.dialog().stream()).filter(l -> "나".equals(l.speaker())).count()
+                + chapter.endDialog().stream().filter(l -> "나".equals(l.speaker())).count()
+                + steps(chapter).get(10).objective().ask().dialog().stream().filter(l -> "나".equals(l.speaker())).count();
+        report.check("혼잣말 " + thoughts + "줄 · 묻는 줄은 마지막", thoughts >= 25
+                && !"나".equals(steps(chapter).get(10).objective().ask().dialog().getLast().speaker()));
         for (StoryChapter.Npc npc : chapter.npcs().values()) {
             BlockPos feet = npc.blockPos();
             report.check("주민 " + npc.id() + " 발밑이 단단하고 머리 위가 비어 있음 (" + feet.toShortString() + ")",

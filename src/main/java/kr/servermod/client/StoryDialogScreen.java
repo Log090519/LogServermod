@@ -88,6 +88,10 @@ public final class StoryDialogScreen extends Screen {
     private static final int C_NAME_TEXT = 0xFF2E3A25;
     private static final int C_LINE = 0xFFF4F8EC;
     private static final int C_NARRATION = 0xFFB9C7AA;
+    /** 혼잣말(장 파일 말하는 사람 "나") 글씨 — 연한 하늘색 기울임(11-27 사용자 "대사마다 혼자 생각하는 걸 적어뒀으면"). */
+    private static final int C_THOUGHT = 0xFFC4DCEE;
+    /** 장 파일에서 혼잣말을 뜻하는 말하는 사람 — 이름표엔 내 이름, 얼굴 칸엔 내 모습, 목소리 소리는 없음. */
+    public static final String THOUGHT = "나";
 
     /** 대사 한 줄 + 말하는 주민의 직업 id(얼굴, 없으면 "") + 이 줄 뒤에 고르는 단추(묻는 줄만). */
     private record Said(StoryChapter.Line line, String look, List<String> options, int token) {
@@ -242,7 +246,7 @@ public final class StoryDialogScreen extends Screen {
             return times;
         }
         StoryChapter.Line line = current().line();
-        boolean narration = line.speaker() == null || line.speaker().isEmpty();
+        boolean narration = line.speaker() == null || line.speaker().isEmpty() || THOUGHT.equals(line.speaker());
         String text = line.text();
         int[] at = new int[text.length()];
         int t = 0;
@@ -270,7 +274,7 @@ public final class StoryDialogScreen extends Screen {
 
     /** 말하는 사람의 목소리 높이 — 한겨울은 낮고 짧게, 검은 두건은 더 낮게. 해설은 소리 없음(0). */
     private static float voicePitch(String speaker) {
-        if (speaker == null || speaker.isEmpty()) {
+        if (speaker == null || speaker.isEmpty() || THOUGHT.equals(speaker)) {
             return 0F;
         }
         if (speaker.contains("한겨울")) {
@@ -587,7 +591,8 @@ public final class StoryDialogScreen extends Screen {
         int top = height - h - BOTTOM;
 
         // 얼굴 먼저 — 이름표 · 상자가 그 위를 덮어 허리 아래는 가려진다
-        LivingEntity face = narration ? null : face(current().look());
+        boolean thought = THOUGHT.equals(line.speaker());
+        LivingEntity face = narration ? null : thought ? minecraft.player : face(current().look());
         if (face != null) {
             wearSkin(face);
             int x0 = left + 6;
@@ -601,19 +606,20 @@ public final class StoryDialogScreen extends Screen {
         box(g, left, top, w, h, 3, C_BOX, C_BOX_EDGE);
 
         if (!narration) {
-            int nameW = font.width(line.speaker()) + 14;
+            String name = thought && minecraft.player != null ? minecraft.player.getName().getString() : line.speaker();
+            int nameW = font.width(name) + 14;
             box(g, left + 10, top - NAME_H + 3, nameW, NAME_H, 3, C_NAME, C_BOX_EDGE);
-            g.text(font, line.speaker(), left + 17, top - NAME_H + 7, C_NAME_TEXT, false);
+            g.text(font, name, left + 17, top - NAME_H + 7, C_NAME_TEXT, false);
         }
 
         int remaining = Math.min(shown(), line.text().length());
         int y = top + PAD + (narration ? 0 : 2);
-        int color = narration ? C_NARRATION : C_LINE;
+        int color = narration ? C_NARRATION : thought ? C_THOUGHT : C_LINE;
         for (int i = 0; i < wrapped.size() && remaining > 0; i++) {
             String part = wrapped.get(i);
             String visible = part.substring(0, Math.min(part.length(), remaining));
             remaining -= part.length();
-            Component text = narration ? Component.literal(visible).withStyle(ChatFormatting.ITALIC) : Component.literal(visible);
+            Component text = narration || thought ? Component.literal(visible).withStyle(ChatFormatting.ITALIC) : Component.literal(visible);
             g.text(font, text, left + PAD + 2, y, color, false);
             y += font.lineHeight + 2;
         }
