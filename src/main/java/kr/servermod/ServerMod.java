@@ -323,6 +323,7 @@ public class ServerMod implements ModInitializer {
             StartupLog.flush("서버 준비 완료", false);
         });
 
+        kr.servermod.discord.StartNotice.register();
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             // 디스코드에 늘 붙어 있는 연결(연동 단추, 1.4.1)을 닫는다
             discordLink.onServerStopping();
@@ -538,6 +539,8 @@ public class ServerMod implements ModInitializer {
             apology.registerCommand(dispatcher);
             PvpCommand.register(dispatcher, pvp);
             LobbyProtection.registerCommand(dispatcher);
+            // /alarm off — 켜짐 알림을 1분 안에 끄기(11-28, 시험으로 켤 때)
+            kr.servermod.discord.StartNotice.registerCommand(dispatcher);
             welcomeTutorial.registerCommand(dispatcher);
             plots.registerCommand(dispatcher);
             story.registerCommand(dispatcher);
