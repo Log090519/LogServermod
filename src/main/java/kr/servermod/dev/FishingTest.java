@@ -319,8 +319,8 @@ final class FishingTest {
         report.check("판정: 물고기 · 판정선은 막대 안 · 판마다 정확 자리가 있음 · 정확 창 " + windows.toString().trim(), inRange && found);
         long commonMs = Math.round(FishingDuel.forTier(FishSpecies.Tier.COMMON, 1L).perfectWindowMs());
         long legendMs = Math.round(FishingDuel.forTier(FishSpecies.Tier.LEGEND, 1L).perfectWindowMs());
-        report.check("기본 판정 구역 1.1배(11-27): 흔함 정확 창 " + commonMs + "ms(전 130) · 전설 " + legendMs + "ms(전 48)",
-                FishingDuel.BASE_WIDEN == 1.1f && Math.abs(commonMs - 143) <= 1 && Math.abs(legendMs - 53) <= 1);
+        report.check("기본 판정 구역은 처음 값(11-28 1.1배 되돌림): 흔함 정확 창 " + commonMs + "ms · 전설 " + legendMs + "ms",
+                Math.abs(commonMs - 130) <= 1 && Math.abs(legendMs - 48) <= 1);
 
         FishingDuel common = FishingDuel.forTier(FishSpecies.Tier.COMMON, 99L);
         FishingDuel same = FishingDuel.forTier(FishSpecies.Tier.COMMON, 99L);

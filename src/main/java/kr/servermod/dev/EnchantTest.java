@@ -374,7 +374,7 @@ final class EnchantTest {
         long commonBest = Math.round(FishingDuel.forTier(FishSpecies.Tier.COMMON, 1L).widened(1.45f).perfectWindowMs());
         long legendBest = Math.round(FishingDuel.forTier(FishSpecies.Tier.LEGEND, 1L).widened(1.45f).perfectWindowMs());
         report.check("손맛 III 정확 창(ms, 흔함 ~ 전설): " + windows.toString().trim() + " — 좋음도 같이 넓어지고 빠르기 · 연속 수는 그대로",
-                wider && Math.abs(commonBest - 207) <= 1 && Math.abs(legendBest - 77) <= 1
+                wider && Math.abs(commonBest - 189) <= 1 && Math.abs(legendBest - 70) <= 1
                         && FishingDuel.forTier(FishSpecies.Tier.COMMON, 1L).widened(1.0f).equals(FishingDuel.forTier(FishSpecies.Tier.COMMON, 1L)));
 
         report.check("대어 사냥꾼 대어 확률 배수 I · II · III = 1.2 · 1.35 · 1.5 · 만선 확률 6 · 8 · 10%(없으면 1 · 0)",
