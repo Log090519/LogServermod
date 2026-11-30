@@ -532,6 +532,8 @@ public class ServerMod implements ModInitializer {
             RankingBoard.register(dispatcher, leafBoard, seasonBoards);
             TraderEventCommand.register(dispatcher, traderEvent);
             VoyageCommand.register(dispatcher, voyage);
+            // 낚시 기록 모아 보기(11-30, 관리자) — 기록 자체는 logs/fishing
+            kr.servermod.fishing.FishingLog.registerCommand(dispatcher);
             // 관리자 /home — 월드 스폰으로 바로(10-24)
             HomeCommand.register(dispatcher);
             InventoryViewCommand.register(dispatcher);

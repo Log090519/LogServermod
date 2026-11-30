@@ -68,18 +68,23 @@ public final class FishingGame {
         final FishingDuel.Progress progress;
         final long startedAt;
         final boolean spot;
+        /** 낚시 기록(11-30)용 — 판을 연 사람 · 당길 때 낚싯대와 찌. */
+        final ServerPlayer owner;
+        final FishingLog.Bite bite;
 
-        Session(int id, UUID player, FishingHook hook, List<ItemStack> loot, FishSpecies species, FishingDuel duel,
-                long startedAt, boolean spot) {
+        Session(int id, ServerPlayer owner, FishingHook hook, List<ItemStack> loot, FishSpecies species, FishingDuel duel,
+                long startedAt, FishingLog.Bite bite) {
             this.id = id;
-            this.player = player;
+            this.owner = owner;
+            this.player = owner.getUUID();
             this.hook = hook;
             this.loot = loot;
             this.species = species;
             this.duel = duel;
             this.progress = new FishingDuel.Progress(duel);
             this.startedAt = startedAt;
-            this.spot = spot;
+            this.spot = bite.spot();
+            this.bite = bite;
         }
     }
 
@@ -151,21 +156,32 @@ public final class FishingGame {
         // 낚싯대 특별 인챈트 「손맛」 — 판정 구역을 넓힌 판을 창에 보내고 그 판으로 다시 판정한다(1.7.0)
         duel = duel.widened(FishingEffects.touchScale(rod));
 
-        return start(player, hook, loot, species, duel, spot);
+        FishingLog.Bite bite = new FishingLog.Bite(luck,
+                kr.servermod.enchant.SpecialEnchants.levelOnStack(rod, kr.servermod.enchant.SpecialEnchant.BIG_GAME),
+                kr.servermod.enchant.SpecialEnchants.levelOnStack(rod, kr.servermod.enchant.SpecialEnchant.FINE_TOUCH),
+                kr.servermod.enchant.SpecialEnchants.levelOnStack(rod, kr.servermod.enchant.SpecialEnchant.FULL_HAUL),
+                spot, hook.isOpenWaterFishing());
+        return start(player, hook, loot, species, duel, bite);
     }
 
     /** 판을 연다 — 시험은 걸린 것을 정해 여기부터 부른다. */
     static boolean start(ServerPlayer player, FishingHook hook, List<ItemStack> loot, FishSpecies species,
                          FishingDuel duel, boolean spot) {
+        return start(player, hook, loot, species, duel, FishingLog.Bite.of(spot));
+    }
+
+    static boolean start(ServerPlayer player, FishingHook hook, List<ItemStack> loot, FishSpecies species,
+                         FishingDuel duel, FishingLog.Bite bite) {
 
         if (!ServerPlayNetworking.canSend(player, Start.TYPE) && clock == null) {
             // 판정 창이 없는 클라이언트(옛 모드) — 바닐라처럼 바로 주면 판정을 건너뛰는 길이 된다. 도망간 것으로
             player.sendOverlayMessage(Component.literal("모드를 업데이트해야 낚시를 할 수 있습니다").withStyle(ChatFormatting.RED));
+            FishingLog.record(player, hook, loot, species, treasure(loot), bite, FishingLog.NO_WINDOW, 0, 0, false);
             hook.discard();
             return true;
         }
 
-        Session session = new Session(nextId++, player.getUUID(), hook, loot, species, duel, now(), spot);
+        Session session = new Session(nextId++, player, hook, loot, species, duel, now(), bite);
         SESSIONS.put(player.getUUID(), session);
         BY_HOOK.put(hook, session);
 
@@ -254,7 +270,7 @@ public final class FishingGame {
 
         if (press.giveUp()) {
             session.progress.escape();
-            finish(player, session);
+            finish(player, session, FishingLog.GAVE_UP);
             return;
         }
 
@@ -282,7 +298,8 @@ public final class FishingGame {
         }
 
         if (session.progress.state() != FishingDuel.Progress.State.PLAYING) {
-            finish(player, session);
+            finish(player, session, session.progress.state() == FishingDuel.Progress.State.CAUGHT ? FishingLog.CAUGHT
+                    : session.progress.lines() <= 0 ? FishingLog.LINES : FishingLog.TIMEOUT);
         } else {
             send(player, session, judgment);
         }
@@ -304,8 +321,13 @@ public final class FishingGame {
         while (it.hasNext()) {
             Session session = it.next();
             ServerPlayer player = server.getPlayerList().getPlayer(session.player);
+            if (player == null && session.owner instanceof net.fabricmc.fabric.api.entity.FakePlayer && !session.owner.isRemoved()) {
+                // 자체 시험의 가짜 플레이어는 접속 목록에 없다 — 나간 것으로 치지 않는다
+                player = session.owner;
+            }
             if (player == null) {
                 forget(session);
+                log(session, FishingLog.LEFT, false);
                 if (!session.hook.isRemoved()) {
                     session.hook.discard();
                 }
@@ -314,7 +336,7 @@ public final class FishingGame {
             if (session.hook.isRemoved() || now - session.startedAt > session.duel.timeoutMs() + TIMEOUT_GRACE_MS) {
                 // 줄이 걷혔다(낚싯대를 놓음 · 멀어짐 · 죽음) 또는 시간이 다 됐다
                 session.progress.escape();
-                finish(player, session);
+                finish(player, session, session.hook.isRemoved() ? FishingLog.RETRIEVED : FishingLog.TIMEOUT);
             }
         }
     }
@@ -328,14 +350,16 @@ public final class FishingGame {
     // 끝
     // =========================
 
-    private static void finish(ServerPlayer player, Session session) {
+    private static void finish(ServerPlayer player, Session session, String result) {
 
         forget(session);
         boolean caught = session.progress.state() == FishingDuel.Progress.State.CAUGHT;
 
-        if (caught) {
-            deliver(player, session);
-        } else {
+        // 기록은 찌가 걷히기 전에(찌 자리) — 한 마리 더(만선)는 낚았을 때 정해진다
+        boolean extra = caught && deliver(player, session);
+        log(session, caught ? FishingLog.CAUGHT : result, extra);
+
+        if (!caught) {
             player.sendOverlayMessage(Component.literal(session.species != null && session.species.tier.big()
                     ? "대어가 줄을 끊고 달아났습니다…" : "물고기가 도망갔습니다").withStyle(ChatFormatting.GRAY));
             if (!session.hook.isRemoved()) {
@@ -351,7 +375,7 @@ public final class FishingGame {
     }
 
     /** 낚았다 — 바닐라 {@code FishingHook.retrieve} 처럼 찌에서 날아오게, 경험치 · 통계 · 발전 과제. */
-    private static void deliver(ServerPlayer player, Session session) {
+    private static boolean deliver(ServerPlayer player, Session session) {
 
         FishingHook hook = session.hook;
         ServerLevel level = (ServerLevel) player.level();
@@ -417,6 +441,13 @@ public final class FishingGame {
             server.getPlayerList().broadcastSystemMessage(notice, false);
             ServerMod.LOGGER.info("[낚시] {} 대어 {}", player.getName().getString(), session.species.koreanName);
         }
+        return haul;
+    }
+
+    /** 낚시 기록(11-30) — 판 하나가 끝났다. */
+    private static void log(Session session, String result, boolean extra) {
+        FishingLog.record(session.owner, session.hook, session.loot, session.species, treasure(session.loot), session.bite,
+                result, session.progress.round(), now() - session.startedAt, extra);
     }
 
     /** 받침이 있으면 "을", 없으면 "를". */
@@ -474,6 +505,12 @@ public final class FishingGame {
     public static FishingDuel.Judgment pressForTest(ServerPlayer player, long ms) {
         Session session = SESSIONS.get(player.getUUID());
         return session == null ? null : press(player, session, ms);
+    }
+
+    /** 시험용 — 지금 판 번호(없으면 -1). 「그만둠」 신호를 보낼 때. */
+    public static int sessionIdForTest(ServerPlayer player) {
+        Session session = SESSIONS.get(player.getUUID());
+        return session == null ? -1 : session.id;
     }
 
     /** 시험용 — 지금 판(없으면 null). */

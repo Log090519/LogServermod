@@ -82,6 +82,7 @@ final class FishingTest {
             FishingGame.clockForTest(() -> now[0]);
             try {
                 game(report, level, coins, now, at);
+                fishLog(report, level, coins, now, at);
                 if (sea != null) {
                     spots(report, sea, coins);
                 } else {
@@ -498,6 +499,139 @@ final class FishingTest {
         FishingGame.haulRollForTest(null);
         report.check("만선 III — 주사위가 10% 안이면 붕어 " + two + "마리 · 밖이면 " + missed + "마리 · 인챈트 없으면 " + plain
                 + "마리 · 대어(청새치)는 " + big + "마리", two == 2 && missed == 1 && plain == 1 && big == 1);
+    }
+
+    // =========================
+    // 낚시 기록(11-30) — logs/fishing/fishing-날짜.csv
+    // =========================
+
+    private static void fishLog(Report report, ServerLevel level, CoinManager coins, long[] now, BlockPos at) {
+
+        java.nio.file.Path dir = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("logs").resolve("fishing-selftest");
+        try (java.util.stream.Stream<java.nio.file.Path> old = java.nio.file.Files.exists(dir) ? java.nio.file.Files.list(dir) : java.util.stream.Stream.empty()) {
+            for (java.nio.file.Path file : old.toList()) {
+                java.nio.file.Files.deleteIfExists(file);
+            }
+        } catch (java.io.IOException e) {
+            report.check("시험 기록 폴더 비우기 — " + e, false);
+        }
+
+        Bot bot = fresh(level, coins, 0, at);
+        ItemStack rod = new ItemStack(Items.FISHING_ROD);
+        rod.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.LUCK_OF_THE_SEA), 1);
+        rod.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(SpecialEnchant.BIG_GAME.key()), 2);
+        bot.setItemInHand(InteractionHand.MAIN_HAND, rod);
+
+        // 가짜 플레이어(자체 시험)는 운영 기록에 안 적힌다
+        java.nio.file.Path real = kr.servermod.fishing.FishingLog.todayFileForTest();
+        long realBefore = lineCount(real);
+        castAndReel(level, bot);
+        if (bot.fishing != null) {
+            bot.fishing.discard();
+        }
+        FishingGame.tick();
+        report.check("가짜 플레이어 낚시는 운영 기록(logs/fishing)에 안 적힘", lineCount(real) == realBefore);
+
+        kr.servermod.fishing.FishingLog.redirectForTest(dir);
+        String[][] rows;
+        kr.servermod.fishing.FishingLog.Summary summary;
+        try {
+            // 1. 진짜 낚싯대(바다의 행운 I · 대어 사냥꾼 II)로 던지고 입질에 당김 → 줄을 걷음
+            boolean opened = castAndReel(level, bot);
+            if (bot.fishing != null) {
+                bot.fishing.discard();
+            }
+            FishingGame.tick();
+            // 2. 붕어 — 정확 두 번에 낚음
+            landed(level, bot, now, FishSpecies.CRUCIAN_CARP);
+            // 3. 청새치 — 놓침으로 줄이 다 끊김
+            FishingHook bigHook = hook(level, bot);
+            FishingDuel big = FishingDuel.forTier(FishSpecies.Tier.BIG, 777L);
+            FishingGame.startForTest(bot, bigHook, List.of(new ItemStack(FishSpecies.MARLIN.item())), FishSpecies.MARLIN, big, false);
+            long start = now[0];
+            long t = 300;
+            for (int i = 0; i < big.lines(); i++) {
+                t = find(big, FishingGame.progressForTest(bot).round(), t + 200, FishingDuel.Judgment.MISS);
+                now[0] = start + t + 50;
+                FishingGame.pressForTest(bot, t);
+            }
+            // 4. 빙어 — 아무것도 안 누르고 시간 초과
+            FishingDuel common = FishingDuel.forTier(FishSpecies.Tier.COMMON, 5L);
+            FishingGame.startForTest(bot, hook(level, bot), List.of(new ItemStack(FishSpecies.SMELT.item())), FishSpecies.SMELT, common, false);
+            now[0] += common.timeoutMs() + 2_000;
+            FishingGame.tick();
+            // 5. 쏘가리 — 창을 닫아 그만둠
+            FishingGame.startForTest(bot, hook(level, bot), List.of(new ItemStack(FishSpecies.MANDARIN_FISH.item())), FishSpecies.MANDARIN_FISH,
+                    FishingDuel.forTier(FishSpecies.Tier.RARE, 6L), true);
+            FishingGame.handle(bot, new FishingGame.Press(FishingGame.sessionIdForTest(bot), 0, true));
+            // 6. 판정 창이 없는 클라이언트(시계를 안 정하면 가짜 플레이어는 창이 없다) — 바로 끝
+            FishingGame.clockForTest(null);
+            castAndReel(level, bot);
+            FishingGame.clockForTest(() -> now[0]);
+            bot.fishing = null;
+
+            report.check("입질에 당기면 판이 열림(기록 시험)", opened);
+            summary = kr.servermod.fishing.FishingLog.summarize(1);
+            java.nio.file.Path file = kr.servermod.fishing.FishingLog.todayFileForTest();
+            List<String> lines = java.nio.file.Files.exists(file)
+                    ? java.nio.file.Files.readAllLines(file, java.nio.charset.StandardCharsets.UTF_8) : List.of();
+            report.check("기록 파일 첫 줄: 엑셀용 BOM + 머리줄(" + (lines.isEmpty() ? "-" : lines.getFirst().substring(1, 18)) + "…)",
+                    !lines.isEmpty() && lines.getFirst().startsWith("﻿시각,이름,UUID,월드"));
+            rows = lines.stream().skip(1).map(kr.servermod.fishing.FishingLog::splitForTest).toArray(String[][]::new);
+        } catch (java.io.IOException e) {
+            report.check("기록 파일 읽기 — " + e, false);
+            return;
+        } finally {
+            kr.servermod.fishing.FishingLog.redirectForTest(null);
+        }
+
+        report.check("판 6개 → 6줄 · 칸 20개씩", rows.length == 6 && java.util.Arrays.stream(rows).allMatch(r -> r.length == 20));
+        if (rows.length != 6) {
+            return;
+        }
+        report.check("1 진짜 낚싯대: 줄 걷힘 · 바다의 행운 1 · 대어 사냥꾼 2 · 걸린 것 " + rows[0][7] + "(" + rows[0][9] + ")",
+                "줄 걷힘".equals(rows[0][10]) && "1".equals(rows[0][13]) && "2".equals(rows[0][14]) && rows[0][1].equals(bot.getName().getString()));
+        report.check("2 붕어: 흔함 · 낚음 · 누름 2", "붕어".equals(rows[1][7]) && "흔함".equals(rows[1][9]) && "낚음".equals(rows[1][10])
+                && "2".equals(rows[1][11]) && "log_servermod:crucian_carp".equals(rows[1][8]));
+        report.check("3 청새치: 대어 · 줄 끊김 · 누름 " + rows[2][11], "청새치".equals(rows[2][7]) && "대어".equals(rows[2][9])
+                && "줄 끊김".equals(rows[2][10]) && String.valueOf(marlinLines()).equals(rows[2][11]));
+        report.check("4 빙어: 시간 초과", "빙어".equals(rows[3][7]) && "시간 초과".equals(rows[3][10]) && "0".equals(rows[3][11]));
+        report.check("5 쏘가리: 그만둠 · 낚시 스팟 Y", "쏘가리".equals(rows[4][7]) && "그만둠".equals(rows[4][10]) && "Y".equals(rows[4][17]));
+        report.check("6 창 없는 클라이언트: 창 없음", "창 없음".equals(rows[5][10]));
+
+        int bigRows = (int) java.util.Arrays.stream(rows).filter(r -> "대어".equals(r[9]) || "전설의 대어".equals(r[9])).count();
+        int fishCaught = (int) java.util.Arrays.stream(rows)
+                .filter(r -> "낚음".equals(r[10]) && !"쓰레기".equals(r[9]) && !"보물".equals(r[9])).count();
+        report.check("모아 보기(/낚시기록): 입질 " + summary.bites() + " · 대어 걸림 " + summary.bigHooked() + " · 대어 낚음 "
+                        + summary.bigCaught() + " · 물고기 낚음 " + summary.fishCaught(),
+                summary.bites() == 6 && summary.bigHooked() == bigRows && summary.bigCaught() == 0 && summary.fishCaught() == fishCaught);
+    }
+
+    /** 청새치 판에서 누른 수 — 줄 수만큼 놓침. */
+    private static int marlinLines() {
+        return FishingDuel.forTier(FishSpecies.Tier.BIG, 777L).lines();
+    }
+
+    /** 진짜 낚싯대로 던지고(바닐라가 찌에 행운을 싣는다) 입질에 당긴다. 판이 열렸으면 true. */
+    private static boolean castAndReel(ServerLevel level, Bot bot) {
+        bot.fishing = null;
+        bot.getMainHandItem().use(level, bot, InteractionHand.MAIN_HAND);
+        FishingHook hook = bot.fishing;
+        if (hook == null) {
+            return false;
+        }
+        ((FishingHookAccessor) hook).servermod$setNibble(30);
+        bot.getMainHandItem().use(level, bot, InteractionHand.MAIN_HAND);
+        return FishingGame.fighting(bot);
+    }
+
+    private static long lineCount(java.nio.file.Path file) {
+        try {
+            return java.nio.file.Files.exists(file) ? java.nio.file.Files.readAllLines(file).size() : 0;
+        } catch (java.io.IOException e) {
+            return -1;
+        }
     }
 
     /** 이 물고기가 걸린 판을 정확만 눌러 낚고, 찌에서 날아온 그 물고기 수를 센다. */
