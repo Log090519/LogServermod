@@ -97,7 +97,7 @@ import java.util.List;
  *   <li>먹기 · 마시기 — 된다</li>
  *   <li>액자 · 그림 · 갑옷 거치대 — 못 만진다. 사람 · 주민 · 안내 주민(보이지 않는 상호작용 상자)은 상관없다</li>
  * </ul>
- * 사람 말고도: 폭발이 안의 블록을 못 깬다({@code LobbyExplosionMixin}), 엔더맨이 못 집어 간다({@code LobbyEndermanMixin}),
+ * 사람 말고도: 폭발이 안의 블록을 못 깬다({@code LobbyExplosionMixin}), 엔더맨이 못 집어 가고 못 내려놓는다({@code LobbyEndermanMixin} · 11-30 {@code LobbyEndermanPlaceMixin}),
  * 밖의 물 · 용암이 흘러 들어오지 못한다 · 밖의 피스톤이 못 건드린다({@code FluidSpreadMixin} · {@code PistonLobbyMixin}).
  * 켜져 있는 동안 바닐라 스폰 보호는 끈다({@code LobbySpawnProtectionMixin}) — 이게 더 넓게 같은 걸 막고, 바닐라는 강화석 · 망치 창까지 막아서.
  *

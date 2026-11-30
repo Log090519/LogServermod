@@ -19,7 +19,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
@@ -236,6 +238,12 @@ final class LobbyTest {
         report.check("폭발: 로비 안 돌 " + lobbyBefore + " → " + lobbyAfter + "(그대로), 밖 돌 " + outBefore + " → " + outAfter + "(깨짐)",
                 lobbyAfter == lobbyBefore && outAfter < outBefore);
 
+        // ---- 엔더맨이 로비에 블록을 못 내려놓는다(11-30 사용자 "보호구역에 엔더맨이 자꾸 블록 갖다놓는거") ----
+        int dropIn = endermanDrops(level, placed, in.above(12));
+        int dropOut = endermanDrops(level, placed, out.above(12));
+        report.check("엔더맨: 흙을 들고 내려놓기 300번 — 로비에선 " + dropIn + "칸(못 놓음, 계속 들고 있음), 밖에선 " + dropOut + "칸(놓음)",
+                dropIn == 0 && dropOut == 1);
+
         // ---- 피스톤: 둑 밖 피스톤이 로비 블록을 밀거나 끌지 못한다(10-22 보강) ----
         int pz = 150;
         int pe = LobbyProtection.eastEdge(pz);
@@ -334,6 +342,47 @@ final class LobbyTest {
     }
 
     /** 건축 허가 지역(1.6.0 — 11-18 사용자 "-78 70 157 ~ -42 70 190"): 안은 야생처럼, 둘레 로비는 불 · 침대 · 디스펜서 · 용암에도 그대로. */
+    /**
+     * 흙을 든 엔더맨을 at 에 세우고 바닐라 「블록 내려놓기」 목표를 300번 돌린다 — 둘레에 놓인 흙 칸 수(놓으면 손이 비어 멈춘다).
+     * 바닥은 돌 5×5, 엔더맨은 세상에 넣지 않는다(돌아다니지 않게). 목표 클래스는 바닐라 안쪽 것이라 이름으로 만든다.
+     */
+    private static int endermanDrops(ServerLevel level, List<BlockPos> placed, BlockPos at) {
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                BlockPos floor = at.offset(dx, -1, dz);
+                level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
+                placed.add(floor);
+                for (int dy = 0; dy <= 2; dy++) {
+                    level.setBlockAndUpdate(at.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                    placed.add(at.offset(dx, dy, dz));
+                }
+            }
+        }
+        EnderMan man = EntityTypes.ENDERMAN.create(level, EntitySpawnReason.COMMAND);
+        man.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0F, 0F);
+        man.setCarriedBlock(Blocks.DIRT.defaultBlockState());
+        try {
+            var make = Class.forName("net.minecraft.world.entity.monster.EnderMan$EndermanLeaveBlockGoal").getDeclaredConstructor(EnderMan.class);
+            make.setAccessible(true);
+            Goal leave = (Goal) make.newInstance(man);
+            for (int i = 0; i < 300 && man.getCarriedBlock() != null; i++) {
+                leave.tick();
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        int dirt = 0;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                for (int dy = 0; dy <= 2; dy++) {
+                    dirt += level.getBlockState(at.offset(dx, dy, dz)).is(Blocks.DIRT) ? 1 : 0;
+                }
+            }
+        }
+        man.discard();
+        return dirt;
+    }
+
     private static void buildZone(Report report, ServerLevel level, Bot bot, List<BlockPos> placed) {
 
         int[] before = LobbyProtection.buildZone();
