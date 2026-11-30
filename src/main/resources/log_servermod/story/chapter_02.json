@@ -42,7 +42,7 @@
         1873.5
       ],
       "yaw": -70,
-      "to_step": 2
+      "to_step": 1
     },
     {
       "id": "hw_last2",
@@ -58,7 +58,78 @@
       ],
       "yaw": 0,
       "from_step": 2,
-      "to_step": 3
+      "to_step": 2,
+      "walk": {
+        "path": [
+          [
+            -1624.5,
+            163,
+            1873.5
+          ],
+          [
+            -1625.5,
+            163,
+            1871.5
+          ],
+          [
+            -1625.5,
+            164,
+            1862.5
+          ],
+          [
+            -1625.5,
+            168,
+            1853.5
+          ],
+          [
+            -1625.5,
+            168,
+            1844.5
+          ],
+          [
+            -1625.5,
+            169,
+            1835.5
+          ],
+          [
+            -1625.5,
+            165,
+            1826.5
+          ],
+          [
+            -1625.5,
+            161,
+            1818.5
+          ],
+          [
+            -1622.5,
+            161,
+            1810.5
+          ],
+          [
+            -1621.5,
+            161,
+            1808.5
+          ],
+          [
+            -1621.5,
+            162,
+            1799.5
+          ],
+          [
+            -1621.5,
+            163,
+            1790.5
+          ],
+          [
+            -1620.5,
+            164,
+            1788.5
+          ]
+        ],
+        "speed": 0.16,
+        "wait": 8
+      }
     },
     {
       "id": "hw_trail",
@@ -74,7 +145,38 @@
       ],
       "yaw": 160,
       "from_step": 3,
-      "to_step": 4
+      "to_step": 3,
+      "walk": {
+        "path": [
+          [
+            -1620.5,
+            164,
+            1788.5
+          ],
+          [
+            -1626.5,
+            164,
+            1782.5
+          ],
+          [
+            -1629.5,
+            164,
+            1774.5
+          ],
+          [
+            -1634.5,
+            165,
+            1767.5
+          ],
+          [
+            -1637.5,
+            165,
+            1762.5
+          ]
+        ],
+        "speed": 0.16,
+        "wait": 8
+      }
     },
     {
       "id": "hw_front",
@@ -90,7 +192,43 @@
       ],
       "yaw": 135,
       "from_step": 4,
-      "to_step": 6
+      "to_step": 5,
+      "walk": {
+        "path": [
+          [
+            -1637.5,
+            165,
+            1762.5
+          ],
+          [
+            -1637.5,
+            163,
+            1753.5
+          ],
+          [
+            -1637.5,
+            161,
+            1751.5
+          ],
+          [
+            -1637.5,
+            159,
+            1750.5
+          ],
+          [
+            -1639.5,
+            158,
+            1747.5
+          ],
+          [
+            -1640.5,
+            158,
+            1747.5
+          ]
+        ],
+        "speed": 0.2,
+        "wait": 9
+      }
     },
     {
       "id": "hw_cave",
@@ -106,7 +244,38 @@
       ],
       "yaw": 30,
       "from_step": 6,
-      "to_step": 10
+      "to_step": 10,
+      "walk": {
+        "path": [
+          [
+            -1640.5,
+            158,
+            1747.5
+          ],
+          [
+            -1642.5,
+            159,
+            1744.5
+          ],
+          [
+            -1651.5,
+            160,
+            1744.5
+          ],
+          [
+            -1656.5,
+            160,
+            1742.5
+          ],
+          [
+            -1656.5,
+            160,
+            1741.5
+          ]
+        ],
+        "speed": 0.12,
+        "behind": true
+      }
     },
     {
       "id": "hw_camp3",
@@ -122,7 +291,159 @@
       ],
       "yaw": 90,
       "from_step": 11,
-      "to_step": 12
+      "to_step": 12,
+      "walk": {
+        "path": [
+          [
+            -1656.5,
+            160,
+            1741.5
+          ],
+          [
+            -1655.5,
+            160,
+            1743.5
+          ],
+          [
+            -1647.5,
+            160,
+            1744.5
+          ],
+          [
+            -1639.5,
+            157,
+            1744.5
+          ],
+          [
+            -1638.5,
+            158,
+            1736.5
+          ],
+          [
+            -1638.5,
+            156,
+            1731.5
+          ],
+          [
+            -1639.5,
+            155,
+            1730.5
+          ],
+          [
+            -1640.5,
+            153,
+            1729.5
+          ],
+          [
+            -1640.5,
+            151,
+            1728.5
+          ],
+          [
+            -1645.5,
+            150,
+            1722.5
+          ],
+          [
+            -1646.5,
+            150,
+            1720.5
+          ],
+          [
+            -1646.5,
+            155,
+            1712.5
+          ],
+          [
+            -1651.5,
+            158,
+            1706.5
+          ],
+          [
+            -1653.5,
+            160,
+            1705.5
+          ],
+          [
+            -1653.5,
+            163,
+            1708.5
+          ],
+          [
+            -1660.5,
+            166,
+            1703.5
+          ],
+          [
+            -1667.5,
+            162,
+            1701.5
+          ],
+          [
+            -1670.5,
+            163,
+            1702.5
+          ],
+          [
+            -1674.5,
+            161,
+            1702.5
+          ],
+          [
+            -1675.5,
+            160,
+            1700.5
+          ],
+          [
+            -1675.5,
+            161,
+            1696.5
+          ],
+          [
+            -1675.5,
+            164,
+            1687.5
+          ],
+          [
+            -1682.5,
+            169,
+            1686.5
+          ],
+          [
+            -1691.5,
+            170,
+            1686.5
+          ],
+          [
+            -1695.5,
+            175,
+            1694.5
+          ],
+          [
+            -1700.5,
+            180,
+            1698.5
+          ],
+          [
+            -1703.5,
+            184,
+            1702.5
+          ],
+          [
+            -1712.5,
+            183,
+            1702.5
+          ],
+          [
+            -1713.5,
+            183,
+            1702.5
+          ]
+        ],
+        "speed": 0.07,
+        "wait": 7,
+        "crouch": true
+      }
     },
     {
       "id": "hw_descent",
@@ -138,7 +459,63 @@
       ],
       "yaw": -30,
       "from_step": 13,
-      "to_step": 14
+      "to_step": 14,
+      "walk": {
+        "path": [
+          [
+            -1656.5,
+            160,
+            1741.5
+          ],
+          [
+            -1655.5,
+            160,
+            1743.5
+          ],
+          [
+            -1647.5,
+            160,
+            1744.5
+          ],
+          [
+            -1643.5,
+            161,
+            1745.5
+          ],
+          [
+            -1644.5,
+            163,
+            1746.5
+          ],
+          [
+            -1643.5,
+            166,
+            1749.5
+          ],
+          [
+            -1640.5,
+            165,
+            1757.5
+          ],
+          [
+            -1634.5,
+            165,
+            1763.5
+          ],
+          [
+            -1632.5,
+            164,
+            1771.5
+          ],
+          [
+            -1631.5,
+            164,
+            1773.5
+          ]
+        ],
+        "speed": 0.16,
+        "wait": 8
+      }
     },
     {
       "id": "hw_lava",
@@ -298,46 +675,338 @@
     {
       "world": "expedition",
       "pos": [
-        -1638.0,
+        -1636.86,
         157.13,
-        1743.6
+        1743.73
       ],
-      "model": "footprints",
+      "model": "footprint",
       "yaw": 180,
-      "scale": 1.0
+      "scale": 1.0,
+      "snap": true
     },
     {
       "world": "expedition",
       "pos": [
-        -1638.6,
+        -1637.23,
         157.13,
-        1745.3
+        1743.42
       ],
-      "model": "footprints",
+      "model": "footprint",
+      "yaw": 180,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1637.61,
+        157.13,
+        1743.73
+      ],
+      "model": "footprint",
+      "yaw": 180,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1637.98,
+        157.13,
+        1743.42
+      ],
+      "model": "footprint",
+      "yaw": 180,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1638.36,
+        157.13,
+        1743.73
+      ],
+      "model": "footprint",
+      "yaw": 180,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1638.73,
+        157.13,
+        1743.42
+      ],
+      "model": "footprint",
+      "yaw": 180,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1639.11,
+        157.13,
+        1743.73
+      ],
+      "model": "footprint",
+      "yaw": 180,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1637.48,
+        157.13,
+        1745.55
+      ],
+      "model": "footprint",
       "yaw": 174,
-      "scale": 1.0
+      "scale": 1.0,
+      "snap": true
     },
     {
       "world": "expedition",
       "pos": [
-        -1637.2,
+        -1637.82,
         157.13,
-        1741.9
+        1745.2
       ],
-      "model": "footprints",
+      "model": "footprint",
+      "yaw": 174,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1638.23,
+        157.13,
+        1745.47
+      ],
+      "model": "footprint",
+      "yaw": 174,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1638.57,
+        157.13,
+        1745.12
+      ],
+      "model": "footprint",
+      "yaw": 174,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1638.97,
+        157.13,
+        1745.39
+      ],
+      "model": "footprint",
+      "yaw": 174,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1639.31,
+        157.13,
+        1745.04
+      ],
+      "model": "footprint",
+      "yaw": 174,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1639.72,
+        157.13,
+        1745.31
+      ],
+      "model": "footprint",
+      "yaw": 174,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1636.05,
+        157.13,
+        1741.83
+      ],
+      "model": "footprint",
       "yaw": 190,
-      "scale": 1.0
+      "scale": 1.0,
+      "snap": true
     },
     {
       "world": "expedition",
       "pos": [
-        -1640.6,
+        -1636.48,
         157.13,
-        1744.4
+        1741.59
       ],
-      "model": "footprints",
+      "model": "footprint",
+      "yaw": 190,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1636.79,
+        157.13,
+        1741.96
+      ],
+      "model": "footprint",
+      "yaw": 190,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1637.22,
+        157.13,
+        1741.72
+      ],
+      "model": "footprint",
+      "yaw": 190,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1637.53,
+        157.13,
+        1742.09
+      ],
+      "model": "footprint",
+      "yaw": 190,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1637.95,
+        157.13,
+        1741.85
+      ],
+      "model": "footprint",
+      "yaw": 190,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1638.27,
+        157.13,
+        1742.22
+      ],
+      "model": "footprint",
+      "yaw": 190,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1639.46,
+        157.13,
+        1744.49
+      ],
+      "model": "footprint",
       "yaw": 182,
-      "scale": 1.0
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1639.84,
+        157.13,
+        1744.19
+      ],
+      "model": "footprint",
+      "yaw": 182,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1640.21,
+        157.13,
+        1744.52
+      ],
+      "model": "footprint",
+      "yaw": 182,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1640.59,
+        157.13,
+        1744.22
+      ],
+      "model": "footprint",
+      "yaw": 182,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1640.95,
+        157.13,
+        1744.54
+      ],
+      "model": "footprint",
+      "yaw": 182,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1641.34,
+        157.13,
+        1744.24
+      ],
+      "model": "footprint",
+      "yaw": 182,
+      "scale": 1.0,
+      "snap": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1641.7,
+        157.13,
+        1744.57
+      ],
+      "model": "footprint",
+      "yaw": 182,
+      "scale": 1.0,
+      "snap": true
     },
     {
       "world": "expedition",
@@ -360,6 +1029,718 @@
       "model": "tent_up",
       "yaw": -90,
       "scale": 1.6
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623.4,
+        162.13,
+        1867.6
+      ],
+      "model": "firewood",
+      "yaw": 30,
+      "scale": 0.9,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1628.4,
+        160.13,
+        1877.6
+      ],
+      "model": "crates",
+      "yaw": 10,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1627.0,
+        163.13,
+        1873.6
+      ],
+      "model": "backpack",
+      "yaw": -60,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1626.4,
+        163.13,
+        1874.8
+      ],
+      "model": "bedroll",
+      "yaw": 80,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1631.0,
+        162.13,
+        1879.0
+      ],
+      "model": "rope_coil",
+      "yaw": 0,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1617.4,
+        163.13,
+        1783.2
+      ],
+      "model": "stake_broken",
+      "yaw": 40,
+      "scale": 1.4,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1632.6,
+        163.13,
+        1778.6
+      ],
+      "model": "sled_broken",
+      "yaw": 115,
+      "scale": 1.1,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1627.4,
+        165.13,
+        1771.2
+      ],
+      "model": "crate_broken",
+      "yaw": 20,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1638.7,
+        167.13,
+        1768.4
+      ],
+      "model": "rope_coil",
+      "yaw": 40,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1640.6,
+        166.13,
+        1761.0
+      ],
+      "model": "stake_broken",
+      "yaw": -20,
+      "scale": 1.4,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1636.0,
+        156.13,
+        1747.6
+      ],
+      "model": "torch_down",
+      "yaw": 15,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1638.6,
+        160.13,
+        1750.6
+      ],
+      "model": "torch_down",
+      "yaw": -30,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1655.8,
+        160,
+        1747.4
+      ],
+      "model": "bedroll_open",
+      "yaw": 0,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1661.2,
+        160,
+        1741.6
+      ],
+      "model": "bedroll_open",
+      "yaw": 85,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1654.6,
+        160,
+        1739.9
+      ],
+      "model": "bedroll",
+      "yaw": 10,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1658.2,
+        160,
+        1742.2
+      ],
+      "model": "bones",
+      "yaw": 30,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1655.6,
+        160,
+        1748.6
+      ],
+      "model": "crate_ajar",
+      "yaw": 20,
+      "scale": 0.9,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1717.6,
+        183.13,
+        1703.6
+      ],
+      "model": "flag",
+      "yaw": 0,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1727.4,
+        182.13,
+        1704.2
+      ],
+      "model": "tent",
+      "yaw": 20,
+      "scale": 1.4,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1727.4,
+        183.13,
+        1707.6
+      ],
+      "model": "sled",
+      "yaw": 80,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1720.4,
+        183.13,
+        1699.6
+      ],
+      "model": "crates",
+      "yaw": -15,
+      "scale": 0.9,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1721.6,
+        183.13,
+        1698.4
+      ],
+      "model": "crate_ajar",
+      "yaw": 40,
+      "scale": 0.8,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1716.6,
+        183.13,
+        1702.6
+      ],
+      "model": "firewood",
+      "yaw": -20,
+      "scale": 0.8,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1715.33,
+        183.13,
+        1702.15
+      ],
+      "model": "footprint",
+      "yaw": 100,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1715.09,
+        183.13,
+        1701.72
+      ],
+      "model": "footprint",
+      "yaw": 100,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1715.46,
+        183.13,
+        1701.41
+      ],
+      "model": "footprint",
+      "yaw": 100,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1715.22,
+        183.13,
+        1700.98
+      ],
+      "model": "footprint",
+      "yaw": 100,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1715.59,
+        183.13,
+        1700.67
+      ],
+      "model": "footprint",
+      "yaw": 100,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1715.35,
+        183.13,
+        1700.25
+      ],
+      "model": "footprint",
+      "yaw": 100,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1715.72,
+        183.13,
+        1699.93
+      ],
+      "model": "footprint",
+      "yaw": 100,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1641.33,
+        165.13,
+        1755.72
+      ],
+      "model": "footprint",
+      "yaw": 110,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1641.17,
+        165.13,
+        1755.26
+      ],
+      "model": "footprint",
+      "yaw": 110,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1641.59,
+        165.13,
+        1755.01
+      ],
+      "model": "footprint",
+      "yaw": 110,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1641.42,
+        165.13,
+        1754.55
+      ],
+      "model": "footprint",
+      "yaw": 110,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1641.85,
+        165.13,
+        1754.31
+      ],
+      "model": "footprint",
+      "yaw": 110,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1641.68,
+        165.13,
+        1753.85
+      ],
+      "model": "footprint",
+      "yaw": 110,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1642.1,
+        165.13,
+        1753.6
+      ],
+      "model": "footprint",
+      "yaw": 110,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1635.97,
+        165.13,
+        1763.36
+      ],
+      "model": "footprint",
+      "yaw": 130,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1635.97,
+        165.13,
+        1762.87
+      ],
+      "model": "footprint",
+      "yaw": 130,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1636.45,
+        165.13,
+        1762.78
+      ],
+      "model": "footprint",
+      "yaw": 130,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1636.45,
+        165.13,
+        1762.3
+      ],
+      "model": "footprint",
+      "yaw": 130,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1636.93,
+        165.13,
+        1762.21
+      ],
+      "model": "footprint",
+      "yaw": 130,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1636.93,
+        165.13,
+        1761.72
+      ],
+      "model": "footprint",
+      "yaw": 130,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1637.41,
+        165.13,
+        1761.63
+      ],
+      "model": "footprint",
+      "yaw": 130,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1631.93,
+        165.13,
+        1769.75
+      ],
+      "model": "footprint",
+      "yaw": 100,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1631.69,
+        165.13,
+        1769.32
+      ],
+      "model": "footprint",
+      "yaw": 100,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1632.06,
+        165.13,
+        1769.01
+      ],
+      "model": "footprint",
+      "yaw": 100,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1631.82,
+        165.13,
+        1768.58
+      ],
+      "model": "footprint",
+      "yaw": 100,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1632.19,
+        165.13,
+        1768.27
+      ],
+      "model": "footprint",
+      "yaw": 100,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1631.95,
+        165.13,
+        1767.85
+      ],
+      "model": "footprint",
+      "yaw": 100,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1632.32,
+        165.13,
+        1767.53
+      ],
+      "model": "footprint",
+      "yaw": 100,
+      "scale": 1.0,
+      "snap": true,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1652.8,
+        147,
+        1728.6
+      ],
+      "model": "bones",
+      "yaw": 0,
+      "scale": 0.9,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1648.0,
+        155.13,
+        1713.8
+      ],
+      "model": "torch_down",
+      "yaw": 15,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1670.5,
+        164.13,
+        1700.5
+      ],
+      "model": "torch_down",
+      "yaw": 20,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1675.2,
+        165.13,
+        1685.5
+      ],
+      "model": "torch_down",
+      "yaw": -15,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1640.5,
+        158.13,
+        1736.5
+      ],
+      "model": "cairn",
+      "yaw": 10,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1694.3,
+        175.13,
+        1696.1
+      ],
+      "model": "cairn",
+      "yaw": -20,
+      "scale": 1.0,
+      "dress": true
     }
   ],
   "props": [
@@ -1235,6 +2616,156 @@
         1732
       ],
       "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        166,
+        1858
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        167,
+        1858
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        168,
+        1858
+      ],
+      "block": "lantern",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        168,
+        1840
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        169,
+        1840
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        170,
+        1840
+      ],
+      "block": "lantern",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        160,
+        1822
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        161,
+        1822
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623,
+        162,
+        1822
+      ],
+      "block": "lantern",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1619,
+        162,
+        1805
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1619,
+        163,
+        1805
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1619,
+        164,
+        1805
+      ],
+      "block": "lantern",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1719,
+        184,
+        1703
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1719,
+        185,
+        1703
+      ],
+      "block": "spruce_fence",
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1719,
+        186,
+        1703
+      ],
+      "block": "iron_chain",
+      "dress": true
     }
   ],
   "fills": [
@@ -1342,32 +2873,11 @@
       "scenes": [
         {
           "at": 0,
+          "bars": false,
           "shots": [
             {
-              "from": [
-                -1611.5,
-                168.5,
-                1881.5
-              ],
-              "to": [
-                -1614.5,
-                167.0,
-                1878.5
-              ],
-              "look": [
-                -1627.5,
-                164.5,
-                1870.0
-              ],
-              "look_to": [
-                -1624.0,
-                164.0,
-                1871.0
-              ],
-              "ms": 7000,
-              "fade_in": 1200,
-              "fade_out": 600,
-              "ease": "inout",
+              "ms": 4200,
+              "fade_in": 1500,
               "text": "2장",
               "title": "3번 캠프"
             }
@@ -1386,6 +2896,10 @@
         [
           "",
           "텐트 앞 모닥불이 타닥거린다. 한겨울이 먼저 와서 불을 피워 둔 모양이다."
+        ],
+        [
+          "나",
+          "불 냄새가 반갑다. 지난번엔 이 산에서 불 하나 피우기도 겁이 났는데."
         ]
       ],
       "objective": {
@@ -1405,12 +2919,20 @@
           "약속대로 돌려주마."
         ],
         [
+          "나",
+          "돌려받는구나. 산을 내려온 뒤로 저 일기장 생각만 했다."
+        ],
+        [
           "",
           "한겨울이 품에서 지도와 일기장을 꺼내 건넨다. 지도 귀퉁이가 손때로 반들반들하다."
         ],
         [
           "원정대장 한겨울",
           "일기장은 나도 읽어 봤다. 반은 번져서 못 읽겠더군."
+        ],
+        [
+          "나",
+          "번진 쪽에는 뭐가 적혀 있었을까."
         ],
         [
           "원정대장 한겨울",
@@ -1430,8 +2952,16 @@
           "누가 이 길을 쫓아왔다는 줄. 그거 하나는 또렷하더군."
         ],
         [
+          "나",
+          "쫓아왔다. 일기장 주인은 누구한테 쫓긴 걸까."
+        ],
+        [
           "원정대장 한겨울",
           "지난번 꺼진 불 기억나나. 그날 피운 불이었다. 남 얘기가 아니다."
+        ],
+        [
+          "나",
+          "그날 불이 왜 꺼졌는지 아직도 모른다. 그게 제일 마음에 걸린다."
         ],
         [
           "원정대장 한겨울",
@@ -1450,14 +2980,18 @@
           "그러니 싸우지 않는다. 피해서 간다. 알겠나."
         ],
         [
+          "나",
+          "싸우지 않는다라. 그만큼 위험한 곳이라는 거겠지."
+        ],
+        [
           "원정대장 한겨울",
-          "깃발 캠프까지는 길을 안다. 거기서 보자."
+          "깃발 캠프까지는 길을 안다. 따라와라."
         ]
       ],
       "objective": {
         "type": "go",
         "place": "ch2_last_camp",
-        "text": "등불 말뚝을 따라 깃발 캠프까지 오르기"
+        "text": "한겨울을 따라 깃발 캠프까지 오르기"
       }
     },
     {
@@ -1467,15 +3001,23 @@
           "빨간 깃발은 지난번 그대로 바람에 떨고 있다. 꺼진 모닥불 자리엔 눈이 소복이 쌓였다."
         ],
         [
+          "나",
+          "지난번 그대로다. 이 깃발을 보니 조금 마음이 놓인다."
+        ],
+        [
           "원정대장 한겨울",
           "말뚝은 여기서 끊긴다. 여기부터는 길이 없다."
         ],
         [
           "원정대장 한겨울",
           "내가 앞장서마. 내 발자국 밟고 따라와라. 서쪽 비탈로 돈다."
+        ],
+        [
+          "나",
+          "발자국만 보고 가자. 한 발도 놓치지 말자."
         ]
       ],
-      "warp": {
+      "spot": {
         "world": "expedition",
         "pos": [
           -1620.5,
@@ -1521,6 +3063,10 @@
         [
           "원정대장 한겨울",
           "저 아래 바위 밑에 굴이 있다. 굴로 간다!"
+        ],
+        [
+          "나",
+          "앞이 하나도 안 보인다. 한겨울 등만 놓치지 말자."
         ]
       ],
       "blizzard": true,
@@ -1539,10 +3085,14 @@
         [
           "원정대장 한겨울",
           "잠깐. 들어가기 전에 발밑부터 봐라."
+        ],
+        [
+          "나",
+          "발밑에 뭐가 있다는 거지."
         ]
       ],
       "blizzard": true,
-      "warp": {
+      "spot": {
         "world": "expedition",
         "pos": [
           -1642.5,
@@ -1874,8 +3424,16 @@
           "…들어간 발자국만 있다. 나온 발자국은 없다."
         ],
         [
+          "나",
+          "들어간 사람들이 아직 안에 있다는 건가. 아니면 다른 길로 나갔거나."
+        ],
+        [
           "원정대장 한겨울",
           "조용히 들어가라. 뒤는 내가 보마."
+        ],
+        [
+          "나",
+          "숨소리도 줄이자."
         ]
       ],
       "blizzard": true,
@@ -1898,10 +3456,14 @@
         [
           "",
           "한겨울이 등불을 바닥에 내려놓는다. 흔들리는 불빛에 굴 벽이 드러난다."
+        ],
+        [
+          "나",
+          "여럿이 여기서 잤다. 잠자리만 봐도 우리보다 훨씬 많다."
         ]
       ],
       "blizzard": true,
-      "warp": {
+      "spot": {
         "world": "expedition",
         "pos": [
           -1658.5,
@@ -2079,6 +3641,10 @@
           "여긴 오래 머물 데가 아니다. 눈보라만 잦아들면 나간다."
         ],
         [
+          "나",
+          "나도 오래 있고 싶지 않다. 누가 돌아올지 모르니까."
+        ],
+        [
           "",
           "그때, 굴 맨 안쪽 바위틈에 상자 하나가 보인다."
         ]
@@ -2107,6 +3673,10 @@
         [
           "",
           "상자 안에 둘둘 말린 종이 한 장이 들어 있다. 누군가 손으로 그린 지도다."
+        ],
+        [
+          "나",
+          "우리 지도랑 그린 솜씨가 다르다. 처음 보는 글자도 섞여 있다."
         ],
         [
           "원정대장 한겨울",
@@ -2140,8 +3710,16 @@
           "이건 길 안내가 아니다. 3번 캠프를 치려고 그린 지도다."
         ],
         [
+          "나",
+          "3번 캠프에 사람이 있다면, 그 사람들이 위험하다."
+        ],
+        [
           "",
           "지도 구석의 표식이 등불 빛에 번들거린다. 벽에 걸린 검은 천의 표식과 같다."
+        ],
+        [
+          "나",
+          "이 굴에서 지낸 자들이 이 지도를 그렸다."
         ],
         [
           "원정대장 한겨울",
@@ -2162,6 +3740,10 @@
             [
               "원정대장 한겨울",
               "…다만 하나. 올라오는 길에 보니 내려가는 쪽에도 그 발자국이 찍혀 있더군."
+            ],
+            [
+              "나",
+              "돌아가는 길도 안전하지는 않다는 뜻이다."
             ],
             [
               "원정대장 한겨울",
@@ -2186,6 +3768,10 @@
           "능선을 탄다. 몸을 낮추고, 등불도 끈다."
         ],
         [
+          "나",
+          "불을 끄면 우리도 앞이 잘 안 보인다. 한겨울 발소리만 믿고 가자."
+        ],
+        [
           "",
           "한겨울이 등불 심지를 눌러 끈다. 굴 밖은 어느새 눈보라가 잦아들어 있다."
         ],
@@ -2194,11 +3780,15 @@
           "자는 놈들은 깨우지 마라. 웅크리고 지나가라. 붙으면 진다."
         ],
         [
+          "나",
+          "저것들이 깨면 끝이다. 천천히, 숨죽여서."
+        ],
+        [
           "원정대장 한겨울",
-          "3번 캠프에서 보자."
+          "내 발자국만 밟아라."
         ]
       ],
-      "warp": {
+      "spot": {
         "world": "expedition",
         "pos": [
           -1643.5,
@@ -2266,7 +3856,7 @@
       "objective": {
         "type": "sneak",
         "place": "ch2_camp3",
-        "text": "웅크린 채 능선을 따라 3번 캠프까지 가기"
+        "text": "웅크린 채 한겨울을 따라 3번 캠프까지 가기"
       }
     },
     {
@@ -2278,6 +3868,10 @@
         [
           "",
           "모닥불은 꺼진 지 오래다. 그런데 텐트 천에는 눈이 쌓여 있지 않다."
+        ],
+        [
+          "나",
+          "누가 있다. 아니면 방금까지 있었다."
         ],
         [
           "원정대장 한겨울",
@@ -2344,11 +3938,15 @@
           "…그래. 살아서 알리는 것도 일이다."
         ],
         [
+          "나",
+          "이게 맞는 걸까. 3번 캠프가 자꾸 마음에 걸린다."
+        ],
+        [
           "원정대장 한겨울",
           "왔던 길로 내려간다. 눈보라도 잦아들었다."
         ]
       ],
-      "warp": {
+      "spot": {
         "world": "expedition",
         "pos": [
           -1643.5,
@@ -2360,7 +3958,7 @@
       "objective": {
         "type": "go",
         "place": "ch2_descent",
-        "text": "하산길로 내려가기"
+        "text": "한겨울을 따라 하산길로 내려가기"
       }
     },
     {
@@ -2370,8 +3968,16 @@
           "한참을 내려왔다. 등 뒤에서 눈 밟는 소리가 들린다."
         ],
         [
+          "나",
+          "우리 말고 또 누가 있다."
+        ],
+        [
           "원정대장 한겨울",
           "…멈추지 마라. 돌아보지도 말고."
+        ],
+        [
+          "나",
+          "심장이 터질 것 같다. 돌아보면 안 된다."
         ],
         [
           "",
@@ -2387,10 +3993,31 @@
           "at": "end",
           "bars": false,
           "hold": true,
+          "sounds": [
+            {
+              "id": "entity.player.attack.knockback",
+              "pitch": 0.55,
+              "volume": 1.0
+            },
+            {
+              "id": "entity.zombie.attack_wooden_door",
+              "pitch": 0.6,
+              "volume": 0.8
+            },
+            {
+              "id": "entity.player.hurt",
+              "pitch": 0.8,
+              "volume": 1.0
+            }
+          ],
           "shots": [
             {
-              "ms": 150,
-              "fade_out": 150
+              "ms": 80,
+              "fade_out": 80
+            },
+            {
+              "ms": 3400,
+              "solid": true
             }
           ]
         }
@@ -2423,80 +4050,17 @@
           ]
         },
         {
-          "at": 3,
-          "shots": [
-            {
-              "from": [
-                -1655.2,
-                148.3,
-                1728.6
-              ],
-              "to": [
-                -1654.7,
-                148.2,
-                1729.3
-              ],
-              "look": [
-                -1652.5,
-                148.5,
-                1730.5
-              ],
-              "ms": 3500,
-              "fade_in": 300,
-              "fade_out": 300,
-              "zoom": [
-                1,
-                0.8
-              ],
-              "ease": "out"
-            }
-          ]
-        },
-        {
           "at": "end",
           "bars": false,
           "hold": true,
           "shots": [
             {
-              "from": [
-                -1656.5,
-                148.6,
-                1730.5
-              ],
-              "to": [
-                -1656.5,
-                143.2,
-                1730.5
-              ],
-              "look": [
-                -1655.0,
-                141.5,
-                1730.5
-              ],
-              "ms": 1300,
-              "fade_out": 900,
-              "ease": "in",
-              "color": "#ff5a1a"
+              "ms": 500,
+              "solid": true
             },
             {
-              "from": [
-                -1660.5,
-                149.5,
-                1730.5
-              ],
-              "to": [
-                -1660.0,
-                149.3,
-                1730.5
-              ],
-              "look": [
-                -1656.5,
-                142.0,
-                1730.5
-              ],
               "ms": 4500,
-              "fade_in": 1000,
-              "fade_out": 1500,
+              "solid": true,
               "title": "END"
             }
           ]
@@ -2510,6 +4074,10 @@
         [
           "",
           "팔다리가 밧줄에 묶여 있다. 발밑에서 뜨거운 바람이 올라온다. 용암이다."
+        ],
+        [
+          "나",
+          "여기가 어디지. 한겨울은 무사한가."
         ],
         [
           "원정대장 한겨울",
@@ -2526,6 +4094,10 @@
         [
           "검은 두건",
           "조금 더 노력하지 그랬어."
+        ],
+        [
+          "나",
+          "안 돼. 이렇게 끝날 수는 없다."
         ],
         [
           "",
@@ -2545,7 +4117,48 @@
       "objective": {
         "type": "none",
         "text": ""
-      }
+      },
+      "fall": {
+        "pos": [
+          -1657,
+          146,
+          1730
+        ],
+        "ms": 2600,
+        "scene": {
+          "bars": false,
+          "hold": true,
+          "shots": [
+            {
+              "from": [
+                -1660.3,
+                148.4,
+                1727.3
+              ],
+              "to": [
+                -1659.9,
+                148.1,
+                1727.8
+              ],
+              "look": [
+                -1656.5,
+                145.2,
+                1730.5
+              ],
+              "look_to": [
+                -1656.5,
+                143.6,
+                1730.5
+              ],
+              "ms": 4600,
+              "fade_in": 250,
+              "fade_out": 700,
+              "ease": "out"
+            }
+          ]
+        }
+      },
+      "retry": true
     }
   ],
   "end_dialog": [
@@ -2564,6 +4177,10 @@
     [
       "원정대장 한겨울",
       "…사람 목소리다."
+    ],
+    [
+      "나",
+      "살아 있는 사람이 있다. 늦지 않았다."
     ]
   ],
   "end_scenes": [
@@ -2583,28 +4200,16 @@
     },
     {
       "at": "end",
+      "bars": false,
       "hold": true,
       "shots": [
         {
-          "from": [
-            -1711.5,
-            190.5,
-            1708.5
-          ],
-          "to": [
-            -1710.5,
-            192.0,
-            1710.0
-          ],
-          "look": [
-            -1718.5,
-            184.0,
-            1700.5
-          ],
-          "ms": 5000,
-          "fade_in": 800,
-          "fade_out": 1500,
-          "ease": "out",
+          "ms": 1800,
+          "fade_out": 1800
+        },
+        {
+          "ms": 4500,
+          "solid": true,
           "title": "END"
         }
       ]

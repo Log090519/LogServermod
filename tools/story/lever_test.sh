@@ -6,17 +6,19 @@
 S=/c/Users/PC/IdeaProjects/ServerMod/run/testlogs
 mkdir -p "$S"
 cd /c/Users/PC/IdeaProjects/ServerMod || exit 1
+. tools/test/gradle_daemons.sh
+daemons_mark
 
 restore() {
   sed -i 's/^online-mode=false$/online-mode=true/; s/^enforce-secure-profile=false$/enforce-secure-profile=true/' run/server.properties
 }
-trap restore EXIT
+trap 'restore; daemons_stop_new' EXIT
 
 echo "레버 작동 시험 — 개발 서버를 켜는 중(1~2분). 이 창은 닫지 마세요. 게임 창을 닫으면 저절로 끝납니다."
 sed -i 's/^online-mode=true$/online-mode=false/; s/^enforce-secure-profile=true$/enforce-secure-profile=false/' run/server.properties
 
 : > cmds.txt
-(tail -f cmds.txt | ./gradlew runServer > run.log 2>&1 &)
+(tail -f --pid=$$ cmds.txt | ./gradlew runServer > run.log 2>&1 &)
 for i in $(seq 1 100); do grep -q "Done (" run.log && break; grep -q "BUILD FAILED" run.log && break; sleep 3; done
 restore
 if ! grep -q "Done (" run.log; then

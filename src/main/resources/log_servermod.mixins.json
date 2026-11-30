@@ -25,6 +25,7 @@
     "LivingEntityDamageMixin",
     "LobbyDispenserMixin",
     "LobbyEndermanMixin",
+    "LobbyEndermanPlaceMixin",
     "LobbyExplosionMixin",
     "LobbyFireMixin",
     "LobbyLavaMixin",

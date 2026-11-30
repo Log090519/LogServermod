@@ -20,17 +20,20 @@ import java.util.List;
  *   <li>바다(바다 생물군계 · 선장 여행의 바다 월드)면 바다 물고기, 아니면 민물 물고기.</li>
  *   <li>눈이 오는 곳이면 빙어가 더해진다.</li>
  *   <li>바다의 행운 한 단계마다 귀한 물고기 몫이 조금씩 는다.</li>
- *   <li>대어는 {@link #bigChance} — 기본 1%, 바다의 행운 한 단계마다 +1%(III 까지), 낚시 스팟이면 +1% = 1 ~ 5%
+ *   <li>대어는 {@link #bigChance} — 기본 3%(11-27, 처음엔 1%), 바다의 행운 한 단계마다 +1%(III 까지), 낚시 스팟이면 +1% = 3 ~ 7%
  *       (사용자 "큰 어류들을 낚을 수 있는 확률을 약 1 ~ 5%").</li>
  * </ul>
  */
 public final class FishTable {
 
-    /** 대어 기본 확률 · 바다의 행운 한 단계 · 낚시 스팟. */
-    public static final double BIG_BASE = 0.01;
+    /**
+     * 대어 기본 확률 · 바다의 행운 한 단계 · 낚시 스팟. 11-27 사용자 "기본 대어 확률 3%로 올려줘"(1% → 3%) — 행운 · 스팟 몫이 상한에 막히지
+     * 않게 상한도 5% → 7%(기본 3 + 행운 III 3 + 스팟 1).
+     */
+    public static final double BIG_BASE = 0.03;
     public static final double BIG_PER_LUCK = 0.01;
     public static final double BIG_SPOT = 0.01;
-    public static final double BIG_MAX = 0.05;
+    public static final double BIG_MAX = 0.07;
 
     /** 대어가 나왔을 때 황금 잉어일 몫(나머지는 그 물의 대어 둘이 6 : 4). */
     public static final double LEGEND_SHARE = 0.08;
@@ -49,7 +52,7 @@ public final class FishTable {
         return new Water(sea, cold);
     }
 
-    /** 대어 확률(0 ~ 0.05). */
+    /** 대어 확률(0.03 ~ 0.07). */
     public static double bigChance(int luck, boolean spot) {
         double chance = BIG_BASE + BIG_PER_LUCK * Math.max(0, Math.min(3, luck)) + (spot ? BIG_SPOT : 0);
         return Math.min(BIG_MAX, chance);

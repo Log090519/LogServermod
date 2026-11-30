@@ -389,6 +389,9 @@ public final class SelfTest {
                 .then(Commands.literal("voyage")
                         .executes(ctx -> guarded(ctx.getSource(), "선장",
                                 () -> VoyageTest.run(ctx.getSource(), m.coins()))))
+                .then(Commands.literal("voyagefar")
+                        .executes(ctx -> guarded(ctx.getSource(), "선장 · 아무도 없을 때",
+                                () -> VoyageTest.far(ctx.getSource()))))
                 .then(Commands.literal("fishing")
                         .executes(ctx -> guarded(ctx.getSource(), "낚시",
                                 () -> FishingTest.run(ctx.getSource(), m.coins()))))
@@ -431,6 +434,16 @@ public final class SelfTest {
                 .then(Commands.literal("chapter2")
                         .executes(ctx -> guarded(ctx.getSource(), "2장 한 바퀴",
                                 () -> ChapterTwoTest.run(ctx.getSource(), m.story(), m.coins()))))
+                .then(Commands.literal("chapter2trial")
+                        .executes(ctx -> {
+                            List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();
+                            if (online.isEmpty()) {
+                                ctx.getSource().sendFailure(Component.literal("접속한 사람이 없습니다"));
+                                return 0;
+                            }
+                            ChapterTwoTest.trial(online.getFirst(), m.story());
+                            return 1;
+                        }))
                 .then(Commands.literal("storyscan")
                         .executes(ctx -> ChapterTwoScan.run(ctx.getSource(), m.story(), m.coins())))
                 .then(Commands.literal("storybox")

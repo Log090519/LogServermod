@@ -9,6 +9,9 @@ title Fishing test
 set "JAVA_HOME=C:\Program Files\Java\latest\jdk-25"
 set "SETUP=selftest fishstage"
 "C:\Program Files\Git\bin\bash.exe" C:/Users/PC/IdeaProjects/ServerMod/tools/test/play.sh
+rem Close by itself (11-26: the window did not close on a key press). Stop a leftover tail, if any.
+taskkill /F /IM tail.exe >nul 2>&1
 echo.
-echo Done. Press any key to close.
-pause > nul
+echo Done. This window closes by itself in 3 seconds.
+timeout /t 3 /nobreak >nul
+exit

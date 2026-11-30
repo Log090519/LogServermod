@@ -1,0 +1,350 @@
+{
+ "textures": {
+  "brown": "minecraft:block/brown_wool",
+  "red": "minecraft:block/red_wool",
+  "rope": "minecraft:block/brown_wool",
+  "particle": "minecraft:block/brown_wool"
+ },
+ "elements": [
+  {
+   "from": [
+    1,
+    0,
+    5
+   ],
+   "to": [
+    15,
+    4.5,
+    10
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      14,
+      4.5
+     ],
+     "texture": "#red"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      14,
+      4.5
+     ],
+     "texture": "#red"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      5,
+      4.5
+     ],
+     "texture": "#red"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      5,
+      4.5
+     ],
+     "texture": "#red"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      14,
+      5
+     ],
+     "texture": "#red"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      14,
+      5
+     ],
+     "texture": "#red"
+    }
+   }
+  },
+  {
+   "from": [
+    0.6,
+    0.4,
+    5.4
+   ],
+   "to": [
+    1,
+    4.1,
+    9.6
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      0.5,
+      3.7
+     ],
+     "texture": "#brown"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      0.5,
+      3.7
+     ],
+     "texture": "#brown"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      4.2,
+      3.7
+     ],
+     "texture": "#brown"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      4.2,
+      3.7
+     ],
+     "texture": "#brown"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      0.5,
+      4.2
+     ],
+     "texture": "#brown"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      0.5,
+      4.2
+     ],
+     "texture": "#brown"
+    }
+   }
+  },
+  {
+   "from": [
+    15,
+    0.4,
+    5.4
+   ],
+   "to": [
+    15.4,
+    4.1,
+    9.6
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      0.5,
+      3.7
+     ],
+     "texture": "#brown"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      0.5,
+      3.7
+     ],
+     "texture": "#brown"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      4.2,
+      3.7
+     ],
+     "texture": "#brown"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      4.2,
+      3.7
+     ],
+     "texture": "#brown"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      0.5,
+      4.2
+     ],
+     "texture": "#brown"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      0.5,
+      4.2
+     ],
+     "texture": "#brown"
+    }
+   }
+  },
+  {
+   "from": [
+    4,
+    -0.1,
+    4.8
+   ],
+   "to": [
+    5,
+    4.7,
+    10.2
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      1,
+      4.8
+     ],
+     "texture": "#rope"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      1,
+      4.8
+     ],
+     "texture": "#rope"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      5.4,
+      4.8
+     ],
+     "texture": "#rope"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      5.4,
+      4.8
+     ],
+     "texture": "#rope"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      1,
+      5.4
+     ],
+     "texture": "#rope"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      1,
+      5.4
+     ],
+     "texture": "#rope"
+    }
+   }
+  },
+  {
+   "from": [
+    11,
+    -0.1,
+    4.8
+   ],
+   "to": [
+    12,
+    4.7,
+    10.2
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      1,
+      4.8
+     ],
+     "texture": "#rope"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      1,
+      4.8
+     ],
+     "texture": "#rope"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      5.4,
+      4.8
+     ],
+     "texture": "#rope"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      5.4,
+      4.8
+     ],
+     "texture": "#rope"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      1,
+      5.4
+     ],
+     "texture": "#rope"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      1,
+      5.4
+     ],
+     "texture": "#rope"
+    }
+   }
+  }
+ ]
+}

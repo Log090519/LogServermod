@@ -5,9 +5,17 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.brigadier.CommandDispatcher;
 import kr.servermod.ServerMod;
 import kr.servermod.StartupLog;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.permissions.Permissions;
 
 import java.io.IOException;
 import java.net.URI;
@@ -27,6 +35,11 @@ import java.util.List;
  * 주소가 비어 있으면 아무것도 안 보낸다. 이 파일은 예전 경매 알림(10-27 부지와 함께 없앰)이 쓰던 것이라, 그때 칸
  * ({@code webhook_url} · {@code role_id} · {@code notice_minutes})은 읽을 때 지운다(11-01 사용자 "웹후크 지워야 해" —
  * 디스코드 쪽 웹후크는 사용자가 지움). 보내기는 서버를 막지 않게 따로(비동기) 하고, 실패는 서버 로그에만 남긴다.
+ *
+ * <p><b>1분 뒤에 보낸다</b>(11-28 사용자 "서버 기능테스트할때 어쩔수없이 서버를 켜야하는 때가 오는데 그때마다 서버 On 알림이 간단 말이지 —
+ * 알람을 서버 시작하고 1분 뒤로 미루고, 그 1분 사이에 /alarm off 를 입력하면 디스코드 서버 알람을 보내지 않게끔").
+ * 다 켜진 뒤 {@link #DELAY_MS} 가 지나야 보내고, 그 전에 관리자가 {@code /alarm off} 를 치거나 서버가 꺼지면 이번엔 안 보낸다.
+ * {@code /alarm} 만 치면 남은 시간을 알려 준다. 서버 콘솔에서도 된다.
  */
 public final class StartNotice {
 
@@ -60,15 +73,115 @@ public final class StartNotice {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
+    /** 다 켜진 뒤 이만큼 지나야 보낸다 — 그 사이 {@code /alarm off} 면 안 보낸다. */
+    public static final long DELAY_MS = 60_000;
+
+    /** 보내기를 기다리는 알림(없으면 null) · 보낼 때(밀리초). */
+    private static Settings pending;
+    private static long sendAt;
+    /** 이번에 켜진 뒤 상태 — 아직 안 켜짐 · 기다림 · 보냄 · 취소. */
+    private static String state = "없음";
+
     private StartNotice() {
+    }
+
+    /** 틱마다 때가 됐나 보고, 서버가 꺼지면 기다리던 알림을 버린다. */
+    public static void register() {
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            Settings due = due(System.currentTimeMillis());
+            if (due != null) {
+                send(due);
+            }
+        });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            if (pending != null) {
+                ServerMod.LOGGER.info("서버가 1분 안에 꺼져 디스코드 켜짐 알림을 보내지 않았습니다");
+            }
+            pending = null;
+        });
     }
 
     /** 서버가 다 켜졌을 때. 설정 파일이 없으면 빈 값으로 만들어 둔다(사용자가 찾아 넣을 수 있게). */
     public static void onServerStarted() {
         Settings settings = load(FILE);
         StartupLog.add("디스코드 켜짐 알림", settings.url().isEmpty() ? "꺼짐(웹훅 주소 없음)"
-                : "켜짐 · " + (settings.roleId().isEmpty() ? "멘션 없음" : "역할 멘션"));
-        send(settings);
+                : "켜짐 · " + (settings.roleId().isEmpty() ? "멘션 없음" : "역할 멘션") + " · 1분 뒤 보냄(/alarm off 면 안 보냄)");
+        if (schedule(settings, System.currentTimeMillis())) {
+            ServerMod.LOGGER.info("디스코드 켜짐 알림을 1분 뒤 보냅니다 — 보내지 않으려면 /alarm off");
+        }
+    }
+
+    /** 보내기를 예약한다(주소가 없으면 안 함). 예약했으면 true. */
+    public static boolean schedule(Settings settings, long now) {
+        if (settings.url().isEmpty()) {
+            pending = null;
+            state = "꺼짐";
+            return false;
+        }
+        pending = settings;
+        sendAt = now + DELAY_MS;
+        state = "기다림";
+        return true;
+    }
+
+    /** 때가 된 알림 — 돌려주면서 기다림에서 뺀다. 아직이거나 없으면 null. */
+    public static Settings due(long now) {
+        if (pending == null || now < sendAt) {
+            return null;
+        }
+        Settings out = pending;
+        pending = null;
+        state = "보냄";
+        return out;
+    }
+
+    /** 기다리던 알림을 버린다({@code /alarm off}). 버렸으면 true. */
+    public static boolean cancel() {
+        if (pending == null) {
+            return false;
+        }
+        pending = null;
+        state = "취소";
+        return true;
+    }
+
+    /** 보내기까지 남은 초(기다리는 알림이 없으면 -1). */
+    public static long secondsLeft(long now) {
+        return pending == null ? -1 : Math.max(0, (sendAt - now + 999) / 1000);
+    }
+
+    /** {@code /alarm} · {@code /alarm off} — 관리자 · 서버 콘솔만. */
+    public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("alarm")
+                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                .executes(ctx -> {
+                    long left = secondsLeft(System.currentTimeMillis());
+                    String text = left >= 0 ? "디스코드 서버 켜짐 알림을 " + left + "초 뒤 보냅니다. 보내지 않으려면 /alarm off 를 입력하십시오."
+                            : switch (state) {
+                                case "보냄" -> "디스코드 서버 켜짐 알림은 이미 보냈습니다.";
+                                case "취소" -> "이번 디스코드 서버 켜짐 알림은 보내지 않습니다.";
+                                case "꺼짐" -> "웹훅 주소가 없어 디스코드 서버 켜짐 알림을 보내지 않습니다.";
+                                default -> "보낼 디스코드 서버 켜짐 알림이 없습니다.";
+                            };
+                    ctx.getSource().sendSuccess(() -> Component.literal(text).withStyle(ChatFormatting.YELLOW), false);
+                    return 1;
+                })
+                .then(Commands.literal("off").executes(ctx -> {
+                    if (cancel()) {
+                        ServerMod.LOGGER.info("[alarm] {} 이(가) 이번 디스코드 켜짐 알림을 껐습니다", ctx.getSource().getTextName());
+                        ctx.getSource().sendSuccess(() -> Component.literal("이번 디스코드 서버 켜짐 알림을 보내지 않습니다.")
+                                .withStyle(ChatFormatting.GREEN), true);
+                        return 1;
+                    }
+                    String text = switch (state) {
+                        case "보냄" -> "디스코드 서버 켜짐 알림은 이미 보냈습니다.";
+                        case "취소" -> "이미 꺼 두었습니다. 이번 켜짐 알림은 보내지 않습니다.";
+                        case "꺼짐" -> "웹훅 주소가 없어 원래 보내지 않습니다.";
+                        default -> "보낼 디스코드 서버 켜짐 알림이 없습니다.";
+                    };
+                    ctx.getSource().sendFailure(Component.literal(text));
+                    return 0;
+                })));
     }
 
     /** 디스코드에 보낼 글 — 역할 멘션은 그 역할 하나만 울리게(allowed_mentions, @everyone 같은 건 안 울림). */

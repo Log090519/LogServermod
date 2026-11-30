@@ -93,6 +93,22 @@ final class DiscordTest {
         } finally {
             Files.deleteIfExists(file);
         }
+        // ---- 1분 뒤에 보냄 · /alarm off(11-28 사용자 "그 1분 사이에 /alarm off 를 입력하면 디스코드 서버 알람을 보내지 않게끔")
+        // 같은 서버 틱 안에서 끝나므로 틱마다 보내는 쪽과 섞이지 않는다. 끝에 기다리는 알림을 남기지 않는다
+        StartNotice.Settings fake = new StartNotice.Settings("https://example.invalid/hook", "", "켜짐");
+        long t0 = System.currentTimeMillis();
+        boolean scheduled = StartNotice.schedule(fake, t0);
+        boolean early = StartNotice.due(t0 + StartNotice.DELAY_MS - 1) == null;
+        long left = StartNotice.secondsLeft(t0 + 1_000);
+        boolean onTime = StartNotice.due(t0 + StartNotice.DELAY_MS) == fake && StartNotice.due(t0 + StartNotice.DELAY_MS + 1) == null;
+        report.check("켜짐 알림은 1분 뒤 한 번 — 59.999초엔 아직 · 1초 지나 남은 " + left + "초 · 60초에 보냄 · 다시는 안 보냄",
+                StartNotice.DELAY_MS == 60_000 && scheduled && early && left == 59 && onTime);
+        StartNotice.schedule(fake, t0);
+        boolean off = StartNotice.cancel();
+        report.check("1분 안에 /alarm off → 때가 지나도 안 보냄 · 두 번 꺼도 그대로",
+                off && StartNotice.due(t0 + StartNotice.DELAY_MS * 2) == null && !StartNotice.cancel() && StartNotice.secondsLeft(t0) == -1);
+        report.check("웹훅 주소가 없으면 예약 안 함",
+                !StartNotice.schedule(new StartNotice.Settings("", "", "켜짐"), t0) && StartNotice.secondsLeft(t0) == -1);
         return report.finish("디스코드 켜짐 알림");
     }
 }

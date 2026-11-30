@@ -39,7 +39,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     }
 
     /** 장 파일에 camp 가 없을 때 — 설산 캠프(사용자가 고른 자리 바로 아래 기슭 남쪽, 10-28). */
-    static final Warp DEFAULT_CAMP = new Warp(Expedition.KEY, -1690.5, 93, 1978.5, 180F, null, false, 0);
+    static final Warp DEFAULT_CAMP = new Warp(Expedition.KEY, -1690.5, 93, 1978.5, 180F, null, false, 0, false);
 
     /** 대사 한 줄. 화자가 비면 해설. */
     /**
@@ -58,8 +58,11 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * 데려다줄 자리 — 단계가 시작될 때(단계의 warp), 장에 들어올 때 · 쓰러졌을 때(장의 camp). "expedition" 이면 그 사람의 판 월드.
      * border(없으면 null) = 여기로 오면 판 월드 경계를 옮긴다 — 한 판 땅에 떨어진 두 곳(프롤로그: 얼음 바다 → 마을, 10-30 사용자)을 둘 때.
      * fade(ms, 장 파일 "fade", first 일 때만) = 옮기기 전에 화면이 어두워진다 — 도착해서는 그 단계의 장면이 밝히며 시작하면 된다(11-10).
+     * stay(단계의 "warp" 대신 "spot") = 단계가 시작될 땐 옮기지 않고, 다시 들어오거나 쓰러졌을 때 데려다줄 자리로만 쓴다
+     * (11-26 사용자 "계속 시선이 강제 변경되고, 특정 위치로 옮겨지는 문제" — 한겨울을 걸어서 따라가니 단계마다 옮길 일이 없다).
      */
-    public record Warp(ResourceKey<Level> world, double x, double y, double z, float yaw, Border border, boolean first, int fade) {
+    public record Warp(ResourceKey<Level> world, double x, double y, double z, float yaw, Border border, boolean first, int fade,
+                       boolean stay) {
     }
 
     /** 월드 경계 — 가운데 · 크기(정사각형). */
@@ -75,7 +78,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * skin(장 파일 "skin", 없으면 null) = 주민 대신 이 스킨을 입은 사람 모양으로 선다({@link StoryFigure}, 1.6.0 한겨울).
      */
     public record Npc(String id, String name, String profession, ResourceKey<Level> world, double x, double y, double z, float yaw,
-                      String role, float pitch, boolean lookAtPlayer, int fromStep, int toStep, String skin) {
+                      String role, float pitch, boolean lookAtPlayer, int fromStep, int toStep, String skin, Walk walk) {
 
         public boolean gate() {
             return "gate".equals(role);
@@ -88,6 +91,19 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         public BlockPos blockPos() {
             return BlockPos.containing(x, y, z);
         }
+    }
+
+    /**
+     * 걸어서 오는 주민(11-26 사용자 "한겨울이 직접 걸으면서 이동하고, 유저가 그걸 따라가는 식으로") — 주민 칸 {@code "walk"}.
+     * 그 주민이 나올 단계가 되면 path 첫 점(앞 단계 자리)에 서서, 대사를 다 읽은 뒤 path 를 따라 걸어 주민 자리(pos)에 선다.
+     * path 는 발 자리 [x, y, z] 들(tools/story/walk_path.py) — 걷는 동안 높이는 그 자리 땅에 맞춘다.
+     * <ul>
+     *   <li>speed = 한 틱에 가는 칸(기본 0.16, 사람 걷기 0.22) · lag(장 파일 "wait") = 사람이 이만큼 넘게 뒤처지면 서서 돌아본다(기본 8칸)</li>
+     *   <li>behind = 앞장서지 않고 사람 뒤를 따라감 — 사람이 자기보다 도착 자리에 가까울 때만 걷는다(「조용히 들어가라. 뒤는 내가 보마.」)</li>
+     *   <li>crouch = 웅크려 걷기(몰래 지나가기 능선)</li>
+     * </ul>
+     */
+    public record Walk(List<Vec3> path, double speed, double lag, boolean behind, boolean crouch) {
     }
 
     public record Place(String id, String name, ResourceKey<Level> world, double x, double y, double z, double radius) {
@@ -105,7 +121,11 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     }
 
     /** 직접 만든 3D 구조물({@link StoryModels}) — pos 는 바닥 가운데, yaw 는 도(위에서 봐 시계 반대 방향), model 은 story_ 뒤 이름 또는 "flag". */
-    public record Model(ResourceKey<Level> world, double x, double y, double z, String model, float yaw, float scale) {
+    /**
+     * snap(장 파일 "snap": true) = 세울 때 서버가 그 칸의 진짜 땅(눈 겹 · 반 블록 포함) 높이에 붙인다 — 발자국처럼 땅에 납작 붙어야 하는 것.
+     * 땅 덤프에는 눈이 몇 겹인지가 없어 높이를 미리 적으면 떠 보였다(11-27 사용자 "발자국이 위에 떠있는 현상이 2개 있음").
+     */
+    public record Model(ResourceKey<Level> world, double x, double y, double z, String model, float yaw, float scale, boolean snap) {
     }
 
     /**
@@ -175,9 +195,23 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      *   <li>sleepers(장 파일 "sleepers") = sneak 목표의 잠든 몹 — 단계가 시작되면 그 자리에 세우고, 웅크리지 않고 가까이 오면 깨어난다</li>
      * </ul>
      */
-    public record Flow(boolean finish, int backTo, Warp backWarp, boolean blizzard, List<Sleeper> sleepers) {
+    /**
+     * retry(장 파일 "retry": true) = 되돌리기(back_to) 전에, 어두운 채로 「다시 시작하시겠습니까?」를 묻는다 — [다시 시작] 이면 back_to 로,
+     * [그만두기] 면 그 단계로 되돌려 둔 채 원정에서 나간다(11-27 사용자 "배드 엔딩 이후, 페이드 아웃된 상태에서 다시 시작하겠냐는 걸 묻는 게 좋아보임").
+     */
+    public record Flow(boolean finish, int backTo, Warp backWarp, boolean blizzard, List<Sleeper> sleepers, Fall fall, boolean retry) {
 
-        static final Flow NONE = new Flow(false, -1, null, false, List.of());
+        static final Flow NONE = new Flow(false, -1, null, false, List.of(), null, false);
+    }
+
+    /**
+     * 떨어지기(장 파일 단계 "fall" — 2장 나쁜 결말, 11-26 사용자 "떨어질 때 엔티티가 불에 타는 소리와 함께 사망하되, 실제 플레이어는 죽지
+     * 않도록"). 대사를 다 읽으면 pos 블록(묶인 자리 발판)이 빠져 그 사람이 정말로 떨어진다. ticks 동안 불에 타는 소리 · 맞는 흔들림만 나고
+     * 피해는 들지 않으며, 끝에 죽는 소리 · 연기와 함께 단계의 "end" 장면(어두워지며 END)으로 넘어간다. 발판은 그 뒤에 다시 놓는다.
+     * 11-27 사용자 "3인칭 시점으로 빠지는 걸 유지하되 유저를 닮은 엔티티 하나를 만들어 빠져 죽는 걸 연출" — 이제 진짜 사람은 발판 위에 투명하게 남고
+     * 그 사람 스킨을 입힌 마네킹이 대신 떨어져 타다 쓰러진다. scenes(장 파일 "fall" 안의 "scene") = 그동안 보여 줄 카메라 장면(3인칭).
+     */
+    public record Fall(BlockPos pos, int ticks, List<StoryScene.Scene> scenes) {
     }
 
     /** 잠든 몹 한 마리 — 판 월드 자리 · 바라보는 쪽. */
@@ -236,7 +270,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                     o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, str(o, "role", null),
                     o.has("pitch") ? o.get("pitch").getAsFloat() : 0F, o.has("look_at_player") && o.get("look_at_player").getAsBoolean(),
                     o.has("from_step") ? o.get("from_step").getAsInt() : -1, o.has("to_step") ? o.get("to_step").getAsInt() : -1,
-                    str(o, "skin", null)));
+                    str(o, "skin", null), walk(o.getAsJsonObject("walk"), at)));
         }
 
         Map<String, Place> places = new LinkedHashMap<>();
@@ -258,14 +292,15 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             JsonObject o = each.getAsJsonObject();
             double[] at = xyz(o.getAsJsonArray("pos"));
             models.add(new Model(world(str(o, "world", "expedition")), at[0], at[1], at[2], o.get("model").getAsString(),
-                    o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, o.has("scale") ? o.get("scale").getAsFloat() : 1F));
+                    o.has("yaw") ? o.get("yaw").getAsFloat() : 0F, o.has("scale") ? o.get("scale").getAsFloat() : 1F,
+                    o.has("snap") && o.get("snap").getAsBoolean()));
         }
 
         List<Step> steps = new ArrayList<>();
         for (JsonElement each : array(json, "steps")) {
             JsonObject o = each.getAsJsonObject();
             steps.add(new Step(lines(o, "dialog"), objective(o.getAsJsonObject("objective")), reward(o.getAsJsonObject("reward")),
-                    warp(o.getAsJsonObject("warp")), o.has("clue") ? o.get("clue").getAsInt() : 0,
+                    o.has("warp") ? warp(o.getAsJsonObject("warp")) : spot(o.getAsJsonObject("spot")), o.has("clue") ? o.get("clue").getAsInt() : 0,
                     o.has("home") && o.get("home").getAsBoolean(), spawn(o.getAsJsonObject("spawn")), StoryScene.list(o, "scene"),
                     flow(o)));
         }
@@ -369,6 +404,25 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                 o.has("wait") ? o.get("wait").getAsInt() : 0, o.has("no_goto") ? o.get("no_goto").getAsInt() : -1);
     }
 
+    /** 주민 칸 "walk" — 끝 점이 주민 자리와 다르면 주민 자리를 덧붙인다. 없으면 null. */
+    private static Walk walk(JsonObject o, double[] home) {
+        if (o == null) {
+            return null;
+        }
+        List<Vec3> path = new ArrayList<>();
+        for (JsonElement each : o.getAsJsonArray("path")) {
+            double[] p = xyz(each.getAsJsonArray());
+            path.add(new Vec3(p[0], p[1], p[2]));
+        }
+        Vec3 end = new Vec3(home[0], home[1], home[2]);
+        if (path.isEmpty() || path.getLast().distanceToSqr(end) > 0.01) {
+            path.add(end);
+        }
+        return new Walk(List.copyOf(path), o.has("speed") ? o.get("speed").getAsDouble() : 0.16,
+                o.has("wait") ? o.get("wait").getAsDouble() : 8, o.has("behind") && o.get("behind").getAsBoolean(),
+                o.has("crouch") && o.get("crouch").getAsBoolean());
+    }
+
     private static Flow flow(JsonObject o) {
         List<Sleeper> sleepers = new ArrayList<>();
         for (JsonElement each : array(o, "sleepers")) {
@@ -380,8 +434,16 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         int backTo = o.has("back_to") ? o.get("back_to").getAsInt() : -1;
         boolean blizzard = o.has("blizzard") && o.get("blizzard").getAsBoolean();
         Warp backWarp = warp(o.getAsJsonObject("back_warp"));
-        return !finish && backTo < 0 && !blizzard && sleepers.isEmpty() && backWarp == null ? Flow.NONE
-                : new Flow(finish, backTo, backWarp, blizzard, List.copyOf(sleepers));
+        Fall fall = null;
+        if (o.has("fall")) {
+            JsonObject f = o.getAsJsonObject("fall");
+            double[] at = xyz(f.getAsJsonArray("pos"));
+            fall = new Fall(BlockPos.containing(at[0], at[1], at[2]), Math.max(1, (f.has("ms") ? f.get("ms").getAsInt() : 2500) / 50),
+                    StoryScene.list(f, "scene"));
+        }
+        boolean retry = o.has("retry") && o.get("retry").getAsBoolean();
+        return !finish && backTo < 0 && !blizzard && sleepers.isEmpty() && backWarp == null && fall == null && !retry ? Flow.NONE
+                : new Flow(finish, backTo, backWarp, blizzard, List.copyOf(sleepers), fall, retry);
     }
 
     private static Warp warp(JsonObject o) {
@@ -392,7 +454,13 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         JsonArray b = o.getAsJsonArray("border");
         return new Warp(world(str(o, "world", "expedition")), at[0], at[1], at[2], o.has("yaw") ? o.get("yaw").getAsFloat() : 0F,
                 b == null ? null : new Border(b.get(0).getAsDouble(), b.get(1).getAsDouble(), b.get(2).getAsDouble()),
-                o.has("first") && o.get("first").getAsBoolean(), o.has("fade") ? Math.max(0, o.get("fade").getAsInt()) : 0);
+                o.has("first") && o.get("first").getAsBoolean(), o.has("fade") ? Math.max(0, o.get("fade").getAsInt()) : 0, false);
+    }
+
+    /** 단계 "spot" — 옮기지 않는 자리(다시 들어오거나 쓰러졌을 때만). {@link Warp#stay()}. */
+    private static Warp spot(JsonObject o) {
+        Warp at = warp(o);
+        return at == null ? null : new Warp(at.world(), at.x(), at.y(), at.z(), at.yaw(), at.border(), false, 0, true);
     }
 
     private static Reward reward(JsonObject o) {

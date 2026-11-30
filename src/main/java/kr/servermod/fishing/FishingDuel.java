@@ -62,7 +62,7 @@ public record FishingDuel(int required, int lines, float speed, float perfect, f
 
     /**
      * 물고기 등급마다 판정 — 정확 창(ms) = 2 × 반폭 ÷ 빠르기: 흔함 약 130 · 보통 97 · 귀함 77 · 대어 60 · 전설 48.
-     * 쓰레기 · 보물은 흔함과 같다(보물은 보통).
+     * 쓰레기 · 보물은 흔함과 같다(보물은 보통). 11-27 에 1.1배 넓혔다가(1.7.2) 11-28 사용자 "판정선 버프는 취소하고" 로 되돌림(1.7.4).
      */
     public static FishingDuel forTier(FishSpecies.Tier tier, long seed) {
         if (tier == null) {

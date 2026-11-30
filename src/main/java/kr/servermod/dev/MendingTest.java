@@ -16,12 +16,19 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.component.BundleContents;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
 
 /**
  * /selftest mending — 수선 시험만 따로(11-25 사용자 "수정해서 영향이 없을 다른 시험도 같이 돌리는거같아서" → 떼어 둠).
@@ -251,12 +258,55 @@ final class MendingTest {
         owner.getInventory().setItem(4, ownPick);
         owner.setItemSlot(EquipmentSlot.FEET, boots);
         owner.getEnderChestInventory().setItem(0, legs);
+        // 11-28 사용자 "셜커 상자 안에있던 수선 갑바들이 특별로 안바낀거같다" — 가방 속 셜커 상자 · 꾸러미 안까지
+        ItemStack boxedChest = new ItemStack(Items.DIAMOND_CHESTPLATE);
+        boxedChest.enchant(vanilla, 1);
+        ItemStack boxedPick = new ItemStack(Items.DIAMOND_PICKAXE);
+        boxedPick.enchant(vanilla, 1);
+        List<ItemStack> boxItems = new java.util.ArrayList<>(java.util.Collections.nCopies(27, ItemStack.EMPTY));
+        boxItems.set(0, boxedPick);
+        boxItems.set(2, boxedChest);
+        ItemStack shulker = new ItemStack(Items.SHULKER_BOX);
+        shulker.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(boxItems));
+        owner.getInventory().setItem(5, shulker);
+        ItemStack bagged = new ItemStack(Items.IRON_HELMET);
+        bagged.enchant(vanilla, 1);
+        ItemStack bundle = new ItemStack(Items.BUNDLE);
+        bundle.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(ItemStackTemplate.fromNonEmptyStack(bagged))));
+        owner.getInventory().setItem(6, bundle);
         int scanned = NoMending.scan(owner);
         boolean all = enchants.level(owner.getInventory().getItem(3), SpecialEnchant.MENDING) == 1
                 && enchants.level(owner.getItemBySlot(EquipmentSlot.FEET), SpecialEnchant.MENDING) == 1
                 && enchants.level(owner.getEnderChestInventory().getItem(0), SpecialEnchant.MENDING) == 1
                 && NoMending.hasMending(owner.getInventory().getItem(4));
-        report.check("접속할 때 한 번 — 가방 · 입은 신발 · 엔더 상자의 갑옷 " + scanned + "개가 특별 수선으로, 곡괭이는 그대로 · 다시 봐도 0개",
-                scanned == 3 && all && NoMending.scan(owner) == 0);
+        List<ItemStack> boxAfter = owner.getInventory().getItem(5).get(DataComponents.CONTAINER).allItemsCopyStream().toList();
+        List<ItemStack> bundleAfter = owner.getInventory().getItem(6).get(DataComponents.BUNDLE_CONTENTS).itemCopyStream().toList();
+        boolean inside = boxAfter.size() >= 3 && boxAfter.get(1).isEmpty()
+                && boxAfter.get(2).is(Items.DIAMOND_CHESTPLATE) && enchants.level(boxAfter.get(2), SpecialEnchant.MENDING) == 1
+                && !NoMending.hasMending(boxAfter.get(2)) && NoMending.hasMending(boxAfter.get(0))
+                && bundleAfter.size() == 1 && enchants.level(bundleAfter.get(0), SpecialEnchant.MENDING) == 1;
+        report.check("접속할 때 한 번 — 가방 · 입은 신발 · 엔더 상자 · 셜커 상자 속(칸 자리 그대로) · 꾸러미 속 갑옷 " + scanned
+                        + "개가 특별 수선으로, 곡괭이는 상자 속까지 그대로 · 다시 봐도 0개",
+                scanned == 5 && all && inside && NoMending.scan(owner) == 0);
+
+        // 땅에 놓아 둔 상자 — 창을 열 때 그 안(상자 속 셜커 상자까지)
+        SimpleContainer placed = new SimpleContainer(27);
+        ItemStack looseBoots = new ItemStack(Items.GOLDEN_BOOTS);
+        looseBoots.enchant(vanilla, 1);
+        ItemStack boxedLegs = new ItemStack(Items.DIAMOND_LEGGINGS);
+        boxedLegs.enchant(vanilla, 1);
+        List<ItemStack> innerItems = new java.util.ArrayList<>(java.util.Collections.nCopies(27, ItemStack.EMPTY));
+        innerItems.set(7, boxedLegs);
+        ItemStack innerBox = new ItemStack(Items.SHULKER_BOX);
+        innerBox.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(innerItems));
+        placed.setItem(4, looseBoots);
+        placed.setItem(10, innerBox);
+        ChestMenu menu = ChestMenu.threeRows(99, owner.getInventory(), placed);
+        int opened = NoMending.opened(owner, menu);
+        List<ItemStack> innerAfter = placed.getItem(10).get(DataComponents.CONTAINER).allItemsCopyStream().toList();
+        report.check("놓아 둔 상자를 열면 — 칸의 갑옷 · 그 안 셜커 상자 속 갑옷 " + opened + "개가 특별 수선으로 · 다시 열어도 0개",
+                opened == 2 && enchants.level(placed.getItem(4), SpecialEnchant.MENDING) == 1
+                        && innerAfter.size() >= 8 && enchants.level(innerAfter.get(7), SpecialEnchant.MENDING) == 1
+                        && NoMending.opened(owner, menu) == 0);
     }
 }

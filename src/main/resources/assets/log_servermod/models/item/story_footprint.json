@@ -1,0 +1,144 @@
+{
+ "textures": {
+  "print": "minecraft:block/light_gray_concrete_powder",
+  "particle": "minecraft:block/light_gray_concrete_powder"
+ },
+ "elements": [
+  {
+   "from": [
+    6.25,
+    0,
+    7.1
+   ],
+   "to": [
+    9.75,
+    0.2,
+    8.9
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      3.5,
+      0.5
+     ],
+     "texture": "#print"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      3.5,
+      0.5
+     ],
+     "texture": "#print"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      1.8,
+      0.5
+     ],
+     "texture": "#print"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      1.8,
+      0.5
+     ],
+     "texture": "#print"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      3.5,
+      1.8
+     ],
+     "texture": "#print"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      3.5,
+      1.8
+     ],
+     "texture": "#print"
+    }
+   }
+  },
+  {
+   "from": [
+    6.75,
+    0,
+    7.4
+   ],
+   "to": [
+    9.25,
+    0.25,
+    8.6
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      2.5,
+      0.5
+     ],
+     "texture": "#print"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      2.5,
+      0.5
+     ],
+     "texture": "#print"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      1.2,
+      0.5
+     ],
+     "texture": "#print"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      1.2,
+      0.5
+     ],
+     "texture": "#print"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      2.5,
+      1.2
+     ],
+     "texture": "#print"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      2.5,
+      1.2
+     ],
+     "texture": "#print"
+    }
+   }
+  }
+ ]
+}

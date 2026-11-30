@@ -11,7 +11,7 @@ import net.minecraft.world.item.Item;
  * 귀한 물고기 6~7배, 대어는 15,000 ~ 50,000. 한 번 낚을 때 평균 약 1,300 잎(예전 약 330 의 4배)이다. 상점 설정
  * 파일({@code config/log_servermod-shop.json})에서 바꿀 수 있다.
  *
- * <p>대어는 판정이 더 어렵고({@link FishingDuel}) 1~5% 로만 나온다({@link FishTable#bigChance}).
+ * <p>대어는 판정이 더 어렵고({@link FishingDuel}) 3~7% 로만 나온다({@link FishTable#bigChance}).
  */
 public enum FishSpecies {
 
