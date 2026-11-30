@@ -374,6 +374,9 @@ public final class SelfTest {
                 .then(Commands.literal("tutorial")
                         .executes(ctx -> guarded(ctx.getSource(), "튜토리얼 숫자",
                                 () -> TutorialFactsTest.run(ctx.getSource(), m.reinforce()))))
+                .then(Commands.literal("bigodds")
+                        .executes(ctx -> guarded(ctx.getSource(), "대어 확률",
+                                () -> BigFishOddsTest.run(ctx.getSource(), m.enchanting(), m.coins()))))
                 .then(Commands.literal("enchantodds")
                         .executes(ctx -> guarded(ctx.getSource(), "특별 마법 부여 확률",
                                 () -> EnchantOddsTest.run(ctx.getSource(), m.enchanting(), m.coins()))))

@@ -5,7 +5,7 @@
 S=${S:-/c/Users/PC/IdeaProjects/ServerMod/run/testlogs}   # 로그 · 결과 파일(run/ 은 git 밖)
 mkdir -p "$S"
 rm -f $S/strict_*.txt
-WAIT=20 TAIL=30 FULL=1 bash /c/Users/PC/IdeaProjects/ServerMod/tools/test/selftest.sh "selftest mixins" "selftest sounds" "selftest tutorial" "selftest enchantodds" "selftest config" "selftest quest" "selftest pass" "selftest board" "selftest event" "selftest tree" "selftest shop" "selftest shopwindow" "selftest questwindow" "selftest reinforcewindow" "selftest enchantwindow" "selftest footstepwindow" "selftest pvp" "selftest smallwindows" "selftest passwindow" "selftest enchant" "selftest name" "selftest ranking" "selftest misc" "selftest cosmetic" "selftest voyage" "selftest lobby" > $S/strict_selftest.txt 2>&1
+WAIT=20 TAIL=30 FULL=1 bash /c/Users/PC/IdeaProjects/ServerMod/tools/test/selftest.sh "selftest mixins" "selftest sounds" "selftest tutorial" "selftest enchantodds" "selftest bigodds" "selftest config" "selftest quest" "selftest pass" "selftest board" "selftest event" "selftest tree" "selftest shop" "selftest shopwindow" "selftest questwindow" "selftest reinforcewindow" "selftest enchantwindow" "selftest footstepwindow" "selftest pvp" "selftest smallwindows" "selftest passwindow" "selftest enchant" "selftest name" "selftest ranking" "selftest misc" "selftest cosmetic" "selftest voyage" "selftest lobby" > $S/strict_selftest.txt 2>&1
 cp $S/last_run.log $S/strict_selftest_server.log 2>/dev/null
 for t in shop quest reinforce footstep footprint pvp small pass enchant; do
   MODE=${t}live OPEN="selftest ${t}open" TAG=${t}live bash /c/Users/PC/IdeaProjects/ServerMod/tools/test/live.sh > $S/strict_live_$t.txt 2>&1

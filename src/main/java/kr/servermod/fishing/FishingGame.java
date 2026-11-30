@@ -487,6 +487,11 @@ public final class FishingGame {
         return roll(level, hook, new ItemStack(Items.FISHING_ROD), luck, 0, spot);
     }
 
+    /** 시험용 — 낚싯대를 정해서(대어 사냥꾼 등, {@code dev/BigFishOddsTest}). */
+    public static List<ItemStack> rollForTest(ServerLevel level, FishingHook hook, ItemStack rod, int luck, boolean spot) {
+        return roll(level, hook, rod, luck, 0, spot);
+    }
+
     // =========================
     // 신호
     // =========================
