@@ -1,12 +1,12 @@
 name = "Log Server (Log Perf 없음)"
 author = "log090519"
-version = "1.7.2"
+version = "1.7.3"
 pack-format = "packwiz:1.1.0"
 
 [index]
 file = "index.toml"
 hash-format = "sha256"
-hash = "d7d3ab95c642d1361ae7df052cdb42ab03c1a91ce76cb1394646797c6ddc5074"
+hash = "629802f9c637959d11d510b6f36a587c3e42a0b6971c349dc40a6cf6f49866ae"
 
 [versions]
 minecraft = "26.2"
