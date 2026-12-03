@@ -119,6 +119,10 @@ public final class StoryManager {
     private static final String TAG_SPAWN = ServerMod.MOD_ID + "_story_spawned";
     /** 몰래 지나가기 단계의 잠든 몹(2장) — 늘 밤인 판에서도 안 치운다. 몇 번째인지는 TAG_SLEEPER + "_" + 번호. */
     private static final String TAG_SLEEPER = ServerMod.MOD_ID + "_story_sleeper";
+    /** 3장 불화살 비의 화살(12-03, {@link StoryVolley}). */
+    public static final String TAG_VOLLEY = ServerMod.MOD_ID + "_story_volley";
+    /** 까마귀단 옷차림(장 파일 싸움 "outfit": "crow", 12-03) — 검게 물들인 두건 · 웃옷, 이름 「까마귀단」. */
+    static final int CROW_BLACK = 0x1B1B22;
     /** 장 파일 주민의 "skin" 이 이것이면 검은 두건 차림 — 창밖 사람과 같은 {@link #HOOD_TEXTURE} 스킨. */
     static final String HOOD_SKIN = "hood";
     /** 검은 두건 스킨 그림(tools/story/skin_hood.py) — 얼굴은 두건 그늘로 덮인다. */
@@ -923,6 +927,11 @@ public final class StoryManager {
         } else if (!showWatched(player, chapter, step.dialog())) {
             play(player, step.dialog(), step.scenes(), null);
         }
+        if (step.flow().volley() != null && player.level() instanceof ServerLevel here
+                && Expedition.matches(step.flow().volley().world(), here.dimension())) {
+            // 3장 — 막 떠난 3번 캠프에 불화살이 쏟아진다(대사 첫 줄과 같이, 판마다 한 번)
+            StoryVolley.fire(here, chapter.number(), p.step, step.flow().volley());
+        }
         if (step.clue() > 0) {
             // 지도에 단서가 풀림 — 글로 따로 알리지 않고(대사가 알린다) 종이 넘기는 소리만
             kr.servermod.gui.Sounds.toPlayer(player, SoundEvents.BOOK_PAGE_TURN, 1.0f, 0.9f);
@@ -1072,6 +1081,7 @@ public final class StoryManager {
         turnNpcs();
         walkNpcs();
         burnTick();
+        StoryVolley.tick();
         StoryDialog.tick();
         if (++ticks % 10 != 0) {
             return;
@@ -1755,7 +1765,9 @@ public final class StoryManager {
                 mob.addTag(TAG_SPAWN);
                 // 떠돌아다닐 때 이 둘레를 안 벗어난다(쫓거나 뒷걸음칠 땐 벗어날 수 있어 keepSpawns 가 다시 데려온다)
                 mob.setHomeTo(spawn.pos(), spawn.radius() + LEASH_EXTRA);
-                if (mob.typeHolder().is(EntityTypeTags.BURN_IN_DAYLIGHT)) {
+                if ("crow".equals(spawn.outfit())) {
+                    crow(mob);
+                } else if (mob.typeHolder().is(EntityTypeTags.BURN_IN_DAYLIGHT)) {
                     // 낮에 불러낸 언데드는 플레이어가 잡기 전에 타 죽는다 — 머리에 뭔가 쓰면 안 탄다(안 닳게, 안 떨어뜨리게)
                     ItemStack hood = new ItemStack(Items.LEATHER_HELMET);
                     hood.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
@@ -1767,6 +1779,23 @@ public final class StoryManager {
             }
         }
     }
+
+    /** 까마귀단 옷차림 — 검은 두건 · 웃옷(안 닳고 안 떨어짐), 이름 「까마귀단」(가까이서 볼 때만). */
+    public static void crow(Mob mob) {
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST}) {
+            ItemStack cloth = new ItemStack(slot == EquipmentSlot.HEAD ? Items.LEATHER_HELMET : Items.LEATHER_CHESTPLATE);
+            cloth.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+            cloth.set(DataComponents.DYED_COLOR, new DyedItemColor(CROW_BLACK));
+            mob.setItemSlot(slot, cloth);
+            mob.setDropChance(slot, 0F);
+        }
+        mob.setCustomName(Component.literal("까마귀단"));
+        mob.setCustomNameVisible(false);
+        mob.addTag(TAG_CROW);
+    }
+
+    /** 까마귀단 표시(시험이 센다). */
+    public static final String TAG_CROW = ServerMod.MOD_ID + "_story_crow";
 
     /** 가기 목표 — 그 장소 안에 들어왔는지(시험이 바로 부른다). */
     public void checkGo(ServerPlayer player) {
@@ -1785,7 +1814,18 @@ public final class StoryManager {
         } else if (goal.type().equals("look") && goal.pos() != null && StoryMode.active(player)
                 && player.level() == levelFor(player, goal.world()) && looksAt(player, goal.pos())) {
             complete(player, chapter, p);
+        } else if (goal.type().equals("look_up") && StoryMode.active(player)
+                && player.level() == levelFor(player, goal.world()) && looksUp(player)) {
+            complete(player, chapter, p);
         }
+    }
+
+    /** 하늘을 올려다보는 각(아래로 −90 이 꼭대기) — 3장 「하늘 올려다보기」(달이 없다). */
+    public static final float LOOK_UP_PITCH = -40f;
+
+    /** "하늘 올려다보기"(look_up 목표, 12-03) — 하늘이 보이는 곳에서 고개를 {@link #LOOK_UP_PITCH}도보다 더 들었다. */
+    public static boolean looksUp(net.minecraft.world.entity.player.Player player) {
+        return outside(player) && player.getXRot() <= LOOK_UP_PITCH;
     }
 
     private void onKill(net.minecraft.world.entity.LivingEntity dead, net.minecraft.world.damagesource.DamageSource source) {
@@ -1855,6 +1895,11 @@ public final class StoryManager {
                 }
                 p.count |= 1 << i;
                 kr.servermod.gui.Sounds.toPlayer(player, SoundEvents.ENDERMAN_TELEPORT, 0.6f, 1.2f);
+                if (spot.becomes() != null) {
+                    // 본 곳이 바뀐다 — 3장 「불 끄기」: 모닥불 · 초가 꺼진다(소품은 블록 종류만 지키니 상태는 그대로 남는다)
+                    player.level().setBlockAndUpdate(spot.at().getFirst(), propState(spot.becomes()));
+                    player.level().playSound(null, spot.at().getFirst(), SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.6f, 1.0f);
+                }
                 if (!spot.dialog().isEmpty()) {
                     StoryDialog.show(player, spot.dialog(), looks(spot.dialog()));
                 }
@@ -2260,11 +2305,25 @@ public final class StoryManager {
                 continue;
             }
             for (StoryChapter.Prop prop : chapter.props()) {
+                if (prop.world() == Expedition.KEY) {
+                    continue; // 판 월드 소품은 아래에서 판마다
+                }
                 BlockState state = propState(prop.block());
                 for (ServerLevel level : levelsOf(prop.world())) {
                     if (level.isLoaded(prop.pos()) && !level.getBlockState(prop.pos()).is(state.getBlock())) {
                         level.setBlockAndUpdate(prop.pos(), state);
                     }
+                }
+            }
+        }
+        for (StoryMode.Run run : mode.runs()) {
+            ServerLevel level = run.level();
+            if (level == null) {
+                continue;
+            }
+            for (Map.Entry<BlockPos, BlockState> prop : runProps(run.chapter).entrySet()) {
+                if (level.isLoaded(prop.getKey()) && !level.getBlockState(prop.getKey()).is(prop.getValue().getBlock())) {
+                    level.setBlockAndUpdate(prop.getKey(), prop.getValue());
                 }
             }
         }
@@ -2350,6 +2409,27 @@ public final class StoryManager {
             }
         }
         return false;
+    }
+
+    /**
+     * 이 장 판에 놓을 소품(12-03) — 열린 장 가운데 이 장까지의 판 월드 소품. 같은 땅을 이어 쓰니 앞 장이 꾸민 자리는 그대로 두고,
+     * 같은 자리는 뒤 장이 이긴다(2장 쇠사슬 자리에 3장 봉화). 뒤 장의 소품은 앞 장 판에 놓지 않는다(3장 초 · 봉화가 2장 3번 캠프에
+     * 생기지 않게). 전에는 열린 장의 소품을 모든 판에 놓아, 같은 자리를 두 장이 매 틱 번갈아 바꿨다.
+     */
+    public Map<BlockPos, BlockState> runProps(int chapterNumber) {
+        Map<BlockPos, BlockState> out = new LinkedHashMap<>();
+        for (int n = 0; n <= chapterNumber; n++) {
+            StoryChapter chapter = chapters.get(n);
+            if (chapter == null || !isOpen(chapter)) {
+                continue;
+            }
+            for (StoryChapter.Prop prop : chapter.props()) {
+                if (prop.world() == Expedition.KEY) {
+                    out.put(prop.pos(), propState(prop.block()));
+                }
+            }
+        }
+        return out;
     }
 
     /** 판 월드의 장 번호 — 판이 아니면 -1. */

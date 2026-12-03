@@ -27,7 +27,20 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                            Map<String, Place> places, List<Prop> props, List<Step> steps, List<Line> endDialog,
                            Reward endReward, Warp camp, boolean difficulty, List<BreakRule> breaks, Expedition.Land land,
                            List<LeverPair> leverPairs, List<Bonus> bonuses, String summary, Watcher watcher,
-                           List<StoryScene.Scene> endScenes, boolean night, List<Model> models, List<Fill> fills) {
+                           List<StoryScene.Scene> endScenes, int nightClock, List<Model> models, List<Fill> fills) {
+
+    /** 밤 고정 기본 시각(자정 · 보름달 주기의 첫날). */
+    public static final int MIDNIGHT = 18000;
+    /** 그믐(달 없음) 자정 — 달 모양은 overworld 시계가 192,000틱마다 한 바퀴(timeline/moon.json), 96,000틱이 그믐. 3장 「달 없는 밤」. */
+    public static final int NEW_MOON_MIDNIGHT = 96000 + MIDNIGHT;
+
+    /**
+     * 늘 밤인 판인지 — 장 파일 {@code "night": true}(자정 18000) 또는 {@code "night": 시계 틱}(3장 그믐 114000, 12-03).
+     * {@link #nightClock} 이 판 월드 시계를 멈춰 둘 값(0 = 밤 고정 아님).
+     */
+    public boolean night() {
+        return nightClock > 0;
+    }
 
     /** 보이는 이름 — 0장은 프롤로그(10-29 사용자: 오픈 뒤 첫 주 11-08 까지는 프롤로그만). */
     public static String label(int number) {
@@ -143,7 +156,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * inspect_all 목표의 한 곳(11-12 사용자 검토안 "짐 확인을 한 목표로") — at 의 아무 칸이나 누르면 본 것으로 치고 dialog 를 보여 준다.
      * 순서는 상관없고, 다 보면 다음 단계로. 본 곳은 진행의 count 에 비트로 남는다(그래서 32곳까지).
      */
-    public record Spot(List<BlockPos> at, List<Line> dialog) {
+    public record Spot(List<BlockPos> at, List<Line> dialog, String becomes) {
     }
 
     /**
@@ -199,9 +212,18 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * retry(장 파일 "retry": true) = 되돌리기(back_to) 전에, 어두운 채로 「다시 시작하시겠습니까?」를 묻는다 — [다시 시작] 이면 back_to 로,
      * [그만두기] 면 그 단계로 되돌려 둔 채 원정에서 나간다(11-27 사용자 "배드 엔딩 이후, 페이드 아웃된 상태에서 다시 시작하겠냐는 걸 묻는 게 좋아보임").
      */
-    public record Flow(boolean finish, int backTo, Warp backWarp, boolean blizzard, List<Sleeper> sleepers, Fall fall, boolean retry) {
+    public record Flow(boolean finish, int backTo, Warp backWarp, boolean blizzard, List<Sleeper> sleepers, Fall fall, boolean retry,
+                       Volley volley) {
 
-        static final Flow NONE = new Flow(false, -1, null, false, List.of(), null, false);
+        static final Flow NONE = new Flow(false, -1, null, false, List.of(), null, false, null);
+    }
+
+    /**
+     * 불화살 비(장 파일 단계 "volley" — 3장 「그믐」, 12-03). 단계가 시작되면 target 위로 불붙은 화살 count 개를 ticks 동안 나눠 쏟고,
+     * 첫 화살이 닿을 즈음 ignite 의 모닥불을 켜고 burn 초 동안 그 둘레에 불꽃 · 연기를 피운다. 멀리서도 보이게 입자는 거리 제한 없이.
+     * 판 월드에 한 번만(여럿이 같은 단계에 들어와도) — {@code story/StoryVolley}.
+     */
+    public record Volley(ResourceKey<Level> world, Vec3 target, int count, int ticks, int burn, List<BlockPos> ignite) {
     }
 
     /**
@@ -226,7 +248,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     }
 
     /** 잡기 단계의 몹 — 자연 스폰은 밤에만이라 낮에 막히지 않게(1장). pos 둘레 radius 칸 안의 땅 위. */
-    public record Spawn(String entity, BlockPos pos, int radius) {
+    public record Spawn(String entity, BlockPos pos, int radius, String outfit) {
     }
 
     /**
@@ -343,7 +365,18 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                 json.has("camp") ? warp(json.getAsJsonObject("camp")) : DEFAULT_CAMP,
                 !json.has("difficulty") || json.get("difficulty").getAsBoolean(), breaks, land(json.getAsJsonObject("land")),
                 leverPairs, bonuses, str(json, "summary", ""), watcher(json.getAsJsonObject("watcher")),
-                StoryScene.list(json, "end_scene"), json.has("night") && json.get("night").getAsBoolean(), models, List.copyOf(fills));
+                StoryScene.list(json, "end_scene"), nightClock(json), models, List.copyOf(fills));
+    }
+
+    private static int nightClock(JsonObject json) {
+        if (!json.has("night")) {
+            return 0;
+        }
+        com.google.gson.JsonPrimitive night = json.getAsJsonPrimitive("night");
+        if (night.isBoolean()) {
+            return night.getAsBoolean() ? MIDNIGHT : 0;
+        }
+        return Math.max(0, night.getAsInt());
     }
 
     /**
@@ -384,7 +417,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             for (JsonElement more : array(spot, "also")) {
                 at.add(pos(more.getAsJsonArray()));
             }
-            spots.add(new Spot(at, lines(spot, "dialog")));
+            spots.add(new Spot(at, lines(spot, "dialog"), str(spot, "becomes", null)));
         }
         return new Objective(o.get("type").getAsString(), str(o, "text", ""), str(o, "npc", null), str(o, "place", null),
                 str(o, "item", null), str(o, "entity", null), o.has("count") ? o.get("count").getAsInt() : 1,
@@ -393,7 +426,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
 
     private static Spawn spawn(JsonObject o) {
         return o == null ? null : new Spawn(o.get("entity").getAsString(), pos(o.getAsJsonArray("pos")),
-                o.has("radius") ? o.get("radius").getAsInt() : 8);
+                o.has("radius") ? o.get("radius").getAsInt() : 8, str(o, "outfit", null));
     }
 
     private static Ask ask(JsonObject o) {
@@ -442,8 +475,20 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                     StoryScene.list(f, "scene"));
         }
         boolean retry = o.has("retry") && o.get("retry").getAsBoolean();
-        return !finish && backTo < 0 && !blizzard && sleepers.isEmpty() && backWarp == null && fall == null && !retry ? Flow.NONE
-                : new Flow(finish, backTo, backWarp, blizzard, List.copyOf(sleepers), fall, retry);
+        Volley volley = null;
+        if (o.has("volley")) {
+            JsonObject v = o.getAsJsonObject("volley");
+            double[] at = xyz(v.getAsJsonArray("target"));
+            List<BlockPos> ignite = new ArrayList<>();
+            for (JsonElement each : array(v, "ignite")) {
+                ignite.add(pos(each.getAsJsonArray()));
+            }
+            volley = new Volley(world(str(v, "world", "expedition")), new Vec3(at[0], at[1], at[2]),
+                    v.has("count") ? v.get("count").getAsInt() : 12, v.has("ticks") ? v.get("ticks").getAsInt() : 40,
+                    v.has("burn") ? v.get("burn").getAsInt() : 20, List.copyOf(ignite));
+        }
+        return !finish && backTo < 0 && !blizzard && sleepers.isEmpty() && backWarp == null && fall == null && !retry && volley == null
+                ? Flow.NONE : new Flow(finish, backTo, backWarp, blizzard, List.copyOf(sleepers), fall, retry, volley);
     }
 
     private static Warp warp(JsonObject o) {

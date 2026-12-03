@@ -174,11 +174,14 @@ public final class Expedition {
 
     /** 판 월드를 띄운다(이미 떠 있으면 그대로). 원본이 없거나 복사가 안 되면 null. */
     public static ServerLevel open(MinecraftServer server, int run, Land land) {
-        return open(server, run, land, false);
+        return open(server, run, land, 0);
     }
 
-    /** night = 그 판은 늘 한밤(장 파일 {@code "night": true}, 11-11 사용자 "밤 테마를 고정") — 본 월드 시간을 안 따르고 시계를 멈춘다. */
-    public static ServerLevel open(MinecraftServer server, int run, Land land, boolean night) {
+    /**
+     * nightClock = 그 판은 늘 한밤(장 파일 {@code "night"}, 11-11 사용자 "밤 테마를 고정") — 본 월드 시간을 안 따르고 시계를 그 값에 멈춘다.
+     * 0 이면 본 월드 시간 그대로. 자정 18000, 3장 그믐 114000(달 모양도 이 시계를 따른다, 12-03).
+     */
+    public static ServerLevel open(MinecraftServer server, int run, Land land, int nightClock) {
 
         RuntimeLevelHandle open = OPEN.get(run);
         if (open != null) {
@@ -218,8 +221,8 @@ public final class Expedition {
             // 평화로움 — 새로 안 생기고, 원본 땅에 저장돼 있던 몬스터(손볼 때 생긴 좀비 · 드라운드 · 엘더 가디언 등)도 사라진다
             config.setMirrorOverworldDifficulty(false).setDifficulty(Difficulty.PEACEFUL);
         }
-        if (night) {
-            config.setMirrorOverworldClocks(false).setClockTime(net.minecraft.world.clock.WorldClocks.OVERWORLD, 18000, true);
+        if (nightClock > 0) {
+            config.setMirrorOverworldClocks(false).setClockTime(net.minecraft.world.clock.WorldClocks.OVERWORLD, nightClock, true);
         }
         RuntimeLevelHandle handle = Fantasy.get(server).getOrOpenPersistentLevel(key.identifier(), config);
         OPEN.put(run, handle);
@@ -287,6 +290,10 @@ public final class Expedition {
     /** 판 월드를 닫고 폴더를 지운다(Fantasy 가 다음 틱들에 — 안에 남은 사람은 본 월드로 보낸다). */
     public static void close(int run) {
         RuntimeLevelHandle handle = OPEN.remove(run);
+        if (handle != null) {
+            // 3장 불화살 비 — 같은 판 번호가 다시 열리면 처음부터 쏘게(12-03)
+            StoryVolley.forget(handle.asLevel());
+        }
         if (handle != null) {
             handle.delete();
             ServerMod.LOGGER.info("설산 판 {} 닫음", run);
