@@ -223,6 +223,8 @@ final class DevPreview {
             storyDialogSteps();
         } else if (MODE.equals("watcher")) {
             watcherSteps();
+        } else if (MODE.equals("ch4stage")) {
+            chapterFourStageSteps();
         } else if (MODE.equals("prologueland")) {
             prologueLandSteps();
         } else if (MODE.equals("editland")) {
@@ -1332,6 +1334,86 @@ final class DevPreview {
         STEPS.add(new Step(30, CameraType.FIRST_PERSON, 0, "watcher_6_after.png", 29, minecraft -> { }));
         // 밖에서 본 창밖 사람 — 집 쪽에서 그 자리를 본다
         landShot("story0", new double[]{-455.5, 64, -984.5, 180, 0}, "watcher_7_figure.png", 40);
+    }
+
+    /**
+     * 4장 「끊어진 다리」 땅속 무대(12-03) — 장 파일의 채우기 · 소품 · 구조물을 이 월드(하늘 위)에 그대로 짓고 자리마다 찍는다.
+     * 땅 모양과 상관없이 지어지는 무대라 원본 땅 없이 본다. 하늘에 떠 있으니 껍데기에 구멍이 있으면 햇빛이 샌다(바깥 사진).
+     * 처음은 게임의 빛 그대로, 뒤에 밤눈(야간 투시)으로 한 번 더 — 모양을 보려고.
+     */
+    private static void chapterFourStageSteps() {
+        STEPS.add(new Step(80, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hideHud(minecraft, true);
+            onServer(minecraft, player -> {
+                command(player, "gamemode creative " + player.getName().getString());
+                command(player, "time set 18000");
+                command(player, "gamerule advance_time false");
+                command(player, "weather clear");
+                kr.servermod.story.StoryChapter chapter = kr.servermod.story.StoryEditMarkers.bundled(4);
+                if (chapter != null) {
+                    kr.servermod.story.StoryManager.buildStageForPreview(player.level(), chapter);
+                }
+            });
+        }));
+        double[][] views = {
+                {-1658.5, 160, 1744.5, 90, 5}, {-1675.5, 160, 1744.5, 90, 35}, {-1697.5, 140, 1744.5, 90, 8},
+                {-1698.5, 140, 1743.5, 90, 55}, {-1700.5, 113, 1744.5, 90, 2}, {-1716.5, 113, 1745.5, 150, 0},
+                {-1759.5, 125, 1744.5, 90, 10}, {-1765.0, 125, 1739.5, 180, -35}};
+        String[] names = {"door", "stairs", "ledge", "chasm", "gallery", "eye_closed", "hideout", "crevice"};
+        for (int pass = 0; pass < 2; pass++) {
+            String tag = pass == 0 ? "" : "_nv";
+            if (pass == 1) {
+                STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft,
+                        player -> command(player, "effect give " + player.getName().getString() + " night_vision infinite 0 true"))));
+            }
+            for (int i = 0; i < views.length; i++) {
+                stageShot(views[i], "ch4_" + (i + 1) + "_" + names[i] + tag + ".png", 40);
+            }
+            // 눈을 뜨게 하고 같은 자리에서
+            STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> eyeCells(player.level(), true))));
+            stageShot(new double[]{-1716.5, 113, 1745.5, 150, 0}, "ch4_9_eye_open" + tag + ".png", 30);
+            stageShot(new double[]{-1700.5, 113, 1744.5, 90, 2}, "ch4_10_gallery_open" + tag + ".png", 30);
+            STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> eyeCells(player.level(), false))));
+        }
+        // 무너진 틈 — 실제 무너뜨리기로 메우고 위에서 내려다본다
+        STEPS.add(new Step(80, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            kr.servermod.story.StoryChapter chapter = kr.servermod.story.StoryEditMarkers.bundled(4);
+            if (chapter != null) {
+                kr.servermod.story.StoryCollapse.fire(player.level(), 4, 14, chapter.steps().get(14).flow().collapse());
+                // 개발 창의 내장 서버엔 이야기 기능이 꺼져 있어 틱이 안 돈다 — 여기서 끝까지
+                for (int i = 0; i < 80; i++) {
+                    kr.servermod.story.StoryCollapse.tick();
+                }
+            }
+        })));
+        stageShot(new double[]{-1765.0, 134, 1728.5, 0, 25}, "ch4_11_collapsed.png", 40);
+        // 바깥 — 하늘에 뜬 무대(껍데기 구멍 · 빛 새는 곳)
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft,
+                player -> command(player, "gamemode spectator " + player.getName().getString()))));
+        stageShot(new double[]{-1700, 190, 1840, 180, 30}, "ch4_12_outside.png", 60);
+        stageShot(new double[]{-1720, 128, 1744, 90, 10}, "ch4_13_inside_spectator.png", 40);
+    }
+
+    /** 이 월드 안에서 자리를 옮겨 찍는다. v = x · y · z · yaw · pitch. */
+    private static void stageShot(double[] v, String shot, int ticks) {
+        STEPS.add(new Step(ticks, CameraType.FIRST_PERSON, (float) v[4], shot, minecraft -> {
+            onServer(minecraft, player -> player.teleport(new net.minecraft.world.level.portal.TeleportTransition(player.level(),
+                    new net.minecraft.world.phys.Vec3(v[0], v[1], v[2]), net.minecraft.world.phys.Vec3.ZERO, (float) v[3], (float) v[4],
+                    net.minecraft.world.level.portal.TeleportTransition.DO_NOTHING)));
+            minecraft.player.setYRot((float) v[3]);
+        }));
+    }
+
+    /** 4장 얼음 속의 눈 칸을 떠진 · 감긴 모양으로(장 파일 7단계 "eye"). */
+    private static void eyeCells(ServerLevel level, boolean open) {
+        kr.servermod.story.StoryChapter chapter = kr.servermod.story.StoryEditMarkers.bundled(4);
+        if (chapter == null) {
+            return;
+        }
+        kr.servermod.story.StoryChapter.Eye eye = chapter.steps().get(7).flow().eye();
+        for (kr.servermod.story.StoryChapter.Cell cell : open ? eye.open() : eye.closed()) {
+            level.setBlockAndUpdate(cell.pos(), kr.servermod.story.StoryManager.propState(cell.block()));
+        }
     }
 
     private static void editLand(Minecraft minecraft) {

@@ -156,7 +156,7 @@ public final class StoryManager {
     private final NameStyleManager styles;
 
     private final Map<Integer, StoryChapter> chapters = new LinkedHashMap<>();
-    private final Map<String, BlockState> propStates = new HashMap<>();
+    private static final Map<String, BlockState> propStates = new HashMap<>();
     private final Set<UUID> blizzard = new HashSet<>();
     private final Set<Integer> forcedOpen = new HashSet<>();
     private final Map<UUID, Map<Integer, Progress>> progress = new HashMap<>();
@@ -932,6 +932,11 @@ public final class StoryManager {
             // 3장 — 막 떠난 3번 캠프에 불화살이 쏟아진다(대사 첫 줄과 같이, 판마다 한 번)
             StoryVolley.fire(here, chapter.number(), p.step, step.flow().volley());
         }
+        if (step.flow().collapse() != null && player.level() instanceof ServerLevel here
+                && Expedition.matches(step.flow().collapse().world(), here.dimension())) {
+            // 4장 끝 — 막 빠져나온 바위 틈이 무너진다(판마다 한 번)
+            StoryCollapse.fire(here, chapter.number(), p.step, step.flow().collapse());
+        }
         if (step.clue() > 0) {
             // 지도에 단서가 풀림 — 글로 따로 알리지 않고(대사가 알린다) 종이 넘기는 소리만
             kr.servermod.gui.Sounds.toPlayer(player, SoundEvents.BOOK_PAGE_TURN, 1.0f, 0.9f);
@@ -1082,6 +1087,11 @@ public final class StoryManager {
         walkNpcs();
         burnTick();
         StoryVolley.tick();
+        StoryCollapse.tick();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            watchEye(player);
+        }
+        StoryEye.tick();
         StoryDialog.tick();
         if (++ticks % 10 != 0) {
             return;
@@ -1727,6 +1737,27 @@ public final class StoryManager {
     private static final int LEASH_EXTRA = 8;
     private static final int LEASH_HEIGHT = 14;
 
+    /**
+     * (x, z) 에서 몹이 설 칸 — 보통은 하늘 쪽 땅 위, 땅속 싸움(spawn "cave")이면 pos 높이 둘레(위 2칸 ~ 아래 4칸)의 바닥 위.
+     * 땅속인데 설 바닥이 없으면(벽 속) null.
+     */
+    /** 시험용 — {@link #standOn}. */
+    public static BlockPos standOnForTest(ServerLevel level, StoryChapter.Spawn spawn, int x, int z) {
+        return standOn(level, spawn, x, z);
+    }
+
+    private static BlockPos standOn(ServerLevel level, StoryChapter.Spawn spawn, int x, int z) {
+        if (!spawn.cave()) {
+            return new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+        }
+        int base = spawn.pos().getY();
+        double floor = StoryWalk.groundY(level, x + 0.5, z + 0.5, base);
+        if (floor == base && level.getBlockState(new BlockPos(x, base - 1, z)).getCollisionShape(level, new BlockPos(x, base - 1, z)).isEmpty()) {
+            return null;
+        }
+        return BlockPos.containing(x, floor, z);
+    }
+
     /** 불러낼 자리 둘레의 설 수 있는 한 칸 — 못 찾으면 null. */
     private static BlockPos spotNear(ServerLevel level, StoryChapter.Spawn spawn) {
         for (int tries = 0; tries < 8; tries++) {
@@ -1737,8 +1768,8 @@ public final class StoryManager {
             if (!level.hasChunk(x >> 4, z >> 4)) {
                 continue;
             }
-            BlockPos at = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-            if (level.getBlockState(at.below()).is(Blocks.POWDER_SNOW) || !level.getFluidState(at.below()).isEmpty()) {
+            BlockPos at = standOn(level, spawn, x, z);
+            if (at == null || level.getBlockState(at.below()).is(Blocks.POWDER_SNOW) || !level.getFluidState(at.below()).isEmpty()) {
                 continue;
             }
             return at;
@@ -1756,8 +1787,8 @@ public final class StoryManager {
             if (!level.hasChunk(x >> 4, z >> 4)) {
                 continue;
             }
-            BlockPos at = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-            if (level.getBlockState(at.below()).is(Blocks.POWDER_SNOW) || !level.getFluidState(at.below()).isEmpty()) {
+            BlockPos at = standOn(level, spawn, x, z);
+            if (at == null || level.getBlockState(at.below()).is(Blocks.POWDER_SNOW) || !level.getFluidState(at.below()).isEmpty()) {
                 continue;
             }
             if (type.spawn(level, at, EntitySpawnReason.EVENT) instanceof Mob mob) {
@@ -1818,6 +1849,32 @@ public final class StoryManager {
                 && player.level() == levelFor(player, goal.world()) && looksUp(player)) {
             complete(player, chapter, p);
         }
+    }
+
+    /**
+     * 4장 얼음 속의 눈 — 눈이 있는 단계의 사람이면 매 틱 눈에게 보인다(떠 있을 때 움직이면 굴 들머리로). 들켰으면 true.
+     * 시험이 바로 부른다(가짜 플레이어는 사람 목록에 없어 매 틱 돌지 않는다).
+     */
+    public boolean watchEye(ServerPlayer player) {
+        StoryMode.Run run = mode.runOf(player);
+        if (run == null || !(player.level() instanceof ServerLevel level) || run.level() != level) {
+            return false;
+        }
+        StoryChapter chapter = chapters.get(run.chapter);
+        if (chapter == null) {
+            return false;
+        }
+        Progress p = progressOf(player.getUUID(), chapter.number());
+        if (p.done || p.step < 0 || p.step >= chapter.steps().size()) {
+            return false;
+        }
+        StoryChapter.Eye eye = chapter.steps().get(p.step).flow().eye();
+        if (eye == null || !Expedition.matches(eye.world(), level.dimension())) {
+            return false;
+        }
+        StoryChapter.Place area = chapter.places().get(eye.area());
+        boolean inside = area != null && area.contains(level.dimension(), player.position());
+        return StoryEye.see(player, level, chapter.number(), p.step, eye, inside, StoryDialog.waiting(player));
     }
 
     /** 하늘을 올려다보는 각(아래로 −90 이 꼭대기) — 3장 「하늘 올려다보기」(달이 없다). */
@@ -1896,9 +1953,14 @@ public final class StoryManager {
                 p.count |= 1 << i;
                 kr.servermod.gui.Sounds.toPlayer(player, SoundEvents.ENDERMAN_TELEPORT, 0.6f, 1.2f);
                 if (spot.becomes() != null) {
-                    // 본 곳이 바뀐다 — 3장 「불 끄기」: 모닥불 · 초가 꺼진다(소품은 블록 종류만 지키니 상태는 그대로 남는다)
-                    player.level().setBlockAndUpdate(spot.at().getFirst(), propState(spot.becomes()));
-                    player.level().playSound(null, spot.at().getFirst(), SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.6f, 1.0f);
+                    // 본 곳이 바뀐다 — 3장 「불 끄기」: 모닥불 · 초가 꺼진다(소품은 블록 종류만 지키니 상태는 그대로 남는다).
+                    // 누르는 칸이 여럿이면 모두(4장 별지기 문 — 채우기로 지은 문이 통째로 열린다)
+                    BlockState after = propState(spot.becomes());
+                    for (BlockPos cell : spot.at()) {
+                        player.level().setBlockAndUpdate(cell, after);
+                    }
+                    player.level().playSound(null, spot.at().getFirst(), after.isAir() ? SoundEvents.STONE_BREAK : SoundEvents.FIRE_EXTINGUISH,
+                            SoundSource.BLOCKS, after.isAir() ? 1.0f : 0.6f, after.isAir() ? 0.6f : 1.0f);
                 }
                 if (!spot.dialog().isEmpty()) {
                     StoryDialog.show(player, spot.dialog(), looks(spot.dialog()));
@@ -2380,7 +2442,7 @@ public final class StoryManager {
     }
 
     /** "campfire[lit=false]" 같은 소품 글 → 블록 상태. 못 읽으면 기본 상태. */
-    private BlockState propState(String text) {
+    public static BlockState propState(String text) {
         return propStates.computeIfAbsent(text, key -> {
             try {
                 return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, full(key), false).blockState();
@@ -2430,6 +2492,26 @@ public final class StoryManager {
             }
         }
         return out;
+    }
+
+    /**
+     * 미리보기용(12-03, 클라우드엔 설산 땅이 없어서) — 이 월드에 장의 채우기 · 소품 · 3D 구조물을 그대로 짓는다(판 월드가 아니어도).
+     * 4장 땅속 무대처럼 땅 모양과 상관없는 무대를 사진으로 본다. 채운 칸 수.
+     */
+    public static int buildStageForPreview(ServerLevel level, StoryChapter chapter) {
+        int count = 0;
+        for (StoryChapter.Fill fill : chapter.fills()) {
+            BlockState state = propState(fill.block());
+            for (BlockPos pos : BlockPos.betweenClosed(fill.from(), fill.to())) {
+                level.setBlock(pos, state, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+                count++;
+            }
+        }
+        for (StoryChapter.Prop prop : chapter.props()) {
+            level.setBlockAndUpdate(prop.pos(), propState(prop.block()));
+        }
+        new StoryModels().keep(level, chapter, true);
+        return count;
     }
 
     /** 판 월드의 장 번호 — 판이 아니면 -1. */

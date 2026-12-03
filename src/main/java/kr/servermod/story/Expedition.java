@@ -293,6 +293,8 @@ public final class Expedition {
         if (handle != null) {
             // 3장 불화살 비 — 같은 판 번호가 다시 열리면 처음부터 쏘게(12-03)
             StoryVolley.forget(handle.asLevel());
+            StoryEye.forget(handle.asLevel());
+            StoryCollapse.forget(handle.asLevel());
         }
         if (handle != null) {
             handle.delete();

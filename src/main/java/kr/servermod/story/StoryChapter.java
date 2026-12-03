@@ -213,9 +213,29 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * [그만두기] 면 그 단계로 되돌려 둔 채 원정에서 나간다(11-27 사용자 "배드 엔딩 이후, 페이드 아웃된 상태에서 다시 시작하겠냐는 걸 묻는 게 좋아보임").
      */
     public record Flow(boolean finish, int backTo, Warp backWarp, boolean blizzard, List<Sleeper> sleepers, Fall fall, boolean retry,
-                       Volley volley) {
+                       Volley volley, Eye eye, Collapse collapse) {
 
-        static final Flow NONE = new Flow(false, -1, null, false, List.of(), null, false, null);
+        static final Flow NONE = new Flow(false, -1, null, false, List.of(), null, false, null, null, null);
+    }
+
+    /** 블록 한 칸 — 자리와 블록 글(소품과 같은 꼴, 예 "sea_lantern"). */
+    public record Cell(BlockPos pos, String block) {
+    }
+
+    /**
+     * 얼음 속의 눈(장 파일 단계 "eye" — 4장 「끊어진 다리」, 12-03). 이 단계 동안 area 장소 안에 있는 사람이 있으면 눈이 감겼다(closed 블록)
+     * closedMin ~ closedMax 틱 뒤 warn 틱 동안 숨소리로 알리고 떠진다(open 블록) — openTicks 동안. 떠 있을 때 움직이면(잠깐의 틈 뒤)
+     * reset 자리로 돌아간다. 대사를 읽는 동안은 보지 않는다 — {@code story/StoryEye}.
+     */
+    public record Eye(ResourceKey<Level> world, String area, List<Cell> open, List<Cell> closed, int openTicks, int closedMin, int closedMax,
+                      int warnTicks, Warp reset) {
+    }
+
+    /**
+     * 무너지는 굴(장 파일 단계 "collapse" — 4장 끝, 12-03). 단계가 시작되면 from ~ to 를 위층부터 block 으로 ticks 동안 메운다(먼지 ·
+     * 우르릉 소리). 메울 칸에 사람이 있으면 safe 자리로 옮긴다. 판 월드 · 단계마다 한 번 — {@code story/StoryCollapse}.
+     */
+    public record Collapse(ResourceKey<Level> world, BlockPos from, BlockPos to, String block, int ticks, Warp safe) {
     }
 
     /**
@@ -247,8 +267,11 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     public record Fill(ResourceKey<Level> world, BlockPos from, BlockPos to, String block) {
     }
 
-    /** 잡기 단계의 몹 — 자연 스폰은 밤에만이라 낮에 막히지 않게(1장). pos 둘레 radius 칸 안의 땅 위. */
-    public record Spawn(String entity, BlockPos pos, int radius, String outfit) {
+    /**
+     * 잡기 단계의 몹 — 자연 스폰은 밤에만이라 낮에 막히지 않게(1장). pos 둘레 radius 칸 안의 땅 위.
+     * cave(장 파일 "cave": true, 4장 땅속 싸움) = 하늘 쪽 땅 위가 아니라 pos 높이 둘레의 바닥에(파낸 굴 안).
+     */
+    public record Spawn(String entity, BlockPos pos, int radius, String outfit, boolean cave) {
     }
 
     /**
@@ -426,7 +449,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
 
     private static Spawn spawn(JsonObject o) {
         return o == null ? null : new Spawn(o.get("entity").getAsString(), pos(o.getAsJsonArray("pos")),
-                o.has("radius") ? o.get("radius").getAsInt() : 8, str(o, "outfit", null));
+                o.has("radius") ? o.get("radius").getAsInt() : 8, str(o, "outfit", null), o.has("cave") && o.get("cave").getAsBoolean());
     }
 
     private static Ask ask(JsonObject o) {
@@ -487,8 +510,33 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                     v.has("count") ? v.get("count").getAsInt() : 12, v.has("ticks") ? v.get("ticks").getAsInt() : 40,
                     v.has("burn") ? v.get("burn").getAsInt() : 20, List.copyOf(ignite));
         }
+        Eye eye = null;
+        if (o.has("eye")) {
+            JsonObject e = o.getAsJsonObject("eye");
+            JsonArray closed = e.getAsJsonArray("closed_ticks");
+            eye = new Eye(world(str(e, "world", "expedition")), e.get("area").getAsString(), cells(e, "open"), cells(e, "closed"),
+                    e.has("open_ticks") ? e.get("open_ticks").getAsInt() : 60,
+                    closed == null ? 70 : closed.get(0).getAsInt(), closed == null ? 120 : closed.get(1).getAsInt(),
+                    e.has("warn_ticks") ? e.get("warn_ticks").getAsInt() : 20, warp(e.getAsJsonObject("reset")));
+        }
+        Collapse collapse = null;
+        if (o.has("collapse")) {
+            JsonObject c = o.getAsJsonObject("collapse");
+            collapse = new Collapse(world(str(c, "world", "expedition")), pos(c.getAsJsonArray("from")), pos(c.getAsJsonArray("to")),
+                    str(c, "block", "cobblestone"), c.has("ticks") ? c.get("ticks").getAsInt() : 60, warp(c.getAsJsonObject("safe")));
+        }
         return !finish && backTo < 0 && !blizzard && sleepers.isEmpty() && backWarp == null && fall == null && !retry && volley == null
-                ? Flow.NONE : new Flow(finish, backTo, backWarp, blizzard, List.copyOf(sleepers), fall, retry, volley);
+                && eye == null && collapse == null
+                ? Flow.NONE : new Flow(finish, backTo, backWarp, blizzard, List.copyOf(sleepers), fall, retry, volley, eye, collapse);
+    }
+
+    private static List<Cell> cells(JsonObject o, String key) {
+        List<Cell> out = new ArrayList<>();
+        for (JsonElement each : array(o, key)) {
+            JsonObject c = each.getAsJsonObject();
+            out.add(new Cell(pos(c.getAsJsonArray("pos")), c.get("block").getAsString()));
+        }
+        return List.copyOf(out);
     }
 
     private static Warp warp(JsonObject o) {

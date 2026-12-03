@@ -1,0 +1,5301 @@
+{
+  "_설명": "4장 「끊어진 다리」 — 12-03 원정 이야기를 Claude 가 맡음(docs/story/3-6장_설계.md). 1~3장과 같은 설산 땅(story1). 땅 위는 2장 길(산 중턱 텐트 → 깃발 캠프 → 비탈 → 까마귀 굴), 새 무대는 굴 서쪽 땅속에 판다(tools/story/ch4_build.py). 초승달 자정 138000 에 시계를 멈춘다.",
+  "chapter": 4,
+  "title": "끊어진 다리",
+  "night": 138000,
+  "summary": "단비의 발이 나았다. 선발대가 건넌 다리를 찾아, 별지기만 아는 길로 산속에 든다.\n\n다리 건너에는 둘째 고리가 있다. 그리고 얼음 속에서, 무언가 눈을 뜬다.",
+  "opens": "2027-01-02",
+  "start_npc": "captain",
+  "camp": {
+    "world": "expedition",
+    "pos": [
+      -1621.5,
+      162,
+      1874.5
+    ],
+    "yaw": 130
+  },
+  "npcs": [
+    {
+      "id": "sled_tent",
+      "name": "썰매꾼",
+      "profession": "leatherworker",
+      "world": "expedition",
+      "pos": [
+        -1630.5,
+        160,
+        1874.5
+      ],
+      "yaw": -90,
+      "role": "exit"
+    },
+    {
+      "id": "danbi_tent",
+      "name": "단비",
+      "skin": "log_servermod:entity/story/danbi",
+      "look_at_player": true,
+      "profession": "cleric",
+      "world": "expedition",
+      "pos": [
+        -1624.5,
+        163,
+        1873.5
+      ],
+      "yaw": -70,
+      "to_step": 0
+    },
+    {
+      "id": "hw_tent",
+      "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
+      "look_at_player": true,
+      "profession": "cartographer",
+      "world": "expedition",
+      "pos": [
+        -1625.5,
+        163,
+        1871.5
+      ],
+      "yaw": -60,
+      "to_step": 0
+    },
+    {
+      "id": "danbi_flag",
+      "name": "단비",
+      "skin": "log_servermod:entity/story/danbi",
+      "look_at_player": true,
+      "profession": "cleric",
+      "world": "expedition",
+      "pos": [
+        -1621.5,
+        163,
+        1790.5
+      ],
+      "yaw": 180,
+      "from_step": 1,
+      "to_step": 1,
+      "walk": {
+        "path": [
+          [
+            -1624.5,
+            163,
+            1873.5
+          ],
+          [
+            -1625.5,
+            163,
+            1871.5
+          ],
+          [
+            -1625.5,
+            164,
+            1862.5
+          ],
+          [
+            -1625.5,
+            168,
+            1853.5
+          ],
+          [
+            -1625.5,
+            168,
+            1844.5
+          ],
+          [
+            -1625.5,
+            169,
+            1835.5
+          ],
+          [
+            -1625.5,
+            165,
+            1826.5
+          ],
+          [
+            -1625.5,
+            161,
+            1818.5
+          ],
+          [
+            -1622.5,
+            161,
+            1810.5
+          ],
+          [
+            -1621.5,
+            161,
+            1808.5
+          ],
+          [
+            -1621.5,
+            162,
+            1799.5
+          ],
+          [
+            -1621.5,
+            163,
+            1790.5
+          ]
+        ],
+        "speed": 0.16,
+        "wait": 8
+      }
+    },
+    {
+      "id": "hw_flag",
+      "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
+      "look_at_player": true,
+      "profession": "cartographer",
+      "world": "expedition",
+      "pos": [
+        -1621.5,
+        162,
+        1799.5
+      ],
+      "yaw": 180,
+      "from_step": 1,
+      "to_step": 1,
+      "walk": {
+        "path": [
+          [
+            -1625.5,
+            163,
+            1871.5
+          ],
+          [
+            -1625.5,
+            164,
+            1862.5
+          ],
+          [
+            -1625.5,
+            168,
+            1853.5
+          ],
+          [
+            -1625.5,
+            168,
+            1844.5
+          ],
+          [
+            -1625.5,
+            169,
+            1835.5
+          ],
+          [
+            -1625.5,
+            165,
+            1826.5
+          ],
+          [
+            -1625.5,
+            161,
+            1818.5
+          ],
+          [
+            -1622.5,
+            161,
+            1810.5
+          ],
+          [
+            -1621.5,
+            161,
+            1808.5
+          ],
+          [
+            -1621.5,
+            162,
+            1799.5
+          ]
+        ],
+        "speed": 0.16,
+        "wait": 6,
+        "behind": true
+      }
+    },
+    {
+      "id": "danbi_cave",
+      "name": "단비",
+      "skin": "log_servermod:entity/story/danbi",
+      "look_at_player": true,
+      "profession": "cleric",
+      "world": "expedition",
+      "pos": [
+        -1662.5,
+        160,
+        1742.5
+      ],
+      "yaw": -90,
+      "from_step": 2,
+      "to_step": 3,
+      "walk": {
+        "path": [
+          [
+            -1621.5,
+            163,
+            1790.5
+          ],
+          [
+            -1620.5,
+            164,
+            1788.5
+          ],
+          [
+            -1626.5,
+            164,
+            1782.5
+          ],
+          [
+            -1629.5,
+            164,
+            1774.5
+          ],
+          [
+            -1634.5,
+            165,
+            1767.5
+          ],
+          [
+            -1637.5,
+            165,
+            1762.5
+          ],
+          [
+            -1637.5,
+            163,
+            1753.5
+          ],
+          [
+            -1637.5,
+            161,
+            1751.5
+          ],
+          [
+            -1637.5,
+            159,
+            1750.5
+          ],
+          [
+            -1639.5,
+            158,
+            1747.5
+          ],
+          [
+            -1640.5,
+            158,
+            1747.5
+          ],
+          [
+            -1642.5,
+            159,
+            1744.5
+          ],
+          [
+            -1651.5,
+            160,
+            1744.5
+          ],
+          [
+            -1656.5,
+            160,
+            1746.5
+          ],
+          [
+            -1661.5,
+            160,
+            1746.5
+          ],
+          [
+            -1662.5,
+            160,
+            1742.5
+          ]
+        ],
+        "speed": 0.16,
+        "wait": 8
+      }
+    },
+    {
+      "id": "hw_cave4",
+      "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
+      "look_at_player": true,
+      "profession": "cartographer",
+      "world": "expedition",
+      "pos": [
+        -1657.5,
+        160,
+        1747.5
+      ],
+      "yaw": 120,
+      "from_step": 2,
+      "to_step": 3,
+      "walk": {
+        "path": [
+          [
+            -1621.5,
+            162,
+            1799.5
+          ],
+          [
+            -1620.5,
+            164,
+            1788.5
+          ],
+          [
+            -1626.5,
+            164,
+            1782.5
+          ],
+          [
+            -1629.5,
+            164,
+            1774.5
+          ],
+          [
+            -1634.5,
+            165,
+            1767.5
+          ],
+          [
+            -1637.5,
+            165,
+            1762.5
+          ],
+          [
+            -1637.5,
+            163,
+            1753.5
+          ],
+          [
+            -1637.5,
+            161,
+            1751.5
+          ],
+          [
+            -1637.5,
+            159,
+            1750.5
+          ],
+          [
+            -1639.5,
+            158,
+            1747.5
+          ],
+          [
+            -1640.5,
+            158,
+            1747.5
+          ],
+          [
+            -1642.5,
+            159,
+            1744.5
+          ],
+          [
+            -1651.5,
+            160,
+            1744.5
+          ],
+          [
+            -1657.5,
+            160,
+            1747.5
+          ]
+        ],
+        "speed": 0.16,
+        "wait": 6,
+        "behind": true
+      }
+    },
+    {
+      "id": "danbi_ledge",
+      "name": "단비",
+      "skin": "log_servermod:entity/story/danbi",
+      "look_at_player": true,
+      "profession": "cleric",
+      "world": "expedition",
+      "pos": [
+        -1698.5,
+        140,
+        1740.5
+      ],
+      "yaw": 90,
+      "from_step": 4,
+      "to_step": 6,
+      "walk": {
+        "path": [
+          [
+            -1662.5,
+            160,
+            1742.5
+          ],
+          [
+            -1662.5,
+            160,
+            1744.5
+          ],
+          [
+            -1665.5,
+            160,
+            1744.5
+          ],
+          [
+            -1676.5,
+            160,
+            1744.5
+          ],
+          [
+            -1696.5,
+            140,
+            1744.5
+          ],
+          [
+            -1698.5,
+            140,
+            1740.5
+          ]
+        ],
+        "speed": 0.14,
+        "wait": 8
+      }
+    },
+    {
+      "id": "hw_ledge",
+      "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
+      "look_at_player": true,
+      "profession": "cartographer",
+      "world": "expedition",
+      "pos": [
+        -1698.5,
+        140,
+        1748.5
+      ],
+      "yaw": 90,
+      "from_step": 4,
+      "to_step": 6,
+      "walk": {
+        "path": [
+          [
+            -1657.5,
+            160,
+            1747.5
+          ],
+          [
+            -1661.5,
+            160,
+            1746.5
+          ],
+          [
+            -1663.5,
+            160,
+            1744.5
+          ],
+          [
+            -1676.5,
+            160,
+            1744.5
+          ],
+          [
+            -1696.5,
+            140,
+            1744.5
+          ],
+          [
+            -1698.5,
+            140,
+            1748.5
+          ]
+        ],
+        "speed": 0.14,
+        "wait": 6,
+        "behind": true
+      }
+    },
+    {
+      "id": "danbi_gallery",
+      "name": "단비",
+      "skin": "log_servermod:entity/story/danbi",
+      "look_at_player": true,
+      "profession": "cleric",
+      "world": "expedition",
+      "pos": [
+        -1743.5,
+        113,
+        1743.5
+      ],
+      "yaw": -90,
+      "from_step": 7,
+      "to_step": 8
+    },
+    {
+      "id": "hw_gallery",
+      "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
+      "look_at_player": true,
+      "profession": "cartographer",
+      "world": "expedition",
+      "pos": [
+        -1700.5,
+        113,
+        1746.5
+      ],
+      "yaw": 90,
+      "from_step": 7,
+      "to_step": 7
+    },
+    {
+      "id": "hw_cross",
+      "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
+      "look_at_player": true,
+      "profession": "cartographer",
+      "world": "expedition",
+      "pos": [
+        -1740.5,
+        113,
+        1746.5
+      ],
+      "yaw": -90,
+      "from_step": 8,
+      "to_step": 8,
+      "walk": {
+        "path": [
+          [
+            -1700.5,
+            113,
+            1746.5
+          ],
+          [
+            -1740.5,
+            113,
+            1746.5
+          ]
+        ],
+        "speed": 0.2,
+        "wait": 80
+      }
+    },
+    {
+      "id": "danbi_hide",
+      "name": "단비",
+      "skin": "log_servermod:entity/story/danbi",
+      "look_at_player": true,
+      "profession": "cleric",
+      "world": "expedition",
+      "pos": [
+        -1768.5,
+        125,
+        1742.5
+      ],
+      "yaw": -90,
+      "from_step": 9,
+      "to_step": 12,
+      "walk": {
+        "path": [
+          [
+            -1743.5,
+            113,
+            1743.5
+          ],
+          [
+            -1745.5,
+            113,
+            1744.5
+          ],
+          [
+            -1757.5,
+            125,
+            1744.5
+          ],
+          [
+            -1768.5,
+            125,
+            1742.5
+          ]
+        ],
+        "speed": 0.14,
+        "wait": 8
+      }
+    },
+    {
+      "id": "hw_hide",
+      "name": "원정대장 한겨울",
+      "skin": "log_servermod:entity/story/han_gyeoul",
+      "look_at_player": true,
+      "profession": "cartographer",
+      "world": "expedition",
+      "pos": [
+        -1766.5,
+        125,
+        1747.5
+      ],
+      "yaw": -60,
+      "from_step": 9,
+      "to_step": 14,
+      "walk": {
+        "path": [
+          [
+            -1740.5,
+            113,
+            1746.5
+          ],
+          [
+            -1745.5,
+            113,
+            1744.5
+          ],
+          [
+            -1757.5,
+            125,
+            1744.5
+          ],
+          [
+            -1766.5,
+            125,
+            1747.5
+          ]
+        ],
+        "speed": 0.14,
+        "wait": 6,
+        "behind": true
+      }
+    },
+    {
+      "id": "danbi_run",
+      "name": "단비",
+      "skin": "log_servermod:entity/story/danbi",
+      "look_at_player": true,
+      "profession": "cleric",
+      "world": "expedition",
+      "pos": [
+        -1765.5,
+        139,
+        1723.5
+      ],
+      "yaw": 0,
+      "from_step": 13,
+      "to_step": 14,
+      "walk": {
+        "path": [
+          [
+            -1768.5,
+            125,
+            1742.5
+          ],
+          [
+            -1765.5,
+            125,
+            1738.5
+          ],
+          [
+            -1765.5,
+            125,
+            1737.5
+          ],
+          [
+            -1765.5,
+            126,
+            1736.5
+          ],
+          [
+            -1765.5,
+            139,
+            1723.5
+          ]
+        ],
+        "speed": 0.18,
+        "wait": 6
+      }
+    },
+    {
+      "id": "danbi_out",
+      "name": "단비",
+      "skin": "log_servermod:entity/story/danbi",
+      "look_at_player": true,
+      "profession": "cleric",
+      "world": "expedition",
+      "pos": [
+        -1621.5,
+        163,
+        1790.5
+      ],
+      "yaw": 0,
+      "from_step": 15
+    }
+  ],
+  "places": [
+    {
+      "id": "ch4_flag",
+      "name": "깃발 캠프",
+      "world": "expedition",
+      "pos": [
+        -1620.5,
+        164,
+        1788.5
+      ],
+      "radius": 4.5
+    },
+    {
+      "id": "ch4_cave_in",
+      "name": "까마귀 굴 안쪽",
+      "world": "expedition",
+      "pos": [
+        -1660.5,
+        160,
+        1744.5
+      ],
+      "radius": 3
+    },
+    {
+      "id": "ch4_ledge",
+      "name": "땅속 골짜기",
+      "world": "expedition",
+      "pos": [
+        -1698.5,
+        140,
+        1744.5
+      ],
+      "radius": 2.5
+    },
+    {
+      "id": "ch4_gallery",
+      "name": "얼음 굴",
+      "world": "expedition",
+      "pos": [
+        -1721.5,
+        115,
+        1744.5
+      ],
+      "radius": 25
+    },
+    {
+      "id": "ch4_gallery_end",
+      "name": "얼음 굴 끝",
+      "world": "expedition",
+      "pos": [
+        -1742.5,
+        113,
+        1744.5
+      ],
+      "radius": 2.5
+    },
+    {
+      "id": "ch4_hideout",
+      "name": "선발대의 은신처",
+      "world": "expedition",
+      "pos": [
+        -1764.5,
+        125,
+        1744.5
+      ],
+      "radius": 4
+    },
+    {
+      "id": "ch4_crevice",
+      "name": "북쪽 바위 틈",
+      "world": "expedition",
+      "pos": [
+        -1765.0,
+        134,
+        1728.5
+      ],
+      "radius": 2.5
+    },
+    {
+      "id": "ch4_crevice_top",
+      "name": "바위 틈 끝",
+      "world": "expedition",
+      "pos": [
+        -1765.0,
+        139,
+        1723.5
+      ],
+      "radius": 2
+    }
+  ],
+  "models": [
+    {
+      "world": "expedition",
+      "pos": [
+        -1613.5,
+        162,
+        1788.5
+      ],
+      "model": "tent",
+      "yaw": 0,
+      "scale": 2.0
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1619.5,
+        164,
+        1786.5
+      ],
+      "model": "flag",
+      "yaw": 0,
+      "scale": 1.0
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1628.0,
+        163,
+        1869.5
+      ],
+      "model": "tent_up",
+      "yaw": -90,
+      "scale": 2.0
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1632.5,
+        160,
+        1876.5
+      ],
+      "model": "sled",
+      "yaw": 10,
+      "scale": 1.1
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1623.4,
+        162.13,
+        1867.6
+      ],
+      "model": "firewood",
+      "yaw": 30,
+      "scale": 0.9,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1628.4,
+        160.13,
+        1877.6
+      ],
+      "model": "crates",
+      "yaw": 10,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1627.0,
+        163.13,
+        1873.6
+      ],
+      "model": "backpack",
+      "yaw": -60,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1626.4,
+        163.13,
+        1874.8
+      ],
+      "model": "bedroll",
+      "yaw": 80,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1631.0,
+        162.13,
+        1879.0
+      ],
+      "model": "rope_coil",
+      "yaw": 0,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1617.4,
+        163.13,
+        1783.2
+      ],
+      "model": "stake_broken",
+      "yaw": 40,
+      "scale": 1.4,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1627.4,
+        165.13,
+        1771.2
+      ],
+      "model": "crate_broken",
+      "yaw": 20,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1638.7,
+        167.13,
+        1768.4
+      ],
+      "model": "rope_coil",
+      "yaw": 40,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1640.6,
+        166.13,
+        1761.0
+      ],
+      "model": "stake_broken",
+      "yaw": -20,
+      "scale": 1.4,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1638.6,
+        160.13,
+        1750.6
+      ],
+      "model": "torch_down",
+      "yaw": -30,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1655.8,
+        160,
+        1747.4
+      ],
+      "model": "bedroll_open",
+      "yaw": 0,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1661.2,
+        160,
+        1741.6
+      ],
+      "model": "bedroll_open",
+      "yaw": 85,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1654.6,
+        160,
+        1739.9
+      ],
+      "model": "bedroll",
+      "yaw": 10,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1658.2,
+        160,
+        1742.2
+      ],
+      "model": "bones",
+      "yaw": 30,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1655.6,
+        160,
+        1748.6
+      ],
+      "model": "crate_ajar",
+      "yaw": 20,
+      "scale": 0.9,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "model": "bedroll",
+      "pos": [
+        -1768.2,
+        125,
+        1749.0
+      ],
+      "yaw": 80,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "model": "bedroll_open",
+      "pos": [
+        -1764.6,
+        125,
+        1749.6
+      ],
+      "yaw": 95,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "model": "backpack",
+      "pos": [
+        -1770.4,
+        125,
+        1741.2
+      ],
+      "yaw": -30,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "model": "crate_ajar",
+      "pos": [
+        -1760.6,
+        125,
+        1738.4
+      ],
+      "yaw": 20,
+      "scale": 0.9,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "model": "crates",
+      "pos": [
+        -1759.6,
+        125,
+        1750.0
+      ],
+      "yaw": -10,
+      "scale": 0.9,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "model": "rope_coil",
+      "pos": [
+        -1767.0,
+        125,
+        1738.0
+      ],
+      "yaw": 0,
+      "scale": 1.0,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "model": "firewood",
+      "pos": [
+        -1763.8,
+        125,
+        1746.2
+      ],
+      "yaw": 30,
+      "scale": 0.8,
+      "dress": true
+    },
+    {
+      "world": "expedition",
+      "model": "bones",
+      "pos": [
+        -1724.2,
+        113,
+        1746.4
+      ],
+      "yaw": 40,
+      "scale": 0.9,
+      "dress": true
+    }
+  ],
+  "props": [
+    {
+      "world": "expedition",
+      "pos": [
+        -1668,
+        163,
+        1744
+      ],
+      "block": "lantern[hanging=true]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1674,
+        163,
+        1744
+      ],
+      "block": "lantern[hanging=true]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1682,
+        157,
+        1744
+      ],
+      "block": "lantern[hanging=true]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1689,
+        150,
+        1744
+      ],
+      "block": "lantern[hanging=true]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1695,
+        144,
+        1744
+      ],
+      "block": "lantern[hanging=true]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        140,
+        1736
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        140,
+        1737
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        140,
+        1738
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        140,
+        1739
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        140,
+        1740
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        140,
+        1741
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        140,
+        1742
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        140,
+        1746
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        140,
+        1747
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        140,
+        1748
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        140,
+        1749
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        140,
+        1750
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        140,
+        1751
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        140,
+        1752
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        140,
+        1743
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        141,
+        1743
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        140,
+        1745
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        141,
+        1745
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        140,
+        1744
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1700,
+        141,
+        1744
+      ],
+      "block": "barrier"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        139,
+        1744
+      ],
+      "block": "spruce_slab[type=top]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1702,
+        139,
+        1744
+      ],
+      "block": "spruce_slab[type=top]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1703,
+        139,
+        1744
+      ],
+      "block": "spruce_slab[type=top]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1703,
+        134,
+        1743
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1703,
+        134,
+        1745
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1703,
+        135,
+        1743
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1703,
+        135,
+        1745
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1703,
+        136,
+        1743
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1703,
+        136,
+        1745
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1703,
+        137,
+        1743
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1703,
+        137,
+        1745
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1703,
+        138,
+        1743
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1703,
+        138,
+        1745
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1715,
+        139,
+        1744
+      ],
+      "block": "spruce_slab[type=top]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1716,
+        139,
+        1744
+      ],
+      "block": "spruce_slab[type=top]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1717,
+        139,
+        1744
+      ],
+      "block": "spruce_slab[type=top]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1715,
+        132,
+        1745
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1715,
+        133,
+        1745
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1715,
+        134,
+        1745
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1715,
+        135,
+        1745
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1715,
+        136,
+        1745
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1715,
+        137,
+        1745
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1715,
+        138,
+        1745
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1718,
+        140,
+        1743
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1718,
+        141,
+        1743
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1718,
+        140,
+        1745
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1718,
+        141,
+        1745
+      ],
+      "block": "spruce_fence"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        120,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        121,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        122,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        123,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        124,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        125,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        126,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        127,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        128,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        129,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        130,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        131,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        132,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        133,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        134,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        135,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        136,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        137,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        138,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        139,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1701,
+        140,
+        1750
+      ],
+      "block": "iron_chain"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1698,
+        143,
+        1739
+      ],
+      "block": "light[level=9]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1698,
+        143,
+        1749
+      ],
+      "block": "light[level=9]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1721,
+        143,
+        1744
+      ],
+      "block": "light[level=7]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1703,
+        117,
+        1744
+      ],
+      "block": "light[level=5]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1713,
+        117,
+        1744
+      ],
+      "block": "light[level=5]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1733,
+        117,
+        1744
+      ],
+      "block": "light[level=5]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1741,
+        117,
+        1744
+      ],
+      "block": "light[level=5]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1752,
+        121,
+        1744
+      ],
+      "block": "light[level=6]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1764,
+        129,
+        1744
+      ],
+      "block": "light[level=7]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1768,
+        129,
+        1740
+      ],
+      "block": "light[level=6]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1768,
+        129,
+        1748
+      ],
+      "block": "light[level=6]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1765,
+        135,
+        1729
+      ],
+      "block": "light[level=5]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1770,
+        125,
+        1744
+      ],
+      "block": "lectern[facing=east,has_book=true]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1769,
+        125,
+        1739
+      ],
+      "block": "chest[facing=south]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1769,
+        126,
+        1739
+      ],
+      "block": "snow[layers=2]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1772,
+        126,
+        1747
+      ],
+      "block": "chiseled_stone_bricks"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1765,
+        125,
+        1745
+      ],
+      "block": "campfire[lit=false]"
+    }
+  ],
+  "fills": [
+    {
+      "world": "expedition",
+      "from": [
+        -1663,
+        159,
+        1739
+      ],
+      "to": [
+        -1645,
+        159,
+        1749
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1653,
+        160,
+        1743
+      ],
+      "to": [
+        -1645,
+        162,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1663,
+        160,
+        1739
+      ],
+      "to": [
+        -1654,
+        165,
+        1749
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1646,
+        163,
+        1743
+      ],
+      "to": [
+        -1645,
+        163,
+        1745
+      ],
+      "block": "snow_block"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1676,
+        158,
+        1742
+      ],
+      "to": [
+        -1665,
+        164,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1677,
+        157,
+        1742
+      ],
+      "to": [
+        -1677,
+        163,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1678,
+        156,
+        1742
+      ],
+      "to": [
+        -1678,
+        162,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1679,
+        155,
+        1742
+      ],
+      "to": [
+        -1679,
+        161,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1680,
+        154,
+        1742
+      ],
+      "to": [
+        -1680,
+        160,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1681,
+        153,
+        1742
+      ],
+      "to": [
+        -1681,
+        159,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1682,
+        152,
+        1742
+      ],
+      "to": [
+        -1682,
+        158,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1683,
+        151,
+        1742
+      ],
+      "to": [
+        -1683,
+        157,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1684,
+        150,
+        1742
+      ],
+      "to": [
+        -1684,
+        156,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1685,
+        149,
+        1742
+      ],
+      "to": [
+        -1685,
+        155,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1686,
+        148,
+        1742
+      ],
+      "to": [
+        -1686,
+        154,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1687,
+        147,
+        1742
+      ],
+      "to": [
+        -1687,
+        153,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1688,
+        146,
+        1742
+      ],
+      "to": [
+        -1688,
+        152,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1689,
+        145,
+        1742
+      ],
+      "to": [
+        -1689,
+        151,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1690,
+        144,
+        1742
+      ],
+      "to": [
+        -1690,
+        150,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1691,
+        143,
+        1742
+      ],
+      "to": [
+        -1691,
+        149,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1692,
+        142,
+        1742
+      ],
+      "to": [
+        -1692,
+        148,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1693,
+        141,
+        1742
+      ],
+      "to": [
+        -1693,
+        147,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1694,
+        140,
+        1742
+      ],
+      "to": [
+        -1694,
+        146,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1695,
+        139,
+        1742
+      ],
+      "to": [
+        -1695,
+        145,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1696,
+        138,
+        1742
+      ],
+      "to": [
+        -1696,
+        144,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1725,
+        118,
+        1735
+      ],
+      "to": [
+        -1725,
+        148,
+        1753
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1696,
+        118,
+        1735
+      ],
+      "to": [
+        -1696,
+        148,
+        1753
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1725,
+        118,
+        1735
+      ],
+      "to": [
+        -1696,
+        148,
+        1735
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1725,
+        118,
+        1753
+      ],
+      "to": [
+        -1696,
+        148,
+        1753
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1725,
+        118,
+        1735
+      ],
+      "to": [
+        -1696,
+        118,
+        1753
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1725,
+        148,
+        1735
+      ],
+      "to": [
+        -1696,
+        148,
+        1753
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1746,
+        112,
+        1742
+      ],
+      "to": [
+        -1746,
+        118,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1747,
+        113,
+        1742
+      ],
+      "to": [
+        -1747,
+        119,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1748,
+        114,
+        1742
+      ],
+      "to": [
+        -1748,
+        120,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1749,
+        115,
+        1742
+      ],
+      "to": [
+        -1749,
+        121,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1750,
+        116,
+        1742
+      ],
+      "to": [
+        -1750,
+        122,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1751,
+        117,
+        1742
+      ],
+      "to": [
+        -1751,
+        123,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1752,
+        118,
+        1742
+      ],
+      "to": [
+        -1752,
+        124,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1753,
+        119,
+        1742
+      ],
+      "to": [
+        -1753,
+        125,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1754,
+        120,
+        1742
+      ],
+      "to": [
+        -1754,
+        126,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1755,
+        121,
+        1742
+      ],
+      "to": [
+        -1755,
+        127,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1756,
+        122,
+        1742
+      ],
+      "to": [
+        -1756,
+        128,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1757,
+        123,
+        1742
+      ],
+      "to": [
+        -1757,
+        129,
+        1746
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1772,
+        124,
+        1736
+      ],
+      "to": [
+        -1772,
+        131,
+        1752
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1757,
+        124,
+        1736
+      ],
+      "to": [
+        -1757,
+        131,
+        1752
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1772,
+        124,
+        1736
+      ],
+      "to": [
+        -1757,
+        131,
+        1736
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1772,
+        124,
+        1752
+      ],
+      "to": [
+        -1757,
+        131,
+        1752
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1772,
+        124,
+        1736
+      ],
+      "to": [
+        -1757,
+        124,
+        1752
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1772,
+        131,
+        1736
+      ],
+      "to": [
+        -1757,
+        131,
+        1752
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1767,
+        124,
+        1736
+      ],
+      "to": [
+        -1763,
+        130,
+        1736
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1767,
+        125,
+        1735
+      ],
+      "to": [
+        -1763,
+        131,
+        1735
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1767,
+        126,
+        1734
+      ],
+      "to": [
+        -1763,
+        132,
+        1734
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1767,
+        127,
+        1733
+      ],
+      "to": [
+        -1763,
+        133,
+        1733
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1767,
+        128,
+        1732
+      ],
+      "to": [
+        -1763,
+        134,
+        1732
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1767,
+        129,
+        1731
+      ],
+      "to": [
+        -1763,
+        135,
+        1731
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1767,
+        130,
+        1730
+      ],
+      "to": [
+        -1763,
+        136,
+        1730
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1767,
+        131,
+        1729
+      ],
+      "to": [
+        -1763,
+        137,
+        1729
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1767,
+        132,
+        1728
+      ],
+      "to": [
+        -1763,
+        138,
+        1728
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1767,
+        133,
+        1727
+      ],
+      "to": [
+        -1763,
+        139,
+        1727
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1767,
+        134,
+        1726
+      ],
+      "to": [
+        -1763,
+        140,
+        1726
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1767,
+        135,
+        1725
+      ],
+      "to": [
+        -1763,
+        141,
+        1725
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1767,
+        136,
+        1724
+      ],
+      "to": [
+        -1763,
+        142,
+        1724
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1767,
+        137,
+        1723
+      ],
+      "to": [
+        -1763,
+        143,
+        1723
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1767,
+        137,
+        1722
+      ],
+      "to": [
+        -1763,
+        144,
+        1722
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1724,
+        119,
+        1736
+      ],
+      "to": [
+        -1697,
+        147,
+        1752
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1700,
+        119,
+        1736
+      ],
+      "to": [
+        -1697,
+        139,
+        1752
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1724,
+        119,
+        1736
+      ],
+      "to": [
+        -1718,
+        139,
+        1752
+      ],
+      "block": "stone"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1746,
+        112,
+        1740
+      ],
+      "to": [
+        -1697,
+        119,
+        1748
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1745,
+        113,
+        1741
+      ],
+      "to": [
+        -1698,
+        118,
+        1747
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1717,
+        119,
+        1741
+      ],
+      "to": [
+        -1701,
+        119,
+        1747
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1676,
+        160,
+        1743
+      ],
+      "to": [
+        -1665,
+        163,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1677,
+        159,
+        1743
+      ],
+      "to": [
+        -1677,
+        162,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1678,
+        158,
+        1743
+      ],
+      "to": [
+        -1678,
+        161,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1679,
+        157,
+        1743
+      ],
+      "to": [
+        -1679,
+        160,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1680,
+        156,
+        1743
+      ],
+      "to": [
+        -1680,
+        159,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1681,
+        155,
+        1743
+      ],
+      "to": [
+        -1681,
+        158,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1682,
+        154,
+        1743
+      ],
+      "to": [
+        -1682,
+        157,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1683,
+        153,
+        1743
+      ],
+      "to": [
+        -1683,
+        156,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1684,
+        152,
+        1743
+      ],
+      "to": [
+        -1684,
+        155,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1685,
+        151,
+        1743
+      ],
+      "to": [
+        -1685,
+        154,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1686,
+        150,
+        1743
+      ],
+      "to": [
+        -1686,
+        153,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1687,
+        149,
+        1743
+      ],
+      "to": [
+        -1687,
+        152,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1688,
+        148,
+        1743
+      ],
+      "to": [
+        -1688,
+        151,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1689,
+        147,
+        1743
+      ],
+      "to": [
+        -1689,
+        150,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1690,
+        146,
+        1743
+      ],
+      "to": [
+        -1690,
+        149,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1691,
+        145,
+        1743
+      ],
+      "to": [
+        -1691,
+        148,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1692,
+        144,
+        1743
+      ],
+      "to": [
+        -1692,
+        147,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1693,
+        143,
+        1743
+      ],
+      "to": [
+        -1693,
+        146,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1694,
+        142,
+        1743
+      ],
+      "to": [
+        -1694,
+        145,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1695,
+        141,
+        1743
+      ],
+      "to": [
+        -1695,
+        144,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1696,
+        140,
+        1743
+      ],
+      "to": [
+        -1696,
+        143,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1746,
+        114,
+        1743
+      ],
+      "to": [
+        -1746,
+        117,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1747,
+        115,
+        1743
+      ],
+      "to": [
+        -1747,
+        118,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1748,
+        116,
+        1743
+      ],
+      "to": [
+        -1748,
+        119,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1749,
+        117,
+        1743
+      ],
+      "to": [
+        -1749,
+        120,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1750,
+        118,
+        1743
+      ],
+      "to": [
+        -1750,
+        121,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1751,
+        119,
+        1743
+      ],
+      "to": [
+        -1751,
+        122,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1752,
+        120,
+        1743
+      ],
+      "to": [
+        -1752,
+        123,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1753,
+        121,
+        1743
+      ],
+      "to": [
+        -1753,
+        124,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1754,
+        122,
+        1743
+      ],
+      "to": [
+        -1754,
+        125,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1755,
+        123,
+        1743
+      ],
+      "to": [
+        -1755,
+        126,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1756,
+        124,
+        1743
+      ],
+      "to": [
+        -1756,
+        127,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1757,
+        125,
+        1743
+      ],
+      "to": [
+        -1757,
+        128,
+        1745
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1771,
+        125,
+        1737
+      ],
+      "to": [
+        -1758,
+        130,
+        1751
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1766,
+        126,
+        1736
+      ],
+      "to": [
+        -1764,
+        129,
+        1736
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1766,
+        127,
+        1735
+      ],
+      "to": [
+        -1764,
+        130,
+        1735
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1766,
+        128,
+        1734
+      ],
+      "to": [
+        -1764,
+        131,
+        1734
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1766,
+        129,
+        1733
+      ],
+      "to": [
+        -1764,
+        132,
+        1733
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1766,
+        130,
+        1732
+      ],
+      "to": [
+        -1764,
+        133,
+        1732
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1766,
+        131,
+        1731
+      ],
+      "to": [
+        -1764,
+        134,
+        1731
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1766,
+        132,
+        1730
+      ],
+      "to": [
+        -1764,
+        135,
+        1730
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1766,
+        133,
+        1729
+      ],
+      "to": [
+        -1764,
+        136,
+        1729
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1766,
+        134,
+        1728
+      ],
+      "to": [
+        -1764,
+        137,
+        1728
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1766,
+        135,
+        1727
+      ],
+      "to": [
+        -1764,
+        138,
+        1727
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1766,
+        136,
+        1726
+      ],
+      "to": [
+        -1764,
+        139,
+        1726
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1766,
+        137,
+        1725
+      ],
+      "to": [
+        -1764,
+        140,
+        1725
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1766,
+        138,
+        1724
+      ],
+      "to": [
+        -1764,
+        141,
+        1724
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1766,
+        139,
+        1723
+      ],
+      "to": [
+        -1764,
+        142,
+        1723
+      ],
+      "block": "air"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1726,
+        116,
+        1740
+      ],
+      "to": [
+        -1726,
+        116,
+        1740
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1725,
+        116,
+        1740
+      ],
+      "to": [
+        -1725,
+        116,
+        1740
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1724,
+        116,
+        1740
+      ],
+      "to": [
+        -1724,
+        116,
+        1740
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1723,
+        116,
+        1740
+      ],
+      "to": [
+        -1723,
+        116,
+        1740
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1722,
+        116,
+        1740
+      ],
+      "to": [
+        -1722,
+        116,
+        1740
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1721,
+        116,
+        1740
+      ],
+      "to": [
+        -1721,
+        116,
+        1740
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1720,
+        116,
+        1740
+      ],
+      "to": [
+        -1720,
+        116,
+        1740
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1726,
+        115,
+        1740
+      ],
+      "to": [
+        -1726,
+        115,
+        1740
+      ],
+      "block": "blue_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1725,
+        115,
+        1740
+      ],
+      "to": [
+        -1725,
+        115,
+        1740
+      ],
+      "block": "blue_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1724,
+        115,
+        1740
+      ],
+      "to": [
+        -1724,
+        115,
+        1740
+      ],
+      "block": "blue_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1723,
+        115,
+        1740
+      ],
+      "to": [
+        -1723,
+        115,
+        1740
+      ],
+      "block": "blue_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1722,
+        115,
+        1740
+      ],
+      "to": [
+        -1722,
+        115,
+        1740
+      ],
+      "block": "blue_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1721,
+        115,
+        1740
+      ],
+      "to": [
+        -1721,
+        115,
+        1740
+      ],
+      "block": "blue_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1720,
+        115,
+        1740
+      ],
+      "to": [
+        -1720,
+        115,
+        1740
+      ],
+      "block": "blue_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1726,
+        114,
+        1740
+      ],
+      "to": [
+        -1726,
+        114,
+        1740
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1725,
+        114,
+        1740
+      ],
+      "to": [
+        -1725,
+        114,
+        1740
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1724,
+        114,
+        1740
+      ],
+      "to": [
+        -1724,
+        114,
+        1740
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1723,
+        114,
+        1740
+      ],
+      "to": [
+        -1723,
+        114,
+        1740
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1722,
+        114,
+        1740
+      ],
+      "to": [
+        -1722,
+        114,
+        1740
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1721,
+        114,
+        1740
+      ],
+      "to": [
+        -1721,
+        114,
+        1740
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1720,
+        114,
+        1740
+      ],
+      "to": [
+        -1720,
+        114,
+        1740
+      ],
+      "block": "packed_ice"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1664,
+        160,
+        1743
+      ],
+      "to": [
+        -1664,
+        160,
+        1743
+      ],
+      "block": "chiseled_stone_bricks"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1664,
+        160,
+        1744
+      ],
+      "to": [
+        -1664,
+        160,
+        1744
+      ],
+      "block": "chiseled_stone_bricks"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1664,
+        160,
+        1745
+      ],
+      "to": [
+        -1664,
+        160,
+        1745
+      ],
+      "block": "chiseled_stone_bricks"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1664,
+        161,
+        1743
+      ],
+      "to": [
+        -1664,
+        161,
+        1743
+      ],
+      "block": "chiseled_stone_bricks"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1664,
+        161,
+        1744
+      ],
+      "to": [
+        -1664,
+        161,
+        1744
+      ],
+      "block": "sea_lantern"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1664,
+        161,
+        1745
+      ],
+      "to": [
+        -1664,
+        161,
+        1745
+      ],
+      "block": "chiseled_stone_bricks"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1664,
+        162,
+        1743
+      ],
+      "to": [
+        -1664,
+        162,
+        1743
+      ],
+      "block": "chiseled_stone_bricks"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1664,
+        162,
+        1744
+      ],
+      "to": [
+        -1664,
+        162,
+        1744
+      ],
+      "block": "chiseled_stone_bricks"
+    },
+    {
+      "world": "expedition",
+      "from": [
+        -1664,
+        162,
+        1745
+      ],
+      "to": [
+        -1664,
+        162,
+        1745
+      ],
+      "block": "chiseled_stone_bricks"
+    }
+  ],
+  "steps": [
+    {
+      "scenes": [
+        {
+          "at": 0,
+          "bars": false,
+          "shots": [
+            {
+              "ms": 4200,
+              "fade_in": 1500,
+              "text": "4장",
+              "title": "끊어진 다리"
+            }
+          ]
+        }
+      ],
+      "spot": {
+        "world": "expedition",
+        "pos": [
+          -1621.5,
+          162,
+          1874.5
+        ],
+        "yaw": 130
+      },
+      "dialog": [
+        [
+          "",
+          "두 주가 지났다. 산 중턱 텐트에 다시 불이 피었다."
+        ],
+        [
+          "단비",
+          "발 다 나았어요. 보세요, 뛰어도 하나도 안 아파요."
+        ],
+        [
+          "원정대장 한겨울",
+          "뛰지는 마라. 눈 밑이 다 얼음이다."
+        ],
+        [
+          "나",
+          "단비가 웃는다. 그믐 밤 이후 처음 보는 얼굴이다."
+        ]
+      ],
+      "objective": {
+        "type": "talk",
+        "npc": "danbi_tent",
+        "text": "단비에게 말 걸기"
+      }
+    },
+    {
+      "spot": {
+        "world": "expedition",
+        "pos": [
+          -1621.5,
+          162,
+          1874.5
+        ],
+        "yaw": 130
+      },
+      "dialog": [
+        [
+          "단비",
+          "박사님이 그러셨죠. 선발대는 다리 건너로 갔다고."
+        ],
+        [
+          "단비",
+          "그 다리로 가는 길은 별지기만 알아요. 까마귀 굴 안쪽에서 시작해요."
+        ],
+        [
+          "원정대장 한겨울",
+          "그 굴에서 하룻밤 숨었다. 안쪽엔 벽뿐이었다."
+        ],
+        [
+          "단비",
+          "벽처럼 보이게 만든 문이에요. 제가 열 수 있어요."
+        ],
+        [
+          "원정대장 한겨울",
+          "…앞장서라. 이번엔 네가 길잡이다."
+        ],
+        [
+          "나",
+          "한겨울이 남에게 앞자리를 내주는 건 처음 본다."
+        ]
+      ],
+      "objective": {
+        "type": "go",
+        "place": "ch4_flag",
+        "text": "단비를 따라 깃발 캠프까지 오르기"
+      }
+    },
+    {
+      "spot": {
+        "world": "expedition",
+        "pos": [
+          -1620.5,
+          164,
+          1788.5
+        ],
+        "yaw": 180
+      },
+      "dialog": [
+        [
+          "",
+          "빨간 깃발이 바람에 떨고 있다. 텐트 기둥의 칼자국 열일곱 줄도 그대로다."
+        ],
+        [
+          "단비",
+          "선발대가 열일곱 밤을 버틴 자리죠."
+        ],
+        [
+          "단비",
+          "열여덟째 밤엔 여기 없었을 거예요. 까마귀가 오면 별지기의 길로 피하라고, 할머니가 늘 그러셨대요."
+        ],
+        [
+          "원정대장 한겨울",
+          "…할머니?"
+        ],
+        [
+          "단비",
+          "저희 할머니도 별지기였어요. 제가 아주 어릴 때 돌아가셨지만요."
+        ],
+        [
+          "",
+          "한겨울이 대답 없이 깃발을 올려다본다."
+        ]
+      ],
+      "objective": {
+        "type": "go",
+        "place": "ch4_cave_in",
+        "text": "단비를 따라 까마귀 굴 안쪽으로"
+      }
+    },
+    {
+      "spot": {
+        "world": "expedition",
+        "pos": [
+          -1658.5,
+          160,
+          1745.5
+        ],
+        "yaw": 90
+      },
+      "dialog": [
+        [
+          "",
+          "굴 안은 차갑다. 바닥에 검은 깃털이 흩어져 있다. 까마귀단이 다녀간 뒤로 아무도 오지 않았다."
+        ],
+        [
+          "단비",
+          "여기예요. 이 벽."
+        ],
+        [
+          "",
+          "서쪽 벽에 결이 다른 판돌이 박혀 있다. 가운데에 작은 별이 희미하게 빛난다."
+        ],
+        [
+          "나",
+          "지난번엔 그냥 지나쳤다. 이렇게 가까이 있었는데."
+        ],
+        [
+          "단비",
+          "별을 누르면 열려요. 눌러 보세요."
+        ]
+      ],
+      "objective": {
+        "type": "inspect_all",
+        "world": "expedition",
+        "text": "별지기 문의 별 누르기",
+        "spots": [
+          {
+            "pos": [
+              -1664,
+              161,
+              1744
+            ],
+            "also": [
+              [
+                -1664,
+                160,
+                1743
+              ],
+              [
+                -1664,
+                160,
+                1744
+              ],
+              [
+                -1664,
+                160,
+                1745
+              ],
+              [
+                -1664,
+                161,
+                1743
+              ],
+              [
+                -1664,
+                161,
+                1745
+              ],
+              [
+                -1664,
+                162,
+                1743
+              ],
+              [
+                -1664,
+                162,
+                1744
+              ],
+              [
+                -1664,
+                162,
+                1745
+              ]
+            ],
+            "becomes": "air",
+            "dialog": [
+              [
+                "",
+                "별을 누르자 돌 안쪽에서 무언가 맞물리는 소리가 난다."
+              ],
+              [
+                "",
+                "판돌이 통째로 가라앉고, 차가운 바람이 안쪽에서 불어 나온다."
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "spot": {
+        "world": "expedition",
+        "pos": [
+          -1667.5,
+          160,
+          1744.5
+        ],
+        "yaw": 90
+      },
+      "dialog": [
+        [
+          "단비",
+          "별지기의 길이에요. 계단이 길어요. 미끄러우니까 벽을 짚으세요."
+        ],
+        [
+          "원정대장 한겨울",
+          "뒤는 내가 본다."
+        ],
+        [
+          "나",
+          "천장에 매달린 등불이 하나둘 이어진다. 누군가 오래도록 이 길을 돌봐 왔다."
+        ]
+      ],
+      "objective": {
+        "type": "go",
+        "place": "ch4_ledge",
+        "text": "단비를 따라 별지기의 길 내려가기"
+      }
+    },
+    {
+      "spot": {
+        "world": "expedition",
+        "pos": [
+          -1697.5,
+          140,
+          1744.5
+        ],
+        "yaw": 90
+      },
+      "dialog": [
+        [
+          "",
+          "계단 끝에서 갑자기 앞이 트인다. 산속에 이런 골짜기가 숨어 있었다."
+        ],
+        [
+          "",
+          "건너편까지는 스무 걸음 남짓. 그 사이를 잇던 밧줄 다리는 없다. 양쪽 끝에 판자 몇 장만 매달려 있다."
+        ],
+        [
+          "단비",
+          "다리가… 없어요."
+        ],
+        [
+          "원정대장 한겨울",
+          "기둥을 봐라."
+        ]
+      ],
+      "objective": {
+        "type": "inspect",
+        "world": "expedition",
+        "pos": [
+          -1700,
+          141,
+          1743
+        ],
+        "also": [
+          [
+            -1700,
+            140,
+            1743
+          ],
+          [
+            -1700,
+            140,
+            1745
+          ],
+          [
+            -1700,
+            141,
+            1745
+          ]
+        ],
+        "text": "다리 기둥의 밧줄 살펴보기"
+      }
+    },
+    {
+      "clue": 8,
+      "spot": {
+        "world": "expedition",
+        "pos": [
+          -1697.5,
+          140,
+          1744.5
+        ],
+        "yaw": 90
+      },
+      "dialog": [
+        [
+          "",
+          "기둥에 감긴 밧줄 끝이 칼로 그은 듯 반듯하다."
+        ],
+        [
+          "나",
+          "1장에서 본 잘린 밧줄과 같다. 누군가 일부러 잘랐다."
+        ],
+        [
+          "원정대장 한겨울",
+          "선발대가 건넌 뒤에 끊은 거다. 쫓아오지 못하게… 아니면 돌아오지 못하게."
+        ],
+        [
+          "원정대장 한겨울",
+          "돌아간다."
+        ],
+        [
+          "단비",
+          "돌아갈 필요 없어요. 아래로 가면 돼요. 골짜기 밑에 얼음 굴이 건너편까지 이어져요."
+        ],
+        [
+          "단비",
+          "그런데 그 굴엔… 잠든 게 있어요. 별지기들은 「얼음 속의 눈」이라고 불러요."
+        ],
+        [
+          "나",
+          "굴 벽에 그려져 있던 얼음 속의 눈. 그림이 아니었다."
+        ],
+        [
+          "단비",
+          "눈이 떠 있을 땐 절대 움직이면 안 돼요. 감기면 걷고, 떠지면 멈추고. 그것만 지키면 돼요."
+        ],
+        [
+          "원정대장 한겨울",
+          "쇠사슬을 타고 내려간다. 단비가 먼저."
+        ]
+      ],
+      "objective": {
+        "type": "inspect",
+        "world": "expedition",
+        "pos": [
+          -1701,
+          140,
+          1750
+        ],
+        "also": [
+          [
+            -1701,
+            139,
+            1750
+          ]
+        ],
+        "text": "골짜기 아래로 늘어뜨린 쇠사슬 잡기"
+      }
+    },
+    {
+      "warp": {
+        "world": "expedition",
+        "pos": [
+          -1700.5,
+          113,
+          1744.5
+        ],
+        "yaw": 90,
+        "first": true,
+        "fade": 700
+      },
+      "scenes": [
+        {
+          "at": 0,
+          "bars": false,
+          "shots": [
+            {
+              "ms": 1500,
+              "fade_in": 1500
+            }
+          ]
+        }
+      ],
+      "eye": {
+        "world": "expedition",
+        "area": "ch4_gallery",
+        "open": [
+          {
+            "pos": [
+              -1726,
+              116,
+              1740
+            ],
+            "block": "packed_ice"
+          },
+          {
+            "pos": [
+              -1725,
+              116,
+              1740
+            ],
+            "block": "sea_lantern"
+          },
+          {
+            "pos": [
+              -1724,
+              116,
+              1740
+            ],
+            "block": "sea_lantern"
+          },
+          {
+            "pos": [
+              -1723,
+              116,
+              1740
+            ],
+            "block": "black_concrete"
+          },
+          {
+            "pos": [
+              -1722,
+              116,
+              1740
+            ],
+            "block": "sea_lantern"
+          },
+          {
+            "pos": [
+              -1721,
+              116,
+              1740
+            ],
+            "block": "sea_lantern"
+          },
+          {
+            "pos": [
+              -1720,
+              116,
+              1740
+            ],
+            "block": "packed_ice"
+          },
+          {
+            "pos": [
+              -1726,
+              115,
+              1740
+            ],
+            "block": "sea_lantern"
+          },
+          {
+            "pos": [
+              -1725,
+              115,
+              1740
+            ],
+            "block": "sea_lantern"
+          },
+          {
+            "pos": [
+              -1724,
+              115,
+              1740
+            ],
+            "block": "light_blue_concrete"
+          },
+          {
+            "pos": [
+              -1723,
+              115,
+              1740
+            ],
+            "block": "black_concrete"
+          },
+          {
+            "pos": [
+              -1722,
+              115,
+              1740
+            ],
+            "block": "light_blue_concrete"
+          },
+          {
+            "pos": [
+              -1721,
+              115,
+              1740
+            ],
+            "block": "sea_lantern"
+          },
+          {
+            "pos": [
+              -1720,
+              115,
+              1740
+            ],
+            "block": "sea_lantern"
+          },
+          {
+            "pos": [
+              -1726,
+              114,
+              1740
+            ],
+            "block": "packed_ice"
+          },
+          {
+            "pos": [
+              -1725,
+              114,
+              1740
+            ],
+            "block": "sea_lantern"
+          },
+          {
+            "pos": [
+              -1724,
+              114,
+              1740
+            ],
+            "block": "sea_lantern"
+          },
+          {
+            "pos": [
+              -1723,
+              114,
+              1740
+            ],
+            "block": "black_concrete"
+          },
+          {
+            "pos": [
+              -1722,
+              114,
+              1740
+            ],
+            "block": "sea_lantern"
+          },
+          {
+            "pos": [
+              -1721,
+              114,
+              1740
+            ],
+            "block": "sea_lantern"
+          },
+          {
+            "pos": [
+              -1720,
+              114,
+              1740
+            ],
+            "block": "packed_ice"
+          }
+        ],
+        "closed": [
+          {
+            "pos": [
+              -1726,
+              116,
+              1740
+            ],
+            "block": "packed_ice"
+          },
+          {
+            "pos": [
+              -1725,
+              116,
+              1740
+            ],
+            "block": "packed_ice"
+          },
+          {
+            "pos": [
+              -1724,
+              116,
+              1740
+            ],
+            "block": "packed_ice"
+          },
+          {
+            "pos": [
+              -1723,
+              116,
+              1740
+            ],
+            "block": "packed_ice"
+          },
+          {
+            "pos": [
+              -1722,
+              116,
+              1740
+            ],
+            "block": "packed_ice"
+          },
+          {
+            "pos": [
+              -1721,
+              116,
+              1740
+            ],
+            "block": "packed_ice"
+          },
+          {
+            "pos": [
+              -1720,
+              116,
+              1740
+            ],
+            "block": "packed_ice"
+          },
+          {
+            "pos": [
+              -1726,
+              115,
+              1740
+            ],
+            "block": "blue_ice"
+          },
+          {
+            "pos": [
+              -1725,
+              115,
+              1740
+            ],
+            "block": "blue_ice"
+          },
+          {
+            "pos": [
+              -1724,
+              115,
+              1740
+            ],
+            "block": "blue_ice"
+          },
+          {
+            "pos": [
+              -1723,
+              115,
+              1740
+            ],
+            "block": "blue_ice"
+          },
+          {
+            "pos": [
+              -1722,
+              115,
+              1740
+            ],
+            "block": "blue_ice"
+          },
+          {
+            "pos": [
+              -1721,
+              115,
+              1740
+            ],
+            "block": "blue_ice"
+          },
+          {
+            "pos": [
+              -1720,
+              115,
+              1740
+            ],
+            "block": "blue_ice"
+          },
+          {
+            "pos": [
+              -1726,
+              114,
+              1740
+            ],
+            "block": "packed_ice"
+          },
+          {
+            "pos": [
+              -1725,
+              114,
+              1740
+            ],
+            "block": "packed_ice"
+          },
+          {
+            "pos": [
+              -1724,
+              114,
+              1740
+            ],
+            "block": "packed_ice"
+          },
+          {
+            "pos": [
+              -1723,
+              114,
+              1740
+            ],
+            "block": "packed_ice"
+          },
+          {
+            "pos": [
+              -1722,
+              114,
+              1740
+            ],
+            "block": "packed_ice"
+          },
+          {
+            "pos": [
+              -1721,
+              114,
+              1740
+            ],
+            "block": "packed_ice"
+          },
+          {
+            "pos": [
+              -1720,
+              114,
+              1740
+            ],
+            "block": "packed_ice"
+          }
+        ],
+        "open_ticks": 60,
+        "closed_ticks": [
+          50,
+          110
+        ],
+        "warn_ticks": 24,
+        "reset": {
+          "world": "expedition",
+          "pos": [
+            -1700.5,
+            113,
+            1744.5
+          ],
+          "yaw": 90
+        }
+      },
+      "dialog": [
+        [
+          "",
+          "쇠사슬을 타고 한참을 내려간다. 발밑에 푸른 얼음 굴이 열린다."
+        ],
+        [
+          "",
+          "단비는 벌써 굴 저쪽 끝에 닿아 손짓하고 있다. 눈이 감긴 사이에 건넌 것이다."
+        ],
+        [
+          "원정대장 한겨울",
+          "네 차례다. 나는 맨 뒤에 간다."
+        ],
+        [
+          "원정대장 한겨울",
+          "숨소리가 들리면 멈춰라. 눈이 감길 때까지 꼼짝 마라."
+        ]
+      ],
+      "objective": {
+        "type": "go",
+        "place": "ch4_gallery_end",
+        "text": "눈이 감겼을 때만 걸어서 얼음 굴 끝까지 가기"
+      }
+    },
+    {
+      "spot": {
+        "world": "expedition",
+        "pos": [
+          -1741.5,
+          113,
+          1744.5
+        ],
+        "yaw": 90
+      },
+      "dialog": [
+        [
+          "",
+          "굴 끝에 닿자 다리가 풀린다. 단비가 팔을 붙잡아 준다."
+        ],
+        [
+          "단비",
+          "잘했어요. 저는 처음에 세 번이나 다시 했어요."
+        ],
+        [
+          "나",
+          "그 눈이 아직 등 뒤에 있다. 돌아보지 않기로 한다."
+        ],
+        [
+          "",
+          "한겨울이 눈이 감긴 틈을 타 성큼성큼 건너온다."
+        ]
+      ],
+      "objective": {
+        "type": "talk",
+        "npc": "hw_cross",
+        "text": "건너온 한겨울에게 말 걸기"
+      }
+    },
+    {
+      "spot": {
+        "world": "expedition",
+        "pos": [
+          -1741.5,
+          113,
+          1744.5
+        ],
+        "yaw": 90
+      },
+      "dialog": [
+        [
+          "원정대장 한겨울",
+          "저게 뭐냐."
+        ],
+        [
+          "단비",
+          "몰라요. 별지기들도 몰라요. 별불이 타는 동안은 잠들어 있다는 것만 알아요."
+        ],
+        [
+          "단비",
+          "그런데… 원래는 뒤척이지도 않았대요. 눈을 뜨는 건 처음 봐요."
+        ],
+        [
+          "원정대장 한겨울",
+          "별불이 약해지고 있다는 거냐."
+        ],
+        [
+          "",
+          "단비는 대답하지 않는다."
+        ],
+        [
+          "단비",
+          "위로 올라가면 선발대가 숨은 데가 있을 거예요."
+        ]
+      ],
+      "objective": {
+        "type": "go",
+        "place": "ch4_hideout",
+        "text": "계단을 올라 선발대의 은신처 찾기"
+      }
+    },
+    {
+      "spot": {
+        "world": "expedition",
+        "pos": [
+          -1762.5,
+          125,
+          1744.5
+        ],
+        "yaw": 90
+      },
+      "dialog": [
+        [
+          "",
+          "바위 틈 안쪽에 작은 방이 있다. 얼어붙은 침낭 둘, 짐, 불 꺼진 모닥불."
+        ],
+        [
+          "",
+          "아무도 없다. 오래전에 떠난 자리다."
+        ],
+        [
+          "단비",
+          "여기서 지냈나 봐요. 선발대가."
+        ]
+      ],
+      "objective": {
+        "type": "inspect_all",
+        "world": "expedition",
+        "text": "은신처 둘러보기",
+        "spots": [
+          {
+            "pos": [
+              -1770,
+              125,
+              1744
+            ],
+            "dialog": [
+              [
+                "",
+                "독서대 위에 대장 수첩이 펼쳐져 있다. 얼어서 책장이 붙었다."
+              ],
+              [
+                "",
+                "「열여덟째 밤. 까마귀가 왔다. 별지기의 길로 피했다. 다리를 건너자 뒤에서 줄 끊는 소리가 났다.」"
+              ],
+              [
+                "",
+                "「선장은 끝내 오지 않았다. 고리는 여기 둔다. 우리는 꼭대기로 간다. 돌아오면 가져가겠다.」"
+              ],
+              [
+                "나",
+                "돌아오지 않았다. 수첩이 아직 여기 있으니까."
+              ]
+            ]
+          },
+          {
+            "pos": [
+              -1769,
+              125,
+              1739
+            ],
+            "dialog": [
+              [
+                "",
+                "얼음에 덮인 짐을 깨 연다. 천에 싸인 작은 쇠고리가 나온다."
+              ],
+              [
+                "",
+                "고리 안쪽에 별 하나. 단비의 고리와 똑같다."
+              ],
+              [
+                "단비",
+                "둘째 고리예요…!"
+              ]
+            ]
+          },
+          {
+            "pos": [
+              -1772,
+              126,
+              1747
+            ],
+            "dialog": [
+              [
+                "",
+                "벽에 칼자국이 있다. 열일곱 줄, 그 옆에 한 줄 더."
+              ],
+              [
+                "나",
+                "열여덟째 밤. 그 뒤로는 없다."
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "spot": {
+        "world": "expedition",
+        "pos": [
+          -1762.5,
+          125,
+          1744.5
+        ],
+        "yaw": 90
+      },
+      "dialog": [
+        [
+          "원정대장 한겨울",
+          "…단비라고 했지. 네 할머니 이름이 뭐냐."
+        ],
+        [
+          "단비",
+          "별님이요. 다들 별님 할머니라고 불렀어요."
+        ],
+        [
+          "",
+          "한겨울이 한참 말이 없다."
+        ],
+        [
+          "원정대장 한겨울",
+          "젊을 때 이 산에 올랐다. 나침반이 미쳐 도는 데까지 갔다."
+        ],
+        [
+          "원정대장 한겨울",
+          "거기서 아래쪽 불빛을 봤다. 까마귀였다. 같이 오른 별지기가 다쳤고, 나는 그 사람을 업고 내려왔다."
+        ],
+        [
+          "원정대장 한겨울",
+          "그 사람이 별님이었다."
+        ],
+        [
+          "단비",
+          "…할머니가 늘 그러셨대요. 산에서 웬 바보가 자기를 업고 내려왔다고. 그 바보 덕에 살았다고."
+        ],
+        [
+          "원정대장 한겨울",
+          "바보 맞다. 돌아섰으니까."
+        ],
+        [
+          "나",
+          "돌아선 게 아니다. 누군가를 데리고 내려온 거다."
+        ]
+      ],
+      "objective": {
+        "type": "talk",
+        "npc": "danbi_hide",
+        "text": "단비에게 말 걸기"
+      }
+    },
+    {
+      "spot": {
+        "world": "expedition",
+        "pos": [
+          -1762.5,
+          125,
+          1744.5
+        ],
+        "yaw": 90
+      },
+      "dialog": [
+        [
+          "단비",
+          "이제 돌아가요. 박사님께 고리를…"
+        ],
+        [
+          "",
+          "아래쪽 계단에서 발소리가 울린다. 여럿이다."
+        ],
+        [
+          "원정대장 한겨울",
+          "물러서라!"
+        ],
+        [
+          "",
+          "검은 두건들이 계단을 올라 은신처로 쏟아져 들어온다. 우리가 지나온 길을 그대로 따라왔다."
+        ],
+        [
+          "나",
+          "눈이 떠 있는 굴을 저렇게 쉽게 건너왔다고?"
+        ]
+      ],
+      "spawn": {
+        "entity": "pillager",
+        "pos": [
+          -1761,
+          125,
+          1744
+        ],
+        "radius": 3,
+        "outfit": "crow",
+        "cave": true
+      },
+      "objective": {
+        "type": "kill",
+        "entity": "pillager",
+        "count": 6,
+        "text": "은신처로 들이닥친 까마귀단 쓰러뜨리기"
+      }
+    },
+    {
+      "spot": {
+        "world": "expedition",
+        "pos": [
+          -1762.5,
+          125,
+          1744.5
+        ],
+        "yaw": 90
+      },
+      "dialog": [
+        [
+          "",
+          "마지막 두건이 쓰러진다. 그런데 계단 아래에서 뿔피리 소리가 길게 울린다."
+        ],
+        [
+          "단비",
+          "더 와요… 훨씬 많이요."
+        ],
+        [
+          "원정대장 한겨울",
+          "단비. 북쪽 벽 틈이 위로 이어지냐."
+        ],
+        [
+          "단비",
+          "네, 밖으로 나가는 틈이에요. 좁아서 한 사람씩밖에…"
+        ],
+        [
+          "원정대장 한겨울",
+          "그럼 가라. 둘 다."
+        ],
+        [
+          "원정대장 한겨울",
+          "나는 여기서 막는다."
+        ],
+        [
+          "단비",
+          "안 돼요! 같이 가요!"
+        ],
+        [
+          "원정대장 한겨울",
+          "가라. 이번엔 내가 돌아서지 않는다."
+        ]
+      ],
+      "objective": {
+        "type": "go",
+        "place": "ch4_crevice",
+        "text": "단비와 함께 북쪽 바위 틈으로 오르기"
+      }
+    },
+    {
+      "spot": {
+        "world": "expedition",
+        "pos": [
+          -1765.0,
+          134,
+          1728.5
+        ],
+        "yaw": 180
+      },
+      "collapse": {
+        "world": "expedition",
+        "from": [
+          -1766,
+          125,
+          1733
+        ],
+        "to": [
+          -1764,
+          132,
+          1736
+        ],
+        "block": "cobblestone",
+        "ticks": 50,
+        "safe": {
+          "world": "expedition",
+          "pos": [
+            -1765.0,
+            134,
+            1728.5
+          ],
+          "yaw": 180
+        }
+      },
+      "dialog": [
+        [
+          "",
+          "등 뒤에서 바위가 무너지는 소리가 굴을 흔든다. 지나온 틈이 돌무더기에 막힌다."
+        ],
+        [
+          "단비",
+          "대장님!"
+        ],
+        [
+          "",
+          "돌무더기 너머로 칼 부딪치는 소리, 그리고 낮은 웃음소리가 들린다."
+        ],
+        [
+          "검은 두건",
+          "조금 더 노력하지 그랬어, 늙은이."
+        ],
+        [
+          "검은 두건",
+          "꼬마한테 전해라. 지도를 가지고 그믐에 꼭대기로 와라. 대장과 바꿔 주지."
+        ],
+        [
+          "나",
+          "까마귀단의 우두머리다. 처음부터 우리 지도를 노렸다."
+        ]
+      ],
+      "objective": {
+        "type": "go",
+        "place": "ch4_crevice_top",
+        "text": "바위 틈 끝까지 오르기"
+      }
+    },
+    {
+      "warp": {
+        "world": "expedition",
+        "pos": [
+          -1621.5,
+          162,
+          1799.5
+        ],
+        "yaw": 180,
+        "first": true,
+        "fade": 700
+      },
+      "scenes": [
+        {
+          "at": 0,
+          "bars": false,
+          "shots": [
+            {
+              "ms": 1500,
+              "fade_in": 1500
+            }
+          ]
+        }
+      ],
+      "finish": true,
+      "dialog": [
+        [
+          "",
+          "바위 틈은 한참을 이어졌다. 빠져나오니 깃발 캠프 아래 비탈이다."
+        ],
+        [
+          "",
+          "산 위는 조용하다. 바람 소리뿐이다."
+        ],
+        [
+          "단비",
+          "대장님이… 대장님이 혼자…"
+        ],
+        [
+          "나",
+          "단비 손에는 고리 둘이 쥐여 있다. 하나는 단비 것, 하나는 선발대 것."
+        ]
+      ],
+      "objective": {
+        "type": "talk",
+        "npc": "danbi_out",
+        "text": "단비에게 말 걸기"
+      }
+    }
+  ],
+  "end_dialog": [
+    [
+      "단비",
+      "박사님께 가요. 셋째 고리가 어디 있는지 알아야 해요."
+    ],
+    [
+      "단비",
+      "그리고 대장님을 데려와야 해요. 그믐 전에요."
+    ],
+    [
+      "",
+      "빨간 깃발 아래, 텐트 기둥의 칼자국 옆에 단비가 칼로 한 줄을 긋는다."
+    ],
+    [
+      "나",
+      "이번엔 열일곱 밤을 기다리지 않는다."
+    ]
+  ],
+  "end_scenes": [
+    {
+      "at": "end",
+      "bars": false,
+      "hold": true,
+      "shots": [
+        {
+          "ms": 1800,
+          "fade_out": 1800
+        },
+        {
+          "ms": 4500,
+          "solid": true,
+          "title": "END"
+        }
+      ]
+    }
+  ],
+  "end_reward": {
+    "leaves": 5000,
+    "title": "unturning"
+  }
+}

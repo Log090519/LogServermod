@@ -75,7 +75,9 @@ public final class TitleCatalog {
             // 2장 — 잠든 몹 곁을 웅크려 지나가는 장(이름은 12-03 그대로 확정)
             new Title("shadow_step", "그림자 걸음", 0x90A4AE, Items.LEATHER_BOOTS, 0, "설산 원정 2장 끝내기"),
             // 3장 「그믐」(12-03, 원정 이야기는 Claude 가 정함) — 달 없는 밤에 단비를 데리고 내려온 장
-            new Title("new_moon", "그믐달", 0x9575CD, Items.CLOCK, 0, "설산 원정 3장 끝내기")
+            new Title("new_moon", "그믐달", 0x9575CD, Items.CLOCK, 0, "설산 원정 3장 끝내기"),
+            // 4장 「끊어진 다리」 — 한겨울이 「이번엔 돌아서지 않는다」며 무너지는 굴에 남은 장(나침반 = 한겨울이 돌아섰던 자리)
+            new Title("unturning", "돌아서지 않는 자", 0x80CBC4, Items.COMPASS, 0, "설산 원정 4장 끝내기")
     );
 
     /**
