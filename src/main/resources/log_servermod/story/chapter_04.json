@@ -17,7 +17,7 @@
   },
   "npcs": [
     {
-      "id": "sled_tent",
+      "id": "c4_sled_tent",
       "name": "썰매꾼",
       "profession": "leatherworker",
       "world": "expedition",
@@ -30,7 +30,7 @@
       "role": "exit"
     },
     {
-      "id": "danbi_tent",
+      "id": "c4_danbi_tent",
       "name": "단비",
       "skin": "log_servermod:entity/story/danbi",
       "look_at_player": true,
@@ -45,7 +45,7 @@
       "to_step": 0
     },
     {
-      "id": "hw_tent",
+      "id": "c4_hw_tent",
       "name": "원정대장 한겨울",
       "skin": "log_servermod:entity/story/han_gyeoul",
       "look_at_player": true,
@@ -60,7 +60,7 @@
       "to_step": 0
     },
     {
-      "id": "danbi_flag",
+      "id": "c4_danbi_flag",
       "name": "단비",
       "skin": "log_servermod:entity/story/danbi",
       "look_at_player": true,
@@ -142,7 +142,7 @@
       }
     },
     {
-      "id": "hw_flag",
+      "id": "c4_hw_flag",
       "name": "원정대장 한겨울",
       "skin": "log_servermod:entity/story/han_gyeoul",
       "look_at_player": true,
@@ -215,7 +215,7 @@
       }
     },
     {
-      "id": "danbi_cave",
+      "id": "c4_danbi_cave",
       "name": "단비",
       "skin": "log_servermod:entity/story/danbi",
       "look_at_player": true,
@@ -317,7 +317,7 @@
       }
     },
     {
-      "id": "hw_cave4",
+      "id": "c4_hw_cave4",
       "name": "원정대장 한겨울",
       "skin": "log_servermod:entity/story/han_gyeoul",
       "look_at_player": true,
@@ -410,7 +410,7 @@
       }
     },
     {
-      "id": "danbi_ledge",
+      "id": "c4_danbi_ledge",
       "name": "단비",
       "skin": "log_servermod:entity/story/danbi",
       "look_at_player": true,
@@ -462,7 +462,7 @@
       }
     },
     {
-      "id": "hw_ledge",
+      "id": "c4_hw_ledge",
       "name": "원정대장 한겨울",
       "skin": "log_servermod:entity/story/han_gyeoul",
       "look_at_player": true,
@@ -515,7 +515,7 @@
       }
     },
     {
-      "id": "danbi_gallery",
+      "id": "c4_danbi_gallery",
       "name": "단비",
       "skin": "log_servermod:entity/story/danbi",
       "look_at_player": true,
@@ -531,7 +531,7 @@
       "to_step": 8
     },
     {
-      "id": "hw_gallery",
+      "id": "c4_hw_gallery",
       "name": "원정대장 한겨울",
       "skin": "log_servermod:entity/story/han_gyeoul",
       "look_at_player": true,
@@ -547,7 +547,7 @@
       "to_step": 7
     },
     {
-      "id": "hw_cross",
+      "id": "c4_hw_cross",
       "name": "원정대장 한겨울",
       "skin": "log_servermod:entity/story/han_gyeoul",
       "look_at_player": true,
@@ -579,7 +579,7 @@
       }
     },
     {
-      "id": "danbi_hide",
+      "id": "c4_danbi_hide",
       "name": "단비",
       "skin": "log_servermod:entity/story/danbi",
       "look_at_player": true,
@@ -621,7 +621,7 @@
       }
     },
     {
-      "id": "hw_hide",
+      "id": "c4_hw_hide",
       "name": "원정대장 한겨울",
       "skin": "log_servermod:entity/story/han_gyeoul",
       "look_at_player": true,
@@ -664,7 +664,7 @@
       }
     },
     {
-      "id": "danbi_run",
+      "id": "c4_danbi_run",
       "name": "단비",
       "skin": "log_servermod:entity/story/danbi",
       "look_at_player": true,
@@ -711,7 +711,7 @@
       }
     },
     {
-      "id": "danbi_out",
+      "id": "c4_danbi_out",
       "name": "단비",
       "skin": "log_servermod:entity/story/danbi",
       "look_at_player": true,
@@ -1803,7 +1803,7 @@
         143,
         1739
       ],
-      "block": "light[level=9]"
+      "block": "light[level=12]"
     },
     {
       "world": "expedition",
@@ -1812,7 +1812,7 @@
         143,
         1749
       ],
-      "block": "light[level=9]"
+      "block": "light[level=12]"
     },
     {
       "world": "expedition",
@@ -1821,43 +1821,70 @@
         143,
         1744
       ],
-      "block": "light[level=7]"
+      "block": "light[level=11]"
     },
     {
       "world": "expedition",
       "pos": [
-        -1703,
-        117,
+        -1709,
+        146,
         1744
       ],
-      "block": "light[level=5]"
+      "block": "light[level=10]"
     },
     {
       "world": "expedition",
       "pos": [
-        -1713,
+        -1700,
         117,
         1744
       ],
-      "block": "light[level=5]"
+      "block": "light[level=9]"
     },
     {
       "world": "expedition",
       "pos": [
-        -1733,
+        -1707,
         117,
         1744
       ],
-      "block": "light[level=5]"
+      "block": "light[level=9]"
     },
     {
       "world": "expedition",
       "pos": [
-        -1741,
+        -1714,
         117,
         1744
       ],
-      "block": "light[level=5]"
+      "block": "light[level=9]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1730,
+        117,
+        1744
+      ],
+      "block": "light[level=9]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1737,
+        117,
+        1744
+      ],
+      "block": "light[level=9]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1742,
+        117,
+        1744
+      ],
+      "block": "light[level=9]"
     },
     {
       "world": "expedition",
@@ -1866,7 +1893,7 @@
         121,
         1744
       ],
-      "block": "light[level=6]"
+      "block": "light[level=10]"
     },
     {
       "world": "expedition",
@@ -1875,7 +1902,7 @@
         129,
         1744
       ],
-      "block": "light[level=7]"
+      "block": "light[level=12]"
     },
     {
       "world": "expedition",
@@ -1884,7 +1911,7 @@
         129,
         1740
       ],
-      "block": "light[level=6]"
+      "block": "light[level=11]"
     },
     {
       "world": "expedition",
@@ -1893,7 +1920,25 @@
         129,
         1748
       ],
-      "block": "light[level=6]"
+      "block": "light[level=11]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1760,
+        129,
+        1740
+      ],
+      "block": "light[level=10]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1760,
+        129,
+        1748
+      ],
+      "block": "light[level=10]"
     },
     {
       "world": "expedition",
@@ -1902,7 +1947,16 @@
         135,
         1729
       ],
-      "block": "light[level=5]"
+      "block": "light[level=10]"
+    },
+    {
+      "world": "expedition",
+      "pos": [
+        -1765,
+        139,
+        1725
+      ],
+      "block": "light[level=10]"
     },
     {
       "world": "expedition",
@@ -4069,7 +4123,7 @@
       ],
       "objective": {
         "type": "talk",
-        "npc": "danbi_tent",
+        "npc": "c4_danbi_tent",
         "text": "단비에게 말 걸기"
       }
     },
@@ -4847,7 +4901,7 @@
       ],
       "objective": {
         "type": "talk",
-        "npc": "hw_cross",
+        "npc": "c4_hw_cross",
         "text": "건너온 한겨울에게 말 걸기"
       }
     },
@@ -5038,7 +5092,7 @@
       ],
       "objective": {
         "type": "talk",
-        "npc": "danbi_hide",
+        "npc": "c4_danbi_hide",
         "text": "단비에게 말 걸기"
       }
     },
@@ -5253,7 +5307,7 @@
       ],
       "objective": {
         "type": "talk",
-        "npc": "danbi_out",
+        "npc": "c4_danbi_out",
         "text": "단비에게 말 걸기"
       }
     }

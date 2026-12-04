@@ -73,6 +73,22 @@ final class ChapterFourTest {
         }
         data(report, chapter);
         people(report, chapter);
+        // 주민 id 는 모든 장이 한 목록을 쓴다 — 같은 id 면 뒤 장 인물이 앞 장 판의 인물을 덮어써 사라진다(12-04 4장에서 실제로 겹쳤음)
+        java.util.Map<String, Integer> owner = new java.util.HashMap<>();
+        List<String> clash = new ArrayList<>();
+        for (int n = 0; n <= 12; n++) {
+            StoryChapter each = story.chapter(n);
+            if (each == null) {
+                continue;
+            }
+            for (String id : each.npcs().keySet()) {
+                Integer was = owner.put(id, n);
+                if (was != null) {
+                    clash.add(id + "(" + was + "·" + n + ")");
+                }
+            }
+        }
+        report.check("모든 장의 주민 id 가 서로 다름 " + clash, clash.isEmpty());
         props(report, story, chapter);
         ServerLevel overworld = source.getServer().overworld();
         force(overworld, true);
@@ -480,7 +496,7 @@ final class ChapterFourTest {
                         && snow.getBlockState(new BlockPos(-1765, 135, 1729)).isAir());
         long here = snow.getEntities(EntityTypeTest.forClass(net.minecraft.world.entity.LivingEntity.class),
                 new AABB(BlockPos.containing(chapter.camp().x(), chapter.camp().y(), chapter.camp().z())).inflate(16),
-                e -> e.entityTags().contains(StoryManager.npcTag("danbi_tent")) || e.entityTags().contains(StoryManager.npcTag("hw_tent"))).size();
+                e -> e.entityTags().contains(StoryManager.npcTag("c4_danbi_tent")) || e.entityTags().contains(StoryManager.npcTag("c4_hw_tent"))).size();
         report.check("첫 단계 — 단비 · 한겨울이 텐트에", here == 2);
         mode.standIn(null);
         SelfTest.online(climber, false);
