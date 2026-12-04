@@ -119,8 +119,8 @@ final class ChapterFiveTest {
 
         Map<BlockPos, String> fills = new HashMap<>();
         for (StoryChapter.Fill fill : chapter.fills()) {
-            for (BlockPos pos : BlockPos.betweenClosed(fill.from(), fill.to())) {
-                fills.put(pos.immutable(), fill.block().split("\\[")[0]);
+            for (BlockPos pos : fill.cells()) {
+                fills.put(pos, fill.block().split("\\[")[0]);
             }
         }
         report.check("선장실 문(-44, 50 · 51, -81)은 물 — 겨울에 떨어져 나감(열쇠 없이 들어감)",

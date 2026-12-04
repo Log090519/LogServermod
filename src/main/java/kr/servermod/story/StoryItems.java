@@ -49,7 +49,7 @@ public final class StoryItems {
     static final Set<Item> KEEP = Set.of(ModItems.STORY_MAP, ModItems.STORY_DIARY, ModItems.STORY_ATTACK_MAP);
     static final Set<Item> RUN_ONLY = Set.of(ModItems.HARVEST_SHEARS);
     /** 판 안에서 모으고 쓰는 것(등불 기름 · 녹슨 열쇠) — 스토리 모드가 아니면 걷는다. 열쇠처럼 앞 단계 보상인데 지금 목표에 쓰면 다시 준다. */
-    static final Set<Item> CONSUMABLE = Set.of(ModItems.LAMP_OIL, ModItems.RUSTY_KEY);
+    static final Set<Item> CONSUMABLE = Set.of(ModItems.LAMP_OIL, ModItems.RUSTY_KEY, ModItems.STAR_RING);
 
     private final StoryManager story;
     private final List<ItemEntity> dropped = new ArrayList<>();

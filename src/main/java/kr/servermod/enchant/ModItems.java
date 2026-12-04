@@ -347,6 +347,11 @@ public final class ModItems {
             "rusty_key", Component.literal("녹슨 열쇠").withStyle(style -> style.withColor(0xB0703A)), 1,
             List.of("얼어붙은 선원이 쥐고 있던 열쇠.", "어느 문에 맞는 걸까?"));
 
+    /** 6장 「별우물」(12-04) — 별우물 문을 여는 고리 셋. 단비 · 선발대 것을 받고, 셋째는 까마귀단 우두머리가 떨군다. */
+    public static final Item STAR_RING = register(
+            "star_ring", Component.literal("별지기 고리").withStyle(style -> style.withColor(0xB8D8F2)), 3,
+            List.of("안쪽에 별 하나가 새겨진 쇠고리.", "셋을 모으면 별우물 문이 열린다고 한다."));
+
     private ModItems() {
     }
 

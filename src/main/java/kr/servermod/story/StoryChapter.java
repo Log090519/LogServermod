@@ -27,7 +27,8 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                            Map<String, Place> places, List<Prop> props, List<Step> steps, List<Line> endDialog,
                            Reward endReward, Warp camp, boolean difficulty, List<BreakRule> breaks, Expedition.Land land,
                            List<LeverPair> leverPairs, List<Bonus> bonuses, String summary, Watcher watcher,
-                           List<StoryScene.Scene> endScenes, int nightClock, List<Model> models, List<Fill> fills) {
+                           List<StoryScene.Scene> endScenes, int nightClock, List<Model> models, List<Fill> fills,
+                           Map<String, String> farewells) {
 
     /** 밤 고정 기본 시각(자정 · 보름달 주기의 첫날). */
     public static final int MIDNIGHT = 18000;
@@ -221,9 +222,9 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * 지난 단계들의 set · 살펴보기 becomes 를 다시 놓는다 — {@code StoryManager#replay}.
      */
     public record Flow(boolean finish, int backTo, Warp backWarp, boolean blizzard, List<Sleeper> sleepers, Fall fall, boolean retry,
-                       Volley volley, Eye eye, Collapse collapse, List<Cell> set) {
+                       Volley volley, Eye eye, Collapse collapse, List<Cell> set, Timer timer, Glow glow) {
 
-        static final Flow NONE = new Flow(false, -1, null, false, List.of(), null, false, null, null, null, List.of());
+        static final Flow NONE = new Flow(false, -1, null, false, List.of(), null, false, null, null, null, List.of(), null, null);
     }
 
     /** 블록 한 칸 — 자리와 블록 글(소품과 같은 꼴, 예 "sea_lantern"). */
@@ -271,15 +272,70 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     /**
      * 판 월드를 열 때 한 번 채우는 상자(장 파일 "fills") — from ~ to 를 block 으로(동굴 파기는 "air"). 원본 땅을 고치지 않고 판마다 깎거나 짓는다
      * (2장 동굴 · 용암 무대 — 서버에 땅을 다시 올리지 않게). 차례대로 채우니 뒤의 것이 앞의 것을 덮는다.
+     * disc(장 파일 "disc": {center: [x, z], radius, inner}, 12-04 6장) = 상자 안에서 가운데로부터 거리가 inner ~ radius 인 칸만
+     * (둥근 판 · 고리 · 좁아지는 봉우리 — 줄마다 상자 하나씩 적던 것을 한 줄로).
      */
-    public record Fill(ResourceKey<Level> world, BlockPos from, BlockPos to, String block) {
+    public record Fill(ResourceKey<Level> world, BlockPos from, BlockPos to, String block, Disc disc) {
+
+        public Fill(ResourceKey<Level> world, BlockPos from, BlockPos to, String block) {
+            this(world, from, to, block, null);
+        }
+
+        /** 이 칸이 채울 칸인지(상자 안이라고 보고 — 둥근 모양만 본다). */
+        public boolean covers(int x, int z) {
+            if (disc == null) {
+                return true;
+            }
+            double d = Math.hypot(x - disc.x(), z - disc.z());
+            return d >= disc.inner() && d <= disc.radius();
+        }
+
+        /** 채울 칸들(상자 안 · 둥근 모양). */
+        public Iterable<BlockPos> cells() {
+            List<BlockPos> out = new ArrayList<>();
+            for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+                if (covers(pos.getX(), pos.getZ())) {
+                    out.add(pos.immutable());
+                }
+            }
+            return out;
+        }
+    }
+
+    /** 둥근 채우기 — 가운데(x, z) · 바깥 반지름 · 안 반지름(0 = 꽉 찬 원판). */
+    public record Disc(double x, double z, double radius, double inner) {
     }
 
     /**
      * 잡기 단계의 몹 — 자연 스폰은 밤에만이라 낮에 막히지 않게(1장). pos 둘레 radius 칸 안의 땅 위.
      * cave(장 파일 "cave": true, 4장 땅속 싸움) = 하늘 쪽 땅 위가 아니라 pos 높이 둘레의 바닥에(파낸 굴 안).
      */
-    public record Spawn(String entity, BlockPos pos, int radius, String outfit, boolean cave) {
+    public record Spawn(String entity, BlockPos pos, int radius, String outfit, boolean cave, Boss boss) {
+
+        public Spawn(String entity, BlockPos pos, int radius, String outfit, boolean cave) {
+            this(entity, pos, radius, outfit, cave, null);
+        }
+    }
+
+    /**
+     * 우두머리(장 파일 싸움 "boss": {name, health}, 12-04 6장 「까마귀」) — 그 싸움에서 처음 불러낸 몹 하나가 우두머리가 된다.
+     * 이름 · 체력 · 위쪽 체력 막대({@code story/StoryBoss}). 쓰러지면 그 판에서는 다시 안 나온다.
+     */
+    public record Boss(String name, double health) {
+    }
+
+    /**
+     * 시간 안에(장 파일 단계 "timer": {seconds, fail, reset}, 12-04 6장 「불을 끈 사이」) — 대사를 다 읽은 때부터 seconds 초 안에
+     * 목표를 못 하면 fail 대사를 보이고 reset 자리로 되돌려 다시 센다. 남은 초는 액션바에 — {@code story/StoryTimer}.
+     */
+    public record Timer(int seconds, List<Line> fail, Warp reset) {
+    }
+
+    /**
+     * 빛기둥 · 오로라(장 파일 단계 "glow": {pos, ticks}, 12-04 6장 좋은 결말) — 단계가 시작되면 pos 에서 하늘로 빛 입자 기둥,
+     * 하늘에 초록 · 푸른 빛 물결을 ticks 동안. 판 · 단계마다 한 번 — {@code story/StoryGlow}.
+     */
+    public record Glow(ResourceKey<Level> world, BlockPos pos, int ticks) {
     }
 
     /**
@@ -311,6 +367,20 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     // =========================
     // 읽기
     // =========================
+
+    /**
+     * 마지막 인사(장 파일 "farewells": {주민 id: 한 줄}, 12-04 6장) — 이 장을 끝낸 사람이 할 이야기가 없을 때 그 주민에게 말 걸면 듣는다
+     * (원정 기지의 어부 · 썰매꾼 · 한겨울).
+     */
+    private static Map<String, String> farewells(JsonObject json) {
+        Map<String, String> out = new LinkedHashMap<>();
+        if (json.has("farewells")) {
+            for (Map.Entry<String, JsonElement> e : json.getAsJsonObject("farewells").entrySet()) {
+                out.put(e.getKey(), e.getValue().getAsString());
+            }
+        }
+        return Map.copyOf(out);
+    }
 
     /** 시험용 — 장 파일 글을 바로 읽는다(config 에 쓰지 않고). */
     public static StoryChapter parseForTest(String text) {
@@ -391,8 +461,15 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         List<Fill> fills = new ArrayList<>();
         for (JsonElement each : array(json, "fills")) {
             JsonObject o = each.getAsJsonObject();
+            Disc disc = null;
+            if (o.has("disc")) {
+                JsonObject d = o.getAsJsonObject("disc");
+                JsonArray c = d.getAsJsonArray("center");
+                disc = new Disc(c.get(0).getAsDouble(), c.get(1).getAsDouble(), d.get("radius").getAsDouble(),
+                        d.has("inner") ? d.get("inner").getAsDouble() : 0);
+            }
             fills.add(new Fill(world(str(o, "world", "expedition")), pos(o.getAsJsonArray("from")), pos(o.getAsJsonArray("to")),
-                    o.get("block").getAsString()));
+                    o.get("block").getAsString(), disc));
         }
 
         return new StoryChapter(json.get("chapter").getAsInt(), json.get("title").getAsString(),
@@ -401,7 +478,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                 json.has("camp") ? warp(json.getAsJsonObject("camp")) : DEFAULT_CAMP,
                 !json.has("difficulty") || json.get("difficulty").getAsBoolean(), breaks, land(json.getAsJsonObject("land")),
                 leverPairs, bonuses, str(json, "summary", ""), watcher(json.getAsJsonObject("watcher")),
-                StoryScene.list(json, "end_scene"), nightClock(json), models, List.copyOf(fills));
+                StoryScene.list(json, "end_scene"), nightClock(json), models, List.copyOf(fills), farewells(json));
     }
 
     private static int nightClock(JsonObject json) {
@@ -469,8 +546,10 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     }
 
     private static Spawn spawn(JsonObject o) {
+        JsonObject b = o == null ? null : o.getAsJsonObject("boss");
         return o == null ? null : new Spawn(o.get("entity").getAsString(), pos(o.getAsJsonArray("pos")),
-                o.has("radius") ? o.get("radius").getAsInt() : 8, str(o, "outfit", null), o.has("cave") && o.get("cave").getAsBoolean());
+                o.has("radius") ? o.get("radius").getAsInt() : 8, str(o, "outfit", null), o.has("cave") && o.get("cave").getAsBoolean(),
+                b == null ? null : new Boss(str(b, "name", "우두머리"), b.has("health") ? b.get("health").getAsDouble() : 60));
     }
 
     private static Ask ask(JsonObject o) {
@@ -547,9 +626,20 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
                     str(c, "block", "cobblestone"), c.has("ticks") ? c.get("ticks").getAsInt() : 60, warp(c.getAsJsonObject("safe")));
         }
         List<Cell> set = cells(o, "set");
+        Timer timer = null;
+        if (o.has("timer")) {
+            JsonObject t = o.getAsJsonObject("timer");
+            timer = new Timer(t.has("seconds") ? t.get("seconds").getAsInt() : 20, lines(t, "fail"), warp(t.getAsJsonObject("reset")));
+        }
+        Glow glow = null;
+        if (o.has("glow")) {
+            JsonObject g = o.getAsJsonObject("glow");
+            glow = new Glow(world(str(g, "world", "expedition")), pos(g.getAsJsonArray("pos")), g.has("ticks") ? g.get("ticks").getAsInt() : 600);
+        }
         return !finish && backTo < 0 && !blizzard && sleepers.isEmpty() && backWarp == null && fall == null && !retry && volley == null
-                && eye == null && collapse == null && set.isEmpty()
-                ? Flow.NONE : new Flow(finish, backTo, backWarp, blizzard, List.copyOf(sleepers), fall, retry, volley, eye, collapse, set);
+                && eye == null && collapse == null && set.isEmpty() && timer == null && glow == null
+                ? Flow.NONE : new Flow(finish, backTo, backWarp, blizzard, List.copyOf(sleepers), fall, retry, volley, eye, collapse, set,
+                timer, glow);
     }
 
     private static List<Cell> cells(JsonObject o, String key) {

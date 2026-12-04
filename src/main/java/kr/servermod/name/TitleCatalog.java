@@ -78,7 +78,10 @@ public final class TitleCatalog {
             new Title("new_moon", "그믐달", 0x9575CD, Items.CLOCK, 0, "설산 원정 3장 끝내기"),
             // 4장 「끊어진 다리」 — 한겨울이 「이번엔 돌아서지 않는다」며 무너지는 굴에 남은 장(나침반 = 한겨울이 돌아섰던 자리)
             new Title("unturning", "돌아서지 않는 자", 0x80CBC4, Items.COMPASS, 0, "설산 원정 4장 끝내기"),
-            new Title("polaris_mate", "북극성호 항해사", 0x64B5F6, Items.HEART_OF_THE_SEA, 0, "설산 원정 5장 끝내기")
+            // 5장 「북극성호」 — 선장의 금고를 열고 일기장 마지막 장을 찾은 장
+            new Title("polaris_mate", "북극성호 항해사", 0x64B5F6, Items.HEART_OF_THE_SEA, 0, "설산 원정 5장 끝내기"),
+            // 6장 「별우물」(마지막 장) — 꺼져 가는 별불을 다시 붙인 사람. 단비 「이제 당신도 별지기니까요」
+            new Title("star_keeper", "별지기", 0xFFE082, Items.BEACON, 0, "설산 원정 6장 끝내기(좋은 결말)")
     );
 
     /**

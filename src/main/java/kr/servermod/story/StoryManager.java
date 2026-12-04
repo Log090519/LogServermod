@@ -513,6 +513,12 @@ public final class StoryManager {
         String who = npc == null ? "?" : npc.name();
 
         if (chapter == null) {
+            String farewell = farewell(player.getUUID(), npcId);
+            if (farewell != null) {
+                // 6장까지 끝낸 사람 — 원정 기지 사람들의 마지막 인사(12-04)
+                say(player, who, farewell);
+                return;
+            }
             // 할 장이 없다는 말은 시작하는 주민(어부)만 — 썰매꾼 같은 다른 주민은 말없이(11-02 사용자)
             if (npc != null && npc.gate()) {
                 StoryChapter next = nextLocked(player.getUUID());
@@ -560,6 +566,20 @@ public final class StoryManager {
             return;
         }
         objective(player, chapter, p);
+    }
+
+    /** 끝낸 장의 마지막 인사(장 파일 "farewells") 가운데 이 주민 것 — 뒤 장이 먼저. 없으면 null. 시험도 본다. */
+    public String farewell(UUID uuid, String npcId) {
+        String out = null;
+        int best = -1;
+        for (StoryChapter each : chapters.values()) {
+            String line = each.farewells().get(npcId);
+            if (line != null && each.number() > best && progressOf(uuid, each.number()).done) {
+                out = line;
+                best = each.number();
+            }
+        }
+        return out;
     }
 
     /**
@@ -993,6 +1013,11 @@ public final class StoryManager {
             // 4장 끝 — 막 빠져나온 바위 틈이 무너진다(판마다 한 번)
             StoryCollapse.fire(here, chapter.number(), p.step, step.flow().collapse());
         }
+        if (step.flow().glow() != null && player.level() instanceof ServerLevel here
+                && Expedition.matches(step.flow().glow().world(), here.dimension())) {
+            // 6장 좋은 결말 — 별불이 다시 붙으며 빛기둥 · 오로라(판마다 한 번)
+            StoryGlow.fire(here, chapter.number(), p.step, step.flow().glow());
+        }
         if (!step.flow().set().isEmpty() && player.level() instanceof ServerLevel here && Expedition.isRun(here.dimension())) {
             // 5장 — 단계가 시작되면 바뀌는 칸(금고 문이 열린다)
             setCells(here, step.flow().set());
@@ -1152,8 +1177,11 @@ public final class StoryManager {
         burnTick();
         StoryVolley.tick();
         StoryCollapse.tick();
+        StoryGlow.tick();
+        StoryBoss.tick();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             watchEye(player);
+            watchTimer(player);
         }
         StoryEye.tick();
         StoryDialog.tick();
@@ -1257,6 +1285,10 @@ public final class StoryManager {
                 }
                 if (step.flow().backWarp() != null) {
                     warp(player, step.flow().backWarp());
+                }
+                if (player.level() instanceof ServerLevel here && Expedition.isRun(here.dimension())) {
+                    // 되돌린 단계가 바꾸는 칸을 다시 — 6장 나쁜 결말(불 꺼짐 · 눈 떠짐) 뒤 고르기 앞 모습으로
+                    setCells(here, chapter.steps().get(back).flow().set());
                 }
                 p.step = back;
                 p.count = 0;
@@ -1625,6 +1657,9 @@ public final class StoryManager {
             for (int x = Math.min(a.getX(), b.getX()); x <= Math.max(a.getX(), b.getX()); x++) {
                 for (int y = Math.min(a.getY(), b.getY()); y <= Math.max(a.getY(), b.getY()); y++) {
                     for (int z = Math.min(a.getZ(), b.getZ()); z <= Math.max(a.getZ(), b.getZ()); z++) {
+                        if (!fill.covers(x, z)) {
+                            continue; // 둥근 채우기(6장 꼭대기)의 상자 모서리
+                        }
                         level.setBlock(new BlockPos(x, y, z), state, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
                         count++;
                     }
@@ -1877,6 +1912,9 @@ public final class StoryManager {
                     mob.setItemSlot(EquipmentSlot.HEAD, hood);
                     mob.setDropChance(EquipmentSlot.HEAD, 0F);
                 }
+                if (spawn.boss() != null && StoryBoss.wanted(level)) {
+                    StoryBoss.make(mob, spawn.boss()); // 6장 「까마귀」 — 처음 불러낸 하나가 우두머리
+                }
                 return;
             }
         }
@@ -1948,6 +1986,39 @@ public final class StoryManager {
         return StoryEye.see(player, level, chapter.number(), p.step, eye, inside, StoryDialog.waiting(player));
     }
 
+    /**
+     * 시간 안에(6장 불을 끈 사이) — 판 안에서 그 단계에 timer 가 있으면 센다. 다 지나면 fail 대사 · reset 자리로. 시험이 바로 부른다.
+     * 다 지나서 되돌렸으면 true.
+     */
+    public boolean watchTimer(ServerPlayer player) {
+        StoryMode.Run run = mode.runOf(player);
+        if (run == null || !(player.level() instanceof ServerLevel level) || run.level() != level) {
+            return false;
+        }
+        StoryChapter chapter = chapters.get(run.chapter);
+        if (chapter == null) {
+            return false;
+        }
+        Progress p = progressOf(player.getUUID(), chapter.number());
+        if (p.done || p.step < 0 || p.step >= chapter.steps().size()) {
+            return false;
+        }
+        StoryChapter.Timer timer = chapter.steps().get(p.step).flow().timer();
+        if (timer == null) {
+            return false;
+        }
+        if (StoryTimer.see(player, chapter.number(), p.step, timer, StoryDialog.waiting(player)) != StoryTimer.Result.FAIL) {
+            return false;
+        }
+        if (timer.reset() != null) {
+            warp(player, timer.reset());
+        }
+        if (!timer.fail().isEmpty()) {
+            StoryDialog.show(player, timer.fail(), looks(timer.fail()));
+        }
+        return true;
+    }
+
     /** 하늘을 올려다보는 각(아래로 −90 이 꼭대기) — 3장 「하늘 올려다보기」(달이 없다). */
     public static final float LOOK_UP_PITCH = -40f;
 
@@ -1957,6 +2028,10 @@ public final class StoryManager {
     }
 
     private void onKill(net.minecraft.world.entity.LivingEntity dead, net.minecraft.world.damagesource.DamageSource source) {
+
+        if (dead instanceof Mob mob) {
+            StoryBoss.died(mob); // 6장 우두머리 — 누가 잡았든 그 판에선 다시 안 나온다
+        }
 
         if (!(dead.level() instanceof ServerLevel level) || !(source.getEntity() instanceof ServerPlayer killer)) {
             return;
@@ -2659,7 +2734,7 @@ public final class StoryManager {
         int count = 0;
         for (StoryChapter.Fill fill : chapter.fills()) {
             BlockState state = propState(fill.block());
-            for (BlockPos pos : BlockPos.betweenClosed(fill.from(), fill.to())) {
+            for (BlockPos pos : fill.cells()) {
                 level.setBlock(pos, state, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
                 count++;
             }

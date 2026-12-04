@@ -227,6 +227,8 @@ final class DevPreview {
             chapterFourStageSteps();
         } else if (MODE.equals("ch5stage")) {
             chapterFiveStageSteps();
+        } else if (MODE.equals("ch6stage")) {
+            chapterSixStageSteps();
         } else if (MODE.equals("prologueland")) {
             prologueLandSteps();
         } else if (MODE.equals("editland")) {
@@ -1455,6 +1457,73 @@ final class DevPreview {
             }));
         }
         STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> minecraft.gui.setScreen(null)));
+    }
+
+    /**
+     * 6장 「별우물」 구름 위 꼭대기(12-04) — 장 파일의 채우기 · 소품 · 구조물을 이 월드 하늘에 짓고 찍는다(주민은 없음).
+     * 도착 · 숨는 바위 · 문 · 별우물 안(꺼져 가는 별불 · 반쯤 뜬 눈) · 좋은 결말(신호기 빛기둥 · 오로라) · 나쁜 결말(떠진 눈) · 바깥.
+     */
+    private static void chapterSixStageSteps() {
+        java.util.function.IntFunction<List<kr.servermod.story.StoryChapter.Cell>> set = step -> {
+            kr.servermod.story.StoryChapter chapter = kr.servermod.story.StoryEditMarkers.bundled(6);
+            return chapter == null ? List.of() : chapter.steps().get(step).flow().set();
+        };
+        java.util.function.BiConsumer<ServerLevel, Integer> apply = (level, step) -> {
+            for (kr.servermod.story.StoryChapter.Cell cell : set.apply(step)) {
+                level.setBlockAndUpdate(cell.pos(), kr.servermod.story.StoryManager.propState(cell.block()));
+            }
+        };
+        STEPS.add(new Step(100, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hideHud(minecraft, true);
+            onServer(minecraft, player -> {
+                command(player, "gamemode creative " + player.getName().getString());
+                command(player, "time set 18000");
+                command(player, "gamerule advance_time false");
+                command(player, "weather clear");
+                kr.servermod.story.StoryChapter chapter = kr.servermod.story.StoryEditMarkers.bundled(6);
+                if (chapter != null) {
+                    kr.servermod.story.StoryManager.buildStageForPreview(player.level(), chapter);
+                }
+            });
+        }));
+        stageShot(new double[]{-1679.5, 251, 1664.5, 180, 5}, "ch6_1_arrive.png", 60);
+        stageShot(new double[]{-1683.5, 251, 1662.5, 160, 8}, "ch6_2_hide.png", 30);
+        stageShot(new double[]{-1679.5, 251, 1652.5, 180, 0}, "ch6_3_door.png", 30);
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> apply.accept(player.level(), 9))));
+        stageShot(new double[]{-1679.5, 250, 1637.5, 180, 25}, "ch6_4_well.png", 40);
+        stageShot(new double[]{-1679.5, 252, 1618.5, 0, 35}, "ch6_5_eye_half.png", 30);
+        // 좋은 결말 — 받침이 신호기로, 불이 다시, 눈이 감김 · 빛기둥 · 오로라(내장 서버엔 이야기 기능이 꺼져 있어 여기서 돌린다)
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            apply.accept(player.level(), 12);
+            kr.servermod.story.StoryGlow.resetForTest();
+            kr.servermod.story.StoryGlow.fire(player.level(), 6, 12,
+                    new kr.servermod.story.StoryChapter.Glow(player.level().dimension(), new BlockPos(-1680, 251, 1630), 2000));
+        })));
+        for (int i = 0; i < 4; i++) {
+            STEPS.add(new Step(40, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+                for (int k = 0; k < 40; k++) {
+                    kr.servermod.story.StoryGlow.tick();
+                }
+            })));
+        }
+        stageShot(new double[]{-1679.5, 251, 1660.5, 180, -30}, "ch6_6_good_pillar.png", 40);
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            for (int k = 0; k < 40; k++) {
+                kr.servermod.story.StoryGlow.tick();
+            }
+        })));
+        stageShot(new double[]{-1679.5, 250, 1637.5, 180, -10}, "ch6_7_good_inside.png", 40);
+        // 나쁜 결말 — 불이 꺼지고 눈이 떠짐
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            kr.servermod.story.StoryGlow.resetForTest();
+            apply.accept(player.level(), 10);
+            apply.accept(player.level(), 13);
+        })));
+        stageShot(new double[]{-1679.5, 252, 1618.5, 0, 35}, "ch6_8_bad_eye_open.png", 30);
+        // 바깥 — 구름 위에 뜬 봉우리 끝
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft,
+                player -> command(player, "gamemode spectator " + player.getName().getString()))));
+        stageShot(new double[]{-1680, 262, 1712, 180, 12}, "ch6_9_outside.png", 60);
     }
 
     /** 이 월드 안에서 자리를 옮겨 찍는다. v = x · y · z · yaw · pitch. */

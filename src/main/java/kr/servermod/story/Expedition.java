@@ -304,6 +304,8 @@ public final class Expedition {
             StoryVolley.forget(handle.asLevel());
             StoryEye.forget(handle.asLevel());
             StoryCollapse.forget(handle.asLevel());
+            StoryBoss.forget(handle.asLevel());
+            StoryGlow.forget(handle.asLevel());
         }
         if (handle != null) {
             handle.delete();
