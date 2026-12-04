@@ -65,8 +65,13 @@ public final class Expedition {
      * 판의 땅 — 원본 폴더 {@code world/dimensions/log_servermod/<template>} · 월드 경계 · 옮겨 심은 땅 밖(빈 하늘)의 생물 군계.
      * 장마다 다를 수 있다(10-29: 프롤로그는 설산이 아니라 바닷가 마을 — 장 파일 {@code "land"}).
      * monsters = 몬스터가 있나(10-31 프롤로그는 싸움 없음 → false — 그 판 월드만 난이도 평화로움, 게임 규칙은 본 월드 그대로).
+     * storyOnly = 몬스터는 이야기 싸움 것만(12-04 5장 — 프롤로그 바다 마을에서 싸움이 있다). 난이도는 본 월드를 따르되 저절로 생기는
+     * 몬스터 · 습격대 · 팬텀은 끄고, 원본 땅에 저장돼 있던 몬스터 기록도 뺀다.
      */
-    public record Land(String template, double borderX, double borderZ, double borderSize, ResourceKey<Biome> biome, boolean monsters) {
+    public record Land(String template, double borderX, double borderZ, double borderSize, ResourceKey<Biome> biome, boolean monsters, boolean storyOnly) {
+        public Land(String template, double borderX, double borderZ, double borderSize, ResourceKey<Biome> biome, boolean monsters) {
+            this(template, borderX, borderZ, borderSize, biome, monsters, false);
+        }
     }
 
     /**
@@ -202,10 +207,10 @@ public final class Expedition {
                     copyTree(from, dir.resolve(folder));
                 }
             }
-            if (!land.monsters()) {
+            if (!land.monsters() || land.storyOnly()) {
                 int removed = stripMonsters(dir.resolve("entities"), key);
                 if (removed > 0) {
-                    ServerMod.LOGGER.info("원정 판 {}: 평화로운 판이라 복사한 땅에서 몬스터 기록 {}개를 뺌", run, removed);
+                    ServerMod.LOGGER.info("원정 판 {}: 이야기 몬스터만 두는 판이라 복사한 땅에서 몬스터 기록 {}개를 뺌", run, removed);
                 }
             }
         } catch (IOException e) {
@@ -220,6 +225,10 @@ public final class Expedition {
         if (!land.monsters()) {
             // 평화로움 — 새로 안 생기고, 원본 땅에 저장돼 있던 몬스터(손볼 때 생긴 좀비 · 드라운드 · 엘더 가디언 등)도 사라진다
             config.setMirrorOverworldDifficulty(false).setDifficulty(Difficulty.PEACEFUL);
+        } else if (land.storyOnly()) {
+            config.setGameRule(net.minecraft.world.level.gamerules.GameRules.SPAWN_MONSTERS, false)
+                    .setGameRule(net.minecraft.world.level.gamerules.GameRules.SPAWN_PATROLS, false)
+                    .setGameRule(net.minecraft.world.level.gamerules.GameRules.SPAWN_PHANTOMS, false);
         }
         if (nightClock > 0) {
             config.setMirrorOverworldClocks(false).setClockTime(net.minecraft.world.clock.WorldClocks.OVERWORLD, nightClock, true);

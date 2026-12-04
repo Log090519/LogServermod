@@ -713,6 +713,10 @@ public final class StoryManager {
     void arrive(ServerPlayer player, StoryChapter chapter, ServerLevel level) {
 
         Progress p = progressOf(player.getUUID(), chapter.number());
+        if (!p.done && p.step > 0) {
+            keepFills(level, chapter); // 채우기가 먼저 — 다음 틱에 채우면 다시 놓은 칸을 덮는다
+            replay(level, chapter, p);
+        }
         place(player, level, chapter, p.done ? -1 : Math.max(0, p.step));
 
         if (p.step < 0) {
@@ -732,6 +736,58 @@ public final class StoryManager {
             }
         }
         items.ensure(player);
+    }
+
+    /**
+     * 새 판에서 이어 할 때(12-04 5장) — 판 월드는 원본 땅을 새로 복사해서 지난 단계에서 바꾼 칸이 처음 모양으로 돌아와 있다.
+     * 지난 단계들의 set · 살펴보기 becomes(지금 단계는 이미 본 곳만)를 다시 놓는다. 그래야 숨은 방 뚜껑이 닫혀 갇히지 않는다.
+     */
+    static void replay(ServerLevel level, StoryChapter chapter, Progress p) {
+        int last = Math.min(p.step, chapter.steps().size() - 1);
+        for (int i = 0; i <= last; i++) {
+            StoryChapter.Step step = chapter.steps().get(i);
+            setCells(level, step.flow().set());
+            StoryChapter.Objective goal = step.objective();
+            if (!Expedition.matches(goal.world(), level.dimension())) {
+                continue;
+            }
+            boolean done = i < p.step;
+            if (goal.type().equals("inspect_all")) {
+                for (int k = 0; k < goal.spots().size(); k++) {
+                    if (done || (p.count & (1 << k)) != 0) {
+                        becomes(level, goal.spots().get(k));
+                    }
+                }
+            } else if (goal.type().equals("inspect_order")) {
+                int pressed = done ? goal.order().size() : Math.clamp(p.count, 0, goal.order().size());
+                for (int k = 0; k < pressed; k++) {
+                    becomes(level, goal.spots().get(goal.order().get(k)));
+                }
+            }
+        }
+    }
+
+    /** 시험용 — 이어 하기 때 다시 놓는 것. */
+    public static void replayForTest(ServerLevel level, StoryChapter chapter, int step, int count) {
+        Progress p = new Progress();
+        p.step = step;
+        p.count = count;
+        replay(level, chapter, p);
+    }
+
+    private static void becomes(Level level, StoryChapter.Spot spot) {
+        if (spot.becomes() != null) {
+            BlockState after = propState(spot.becomes());
+            for (BlockPos cell : spot.at()) {
+                level.setBlockAndUpdate(cell, after);
+            }
+        }
+    }
+
+    private static void setCells(Level level, List<StoryChapter.Cell> cells) {
+        for (StoryChapter.Cell cell : cells) {
+            level.setBlockAndUpdate(cell.pos(), propState(cell.block()));
+        }
     }
 
     /** 쓰러짐(하드코어 아님) — 지금 이야기가 벌어지는 자리(마지막 데려가기, 없으면 장의 캠프)에서 다시. */
@@ -937,6 +993,11 @@ public final class StoryManager {
             // 4장 끝 — 막 빠져나온 바위 틈이 무너진다(판마다 한 번)
             StoryCollapse.fire(here, chapter.number(), p.step, step.flow().collapse());
         }
+        if (!step.flow().set().isEmpty() && player.level() instanceof ServerLevel here && Expedition.isRun(here.dimension())) {
+            // 5장 — 단계가 시작되면 바뀌는 칸(금고 문이 열린다)
+            setCells(here, step.flow().set());
+            here.playSound(null, step.flow().set().getFirst().pos(), SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1.0f, 0.7f);
+        }
         if (step.clue() > 0) {
             // 지도에 단서가 풀림 — 글로 따로 알리지 않고(대사가 알린다) 종이 넘기는 소리만
             kr.servermod.gui.Sounds.toPlayer(player, SoundEvents.BOOK_PAGE_TURN, 1.0f, 0.9f);
@@ -1029,7 +1090,8 @@ public final class StoryManager {
     private static Component goalLine(StoryChapter chapter, Progress p) {
         StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
         String counted = goal.type().equals("kill") ? " (" + p.count + "/" + goal.count() + ")"
-                : goal.type().equals("inspect_all") ? " (" + Integer.bitCount(p.count) + "/" + goal.spots().size() + ")" : "";
+                : goal.type().equals("inspect_all") ? " (" + Integer.bitCount(p.count) + "/" + goal.spots().size() + ")"
+                : goal.type().equals("inspect_order") ? " (" + p.count + "/" + goal.order().size() + ")" : "";
         return Component.literal("▶ 목표: " + goal.text() + counted).withStyle(ChatFormatting.AQUA);
     }
 
@@ -1067,6 +1129,8 @@ public final class StoryManager {
             name.append(Component.literal(" " + p.count + " / " + goal.count()).withStyle(ChatFormatting.YELLOW));
         } else if (goal.type().equals("inspect_all")) {
             name.append(Component.literal(" " + Integer.bitCount(p.count) + " / " + goal.spots().size()).withStyle(ChatFormatting.YELLOW));
+        } else if (goal.type().equals("inspect_order")) {
+            name.append(Component.literal(" " + p.count + " / " + goal.order().size()).withStyle(ChatFormatting.YELLOW));
         }
         quests.showStoryGoal(player, name, (float) p.step / steps);
     }
@@ -1713,6 +1777,13 @@ public final class StoryManager {
                     }
                 }
             }
+            case "inspect_order" -> {
+                // 정답 칸이 아니라 목표의 pos(없으면 가운데 칸) — 나침반이 답을 알려 주면 안 된다
+                BlockPos at = goal.pos() != null ? goal.pos() : goal.spots().isEmpty() ? null : goal.spots().get(goal.spots().size() / 2).at().getFirst();
+                if (at != null && Expedition.matches(goal.world(), here)) {
+                    return new StoryTarget.Payload(true, at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+                }
+            }
             case "kill" -> {
                 if (step.spawn() != null) {
                     return new StoryTarget.Payload(true, step.spawn().pos().getX() + 0.5, step.spawn().pos().getY(), step.spawn().pos().getZ() + 0.5);
@@ -1955,12 +2026,15 @@ public final class StoryManager {
                 if (spot.becomes() != null) {
                     // 본 곳이 바뀐다 — 3장 「불 끄기」: 모닥불 · 초가 꺼진다(소품은 블록 종류만 지키니 상태는 그대로 남는다).
                     // 누르는 칸이 여럿이면 모두(4장 별지기 문 — 채우기로 지은 문이 통째로 열린다)
+                    // 비거나 물이 되면 원래 블록이 부서지는 소리(4장 돌문 · 5장 썩은 뚜껑)
                     BlockState after = propState(spot.becomes());
+                    BlockState before = player.level().getBlockState(spot.at().getFirst());
+                    boolean gone = after.isAir() || (!after.getFluidState().isEmpty() && after.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock);
                     for (BlockPos cell : spot.at()) {
                         player.level().setBlockAndUpdate(cell, after);
                     }
-                    player.level().playSound(null, spot.at().getFirst(), after.isAir() ? SoundEvents.STONE_BREAK : SoundEvents.FIRE_EXTINGUISH,
-                            SoundSource.BLOCKS, after.isAir() ? 1.0f : 0.6f, after.isAir() ? 0.6f : 1.0f);
+                    player.level().playSound(null, spot.at().getFirst(), gone ? before.getSoundType().getBreakSound() : SoundEvents.FIRE_EXTINGUISH,
+                            SoundSource.BLOCKS, gone ? 1.0f : 0.6f, gone ? 0.6f : 1.0f);
                 }
                 if (!spot.dialog().isEmpty()) {
                     StoryDialog.show(player, spot.dialog(), looks(spot.dialog()));
@@ -1974,6 +2048,9 @@ public final class StoryManager {
                 return true;
             }
             return false;
+        }
+        if (goal.type().equals("inspect_order") && Expedition.matches(goal.world(), player.level().dimension())) {
+            return pressInOrder(player, chapter, p, goal, pos);
         }
         if (!goal.type().equals("inspect") || !(pos.equals(goal.pos()) || goal.also().contains(pos))
                 || !Expedition.matches(goal.world(), player.level().dimension())) {
@@ -1991,6 +2068,86 @@ public final class StoryManager {
         openDoor(player.level(), pos);
         complete(player, chapter, p);
         return true;
+    }
+
+    /**
+     * 차례 맞추기(12-04 5장 숨은 방 별돌 Ⅲ · Ⅶ · Ⅰ) — order 의 다음 칸을 누르면 becomes 로 바뀌고 한 칸 나아간다. 이미 눌린 칸은 그대로.
+     * 다른 칸을 누르면 눌린 칸이 모두 base 로 돌아가고 처음부터(wrong 대사 · 가라앉는 소리). 자리 밖이면 false.
+     */
+    private boolean pressInOrder(ServerPlayer player, StoryChapter chapter, Progress p, StoryChapter.Objective goal, BlockPos pos) {
+        int done = Math.clamp(p.count, 0, goal.order().size());
+        int next = press(player.level(), goal, done, pos);
+        if (next == PRESS_NONE) {
+            return false;
+        }
+        if (next == PRESS_SAME) {
+            return true; // 이미 맞게 누른 칸
+        }
+        p.count = next;
+        if (next == 0) {
+            kr.servermod.gui.Sounds.toPlayer(player, SoundEvents.NOTE_BLOCK_BASS.value(), 0.8f, 0.6f);
+            save(player.getUUID(), chapter.number(), p);
+            bar(player, chapter, p);
+            if (!goal.wrong().isEmpty()) {
+                StoryDialog.show(player, goal.wrong(), looks(goal.wrong()));
+            } else {
+                player.sendOverlayMessage(Component.literal("별돌이 모두 가라앉았습니다. 처음부터 다시 누릅니다.").withStyle(ChatFormatting.GRAY));
+            }
+            return true;
+        }
+        StoryChapter.Spot spot = goal.spots().get(goal.order().get(done));
+        kr.servermod.gui.Sounds.toPlayer(player, SoundEvents.NOTE_BLOCK_CHIME.value(), 0.7f, 0.9f + 0.3f * done);
+        if (!spot.dialog().isEmpty()) {
+            StoryDialog.show(player, spot.dialog(), looks(spot.dialog()));
+        }
+        if (p.count >= goal.order().size()) {
+            complete(player, chapter, p);
+        } else {
+            save(player.getUUID(), chapter.number(), p);
+            bar(player, chapter, p);
+        }
+        return true;
+    }
+
+    /** {@link #press} 의 답 — 차례 맞추기 자리가 아님 · 이미 맞게 누른 칸(그대로). */
+    public static final int PRESS_NONE = -1;
+    public static final int PRESS_SAME = -2;
+
+    /**
+     * 차례 맞추기 한 번 — done 칸까지 맞게 누른 상태에서 pos 를 누름. 블록을 바꾸고 새 수를 돌려준다(틀리면 0 · 눌린 칸은 base 로).
+     * 시험이 바로 부른다.
+     */
+    public static int press(Level level, StoryChapter.Objective goal, int done, BlockPos pos) {
+        int pressed = -1;
+        for (int i = 0; i < goal.spots().size(); i++) {
+            if (goal.spots().get(i).at().contains(pos)) {
+                pressed = i;
+                break;
+            }
+        }
+        if (pressed < 0 || goal.order().isEmpty() || done >= goal.order().size()) {
+            return PRESS_NONE;
+        }
+        if (goal.order().subList(0, done).contains(pressed)) {
+            return PRESS_SAME;
+        }
+        if (goal.order().get(done) != pressed) {
+            for (int k = 0; k < done; k++) {
+                StoryChapter.Spot back = goal.spots().get(goal.order().get(k));
+                if (back.base() != null) {
+                    BlockState base = propState(back.base());
+                    for (BlockPos cell : back.at()) {
+                        level.setBlockAndUpdate(cell, base);
+                    }
+                }
+            }
+            level.playSound(null, pos, SoundEvents.BASALT_BREAK, SoundSource.BLOCKS, 1.0f, 0.5f);
+            return 0;
+        }
+        becomes(level, goal.spots().get(pressed));
+        // 한 칸 맞을 때마다 한 음씩 올라간다
+        level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.2f, 0.8f + 0.25f * done);
+        return done + 1;
     }
 
     /** 조사한 블록이 문(철문 포함) · 다락문 · 울타리 문이면 연다. */

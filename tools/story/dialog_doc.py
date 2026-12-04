@@ -42,7 +42,16 @@ def main(number):
             if ask.get("refuse"):
                 out.append("\n(거절하면)")
                 out += lines(ask["refuse"])
+        if goal.get("type") == "inspect_order":
+            out.append("\n(%d곳 가운데 정해진 차례로 누름 — 차례: %s. 틀리면 처음부터)"
+                       % (len(goal.get("spots") or []), " → ".join("%d번째" % (k + 1) for k in goal.get("order") or [])))
+            if goal.get("wrong"):
+                out.append("\n(틀리면)")
+                out += lines(goal["wrong"])
+                count += len(goal["wrong"])
         for n, spot in enumerate(goal.get("spots") or []):
+            if goal.get("type") == "inspect_order" and not spot.get("dialog"):
+                continue
             out.append("\n(살펴볼 곳 %d — 순서 상관없음)" % (n + 1))
             out += lines(spot.get("dialog"))
             count += len(spot.get("dialog") or [])

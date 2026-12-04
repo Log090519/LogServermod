@@ -21,7 +21,7 @@ import java.util.Set;
  *
  * <ul>
  *   <li>{@link #MAP}: 미상의 지도 — 기호 12개. 풀린 단서만 뜻을 보낸다(안 풀린 건 모양 이름만 — 미리 알 수 없게)</li>
- *   <li>{@link #DIARY}: 젖은 일기장 — 한 장(10-29 사용자, 그림은 사용자 수정본 그대로)</li>
+ *   <li>{@link #DIARY}: 젖은 일기장 — 한 장(10-29 사용자, 그림은 사용자 수정본 그대로). 5장을 지나면 되살린 글 두 쪽이 붙는다</li>
  * </ul>
  * 보기만 하는 창이라 누름을 받지 않는다.
  */
@@ -46,9 +46,34 @@ public final class StoryBook {
         return true;
     }
 
-    /** 창에 보일 것 — 시험도 이걸 본다. */
+    /** 일기장 빈칸이 다 채워지는 단서 — 11 「지워진 글씨」(5장 선장 금고의 마지막 장, 12-04). */
+    public static final int DIARY_CLUE = 11;
+
+    /**
+     * 되살린 일기장(12-04 5장) — 쪽 번호 · 줄. 대괄호 안이 번져서 안 보이던 글(창에서 다른 색). 1쪽 = 그림의 다섯 단락,
+     * 2쪽 = 선장 금고에서 나온 찢긴 아래쪽. 그림(diary.png)의 번진 칸 모양 · 3장 박사가 읽어 준 글과 맞춘다.
+     */
+    public static final List<String[]> RESTORED = List.of(
+            new String[]{"1", "[12]월 [3]일. 북[극성]호 출항. 대원 1[3]명. 대장은 이번[에] 반드시 [별우물]에 닿[을] 거라 했다."},
+            new String[]{"1", "사흘째 같[은] 별을 따[라간다]. 지도의 사각 별이 정[말 그] 별일까?"},
+            new String[]{"1", "얼[음]이 배를 조여 온다. 선장이 [중얼거]렸다. '[별지기]의 경고를 [들]었어야 했어.'"},
+            new String[]{"1", "밤마다 [남]쪽에서 불[빛이] 보인다. 우리 [말]고도 누가 이 길을 쫓[고] 있다."},
+            new String[]{"1", "지도를 [별지기]에게 맡겨야 한다. 이 지[도가 그]들 손에 들어가면 [별우물의]"},
+            new String[]{"2", "불이 꺼진다. 그러면 얼음 밑에서 잠든 것이 깬다고, 별지기가 말했다."},
+            new String[]{"2", "오늘 밤 선장이 혼자 떠났다. 셋째 고리를 품에 넣고, 지도는 두고 갔다."},
+            new String[]{"2", "'다리 건너에서 선발대를 만나 고리 셋을 모으겠다. 내가 돌아오지 않으면 지도를 별지기에게 전해라. 까마귀에게만은 안 된다.'"},
+            new String[]{"2", "열이틀째 밤. 선장은 돌아오지 않는다. 얼음이 선창까지 올라왔다."},
+            new String[]{"2", "나는 배에 남는다. 지도와 이 일기를 선장실 상자에 넣고, 마지막 장은 금고에 둔다. 한데 두면 한꺼번에 빼앗긴다."},
+            new String[]{"2", "떠나는 별지기가 한 말이 자꾸 떠오른다. 불 꺼뜨리지 말게."});
+
+    /** 창에 보일 것 — 시험도 이걸 본다. 일기장은 단서 11 이 풀렸으면 되살린 글을 clues 에 실어 보낸다(shape = 줄, meaning = 쪽). */
     public static Payload payload(ServerPlayer player, int kind, StoryManager story) {
         List<Clue> clues = new ArrayList<>();
+        if (kind == DIARY && story.unlockedClues(player.getUUID()).contains(DIARY_CLUE)) {
+            for (String[] line : RESTORED) {
+                clues.add(new Clue(line[1], line[0], true));
+            }
+        }
         if (kind == MAP) {
             Set<Integer> open = story.unlockedClues(player.getUUID());
             List<StoryManager.ClueText> all = story.clues();

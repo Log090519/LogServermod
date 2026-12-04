@@ -22,7 +22,8 @@ import static kr.servermod.client.LeafUi.*;
  * <ul>
  *   <li>지도: 낡은 지도 그림 위에 기호 12개. 풀린 단서는 빨간 점선 고리. 기호에 마우스를 올리거나 누르면 아래 칸에 그 단서 —
  *       안 풀린 건 "아직 무슨 뜻을 의미하는 지는 모르겠다."(사용자 문구)</li>
- *   <li>일기장: 젖은 한 장(사용자 수정본 그림 그대로)</li>
+ *   <li>일기장: 젖은 한 장(사용자 수정본 그림 그대로). 5장 선장 금고에서 마지막 장을 찾으면(단서 11) 되살린 글 두 쪽이 붙는다
+ *       — 눌러서 · 화살표로 넘긴다. 번져 있던 글은 다른 색(12-04)</li>
  * </ul>
  * 그림은 {@code tools/story/make_textures.sh} 가 만든다. 기호 자리 {@link #CLUE_AT} 는 {@code tools/story/textures.html} 의 C 와 같다.
  * 창 크기는 화면에 맞춰 늘고 준다(GUI 배율 4 의 1080p 에서도 들어가게).
@@ -60,9 +61,16 @@ public final class StoryBookScreen extends Screen {
     private static final int PAD = 8;
     private static final int DETAIL = 30;
 
+    /** 되살린 글의 번져 있던 글자 색(푸른 잉크) · 종이 색. */
+    private static final int C_INK = 0xFF2C4E86;
+    private static final int C_PAPER = 0xFFF1E3C4;
+    private static final int LINE = 11;
+
     private final int kind;
     private final List<StoryBook.Clue> clues;
     private int selected;
+    /** 일기장 쪽 — 0 그림, 1 · 2 되살린 글. */
+    private int page;
 
     private int left;
     private int top;
@@ -152,6 +160,13 @@ public final class StoryBookScreen extends Screen {
         }
         if (kind != StoryBook.MAP) {
             g.blit(RenderPipelines.GUI_TEXTURED, DIARY, left, top, 0, 0, w, h, DIARY_TEX_W, DIARY_TEX_H, DIARY_TEX_W, DIARY_TEX_H);
+            if (pages() > 1) {
+                if (page > 0) {
+                    drawRestored(g, page);
+                }
+                String hint = "◀ ▶ 넘기기 " + (page + 1) + " / " + pages();
+                g.text(font, hint, left + w - 10 - font.width(hint), top + h - 22, C_SUB, false);
+            }
             return;
         }
 
@@ -180,6 +195,69 @@ public final class StoryBookScreen extends Screen {
         }
 
         drawDetail(g, hover >= 0 ? hover : selected);
+    }
+
+    /** 일기장 쪽 수 — 되살린 글이 없으면 1(그림만). */
+    private int pages() {
+        return kind == StoryBook.DIARY && !clues.isEmpty() ? 3 : 1;
+    }
+
+    /** 되살린 글 한 쪽 — 그림 위에 종이를 덮고 쓴다. 대괄호 안(번져 있던 글)은 푸른 잉크. 넘치면 글씨를 줄인다. */
+    private void drawRestored(GuiGraphicsExtractor g, int which) {
+        int mx = Math.max(8, w / 14);
+        int x0 = left + mx;
+        int y0 = top + mx;
+        int x1 = left + w - mx;
+        int y1 = top + h - 28;
+        g.fill(x0 - 4, y0 - 4, x1 + 4, y1 + 4, C_PAPER);
+        String head = which == 1 ? "되살린 글" : "찢긴 마지막 장 · 선장의 금고";
+        g.text(font, head, x0, y0, C_SUB, false);
+        List<net.minecraft.util.FormattedCharSequence> lines = new java.util.ArrayList<>();
+        int room = x1 - x0;
+        float scale = 1F;
+        for (int pass = 0; pass < 3; pass++) {
+            lines.clear();
+            int wrap = Math.round(room / scale);
+            for (StoryBook.Clue each : clues) {
+                if (each.meaning().equals(String.valueOf(which))) {
+                    lines.addAll(font.split(inked(each.shape()), wrap));
+                    lines.add(net.minecraft.util.FormattedCharSequence.EMPTY);
+                }
+            }
+            if ((lines.size() * LINE) * scale <= y1 - y0 - 16 || scale < 0.6F) {
+                break;
+            }
+            scale *= 0.8F;
+        }
+        g.pose().pushMatrix();
+        g.pose().translate(x0, y0 + 16);
+        g.pose().scale(scale, scale);
+        int y = 0;
+        for (net.minecraft.util.FormattedCharSequence line : lines) {
+            g.text(font, line, 0, y, C_TEXT, false);
+            y += LINE;
+        }
+        g.pose().popMatrix();
+    }
+
+    /** "[별우물]에 닿[을]" → 대괄호 안만 푸른 잉크. */
+    static Component inked(String text) {
+        net.minecraft.network.chat.MutableComponent out = Component.empty();
+        int at = 0;
+        while (at < text.length()) {
+            int open = text.indexOf('[', at);
+            int close = open < 0 ? -1 : text.indexOf(']', open);
+            if (open < 0 || close < 0) {
+                out.append(Component.literal(text.substring(at)));
+                break;
+            }
+            if (open > at) {
+                out.append(Component.literal(text.substring(at, open)));
+            }
+            out.append(Component.literal(text.substring(open + 1, close)).withColor(C_INK));
+            at = close + 1;
+        }
+        return out;
     }
 
     private void symbol(GuiGraphicsExtractor g, int cell, int cx, int cy, int size) {
@@ -217,13 +295,35 @@ public final class StoryBookScreen extends Screen {
                 return true;
             }
         }
+        if (pages() > 1 && (event.button() == 0 || event.button() == 1)) {
+            turn(event.button() == 0 ? 1 : -1);
+            return true;
+        }
         return super.mouseClicked(event, doubleClick);
+    }
+
+    private void turn(int by) {
+        int next = Math.floorMod(page + by, pages());
+        if (next != page) {
+            page = next;
+            minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                    net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN, 1.0F));
+        }
+    }
+
+    /** 미리보기 — 이 쪽을 펼친 채로 찍는다. */
+    void showPage(int which) {
+        page = Math.clamp(which, 0, pages() - 1);
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (minecraft.options.keyInventory.matches(event)) {
             onClose();
+            return true;
+        }
+        if (pages() > 1 && (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT || event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT)) {
+            turn(event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT ? 1 : -1);
             return true;
         }
         return super.keyPressed(event);

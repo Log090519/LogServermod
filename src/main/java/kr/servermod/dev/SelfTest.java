@@ -443,6 +443,9 @@ public final class SelfTest {
                 .then(Commands.literal("chapter4")
                         .executes(ctx -> guarded(ctx.getSource(), "4장",
                                 () -> ChapterFourTest.run(ctx.getSource(), m.story(), m.coins()))))
+                .then(Commands.literal("chapter5")
+                        .executes(ctx -> guarded(ctx.getSource(), "5장",
+                                () -> ChapterFiveTest.run(ctx.getSource(), m.story(), m.coins()))))
                 .then(Commands.literal("chapter2trial")
                         .executes(ctx -> {
                             List<ServerPlayer> online = ctx.getSource().getServer().getPlayerList().getPlayers();

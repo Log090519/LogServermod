@@ -225,6 +225,8 @@ final class DevPreview {
             watcherSteps();
         } else if (MODE.equals("ch4stage")) {
             chapterFourStageSteps();
+        } else if (MODE.equals("ch5stage")) {
+            chapterFiveStageSteps();
         } else if (MODE.equals("prologueland")) {
             prologueLandSteps();
         } else if (MODE.equals("editland")) {
@@ -1392,6 +1394,67 @@ final class DevPreview {
                 player -> command(player, "gamemode spectator " + player.getName().getString()))));
         stageShot(new double[]{-1700, 190, 1840, 180, 30}, "ch4_12_outside.png", 60);
         stageShot(new double[]{-1720, 128, 1744, 90, 10}, "ch4_13_inside_spectator.png", 40);
+    }
+
+    /**
+     * 5장 「북극성호」 선장실 밑 숨은 방(12-04) — 장 파일의 채우기를 이 월드에 그대로 짓고(난파선은 없음, 방만) 안에서 찍는다.
+     * 별돌 Ⅲ · Ⅶ · Ⅰ 을 켜고 금고(단계 set)를 연 모습, 되살린 일기장 두 쪽도.
+     */
+    private static void chapterFiveStageSteps() {
+        STEPS.add(new Step(80, CameraType.FIRST_PERSON, 0, null, minecraft -> {
+            hideHud(minecraft, true);
+            onServer(minecraft, player -> {
+                command(player, "gamemode creative " + player.getName().getString());
+                command(player, "time set noon");
+                command(player, "gamerule advance_time false");
+                command(player, "weather clear");
+                kr.servermod.story.StoryChapter chapter = kr.servermod.story.StoryEditMarkers.bundled(5);
+                if (chapter != null) {
+                    kr.servermod.story.StoryManager.buildStageForPreview(player.level(), chapter);
+                }
+            });
+        }));
+        for (int pass = 0; pass < 2; pass++) {
+            String tag = pass == 0 ? "" : "_nv";
+            if (pass == 1) {
+                STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft,
+                        player -> command(player, "effect give " + player.getName().getString() + " night_vision infinite 0 true"))));
+            }
+            // 물속에서 눈이 익는 데 시간이 걸린다(물속 시야는 600틱에 걸쳐 밝아짐) — 헤엄쳐 내려온 사람처럼 첫 사진은 오래 기다렸다 찍는다
+            stageShot(new double[]{-43.5, 42, -77.5, 180, 0}, "ch5_1_stones" + tag + ".png", pass == 0 ? 300 : 40);
+            stageShot(new double[]{-43.5, 42, -79.5, 0, 5}, "ch5_2_safe_closed" + tag + ".png", 30);
+            stageShot(new double[]{-43.5, 45.2, -77.5, 180, 50}, "ch5_3_from_shaft" + tag + ".png", 30);
+        }
+        // 별돌 Ⅲ · Ⅶ · Ⅰ 을 차례로 누르고 금고를 연다(장 파일 6 · 7단계 — 내장 서버엔 이야기 기능이 꺼져 있어 바로)
+        STEPS.add(new Step(10, CameraType.FIRST_PERSON, 0, null, minecraft -> onServer(minecraft, player -> {
+            kr.servermod.story.StoryChapter chapter = kr.servermod.story.StoryEditMarkers.bundled(5);
+            if (chapter == null) {
+                return;
+            }
+            kr.servermod.story.StoryChapter.Objective goal = chapter.steps().get(6).objective();
+            int done = 0;
+            for (int k : goal.order()) {
+                done = kr.servermod.story.StoryManager.press(player.level(), goal, done, goal.spots().get(k).at().getFirst());
+            }
+            for (kr.servermod.story.StoryChapter.Cell cell : chapter.steps().get(7).flow().set()) {
+                player.level().setBlockAndUpdate(cell.pos(), kr.servermod.story.StoryManager.propState(cell.block()));
+            }
+        })));
+        stageShot(new double[]{-43.5, 42, -77.5, 180, 0}, "ch5_4_stones_lit_nv.png", 30);
+        stageShot(new double[]{-43.5, 42, -79.5, 0, 5}, "ch5_5_safe_open_nv.png", 30);
+        List<kr.servermod.story.StoryBook.Clue> restored = new ArrayList<>();
+        for (String[] line : kr.servermod.story.StoryBook.RESTORED) {
+            restored.add(new kr.servermod.story.StoryBook.Clue(line[1], line[0], true));
+        }
+        for (int page = 0; page < 3; page++) {
+            final int which = page;
+            STEPS.add(new Step(20, CameraType.FIRST_PERSON, 0, "ch5_6_diary_" + (page + 1) + ".png", minecraft -> {
+                StoryBookScreen screen = new StoryBookScreen(new kr.servermod.story.StoryBook.Payload(kr.servermod.story.StoryBook.DIARY, restored));
+                minecraft.gui.setScreen(screen);
+                screen.showPage(which);
+            }));
+        }
+        STEPS.add(new Step(5, CameraType.FIRST_PERSON, 0, null, minecraft -> minecraft.gui.setScreen(null)));
     }
 
     /** 이 월드 안에서 자리를 옮겨 찍는다. v = x · y · z · yaw · pitch. */

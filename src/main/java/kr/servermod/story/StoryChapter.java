@@ -147,16 +147,20 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * 지도 · 일기장). text 는 플레이어에게 보일 설명. also = inspect 에서 pos 와 같이 쳐 주는 자리(장작더미처럼 여러 칸인 것).
      * 2장(11-24): sneak(place — go 처럼 닿으면 끝, 가는 길에 단계의 sleepers 가 잠들어 있다) · none(목표 없음 — 대사 · 장면만 보이고
      * 단계의 back_to 로 되돌리거나 다음 단계로).
+     * 5장(12-04): inspect_order(spots 를 order 의 차례로 누르기 — 맞게 누른 수가 count. 틀리면 눌린 곳이 base 로 돌아가고 wrong 대사,
+     * 처음부터. pos 가 있으면 나침반이 거기를 가리킨다 — 정답 칸을 가리키지 않게).
      */
     public record Objective(String type, String text, String npc, String place, String item, String entity, int count,
-                            ResourceKey<Level> world, BlockPos pos, Ask ask, List<BlockPos> also, List<Spot> spots) {
+                            ResourceKey<Level> world, BlockPos pos, Ask ask, List<BlockPos> also, List<Spot> spots,
+                            List<Integer> order, List<Line> wrong) {
     }
 
     /**
      * inspect_all 목표의 한 곳(11-12 사용자 검토안 "짐 확인을 한 목표로") — at 의 아무 칸이나 누르면 본 것으로 치고 dialog 를 보여 준다.
      * 순서는 상관없고, 다 보면 다음 단계로. 본 곳은 진행의 count 에 비트로 남는다(그래서 32곳까지).
+     * inspect_order 목표(12-04 5장 별돌)도 같은 칸을 쓴다 — 목표의 order 차례로 눌러야 하고, 틀리면 눌린 곳이 모두 base 로 돌아간다.
      */
-    public record Spot(List<BlockPos> at, List<Line> dialog, String becomes) {
+    public record Spot(List<BlockPos> at, List<Line> dialog, String becomes, String base) {
     }
 
     /**
@@ -212,10 +216,14 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
      * retry(장 파일 "retry": true) = 되돌리기(back_to) 전에, 어두운 채로 「다시 시작하시겠습니까?」를 묻는다 — [다시 시작] 이면 back_to 로,
      * [그만두기] 면 그 단계로 되돌려 둔 채 원정에서 나간다(11-27 사용자 "배드 엔딩 이후, 페이드 아웃된 상태에서 다시 시작하겠냐는 걸 묻는 게 좋아보임").
      */
+    /**
+     * set(장 파일 "set": [{pos, block}], 12-04 5장) = 단계가 시작되면 판 월드의 칸을 바꾼다(금고 문이 열린다 등). 새 판에서 이어 할 때도
+     * 지난 단계들의 set · 살펴보기 becomes 를 다시 놓는다 — {@code StoryManager#replay}.
+     */
     public record Flow(boolean finish, int backTo, Warp backWarp, boolean blizzard, List<Sleeper> sleepers, Fall fall, boolean retry,
-                       Volley volley, Eye eye, Collapse collapse) {
+                       Volley volley, Eye eye, Collapse collapse, List<Cell> set) {
 
-        static final Flow NONE = new Flow(false, -1, null, false, List.of(), null, false, null, null, null);
+        static final Flow NONE = new Flow(false, -1, null, false, List.of(), null, false, null, null, null, List.of());
     }
 
     /** 블록 한 칸 — 자리와 블록 글(소품과 같은 꼴, 예 "sea_lantern"). */
@@ -303,6 +311,11 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
     // =========================
     // 읽기
     // =========================
+
+    /** 시험용 — 장 파일 글을 바로 읽는다(config 에 쓰지 않고). */
+    public static StoryChapter parseForTest(String text) {
+        return parse(com.google.gson.JsonParser.parseString(text).getAsJsonObject());
+    }
 
     static StoryChapter parse(JsonObject json) {
 
@@ -404,6 +417,7 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
 
     /**
      * {@code "land": {"template": "story0", "border": [x, z, 크기], "biome": "plains", "monsters": false}} — 없으면 설산(story1). monsters 기본 true.
+     * {@code "monsters": "story"} 는 이야기 싸움 몹만(저절로 생기는 몬스터 없음 · 12-04 5장).
      * 옛 이름(prologue · expedition)을 쓴 장 파일(서버 config 에 고쳐 둔 것)도 새 이름으로 읽는다(11-22).
      */
     private static Expedition.Land land(JsonObject o) {
@@ -413,9 +427,11 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
         JsonArray border = o.getAsJsonArray("border");
         String biome = str(o, "biome", "plains");
         String template = o.get("template").getAsString();
+        boolean storyOnly = o.has("monsters") && o.get("monsters").isJsonPrimitive() && o.get("monsters").getAsJsonPrimitive().isString()
+                && o.get("monsters").getAsString().equals("story");
         return new Expedition.Land(Expedition.OLD_LANDS.getOrDefault(template, template), border.get(0).getAsDouble(), border.get(1).getAsDouble(),
                 border.get(2).getAsDouble(), ResourceKey.create(Registries.BIOME, Identifier.parse(biome.contains(":") ? biome : "minecraft:" + biome)),
-                !o.has("monsters") || o.get("monsters").getAsBoolean());
+                storyOnly || !o.has("monsters") || o.get("monsters").getAsBoolean(), storyOnly);
     }
 
     private static Watcher watcher(JsonObject o) {
@@ -440,11 +456,16 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             for (JsonElement more : array(spot, "also")) {
                 at.add(pos(more.getAsJsonArray()));
             }
-            spots.add(new Spot(at, lines(spot, "dialog"), str(spot, "becomes", null)));
+            spots.add(new Spot(at, lines(spot, "dialog"), str(spot, "becomes", null), str(spot, "base", null)));
+        }
+        List<Integer> order = new ArrayList<>();
+        for (JsonElement each : array(o, "order")) {
+            order.add(each.getAsInt());
         }
         return new Objective(o.get("type").getAsString(), str(o, "text", ""), str(o, "npc", null), str(o, "place", null),
                 str(o, "item", null), str(o, "entity", null), o.has("count") ? o.get("count").getAsInt() : 1,
-                world(str(o, "world", "overworld")), o.has("pos") ? pos(o.getAsJsonArray("pos")) : null, ask(o.getAsJsonObject("ask")), also, spots);
+                world(str(o, "world", "overworld")), o.has("pos") ? pos(o.getAsJsonArray("pos")) : null, ask(o.getAsJsonObject("ask")), also, spots,
+                order, lines(o, "wrong"));
     }
 
     private static Spawn spawn(JsonObject o) {
@@ -525,9 +546,10 @@ public record StoryChapter(int number, String title, LocalDate opens, String sta
             collapse = new Collapse(world(str(c, "world", "expedition")), pos(c.getAsJsonArray("from")), pos(c.getAsJsonArray("to")),
                     str(c, "block", "cobblestone"), c.has("ticks") ? c.get("ticks").getAsInt() : 60, warp(c.getAsJsonObject("safe")));
         }
+        List<Cell> set = cells(o, "set");
         return !finish && backTo < 0 && !blizzard && sleepers.isEmpty() && backWarp == null && fall == null && !retry && volley == null
-                && eye == null && collapse == null
-                ? Flow.NONE : new Flow(finish, backTo, backWarp, blizzard, List.copyOf(sleepers), fall, retry, volley, eye, collapse);
+                && eye == null && collapse == null && set.isEmpty()
+                ? Flow.NONE : new Flow(finish, backTo, backWarp, blizzard, List.copyOf(sleepers), fall, retry, volley, eye, collapse, set);
     }
 
     private static List<Cell> cells(JsonObject o, String key) {
