@@ -394,6 +394,7 @@ final class ChapterSixTest {
         if (!Expedition.hasTemplate(source.getServer())) {
             return;
         }
+        story.forceOpen(6);
         StoryMode mode = story.mode();
         mode.standIn(null);
         UUID id = UUID.randomUUID();
@@ -409,7 +410,7 @@ final class ChapterSixTest {
             return;
         }
         ServerLevel snow = run.level();
-        int[][] areas = {{-1621, 1790}, {-1680, 1640}, {-1680, 1630}};
+        int[][] areas = {{-1621, 1790}, {-1630, 1874}, {-1675, 1687}, {-1680, 1640}, {-1680, 1630}};
         for (int[] at : areas) {
             for (int dx = -2; dx <= 2; dx++) {
                 for (int dz = -2; dz <= 2; dz++) {
@@ -421,6 +422,27 @@ final class ChapterSixTest {
         mode.standIn(climber);
         climber.snapTo(chapter.camp().x(), chapter.camp().y(), chapter.camp().z(), chapter.camp().yaw(), 0);
         SelfTest.online(climber, true);
+        // 채우기 전 원래 설산 지형이 꼭대기(y 251~265)로 솟아 있는지 점검 — 솟아 있으면 바위가 무대 안으로 튀어나온다
+        int intrude = 0;
+        BlockPos firstIntrude = null;
+        for (int dx = -30; dx <= 30; dx++) {
+            for (int dz = -30; dz <= 30; dz++) {
+                if (dx * dx + dz * dz > 30 * 30) {
+                    continue;
+                }
+                for (int y = 251; y <= 265; y++) {
+                    BlockPos p = new BlockPos(-1680 + dx, y, 1640 + dz);
+                    if (!snow.getBlockState(p).isAir()) {
+                        intrude++;
+                        if (firstIntrude == null) {
+                            firstIntrude = p;
+                        }
+                    }
+                }
+            }
+        }
+        report.check("꼭대기(y 251~265)에 원래 설산 지형 침범 없음 (침범 " + intrude + (firstIntrude == null ? "" : " 첫 " + firstIntrude.toShortString()) + ")",
+                intrude == 0);
         story.keepNpcsAndProps();
         report.check("꼭대기 무대가 지어짐 — 눈 덮인 판 · 별지기 문(별) · 받침 위 꺼져 가는 별불 · 쇠 받침 · 가장자리 벽",
                 snow.getBlockState(new BlockPos(-1680, 250, 1660)).is(Blocks.SNOW_BLOCK)
@@ -433,6 +455,66 @@ final class ChapterSixTest {
                 new AABB(BlockPos.containing(chapter.camp().x(), chapter.camp().y(), chapter.camp().z())).inflate(16),
                 e -> e.entityTags().contains(StoryManager.npcTag("c6_doctor")) || e.entityTags().contains(StoryManager.npcTag("c6_danbi_flag"))).size();
         report.check("첫 단계 — 박사 · 단비가 깃발 캠프에", here == 2);
+        List<String> badNpc = new ArrayList<>();
+        for (StoryChapter.Npc npc : chapter.npcs().values()) {
+            BlockPos feet = npc.blockPos();
+            boolean floor = !snow.getBlockState(feet.below()).getCollisionShape(snow, feet.below()).isEmpty();
+            boolean body = snow.getBlockState(feet).getCollisionShape(snow, feet).isEmpty();
+            boolean head = snow.getBlockState(feet.above()).getCollisionShape(snow, feet.above()).isEmpty();
+            if (!floor || !body || !head) {
+                badNpc.add(npc.id() + "(" + feet.toShortString() + " f=" + floor + " b=" + body + " h=" + head + ")");
+            }
+        }
+        report.check("6장 주민 " + chapter.npcs().size() + "명 모두 발밑 단단 · 몸/머리 비어 있음 " + badNpc, badNpc.isEmpty());
+
+        // 소모품 이어 하기 복구 — 2단계(기름 1 · 고리 2), 8단계(기름 1 · 고리 3), 9단계(기름 1 · 고리 0)
+        story.stepForTest(id, 6, 2);
+        climber.getInventory().clearContent();
+        story.items().ensure(climber);
+        int oil2 = climber.getInventory().countItem(ModItems.LAMP_OIL);
+        int ring2 = climber.getInventory().countItem(ModItems.STAR_RING);
+        story.stepForTest(id, 6, 8);
+        climber.getInventory().clearContent();
+        story.items().ensure(climber);
+        int oil8 = climber.getInventory().countItem(ModItems.LAMP_OIL);
+        int ring8 = climber.getInventory().countItem(ModItems.STAR_RING);
+        story.stepForTest(id, 6, 9);
+        climber.getInventory().clearContent();
+        story.items().ensure(climber);
+        int oil9 = climber.getInventory().countItem(ModItems.LAMP_OIL);
+        int ring9 = climber.getInventory().countItem(ModItems.STAR_RING);
+        report.check("6장 소모품 복구 — 2단계(기름 " + oil2 + " · 고리 " + ring2 + "), 8단계(기름 " + oil8 + " · 고리 " + ring8
+                        + "), 9단계(기름 " + oil9 + " · 고리 " + ring9 + ")",
+                oil2 == 1 && ring2 == 2 && oil8 == 1 && ring8 == 3 && oil9 == 1 && ring9 == 0);
+
+        // 나쁜 결말(13) 이어 하기 — 좋은 결말(12)의 신호기를 건너뛰어 받침이 조각된 석재 벽돌 그대로 · 불 꺼짐 · 눈 떠짐
+        StoryManager.replayForTest(snow, chapter, 13, 0);
+        BlockPos ped = new BlockPos(-1680, 250, 1630);
+        BlockPos fire = new BlockPos(-1680, 251, 1630);
+        BlockPos eyeMid = new BlockPos(-1680, 249, 1624);
+        report.check("나쁜 결말(13) 이어 하기 — 받침 신호기 아님 · 별불 꺼짐 · 눈 떠짐",
+                snow.getBlockState(ped).is(Blocks.CHISELED_STONE_BRICKS)
+                        && snow.getBlockState(fire).is(Blocks.SOUL_CAMPFIRE)
+                        && !snow.getBlockState(fire).getValue(net.minecraft.world.level.block.CampfireBlock.LIT)
+                        && net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(snow.getBlockState(eyeMid).getBlock()).getPath()
+                                .equals("black_concrete"));
+
+        // 좋은 결말(12) — 받침 신호기 + 위 켜진 모닥불: 모닥불이 빛기둥을 가리지 않는지(하늘빛 통과)
+        StoryManager.replayForTest(snow, chapter, 12, 0);
+        boolean beaconOk = snow.getBlockState(ped).is(Blocks.BEACON)
+                && snow.getBlockState(fire).is(Blocks.CAMPFIRE)
+                && !snow.getBlockState(fire).isSolidRender();
+        report.check("좋은 결말(12) — 받침 신호기 · 위 켜진 모닥불(빛기둥 통과)", beaconOk);
+
+        // 고르기(10) → [별 조각을 가진다] → 나쁜 결말(13) 실제 진입 시 set 실행 후 다시 고르기(10)로 복구되는지
+        story.stepForTest(id, 6, 10);
+        StoryManager.replayForTest(snow, chapter, 10, 0);
+        story.talk(climber, "c6_danbi_well");
+        story.answer(climber, 1);
+        report.check("나쁜 결말(13) 진입 → 고르기(10) 복귀 — 받침 · 불 · 눈 원래대로",
+                story.step(id, 6) == 10 && snow.getBlockState(ped).is(Blocks.CHISELED_STONE_BRICKS)
+                        && snow.getBlockState(fire).is(Blocks.SOUL_CAMPFIRE)
+                        && snow.getBlockState(fire).getValue(net.minecraft.world.level.block.CampfireBlock.LIT));
         mode.standIn(null);
         SelfTest.online(climber, false);
         mode.exit(climber, StoryMode.Reason.LEFT);

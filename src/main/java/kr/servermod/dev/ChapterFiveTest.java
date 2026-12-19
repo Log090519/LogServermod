@@ -410,6 +410,7 @@ final class ChapterFiveTest {
         if (!Expedition.hasTemplate(source.getServer(), chapter.land())) {
             return;
         }
+        story.forceOpen(5);
         StoryMode mode = story.mode();
         mode.standIn(null);
         UUID id = UUID.randomUUID();
@@ -450,6 +451,24 @@ final class ChapterFiveTest {
                 new AABB(new BlockPos(-447, 64, -960)).inflate(12),
                 e -> e.entityTags().contains(StoryManager.npcTag("c5_doctor")) || e.entityTags().contains(StoryManager.npcTag("c5_danbi_house"))).size();
         report.check("첫 단계 — 박사 · 단비가 박사의 집에", here == 2);
+        List<String> badNpc = new ArrayList<>();
+        for (StoryChapter.Npc npc : chapter.npcs().values()) {
+            BlockPos feet = npc.blockPos();
+            boolean floor = !sea.getBlockState(feet.below()).getCollisionShape(sea, feet.below()).isEmpty();
+            boolean body = sea.getBlockState(feet).getCollisionShape(sea, feet).isEmpty();
+            boolean head = sea.getBlockState(feet.above()).getCollisionShape(sea, feet.above()).isEmpty();
+            if (!floor || !body || !head) {
+                badNpc.add(npc.id() + "(" + feet.toShortString() + " f=" + floor + " b=" + body + " h=" + head + " blk="
+                        + sea.getBlockState(feet.below()).getBlock().getName().getString() + "/"
+                        + sea.getBlockState(feet).getBlock().getName().getString() + "/"
+                        + sea.getBlockState(feet.above()).getBlock().getName().getString() + ")");
+            }
+        }
+        report.check("5장 주민 " + chapter.npcs().size() + "명 모두 발밑 단단 · 몸/머리 비어 있음 " + badNpc, badNpc.isEmpty());
+        // 판 소품 — 5장(story0)에 설산(story1) 소품이 섞이지 않아야 한다
+        report.check("5장 판 소품 — 설산(story1) 소품이 섞이지 않음",
+                !story.runProps(5).containsKey(new BlockPos(-1719, 186, 1703))
+                        && !story.runProps(5).containsKey(new BlockPos(-1770, 125, 1744)));
         mode.standIn(null);
         SelfTest.online(diver, false);
         mode.exit(diver, StoryMode.Reason.LEFT);

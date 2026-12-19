@@ -47,14 +47,12 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.entity.Interaction;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.level.block.Block;
@@ -458,11 +456,11 @@ public final class StoryManager {
     }
 
     /**
-     * 스토리 모드 동안 가방에 있어야 할 이야기 물건 — 지난 단계 보상 · 끝낸 장의 끝 보상 중 지도 · 일기장, 그리고 지금 스토리 모드로 하는
-     * 장에서 받은 채집 가위.
+     * 스토리 모드 동안 가방에 있어야 할 이야기 물건과 개수 — 지난 단계 보상 · 끝낸 장의 끝 보상 중 지도 · 일기장, 지금 하는 장에서 받은
+     * 채집 가위, 그리고 지금 하는 장에서 앞 단계 보상으로 받아 아직 쓰지 않은 소모품(녹슨 열쇠 · 별지기 고리 · 등불 기름).
      */
-    Set<Item> ownedStoryItems(ServerPlayer player) {
-        Set<Item> out = new HashSet<>();
+    Map<Item, Integer> ownedStoryItems(ServerPlayer player) {
+        Map<Item, Integer> out = new LinkedHashMap<>();
         StoryMode.Run run = mode.runOf(player);
         for (StoryChapter chapter : chapters.values()) {
             Progress p = progressOf(player.getUUID(), chapter.number());
@@ -475,22 +473,33 @@ public final class StoryManager {
             if (p.done) {
                 got.add(chapter.endReward());
             }
+            Map<Item, Integer> consumable = new LinkedHashMap<>();
             for (StoryChapter.Reward reward : got) {
                 for (StoryChapter.ItemReward each : reward.items()) {
                     Item it = item(each.item());
                     if (StoryItems.KEEP.contains(it) || (here && StoryItems.RUN_ONLY.contains(it))) {
-                        out.add(it);
+                        out.merge(it, 1, Math::max);
+                    } else if (here && StoryItems.CONSUMABLE.contains(it)) {
+                        consumable.merge(it, each.count(), Integer::sum);
                     }
                 }
             }
-            // 앞 단계에서 받은 걸 지금 목표에 쓴다(녹슨 열쇠로 선장실 문) — 잃어버렸거나 판을 나갔다 오면 다시
-            if (here && p.step >= 0) {
-                StoryChapter.Objective goal = chapter.steps().get(p.step).objective();
-                Item needed = goal.item() == null ? null : item(goal.item());
-                if (needed != null && StoryItems.CONSUMABLE.contains(needed) && got.stream()
-                        .anyMatch(reward -> reward.items().stream().anyMatch(each -> item(each.item()) == needed))) {
-                    out.add(needed);
+            // 앞 단계에서 받아 이후 단계 목표에 쓰는 소모품(녹슨 열쇠 · 별지기 고리 3개 · 등불 기름) — 이미 쓴 만큼 빼고 남은 수를 유지
+            if (here && !consumable.isEmpty()) {
+                for (int i = 0; i < passed; i++) {
+                    StoryChapter.Objective goal = chapter.steps().get(i).objective();
+                    if ((goal.type().equals("inspect") || goal.type().equals("deliver")) && goal.item() != null) {
+                        Item used = item(goal.item());
+                        if (consumable.containsKey(used)) {
+                            consumable.put(used, Math.max(0, consumable.get(used) - goal.count()));
+                        }
+                    }
                 }
+                consumable.forEach((it, need) -> {
+                    if (need > 0) {
+                        out.merge(it, need, Math::max);
+                    }
+                });
             }
         }
         return out;
@@ -764,7 +773,19 @@ public final class StoryManager {
      */
     static void replay(ServerLevel level, StoryChapter chapter, Progress p) {
         int last = Math.min(p.step, chapter.steps().size() - 1);
+        // 갈림길(no_goto)로 건너뛴 다른 갈래(예: 6장 좋은 결말 11 · 12 → 나쁜 결말 13)는 다시 놓지 않는다
+        int skipFrom = -1;
+        for (int i = 0; i < last; i++) {
+            StoryChapter.Ask ask = chapter.steps().get(i).objective().ask();
+            if (ask != null && ask.noGoto() == last) {
+                skipFrom = i + 1;
+                break;
+            }
+        }
         for (int i = 0; i <= last; i++) {
+            if (skipFrom >= 0 && i >= skipFrom && i < last) {
+                continue;
+            }
             StoryChapter.Step step = chapter.steps().get(i);
             setCells(level, step.flow().set());
             StoryChapter.Objective goal = step.objective();
@@ -812,6 +833,7 @@ public final class StoryManager {
 
     /** 쓰러짐(하드코어 아님) — 지금 이야기가 벌어지는 자리(마지막 데려가기, 없으면 장의 캠프)에서 다시. */
     void toCamp(ServerPlayer player, StoryChapter chapter, ServerLevel level) {
+        StoryTimer.forget(player.getUUID());
         Progress p = progressOf(player.getUUID(), chapter.number());
         place(player, level, chapter, p.done ? -1 : p.step);
     }
@@ -918,6 +940,7 @@ public final class StoryManager {
     private final java.util.Set<UUID> ending = new HashSet<>();
 
     private void advance(ServerPlayer player, StoryChapter chapter, Progress p) {
+        StoryTimer.forget(player.getUUID());
 
         if (p.step + 1 >= chapter.steps().size() || chapter.steps().get(p.step).finish()) {
             // 마지막 단계(또는 "finish" — 2장 좋은 결말, 뒤는 나쁜 결말 갈래) — 끝 대사(장면)를 다 읽은 뒤에야 장을 끝낸다(11-10 사용자 "모닥불을 누르자마자 1장이 끝나지 말고 대화가 끝나야").
@@ -978,9 +1001,11 @@ public final class StoryManager {
         if (to != null && to.first()) {
             // 먼저 옮기고 그곳 대사(썰매꾼이 얼음 바다에 내려 줌) — 대사는 불러오기 화면이 끝나면 뜬다.
             // fade 가 있으면 화면이 어두워진 뒤에 옮긴다(도착해서는 그 단계 장면이 밝히며 시작)
+            int stepIndex = p.step;
             Runnable arrive = () -> {
                 if (!player.hasDisconnected()) {
                     warp(player, to);
+                    applyFlow(player, chapter, stepIndex, step);
                     play(player, step.dialog(), step.scenes(), null);
                 }
             };
@@ -996,38 +1021,47 @@ public final class StoryManager {
             })) {
                 warp(player, to);
             }
+            applyFlow(player, chapter, p.step, step);
         } else if (step.spawn() != null) {
             // 다 읽을 때까지 기다린다(keepSpawns 가 StoryDialog.waiting 을 본다) — 대사를 읽는 동안 화살을 맞지 않게
             play(player, step.dialog(), step.scenes(), () -> {
             });
-        } else if (!showWatched(player, chapter, step.dialog())) {
-            play(player, step.dialog(), step.scenes(), null);
-        }
-        if (step.flow().volley() != null && player.level() instanceof ServerLevel here
-                && Expedition.matches(step.flow().volley().world(), here.dimension())) {
-            // 3장 — 막 떠난 3번 캠프에 불화살이 쏟아진다(대사 첫 줄과 같이, 판마다 한 번)
-            StoryVolley.fire(here, chapter.number(), p.step, step.flow().volley());
-        }
-        if (step.flow().collapse() != null && player.level() instanceof ServerLevel here
-                && Expedition.matches(step.flow().collapse().world(), here.dimension())) {
-            // 4장 끝 — 막 빠져나온 바위 틈이 무너진다(판마다 한 번)
-            StoryCollapse.fire(here, chapter.number(), p.step, step.flow().collapse());
-        }
-        if (step.flow().glow() != null && player.level() instanceof ServerLevel here
-                && Expedition.matches(step.flow().glow().world(), here.dimension())) {
-            // 6장 좋은 결말 — 별불이 다시 붙으며 빛기둥 · 오로라(판마다 한 번)
-            StoryGlow.fire(here, chapter.number(), p.step, step.flow().glow());
-        }
-        if (!step.flow().set().isEmpty() && player.level() instanceof ServerLevel here && Expedition.isRun(here.dimension())) {
-            // 5장 — 단계가 시작되면 바뀌는 칸(금고 문이 열린다)
-            setCells(here, step.flow().set());
-            here.playSound(null, step.flow().set().getFirst().pos(), SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1.0f, 0.7f);
+            applyFlow(player, chapter, p.step, step);
+        } else {
+            if (!showWatched(player, chapter, step.dialog())) {
+                play(player, step.dialog(), step.scenes(), null);
+            }
+            applyFlow(player, chapter, p.step, step);
         }
         if (step.clue() > 0) {
             // 지도에 단서가 풀림 — 글로 따로 알리지 않고(대사가 알린다) 종이 넘기는 소리만
             kr.servermod.gui.Sounds.toPlayer(player, SoundEvents.BOOK_PAGE_TURN, 1.0f, 0.9f);
         }
         objective(player, chapter, p);
+    }
+
+    /** 단계가 시작될 때 판 월드에서 일어나는 일 — 불화살 비 · 무너지는 굴 · 빛기둥 · 칸 바꾸기(set). */
+    private void applyFlow(ServerPlayer player, StoryChapter chapter, int stepIndex, StoryChapter.Step step) {
+        if (step.flow().volley() != null && player.level() instanceof ServerLevel here
+                && Expedition.matches(step.flow().volley().world(), here.dimension())) {
+            // 3장 — 막 떠난 3번 캠프에 불화살이 쏟아진다(대사 첫 줄과 같이, 판마다 한 번)
+            StoryVolley.fire(here, chapter.number(), stepIndex, step.flow().volley());
+        }
+        if (step.flow().collapse() != null && player.level() instanceof ServerLevel here
+                && Expedition.matches(step.flow().collapse().world(), here.dimension())) {
+            // 4장 끝 — 막 빠져나온 바위 틈이 무너진다(판마다 한 번)
+            StoryCollapse.fire(here, chapter.number(), stepIndex, step.flow().collapse());
+        }
+        if (step.flow().glow() != null && player.level() instanceof ServerLevel here
+                && Expedition.matches(step.flow().glow().world(), here.dimension())) {
+            // 6장 좋은 결말 — 별불이 다시 붙으며 빛기둥 · 오로라(판마다 한 번)
+            StoryGlow.fire(here, chapter.number(), stepIndex, step.flow().glow());
+        }
+        if (!step.flow().set().isEmpty() && player.level() instanceof ServerLevel here && Expedition.isRun(here.dimension())) {
+            // 5장 금고 · 6장 모닥불 · 별지기 문 · 결말 등 — 단계가 시작되면 바뀌는 칸
+            setCells(here, step.flow().set());
+            here.playSound(null, step.flow().set().getFirst().pos(), SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1.0f, 0.7f);
+        }
     }
 
     private static final Runnable NOTHING = () -> {
@@ -1318,6 +1352,7 @@ public final class StoryManager {
             Runnable arrive = () -> {
                 if (!player.hasDisconnected()) {
                     warp(player, to);
+                    applyFlow(player, chapter, at, step);
                     if (fall != null) {
                         resetFall(player, fall);
                     }
@@ -1330,6 +1365,7 @@ public final class StoryManager {
                 arrive.run();
             }
         } else {
+            applyFlow(player, chapter, at, step);
             if (fall != null) {
                 resetFall(player, fall);
             }
@@ -1858,10 +1894,12 @@ public final class StoryManager {
         }
         int base = spawn.pos().getY();
         double floor = StoryWalk.groundY(level, x + 0.5, z + 0.5, base);
-        if (floor == base && level.getBlockState(new BlockPos(x, base - 1, z)).getCollisionShape(level, new BlockPos(x, base - 1, z)).isEmpty()) {
+        BlockPos feet = BlockPos.containing(x, floor, z);
+        BlockPos below = feet.below();
+        if (level.getBlockState(below).getCollisionShape(level, below).isEmpty() || !StoryWalk.clear(level, x, floor, z)) {
             return null;
         }
-        return BlockPos.containing(x, floor, z);
+        return feet;
     }
 
     /** 불러낼 자리 둘레의 설 수 있는 한 칸 — 못 찾으면 null. */
@@ -2014,7 +2052,8 @@ public final class StoryManager {
             warp(player, timer.reset());
         }
         if (!timer.fail().isEmpty()) {
-            StoryDialog.show(player, timer.fail(), looks(timer.fail()));
+            // 실패 대사를 읽는 동안은 타이머가 멈춰야 한다(StoryDialog.waiting)
+            StoryDialog.showThen(player, timer.fail(), looks(timer.fail()), NOTHING);
         }
         return true;
     }
@@ -2096,6 +2135,7 @@ public final class StoryManager {
                 if ((p.count & (1 << i)) != 0) {
                     return true; // 이미 본 곳
                 }
+                int step = p.step;
                 p.count |= 1 << i;
                 kr.servermod.gui.Sounds.toPlayer(player, SoundEvents.ENDERMAN_TELEPORT, 0.6f, 1.2f);
                 if (spot.becomes() != null) {
@@ -2117,8 +2157,14 @@ public final class StoryManager {
                 if (Integer.bitCount(p.count) >= goal.spots().size()) {
                     complete(player, chapter, p);
                 } else {
-                    save(player.getUUID(), chapter.number(), p);
-                    bar(player, chapter, p);
+                    for (ServerPlayer member : mode.party(player)) {
+                        Progress mine = member == player ? p : progressOf(member.getUUID(), chapter.number());
+                        if (!mine.done && mine.step == step) {
+                            mine.count |= 1 << i;
+                            save(member.getUUID(), chapter.number(), mine);
+                            bar(member, chapter, mine);
+                        }
+                    }
                 }
                 return true;
             }
@@ -2150,6 +2196,7 @@ public final class StoryManager {
      * 다른 칸을 누르면 눌린 칸이 모두 base 로 돌아가고 처음부터(wrong 대사 · 가라앉는 소리). 자리 밖이면 false.
      */
     private boolean pressInOrder(ServerPlayer player, StoryChapter chapter, Progress p, StoryChapter.Objective goal, BlockPos pos) {
+        int step = p.step;
         int done = Math.clamp(p.count, 0, goal.order().size());
         int next = press(player.level(), goal, done, pos);
         if (next == PRESS_NONE) {
@@ -2161,8 +2208,14 @@ public final class StoryManager {
         p.count = next;
         if (next == 0) {
             kr.servermod.gui.Sounds.toPlayer(player, SoundEvents.NOTE_BLOCK_BASS.value(), 0.8f, 0.6f);
-            save(player.getUUID(), chapter.number(), p);
-            bar(player, chapter, p);
+            for (ServerPlayer member : mode.party(player)) {
+                Progress mine = member == player ? p : progressOf(member.getUUID(), chapter.number());
+                if (!mine.done && mine.step == step) {
+                    mine.count = 0;
+                    save(member.getUUID(), chapter.number(), mine);
+                    bar(member, chapter, mine);
+                }
+            }
             if (!goal.wrong().isEmpty()) {
                 StoryDialog.show(player, goal.wrong(), looks(goal.wrong()));
             } else {
@@ -2178,8 +2231,14 @@ public final class StoryManager {
         if (p.count >= goal.order().size()) {
             complete(player, chapter, p);
         } else {
-            save(player.getUUID(), chapter.number(), p);
-            bar(player, chapter, p);
+            for (ServerPlayer member : mode.party(player)) {
+                Progress mine = member == player ? p : progressOf(member.getUUID(), chapter.number());
+                if (!mine.done && mine.step == step) {
+                    mine.count = next;
+                    save(member.getUUID(), chapter.number(), mine);
+                    bar(member, chapter, mine);
+                }
+            }
         }
         return true;
     }
@@ -2712,9 +2771,11 @@ public final class StoryManager {
      */
     public Map<BlockPos, BlockState> runProps(int chapterNumber) {
         Map<BlockPos, BlockState> out = new LinkedHashMap<>();
+        StoryChapter target = chapters.get(chapterNumber);
+        String land = target == null ? null : target.land().template();
         for (int n = 0; n <= chapterNumber; n++) {
             StoryChapter chapter = chapters.get(n);
-            if (chapter == null || !isOpen(chapter)) {
+            if (chapter == null || !isOpen(chapter) || (land != null && !land.equals(chapter.land().template()))) {
                 continue;
             }
             for (StoryChapter.Prop prop : chapter.props()) {
@@ -3180,7 +3241,8 @@ public final class StoryManager {
             for (StoryChapter chapter : chapters.values()) {
                 for (StoryChapter.Npc npc : chapter.npcs().values()) {
                     if (npc.name().equals(line.speaker())) {
-                        look = npc.skin() != null ? SKIN_LOOK + npc.skin() : full(npc.profession());
+                        String skin = HOOD_SKIN.equals(npc.skin()) ? HOOD_TEXTURE : npc.skin();
+                        look = skin != null ? SKIN_LOOK + skin : full(npc.profession());
                     }
                 }
             }
@@ -3211,6 +3273,7 @@ public final class StoryManager {
         retrying.remove(player.getUUID());
         waiting.remove(player.getUUID());
         ending.remove(player.getUUID());
+        StoryTimer.forget(player.getUUID());
         StoryDialog.forget(player);
         rooms.leave(player.getUUID());
         StoryWindow.forget(player);

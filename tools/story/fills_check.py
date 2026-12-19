@@ -34,7 +34,7 @@ for s in d['steps']:
                 world[tuple(c)] = spot['becomes'].split('[')[0]
 
 PASSABLE = {'air', 'light', 'snow', 'lantern', 'iron_chain'}
-props = {tuple(p['pos']): p['block'].split('[')[0] for p in d['props']}
+props = {tuple(p['pos']): p['block'].split('[')[0] for p in d.get('props', [])}
 
 
 def block(x, y, z):

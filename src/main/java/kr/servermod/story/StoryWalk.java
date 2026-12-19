@@ -251,7 +251,7 @@ public final class StoryWalk {
     }
 
     /** 바닥 위 1.8칸이 비었나. */
-    private static boolean clear(ServerLevel level, int x, double floor, int z) {
+    static boolean clear(ServerLevel level, int x, double floor, int z) {
         for (double h : new double[]{0.05, 0.9, 1.75}) {
             double at = floor + h;
             BlockPos pos = new BlockPos(x, Mth.floor(at), z);

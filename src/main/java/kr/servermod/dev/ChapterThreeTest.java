@@ -443,14 +443,27 @@ final class ChapterThreeTest {
             report.check("소품 " + chapter.props().size() + "개가 땅 위에 " + wrong, wrong.isEmpty());
             story.keepNpcsAndProps();
             List<String> missing = new ArrayList<>();
-            for (String npc : List.of("danbi_tent", "hw_c3")) {
+            for (String npc : List.of("danbi_hidden", "hw_c3")) {
                 if (snow.getEntities(EntityTypeTest.forClass(net.minecraft.world.entity.LivingEntity.class),
                         new AABB(BlockPos.containing(chapter.camp().x(), chapter.camp().y(), chapter.camp().z())).inflate(16),
                         e -> e.entityTags().contains(StoryManager.npcTag(npc))).size() != 1) {
                     missing.add(npc);
                 }
             }
-            report.check("첫 단계 — 단비 · 한겨울이 3번 캠프에 " + missing, missing.isEmpty());
+            report.check("첫 단계 — 단비(???) · 한겨울이 3번 캠프에 " + missing, missing.isEmpty());
+            List<String> badNpc = new ArrayList<>();
+            for (StoryChapter.Npc npc : chapter.npcs().values()) {
+                BlockPos feet = npc.blockPos();
+                boolean floor = !snow.getBlockState(feet.below()).getCollisionShape(snow, feet.below()).isEmpty();
+                boolean body = snow.getBlockState(feet).getCollisionShape(snow, feet).isEmpty();
+                boolean head = snow.getBlockState(feet.above()).getCollisionShape(snow, feet.above()).isEmpty();
+                if (!floor || !body || !head) {
+                    badNpc.add(npc.id() + "(" + feet.toShortString() + " f=" + floor + " b=" + body + " h=" + head + ")");
+                }
+            }
+            report.check("3장 주민 " + chapter.npcs().size() + "명 모두 발밑 단단 · 몸/머리 비어 있음 " + badNpc, badNpc.isEmpty());
+            climber.setXRot(-60F);
+            report.check("3번 캠프에서 하늘 올려다보기(look_up) 가능", StoryManager.looksUp(climber));
             mode.standIn(null);
             SelfTest.online(climber, false);
             mode.exit(climber, StoryMode.Reason.LEFT);

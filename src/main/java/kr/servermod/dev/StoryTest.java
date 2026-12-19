@@ -205,7 +205,8 @@ final class StoryTest {
             }
         }
         report.check("뒤의 장까지 끝내면 할 장이 없음", story.chapterFor(bot) == null);
-        // 할 장이 없을 때 "들려줄 이야기가 없네"는 시작하는 주민만(11-02 사용자 — 썰매꾼에게서 나왔다)
+        // 할 장이 없을 때 "들려줄 이야기가 없네"는 시작하는 주민만(11-02 사용자 — 썰매꾼에게서 나왔다).
+        // 6장까지 끝낸 사람에겐 6장의 마지막 인사(farewells)가 나온다(12-04) — farewell 이 있으면 그 인사를, 없으면 말없음을 본다
         StoryChapter.Npc gateNpc = null;
         StoryChapter.Npc otherNpc = null;
         for (StoryChapter.Npc each : story.chapter(0).npcs().values()) {
@@ -219,13 +220,17 @@ final class StoryTest {
         if (otherNpc != null) {
             story.talk(bot, otherNpc.id());
         }
-        boolean otherQuiet = bot.chat.size() == heardBefore;
+        String otherFarewell = otherNpc == null ? null : story.farewell(id, otherNpc.id());
+        boolean otherOk = otherFarewell != null
+                ? bot.chat.size() > heardBefore && bot.chat.getLast().contains(otherFarewell)
+                : bot.chat.size() == heardBefore;
+        int gateBefore = bot.chat.size();
         if (gateNpc != null) {
             story.talk(bot, gateNpc.id());
         }
-        boolean gateSays = bot.chat.size() > heardBefore && bot.chat.getLast().contains(gateNpc.name());
-        report.check("할 장이 없으면 썰매꾼은 말없이 · 어부가 말함 (" + (otherNpc == null ? "?" : otherNpc.name()) + " → "
-                        + (gateNpc == null ? "?" : gateNpc.name()) + ")", otherNpc != null && gateNpc != null && otherQuiet && gateSays);
+        boolean gateSays = bot.chat.size() > gateBefore && bot.chat.getLast().contains(gateNpc.name());
+        report.check("할 장이 없으면 썰매꾼은 말없이(6장 끝냈으면 마지막 인사) · 어부가 말함 (" + (otherNpc == null ? "?" : otherNpc.name()) + " → "
+                        + (gateNpc == null ? "?" : gateNpc.name()) + ")", otherNpc != null && gateNpc != null && otherOk && gateSays);
 
         // ---- 3. 하드코어
         UUID hardId = UUID.randomUUID();

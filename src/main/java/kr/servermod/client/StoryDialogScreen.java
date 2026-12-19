@@ -280,7 +280,7 @@ public final class StoryDialogScreen extends Screen {
         if (speaker.contains("한겨울")) {
             return 0.7F;
         }
-        if (speaker.contains("두건")) {
+        if (speaker.contains("두건") || speaker.contains("까마귀")) {
             return 0.5F;
         }
         return 0.95F + (Math.floorMod(speaker.hashCode(), 4)) * 0.08F;

@@ -296,6 +296,7 @@ public final class StoryMode {
     public void exit(ServerPlayer player, Reason reason) {
 
         UUID id = player.getUUID();
+        StoryTimer.forget(id);
         State state = states.remove(id);
         leaving.remove(id);
         if (state == null) {

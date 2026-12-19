@@ -29,6 +29,8 @@ public final class StoryEye {
 
     /** 떠진 뒤 멈출 틈(틱). */
     static final int GRACE = 8;
+    /** 들켜서 굴 들머리로 돌아간 뒤 멈출 틈(틱) — 키를 떼기 전에 연속으로 들키지 않게. */
+    static final int CAUGHT_GRACE = 20;
     /** 이만큼(칸) 넘게 움직이면 들킨다 — 제자리 고개 돌리기 · 숨쉬기 흔들림은 괜찮게. */
     static final double MOVE = 0.3;
     /** 아무도 안 보면 이만큼(틱) 뒤 감고 잊는다. */
@@ -45,6 +47,8 @@ public final class StoryEye {
         boolean seen;
         /** 떠진 동안 사람마다 멈춰 선 자리. */
         final Map<UUID, Vec3> anchor = new HashMap<>();
+        /** 들켜서 돌아간 직후 남은 유예 틱 — 0보다 크면 안 본다. */
+        final Map<UUID, Integer> immune = new HashMap<>();
 
         Watch(ServerLevel level, StoryChapter.Eye eye) {
             this.level = level;
@@ -75,9 +79,20 @@ public final class StoryEye {
         });
         if (!inside) {
             w.anchor.remove(player.getUUID());
+            w.immune.remove(player.getUUID());
             return false;
         }
         w.seen = true;
+        int rest = w.immune.getOrDefault(player.getUUID(), 0);
+        if (rest > 0) {
+            if (rest <= 1) {
+                w.immune.remove(player.getUUID());
+            } else {
+                w.immune.put(player.getUUID(), rest - 1);
+            }
+            w.anchor.put(player.getUUID(), player.position());
+            return false;
+        }
         if (w.phase != Phase.OPEN || reading || w.timer > w.eye.openTicks() - GRACE) {
             // 감겼거나 · 대사 중이거나 · 막 떠진 틈 — 지금 자리를 멈춘 자리로
             w.anchor.put(player.getUUID(), player.position());
@@ -104,6 +119,7 @@ public final class StoryEye {
                     TeleportTransition.DO_NOTHING));
         }
         w.anchor.put(player.getUUID(), player.position());
+        w.immune.put(player.getUUID(), CAUGHT_GRACE);
     }
 
     /** 매 틱 — 깜박임을 넘기고, 아무도 안 보는 눈은 감고 잊는다. */

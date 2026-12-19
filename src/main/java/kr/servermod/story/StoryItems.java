@@ -189,14 +189,19 @@ public final class StoryItems {
             return;
         }
 
-        Set<Item> want = story.ownedStoryItems(player);
-        for (Item item : want) {
-            if (count(player, item) == 0) {
-                player.getInventory().add(stack(item, 1, player));
+        java.util.Map<Item, Integer> want = story.ownedStoryItems(player);
+        for (java.util.Map.Entry<Item, Integer> entry : want.entrySet()) {
+            Item item = entry.getKey();
+            int missing = entry.getValue() - count(player, item);
+            int maxStack = Math.max(1, item.getDefaultMaxStackSize());
+            while (missing > 0) {
+                int give = Math.min(missing, maxStack);
+                player.getInventory().add(stack(item, give, player));
+                missing -= give;
             }
         }
         for (Item item : RUN_ONLY) {
-            if (!want.contains(item)) {
+            if (!want.containsKey(item)) {
                 remove(player, item);
             }
         }

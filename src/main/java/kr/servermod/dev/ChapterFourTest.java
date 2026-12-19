@@ -363,9 +363,11 @@ final class ChapterFourTest {
         int before = bot.teleports.size();
         boolean caught = moved(bot, level, eye, 1.0);
         boolean back = bot.teleports.size() == before + 1 && bot.teleports.getLast().position().distanceTo(new Vec3(reset.x(), reset.y(), reset.z())) < 0.01;
+        // 들켜서 돌아간 직후엔 유예 시간 동안 연쇄로 다시 들키지 않는다
+        boolean postGrace = !moved(bot, level, eye, 1.0);
         report.check("눈 — 떠진 틈엔 괜찮고, 가만히 있으면 괜찮고, 대사 중 · 굴 밖은 안 봄",
                 grace && still && reading && outside);
-        report.check("눈 — 떠 있을 때 움직이면 들켜서 들머리로", caught && back);
+        report.check("눈 — 떠 있을 때 움직이면 들켜서 들머리로 · 직후 연쇄 들킴 방지", caught && back && postGrace);
 
         StoryEye.hurryForTest(level, 99, 7);
         StoryEye.see(bot, level, 99, 7, eye, true, false);
@@ -436,8 +438,18 @@ final class ChapterFourTest {
         BlockPos sky = StoryManager.standOnForTest(level, onTop, mid.getX(), mid.getZ());
         BlockPos wall = StoryManager.standOnForTest(level, new StoryChapter.Spawn("pillager", new BlockPos(X - 30, Y, Z - 30), 2, null, true),
                 X - 30, Z - 30);
-        report.check("땅속 싸움 자리 — 그 높이 바닥(" + cave + ") · 보통은 지붕 위(" + sky + ") · 바닥 없으면 안 세움(" + wall + ")",
-                cave != null && cave.getY() == Y && sky != null && sky.getY() == Y + 5 && wall == null);
+        // 돌로 꽉 찬 벽 속 — 바닥은 있지만 몸이 들어갈 빈칸이 없어 안 세워야 한다
+        BlockPos solidPos = new BlockPos(X - 20, Y, Z - 20);
+        for (int dy = -4; dy <= 3; dy++) {
+            level.setBlockAndUpdate(solidPos.offset(0, dy, 0), Blocks.STONE.defaultBlockState());
+        }
+        BlockPos inSolid = StoryManager.standOnForTest(level, new StoryChapter.Spawn("pillager", solidPos, 2, null, true),
+                solidPos.getX(), solidPos.getZ());
+        for (int dy = -4; dy <= 3; dy++) {
+            level.setBlockAndUpdate(solidPos.offset(0, dy, 0), Blocks.AIR.defaultBlockState());
+        }
+        report.check("땅속 싸움 자리 — 그 높이 바닥(" + cave + ") · 보통은 지붕 위(" + sky + ") · 허공(" + wall + ") · 벽 속(" + inSolid + ") 안 세움",
+                cave != null && cave.getY() == Y && sky != null && sky.getY() == Y + 5 && wall == null && inSolid == null);
         for (BlockPos pos : BlockPos.betweenClosed(a, b)) {
             level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
         }
@@ -473,7 +485,7 @@ final class ChapterFourTest {
             return;
         }
         ServerLevel snow = run.level();
-        int[][] areas = {{-1622, 1874}, {-1660, 1744}, {-1690, 1744}, {-1720, 1744}, {-1750, 1744}, {-1765, 1735}};
+        int[][] areas = {{-1622, 1874}, {-1621, 1794}, {-1660, 1744}, {-1690, 1744}, {-1720, 1744}, {-1750, 1744}, {-1765, 1735}};
         for (int[] at : areas) {
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
@@ -493,7 +505,20 @@ final class ChapterFourTest {
                         && snow.getBlockState(new BlockPos(-1720, 114, 1744)).isAir()
                         && snow.getBlockState(new BlockPos(-1723, 115, 1740)).is(Blocks.BLUE_ICE)
                         && snow.getBlockState(new BlockPos(-1765, 126, 1744)).isAir()
-                        && snow.getBlockState(new BlockPos(-1765, 135, 1729)).isAir());
+                        && (snow.getBlockState(new BlockPos(-1765, 135, 1729)).is(Blocks.LIGHT)
+                                || snow.getBlockState(new BlockPos(-1765, 135, 1729)).isAir())
+                        && snow.getBlockState(new BlockPos(-1765, 135, 1728)).isAir());
+        List<String> badNpc = new ArrayList<>();
+        for (StoryChapter.Npc npc : chapter.npcs().values()) {
+            BlockPos feet = npc.blockPos();
+            boolean floor = !snow.getBlockState(feet.below()).getCollisionShape(snow, feet.below()).isEmpty();
+            boolean body = snow.getBlockState(feet).getCollisionShape(snow, feet).isEmpty();
+            boolean head = snow.getBlockState(feet.above()).getCollisionShape(snow, feet.above()).isEmpty();
+            if (!floor || !body || !head) {
+                badNpc.add(npc.id() + "(" + feet.toShortString() + " f=" + floor + " b=" + body + " h=" + head + ")");
+            }
+        }
+        report.check("4장 주민 " + chapter.npcs().size() + "명 모두 발밑 단단 · 몸/머리 비어 있음 " + badNpc, badNpc.isEmpty());
         long here = snow.getEntities(EntityTypeTest.forClass(net.minecraft.world.entity.LivingEntity.class),
                 new AABB(BlockPos.containing(chapter.camp().x(), chapter.camp().y(), chapter.camp().z())).inflate(16),
                 e -> e.entityTags().contains(StoryManager.npcTag("c4_danbi_tent")) || e.entityTags().contains(StoryManager.npcTag("c4_hw_tent"))).size();

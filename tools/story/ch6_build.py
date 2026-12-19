@@ -321,7 +321,8 @@ steps = [
          line(DANBI, '그 안에 대장님 밧줄을 끊어요. 어두우면 저 사람들도 못 봐요.'),
          line('', '단비가 눈 한 줌을 모닥불에 던진다. 불이 치익 소리를 내며 꺼진다.'),
      ],
-     'objective': {'type': 'inspect', 'world': W, 'pos': [POST[0], S + 1, POST[2]], 'also': [list(POST)],
+     'objective': {'type': 'inspect', 'world': W, 'pos': [POST[0], S + 1, POST[2]],
+                   'also': [list(POST), [POST[0] + 1, S + 1, POST[2]]],
                    'text': '어둠 속에서 한겨울의 밧줄 끊기'}},
 
     # 6 · 우두머리 「까마귀」
