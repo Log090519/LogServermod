@@ -1,0 +1,8 @@
+name = "Log_ServerMod"
+filename = "Log_ServerMod-1.8.0.jar"
+side = "both"
+
+[download]
+url = "https://log090519.github.io/Log-servermodpack/mods/Log_ServerMod-1.8.0.jar"
+hash-format = "sha512"
+hash = "e04dadc331edab0ddcb1fa34a8b1d382108cb8ffc21194a97b18c23af3d366fe3d15bc05a1379b3c21fe2fbb45b7cb7152953adc037f4237c718304f13e79e8e"

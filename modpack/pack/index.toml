@@ -46,8 +46,8 @@ hash = "3b6674e50b479e2d1b418fdc08589ff3d5e8ccb12c4ecff118439a9a7ca1706c"
 metafile = true
 
 [[files]]
-file = "mods/Log_ServerMod-1.7.3.jar"
-hash = "2d32b3cb5349d5728473775233d8db5091fa83b1b3d0c6a8b3c2159f490fda06"
+file = "mods/Log_ServerMod-1.8.0.jar"
+hash = "d4d1ec88e44b5c58cadd5868ea9adc9fb75832ba9bd8754f66ab9d24f2406ad5"
 
 [[files]]
 file = "mods/moreculling.pw.toml"
